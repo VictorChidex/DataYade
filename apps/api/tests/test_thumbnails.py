@@ -1,0 +1,160 @@
+import os
+import subprocess
+import tempfile
+
+_tmp = tempfile.mkdtemp()
+os.environ["DY_DATABASE_URL"] = f"sqlite:///{_tmp}/t.db"
+os.environ["DY_MEDIA_DIR"] = f"{_tmp}/media"
+os.environ["DY_RENDER_DIR"] = f"{_tmp}/renders"
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import mediatools, thumbnail
+from app.main import app
+from app.timeline import Clip, Timeline, Track
+
+pytestmark = pytest.mark.skipif(not mediatools.available(), reason="FFmpeg not installed")
+FF = mediatools.find_bin("ffmpeg")
+
+
+def make_clip(path, color, secs):
+    subprocess.run([FF, "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c={color}:s=640x360:r=25:d={secs}",
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", str(path)], check=True)
+
+
+def pixel(path, x_frac=0.5, y_frac=0.5):
+    """Colour of one point of a JPEG (cropped to 1 px, so it is robust to compression)."""
+    r = subprocess.run([FF, "-v", "error", "-i", str(path), "-vf", f"crop=4:4:(iw-4)*{x_frac}:(ih-4)*{y_frac},scale=1:1",
+                        "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True)
+    return tuple(r.stdout[:3])
+
+
+@pytest.fixture(scope="module")
+def c():
+    with TestClient(app) as client:
+        yield client
+
+
+@pytest.fixture(scope="module")
+def ctx(c):
+    r = c.post("/api/v1/auth/register", json={"email": "th@x.com", "password": "correct-horse-1"})
+    h = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    w = c.get("/api/v1/workspaces", headers=h).json()[0]["id"]
+    ids = {}
+    for name, color in (("red", "red"), ("blue", "blue")):
+        p = f"{_tmp}/{name}.mp4"
+        make_clip(p, color, 2)
+        ids[name] = c.post(f"/api/v1/workspaces/{w}/assets", files={"file": (f"{name}.mp4", open(p, "rb"))}, headers=h).json()["id"]
+    tl = Timeline(tracks=[Track(id="V1", kind="video", clips=[
+        Clip(id="a", asset_id=ids["red"], start=0, duration=2), Clip(id="b", asset_id=ids["blue"], start=2, duration=2)])])
+    pr = c.post(f"/api/v1/workspaces/{w}/projects", json={"name": "T"}, headers=h).json()
+    up = c.patch(f"/api/v1/workspaces/{w}/projects/{pr['id']}", json={"document": tl.model_dump(), "base_revision": pr["revision"]}, headers=h)
+    assert up.status_code == 200, up.text
+    return h, w, pr["id"], ids
+
+
+def thumb(c, ctx, tmp_path, **body):
+    h, w, pid, _ = ctx
+    r = c.post(f"/api/v1/workspaces/{w}/projects/{pid}/thumbnail", json=body, headers=h)
+    if r.status_code != 201:
+        return r, None
+    img = c.get(f"/api/v1/workspaces/{w}/assets/{r.json()['id']}/content", headers=h)
+    f = tmp_path / f"{r.json()['id']}.jpg"
+    f.write_bytes(img.content)
+    return r, f
+
+
+def test_frame_at_each_moment(c, ctx, tmp_path):
+    r, f = thumb(c, ctx, tmp_path, at=1.0)
+    assert r.status_code == 201, r.text
+    assert r.json()["width"] == 1280 and r.json()["height"] == 720
+    assert f.read_bytes()[:3] == b"\xff\xd8\xff", "a JPEG"
+    red = pixel(f)
+    assert red[0] > 200 and red[2] < 60, f"expected red at 1s, got {red}"
+    _, g = thumb(c, ctx, tmp_path, at=3.0)
+    blue = pixel(g)
+    assert blue[2] > 150 and blue[0] < 60, f"expected blue at 3s, got {blue}"
+    # exactly at the cut: the second clip is on screen from 2.0 on
+    _, e = thumb(c, ctx, tmp_path, at=2.0)
+    assert pixel(e)[2] > 150
+    # 1920x1080 preset, and an empty moment past the end is a black frame (not an error)
+    r2, f2 = thumb(c, ctx, tmp_path, at=1.0, preset="1080p")
+    assert r2.json()["width"] == 1920
+    r3, f3 = thumb(c, ctx, tmp_path, at=30.0)
+    assert r3.status_code == 201 and sum(pixel(f3)) < 40
+
+
+def test_title_is_drawn_over_the_frame(c, ctx, tmp_path):
+    if not mediatools.find_font():
+        pytest.skip("no font")
+    _, plain = thumb(c, ctx, tmp_path, at=1.0)
+    r, titled = thumb(c, ctx, tmp_path, at=1.0, title="BIG NEWS")
+    assert r.status_code == 201, r.text
+    assert titled.read_bytes() != plain.read_bytes()
+    # the title sits in a dark box near the bottom: the bottom strip is no longer pure red, the top still is
+    assert pixel(titled, 0.5, 0.88) != pixel(plain, 0.5, 0.88)
+    assert pixel(titled, 0.5, 0.05)[0] > 200
+
+
+def test_same_request_twice_reuses_the_asset(c, ctx, tmp_path):
+    a, _ = thumb(c, ctx, tmp_path, at=0.5)
+    b, _ = thumb(c, ctx, tmp_path, at=0.5)
+    assert a.json()["id"] == b.json()["id"]
+
+
+def test_rejects_and_access(c, ctx, tmp_path):
+    h, w, pid, _ = ctx
+    url = f"/api/v1/workspaces/{w}/projects/{pid}/thumbnail"
+    assert c.post(url, json={"at": -1}, headers=h).status_code == 422
+    assert c.post(url, json={"at": 1, "preset": "nope"}, headers=h).status_code == 422
+    assert c.post(url, json={"at": 1, "title": "x" * 500}, headers=h).status_code == 422
+    assert c.post(url, json={"at": 1}).status_code == 401
+    other = c.post("/api/v1/auth/register", json={"email": "th2@x.com", "password": "correct-horse-1"}).json()["access_token"]
+    assert c.post(url, json={"at": 1}, headers={"Authorization": f"Bearer {other}"}).status_code in (403, 404)
+    assert c.post(f"/api/v1/workspaces/{w}/projects/{'0' * 32}/thumbnail", json={"at": 1}, headers=h).status_code == 404
+
+
+def test_window_keeps_trims_and_falls_back_for_keyframes():
+    tl = Timeline(tracks=[Track(id="V1", kind="video", clips=[Clip(id="a", asset_id="x", start=5, duration=10, in_point=3, speed=2.0)])])
+    w = thumbnail.window_timeline(tl, 7.0)
+    c0 = w.tracks[0].clips[0]
+    assert c0.start == 0 and abs(c0.in_point - (3 + 2 * 2.0)) < 1e-9, "2 s into the clip at 2x speed = 4 s further into the source"
+    assert abs(c0.duration - thumbnail.SPAN) < 1e-9
+    assert thumbnail.window_timeline(tl, 20.0).tracks[0].clips == [], "after the clip ends nothing is kept"
+    rev = Timeline(tracks=[Track(id="V1", kind="video", clips=[Clip(id="a", asset_id="x", start=0, duration=4, reverse=True)])])
+    assert thumbnail.window_timeline(rev, 1.0) is None, "reverse clips fall back to render-and-seek"
+
+
+def _project(c, ctx, name, tl):
+    h, w, _, _ = ctx
+    pr = c.post(f"/api/v1/workspaces/{w}/projects", json={"name": name}, headers=h).json()
+    up = c.patch(f"/api/v1/workspaces/{w}/projects/{pr['id']}", json={"document": tl.model_dump(), "base_revision": pr["revision"]}, headers=h)
+    assert up.status_code == 200, up.text
+    return pr["id"]
+
+
+def test_trimmed_and_reversed_clips_show_the_right_frame(c, ctx, tmp_path):
+    h, w, _, _ = ctx
+    # one source that is red for 2 s and then blue for 2 s
+    src = tmp_path / "rb.mp4"
+    subprocess.run([FF, "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=red:s=640x360:r=25:d=2", "-f", "lavfi", "-i", "color=c=blue:s=640x360:r=25:d=2",
+                    "-filter_complex", "[0][1]concat=n=2:v=1:a=0", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(src)], check=True)
+    aid = c.post(f"/api/v1/workspaces/{w}/assets", files={"file": ("rb.mp4", open(src, "rb"))}, headers=h).json()["id"]
+    # trimmed: timeline 0..3 plays the source from 1 s, so timeline 0.5 s is source 1.5 s (red) and 1.5 s is source 2.5 s (blue)
+    pid = _project(c, ctx, "trim", Timeline(tracks=[Track(id="V1", kind="video", clips=[Clip(id="a", asset_id=aid, start=0, duration=3, in_point=1)])]))
+    for at, want_blue in ((0.5, False), (1.5, True)):
+        r = c.post(f"/api/v1/workspaces/{w}/projects/{pid}/thumbnail", json={"at": at}, headers=h)
+        f = tmp_path / f"trim{at}.jpg"
+        f.write_bytes(c.get(f"/api/v1/workspaces/{w}/assets/{r.json()['id']}/content", headers=h).content)
+        px = pixel(f)
+        assert (px[2] > 150 and px[0] < 60) if want_blue else (px[0] > 200 and px[2] < 60), (at, px)
+    # reversed (takes the render-and-seek path): the source played backwards is blue first, then red
+    pid = _project(c, ctx, "rev", Timeline(tracks=[Track(id="V1", kind="video", clips=[Clip(id="a", asset_id=aid, start=0, duration=4, reverse=True)])]))
+    for at, want_blue in ((0.7, True), (3.3, False)):
+        r = c.post(f"/api/v1/workspaces/{w}/projects/{pid}/thumbnail", json={"at": at}, headers=h)
+        assert r.status_code == 201, r.text
+        f = tmp_path / f"rev{at}.jpg"
+        f.write_bytes(c.get(f"/api/v1/workspaces/{w}/assets/{r.json()['id']}/content", headers=h).content)
+        px = pixel(f)
+        assert (px[2] > 150 and px[0] < 60) if want_blue else (px[0] > 200 and px[2] < 60), (at, px)

@@ -30,6 +30,10 @@ export default function Editor() {
   const [pps, setPps] = useState(60);
   const [msg, setMsg] = useState("");
   const [job, setJob] = useState<Job | null>(null);
+  const [thumbOpen, setThumbOpen] = useState(false);
+  const [thumbTitle, setThumbTitle] = useState("");
+  const [thumbBusy, setThumbBusy] = useState(false);
+  const [thumb, setThumb] = useState<{ id: string; at: number; error?: string } | null>(null);
   const [peaks, setPeaks] = useState<Record<string, number[]>>({});
   const drag = useRef<Drag | null>(null);
   const tl = draft ?? h.present;
@@ -85,6 +89,15 @@ export default function Editor() {
   }, [h.present, ws, id, rev]);
 
   const saveRef = useRef(save); saveRef.current = save;
+  const makeThumb = async () => { // a still of the composed timeline at the playhead, saved into the media library
+    setThumbBusy(true); setThumb(null);
+    try {
+      if (dirty && !(await save())) throw new Error("Could not save the project first");
+      const r = await api<{ id: string }>(`/workspaces/${ws}/projects/${id}/thumbnail`, { method: "POST", body: JSON.stringify({ at: Math.round(t * 100) / 100, title: thumbTitle.trim() }) });
+      setThumb({ id: r.id, at: t }); loadAssets();
+    } catch (e) { setThumb({ id: "", at: t, error: (e as Error).message }); }
+    finally { setThumbBusy(false); }
+  };
   useEffect(() => { // autosave 2 s after the last edit
     if (!dirty || !project) return;
     const to = setTimeout(() => { saveRef.current(); }, 2000);
@@ -226,6 +239,23 @@ export default function Editor() {
           {!Object.values(CANVAS).some(([w, hh]) => w === cw && hh === ch) && <option value="">{cw}×{ch}</option>}
           {Object.keys(CANVAS).map(k => <option key={k}>{k}</option>)}
         </select>
+        <div className="relative">
+          <button className={btn} onClick={() => setThumbOpen(o => !o)} disabled={total <= 0} title="Make a thumbnail from the frame at the playhead">Thumbnail</button>
+          {thumbOpen && (
+            <div className="absolute left-0 top-full z-20 mt-1 w-72 rounded border border-line bg-panel p-3 text-xs shadow-lg" role="dialog" aria-label="Thumbnail">
+              <div className="mb-2 text-mute">Frame at {T.fmt(t)}, exactly as the video will look (all tracks, effects, titles).</div>
+              <input className="mb-2 w-full rounded border border-line bg-raised px-2 py-1" placeholder="Optional title on the image" maxLength={120} value={thumbTitle} onChange={e => setThumbTitle(e.target.value)} />
+              <button className="rounded bg-accent px-3 py-1 font-medium text-black disabled:opacity-40" onClick={makeThumb} disabled={thumbBusy}>{thumbBusy ? "Creating…" : "Create thumbnail"}</button>
+              {thumb?.error && <div className="mt-2 text-accent" role="alert">{thumb.error}</div>}
+              {thumb?.id && (
+                <div className="mt-2">
+                  <img src={downloadUrl(thumb.id)} alt={`Thumbnail at ${T.fmt(thumb.at)}`} className="w-full rounded border border-line" />
+                  <div className="mt-1 flex items-center gap-3"><span className="text-ok">Saved to Media</span><a className="underline" href={downloadUrl(thumb.id)} download target="_blank">Download JPG</a></div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
         <span className="ml-auto text-xs text-mute">{msg}{dirty ? " · unsaved (autosaves)" : ""}</span>
         <button className={btn} onClick={save} disabled={!dirty} title="Ctrl+S">{dirty ? "Save ●" : "Saved"}</button>
         <button className="rounded bg-accent px-3 py-1 text-xs font-medium text-black disabled:opacity-40" onClick={render} disabled={total <= 0 || (!!job && ["queued", "running"].includes(job.status))}>Export MP4</button>

@@ -38,3 +38,4 @@
 - Enhance audio: export-only (preview is the original); modest noise reduction (~4 dB in testing); one-pass loudness lands near -16 LUFS; tested on synthetic audio only.
 - Auto-ducking: fixed sensitivity and depth (about -13 dB under steady speech); any other audio counts as the voice; export-only; tested on synthetic audio.
 - Chunked uploads: resume memory is per browser; per-chunk progress only; the quota is checked at start and complete but not for bytes in flight; tested with synthetic large files.
+- Thumbnail maker: one title line only (fixed style), JPEG at 1280x720 from the UI; no templates, stickers, crop or background removal.

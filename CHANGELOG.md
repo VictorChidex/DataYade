@@ -1,4 +1,5 @@
 # Changelog
+## 1.12.0 — Thumbnail maker: a still of the composed timeline at the playhead, optional title, saved to the library
 ## 1.11.0 — Resumable chunked uploads for large files, with progress and automatic retry
 ## 1.10.0 — Auto-ducking: music dips under speech on export
 ## 1.9.0 — Enhance audio: per-clip rumble filter, noise reduction and loudness normalisation on export

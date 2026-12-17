@@ -1,11 +1,12 @@
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import jobs, mediatools
+from .. import jobs, mediatools, ratelimit, thumbnail
 from ..db import get_db
 from ..deps import current_user, require_role
 from ..models import Asset, Job, Plan, Project, UsageEvent, User, Workspace
@@ -111,3 +112,73 @@ def cancel(workspace_id: str, job_id: str, user: User = Depends(current_user), d
         jobs.request_cancel(j.id)
     db.expire_all()
     return db.get(Job, job_id)
+
+
+class ThumbIn(BaseModel):
+    at: float = Field(ge=0, le=3600, description="Seconds into the timeline")
+    title: str = Field(default="", max_length=120)
+    preset: str = Field(default="720p", description="Picture size, e.g. 720p (1280x720, the usual video thumbnail), 1080p")
+
+
+@router.post("/projects/{project_id}/thumbnail", status_code=201)
+async def make_thumbnail(workspace_id: str, project_id: str, body: ThumbIn, user: User = Depends(current_user),
+                         db: Session = Depends(get_db)):
+    """A JPEG of the composed timeline at `at` seconds (optionally with a title), saved into the media library."""
+    import hashlib, shutil, uuid
+    from ..config import settings
+    from ..jobs import AssetRef
+    from ..mediatools import find_bin, find_font, pick_encoder, probe
+    from ..storage import storage
+    require_role(db, user, workspace_id, "editor")
+    if not mediatools.available():
+        raise HTTPException(503, "FFmpeg is not installed on the server")
+    ratelimit.hit(f"thumb:{user.id}", 20, 60, "Too many thumbnails; wait a moment")
+    p = db.get(Project, project_id)
+    if not p or p.workspace_id != workspace_id:
+        raise HTTPException(404, "Project not found")
+    if body.preset not in PRESETS:
+        raise HTTPException(422, f"Unknown preset; choose from {sorted(PRESETS)}")
+    try:
+        tl = Timeline.model_validate(p.document or {})
+    except Exception as e:
+        raise HTTPException(422, f"Invalid timeline: {e}")
+    tl = tl.model_copy(update=PRESETS[body.preset])
+    if min(tl.width, tl.height) > db.get(Plan, db.get(Workspace, workspace_id).plan_key).limits.get("max_export_height", 1080):
+        raise HTTPException(402, "Resolution exceeds your plan's limit")
+    font = find_font()
+    needs_font = body.title.strip() or any(t.kind == "text" and not t.hidden for t in tl.tracks)
+    if needs_font and not font:
+        raise HTTPException(503, "No font available on the server for text (set DY_FONT_FILE)")
+    ids = {c.asset_id for t in tl.tracks if t.kind != "text" and not t.hidden for c in t.clips}
+    refs = {a.id: AssetRef(str(storage.path(a.storage_key)), a.media_type, bool(a.meta.get("has_audio")))
+            for a in db.scalars(select(Asset).where(Asset.workspace_id == workspace_id, Asset.id.in_(ids)))}
+    if ids - refs.keys():
+        raise HTTPException(422, f"Unknown assets in timeline: {sorted(ids - refs.keys())}")
+    used = db.scalar(select(func.coalesce(func.sum(Asset.size), 0)).where(Asset.workspace_id == workspace_id))
+    quota = db.get(Plan, db.get(Workspace, workspace_id).plan_key).limits["storage_mb"] * 1048576
+    if used >= quota:
+        raise HTTPException(402, "Storage quota exceeded")
+
+    workdir = settings.render_dir / f"thumb-{uuid.uuid4().hex}"
+    workdir.mkdir(parents=True, exist_ok=True)
+    out = workdir / "thumb.jpg"
+    try:
+        enc, enc_args = pick_encoder(False)  # software encoder: this is a quarter of a second of video
+        try:
+            await run_in_threadpool(thumbnail.make_still, tl, refs, body.at, out, workdir, find_bin("ffmpeg"), font, enc, enc_args, body.title)
+        except RuntimeError as e:
+            raise HTTPException(500, str(e)[:300])
+        digest = hashlib.sha256(out.read_bytes()).hexdigest()
+        asset = db.scalar(select(Asset).where(Asset.workspace_id == workspace_id, Asset.sha256 == digest))
+        if not asset:
+            key = f"{uuid.uuid4().hex}.jpg"
+            shutil.move(str(out), storage.path(key))
+            asset = Asset(workspace_id=workspace_id, uploader_id=user.id, filename=f"thumbnail-{body.at:.1f}s.jpg", media_type="image",
+                          mime="image/jpeg", size=storage.path(key).stat().st_size, sha256=digest, storage_key=key,
+                          meta=probe(storage.path(key)), source="thumbnail")
+            db.add(asset)
+            db.add(UsageEvent(workspace_id=workspace_id, user_id=user.id, kind="storage.thumbnail", quantity=asset.size))
+            db.commit()
+        return {"id": asset.id, "filename": asset.filename, "width": asset.meta.get("width"), "height": asset.meta.get("height"), "size": asset.size}
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
