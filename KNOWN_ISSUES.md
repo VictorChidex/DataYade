@@ -35,3 +35,4 @@
 - Edit by transcript: caption-level only, hard cuts (possible audio click), moves only the selected clip's track; add captions to the timeline after cutting, not before.
 - Remove silences: loudness-based only (background noise defeats it); no per-silence review; hard cuts; same single-track scope as transcript cuts.
 - Filler removal: hesitation sounds only, English only, tested on synthetic speech; existing transcripts need a Redo to get word timings; hard cuts; single-track scope.
+- Enhance audio: export-only (preview is the original); modest noise reduction (~4 dB in testing); one-pass loudness lands near -16 LUFS; tested on synthetic audio only.

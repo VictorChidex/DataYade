@@ -321,3 +321,14 @@ def test_reexport_of_identical_timeline_reuses_asset(c):
         assert j["status"] == "done", j  # previously: IntegrityError on the 2nd export
         results.append(j["result_asset_id"])
     assert results[0] == results[1]
+
+
+def test_enhance_audio_only_when_asked():
+    def cmd_for(enh):
+        tl = Timeline(tracks=[Track(id="v", kind="video", clips=[Clip(id="1", asset_id="x", start=0, duration=2, enhance=enh, volume=0.5)])])
+        return " ".join(build_command(tl, {"x": AssetRef("/m.mp4", "video", True)}, "o.mp4", "libx264", [])[0])
+    on, off = cmd_for(True), cmd_for(False)
+    assert "afftdn" in on and "loudnorm" in on and "highpass" in on
+    assert "afftdn" not in off and "loudnorm" not in off
+    assert on.index("loudnorm") < on.index("volume=0.5"), "clean-up first, then the user's own volume"
+    assert Clip(id="z", asset_id="x", start=0, duration=1).enhance is False  # old documents keep working

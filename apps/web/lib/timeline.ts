@@ -4,7 +4,7 @@ export type Keyframe = { t: number; opacity: number; scale: number; x: number; y
 export type Fx = { brightness: number; contrast: number; saturation: number; blur: number; rotate: 0 | 90 | 180 | 270; flip_h: boolean; flip_v: boolean; crop_x: number; crop_y: number; crop_w: number; crop_h: number };
 export const DEFAULT_FX: Fx = { brightness: 0, contrast: 1, saturation: 1, blur: 0, rotate: 0, flip_h: false, flip_v: false, crop_x: 0, crop_y: 0, crop_w: 1, crop_h: 1 };
 export const MAX_REVERSE_SECONDS = 10;
-export type Clip = { fx?: Fx; keys?: Keyframe[]; reverse?: boolean; freeze?: boolean; text?: TextSpec; id: string; asset_id: string; start: number; duration: number; in_point: number; speed: number; volume: number; muted: boolean; fade_in?: number; fade_out?: number };
+export type Clip = { fx?: Fx; keys?: Keyframe[]; reverse?: boolean; freeze?: boolean; enhance?: boolean; text?: TextSpec; id: string; asset_id: string; start: number; duration: number; in_point: number; speed: number; volume: number; muted: boolean; fade_in?: number; fade_out?: number };
 export type Track = { id: string; kind: "video" | "audio" | "text"; clips: Clip[]; locked?: boolean; hidden?: boolean };
 export type Timeline = { version: 1; width: number; height: number; fps: number; tracks: Track[] };
 
@@ -210,7 +210,7 @@ export const duplicateClip = (tl: Timeline, id: string): Timeline => {
   return addClip(tl, f.track.id, { ...f.clip, start: f.clip.start + f.clip.duration });
 };
 
-export const setClip = (tl: Timeline, id: string, patch: Partial<Pick<Clip, "volume" | "muted" | "speed" | "fade_in" | "fade_out">>): Timeline => {
+export const setClip = (tl: Timeline, id: string, patch: Partial<Pick<Clip, "volume" | "muted" | "enhance" | "speed" | "fade_in" | "fade_out">>): Timeline => {
   const f = findClip(tl, id);
   if (!f || f.track.locked) return tl;
   if (patch.speed !== undefined) { // keep source span constant: duration scales inversely
