@@ -10,7 +10,7 @@ import { api, Asset, BASE, ensureSession, Project } from "@/lib/api";
 import * as T from "@/lib/timeline";
 
 type Job = { id: string; status: string; progress: number; error: string; result_asset_id: string | null };
-type Drag = { mode: "move" | "left" | "right"; id: string; x0: number; start0: number; base: T.Timeline };
+type Drag = { mode: "move" | "left" | "right"; id: string; x0: number; start0: number; base: T.Timeline; group?: string[]; moved?: boolean };
 const CANVAS: Record<string, [number, number]> = { "16:9 · 1080p": [1920, 1080], "16:9 · 720p": [1280, 720], "9:16 · vertical": [1080, 1920], "1:1 · square": [1080, 1080], "4:5 · portrait": [1080, 1350] };
 const LABEL_W = 56;
 
@@ -27,6 +27,7 @@ export default function Editor() {
   const [t, setT] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [sel, setSel] = useState<string | null>(null);
+  const [more, setMore] = useState<string[]>([]); // extra clips in a multi-selection (Shift/Ctrl+click, Ctrl+A)
   const [pps, setPps] = useState(60);
   const [msg, setMsg] = useState("");
   const [job, setJob] = useState<Job | null>(null);
@@ -145,9 +146,10 @@ export default function Editor() {
 
   // ---- editing actions ----
   const selInfo = sel ? T.findClip(tl, sel) : null;
+  const selIds = sel ? [sel, ...more.filter(x => x !== sel && T.findClip(tl, x))] : [];
   const act = {
     split: () => { const c = selInfo?.clip ?? T.activeVideoClip(tl, t) ?? T.activeAudioClip(tl, t); if (c) { const n = T.splitAt(h.present, c.id, t); commit(n); } },
-    del: () => { if (sel) { commit(T.deleteClip(h.present, sel)); setSel(null); } },
+    del: () => { if (selIds.length > 1) { commit(T.deleteClips(h.present, selIds)); setSel(null); setMore([]); } else if (sel) { commit(T.deleteClip(h.present, sel)); setSel(null); } },
     dup: () => sel && commit(T.duplicateClip(h.present, sel)),
     ripple: () => { if (sel) { commit(T.rippleDelete(h.present, sel)); setSel(null); } },
     undo: () => setH(T.undo), redo: () => setH(T.redo),
@@ -175,6 +177,8 @@ export default function Editor() {
       if (mod && e.key === "z") { e.preventDefault(); e.shiftKey ? act.redo() : act.undo(); }
       else if (mod && e.key === "y") { e.preventDefault(); act.redo(); }
       else if (mod && e.key === "s") { e.preventDefault(); save(); }
+      else if (mod && (e.key === "a" || e.key === "A")) { const all = T.allClipIds(h.present); if (all.length) { e.preventDefault(); setSel(all[0]); setMore(all.slice(1)); setMsg(`Selected ${all.length} clips`); } }
+      else if (e.key === "Escape" && selIds.length) { setSel(null); setMore([]); }
       else if (mod && (e.key === "c" || e.key === "C")) { const it = T.copyClip(h.present, sel); if (it) { e.preventDefault(); clipboard.current = it; setMsg("Copied"); } }
       else if (mod && (e.key === "v" || e.key === "V")) {
         if (!clipboard.current) return;
@@ -199,8 +203,11 @@ export default function Editor() {
 
   // ---- drag (move / trim) ----
   const onClipDown = (e: React.MouseEvent, c: T.Clip, mode: Drag["mode"]) => {
-    e.stopPropagation(); setSel(c.id); setPlaying(false);
-    drag.current = { mode, id: c.id, x0: e.clientX, start0: c.start, base: h.present };
+    e.stopPropagation(); setPlaying(false);
+    if (mode === "move" && (e.shiftKey || e.ctrlKey || e.metaKey)) { const nx = T.toggleSel(selIds, c.id); setSel(nx[0] ?? null); setMore(nx.slice(1)); return; }
+    const group = mode === "move" && selIds.length > 1 && selIds.includes(c.id) ? selIds : undefined;
+    if (!group) { setSel(c.id); setMore([]); }
+    drag.current = { mode, id: c.id, x0: e.clientX, start0: c.start, base: h.present, group };
     const move = (ev: MouseEvent) => {
       const d = drag.current; if (!d) return;
       const dt = (ev.clientX - d.x0) / pps, tol = 8 / pps, f = T.findClip(d.base, d.id)!;
@@ -209,6 +216,7 @@ export default function Editor() {
         let s = T.snap(d.base, d.start0 + dt, tol, t, d.id);
         const e2 = T.snap(d.base, d.start0 + dt + f.clip.duration, tol, t, d.id) - f.clip.duration;
         if (Math.abs(e2 - (d.start0 + dt)) < Math.abs(s - (d.start0 + dt))) s = e2;
+        if (d.group) { setDraft(T.moveClips(d.base, d.group, s - d.start0)); d.moved = true; return; }
         const row = (document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null)?.closest("[data-track]") as HTMLElement | null;
         next = T.moveClip(d.base, d.id, s, row?.dataset.track);
       } else if (d.mode === "left") next = T.trimLeft(d.base, d.id, T.snap(d.base, d.start0 + dt, tol, t, d.id));
@@ -221,7 +229,8 @@ export default function Editor() {
     };
     const up = () => {
       window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up);
-      drag.current = null;
+      const d = drag.current; drag.current = null;
+      if (d?.group && !d.moved) { setSel(c.id); setMore([]); } // a plain click on a group member narrows the selection to it
       setDraft(cur => { if (cur) commit(cur); return null; });
     };
     window.addEventListener("mousemove", move); window.addEventListener("mouseup", up);
@@ -230,7 +239,7 @@ export default function Editor() {
   const scrub = (e: React.MouseEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
     const seek = (cx: number) => setT(Math.max(0, (cx - el.getBoundingClientRect().left) / pps));
-    seek(e.clientX); setPlaying(false); setSel(null);
+    seek(e.clientX); setPlaying(false); setSel(null); setMore([]);
     const mv = (ev: MouseEvent) => seek(ev.clientX);
     const up = () => { window.removeEventListener("mousemove", mv); window.removeEventListener("mouseup", up); };
     window.addEventListener("mousemove", mv); window.addEventListener("mouseup", up);
@@ -328,7 +337,13 @@ export default function Editor() {
 
         <aside className="w-64 shrink-0 overflow-y-auto border-l border-line bg-panel p-3 text-xs">
           <div className="mb-2 uppercase tracking-wide text-mute">Clip</div>
-          {selInfo ? (
+          {selIds.length > 1 ? (
+            <div className="space-y-3" data-testid="group-panel">
+              <div className="text-sm">{selIds.length} clips selected</div>
+              <p className="text-mute">Drag any selected clip to move them all together (each stays on its own track). Del deletes them all. Click one clip, or the ruler, to select less; Esc clears.</p>
+              <button className={btn + " w-full"} onClick={act.del}>Delete {selIds.length} clips</button>
+            </div>
+          ) : selInfo ? (
             <div className="space-y-3">
               <div className="truncate text-sm">{selInfo.clip.text ? "Title" : assetMap.get(selInfo.clip.asset_id)?.filename}</div>
               <div className="text-mute">start {T.fmt(selInfo.clip.start)} · len {T.fmt(selInfo.clip.duration)}<br />source in {T.fmt(selInfo.clip.in_point)}</div>
@@ -380,7 +395,7 @@ export default function Editor() {
                 onKeyEdit={(i, p) => commit(T.updateKeyframe(h.present, selInfo.clip.id, i, p))} onKeyDel={i => commit(T.deleteKeyframe(h.present, selInfo.clip.id, i))}
                 onPreset={p => commit(T.applyPreset(h.present, selInfo.clip.id, p))}
                 onFreeze={() => commit(T.freezeAt(h.present, selInfo.clip.id, t))} />}
-            </div>) : <p className="text-mute">Select a clip.<br /><br />Keys: Space play · S split · Del delete · Ctrl+Z/Y undo/redo · Ctrl+S save · Ctrl+C/V copy/paste clip · ←/→ one frame (Shift: 1 s) · Home/End · [ ] trim start/end to playhead</p>}
+            </div>) : <p className="text-mute">Select a clip.<br /><br />Keys: Space play · Shift+click or Ctrl+A multi-select · S split · Del delete · Ctrl+Z/Y undo/redo · Ctrl+S save · Ctrl+C/V copy/paste clip · ←/→ one frame (Shift: 1 s) · Home/End · [ ] trim start/end to playhead</p>}
         </aside>
       </div>
 
@@ -415,7 +430,7 @@ export default function Editor() {
                     const a = assetMap.get(c.asset_id);
                     return (
                       <div key={c.id} onMouseDown={e => (tr.locked ? (e.stopPropagation(), setSel(c.id)) : onClipDown(e, c, "move"))} data-clip={c.id}
-                        className={`absolute top-1 bottom-1 cursor-grab overflow-hidden rounded border text-[11px] ${sel === c.id ? "border-white" : "border-transparent"} ${tr.kind === "audio" ? "bg-ok/60 text-black" : tr.kind === "text" ? "bg-violet-500/70 text-white" : "bg-accent/70 text-black"}`}
+                        className={`absolute top-1 bottom-1 cursor-grab overflow-hidden rounded border text-[11px] ${selIds.includes(c.id) ? (sel === c.id ? "border-white" : "border-white/70 border-dashed") : "border-transparent"} ${tr.kind === "audio" ? "bg-ok/60 text-black" : tr.kind === "text" ? "bg-violet-500/70 text-white" : "bg-accent/70 text-black"}`}
                         style={{ left: c.start * pps, width: Math.max(4, c.duration * pps),
                           ...(tr.kind === "video" && a && a.media_type !== "audio" && mtoken ? { backgroundImage: `linear-gradient(#0006,#0006),url(${BASE}/workspaces/${ws}/assets/${a.id}/thumb?t=${mtoken})`, backgroundSize: "auto, auto 100%", backgroundRepeat: "no-repeat, repeat-x" } : {}) }}>
                         {a && peaks[a.id] && (tr.kind === "audio" || a.media_type === "video") && <Wave peaks={peaks[a.id]} c={c} pps={pps} />}

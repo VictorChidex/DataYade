@@ -523,3 +523,37 @@ export function restyleTrack(tl: Timeline, id: string): Timeline {
   const { size, color, position, box } = f.clip.text;
   return { ...tl, tracks: tl.tracks.map(t => (t.id !== f.track.id ? t : { ...t, clips: t.clips.map(c => (c.text ? { ...c, text: { ...c.text, size, color, position, box } } : c)) })) };
 }
+
+
+// ---- multi-select ----
+/** Toggle `id` in a selection list (Shift/Ctrl+click). The list keeps click order; the first entry is the "primary" clip shown in the panel. */
+export function toggleSel(sel: string[], id: string): string[] { return sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id]; }
+
+/** Every unlocked clip on the timeline (Ctrl+A). */
+export function allClipIds(tl: Timeline): string[] { return tl.tracks.filter(t => !t.locked).flatMap(t => t.clips.map(c => c.id)); }
+
+/**
+ * Move several clips by the same amount of time, each staying on its own track. The shift is limited so nothing goes before 0
+ * or past the maximum; if any clip is on a locked track, or an audio clip would land on one that is not moving, nothing moves.
+ */
+export function moveClips(tl: Timeline, ids: string[], delta: number): Timeline {
+  const set = new Set(ids);
+  const picked = tl.tracks.flatMap(t => t.clips.filter(c => set.has(c.id)).map(c => ({ c, t })));
+  if (!picked.length || picked.some(p => p.t.locked)) return tl;
+  const lo = Math.min(...picked.map(p => p.c.start)), hi = Math.max(...picked.map(p => p.c.start + p.c.duration));
+  delta = Math.max(-lo, Math.min(delta, MAX_SECONDS - hi));
+  if (Math.abs(delta) < 1e-9) return tl;
+  const tracks = tl.tracks.map(t => ({ ...t, clips: t.clips.map(c => (set.has(c.id) ? { ...c, start: Math.round((c.start + delta) * 1000) / 1000 } : c)) }));
+  for (const t of tracks) {
+    if (t.kind !== "audio") continue;
+    const cs = [...t.clips].sort((a, b) => a.start - b.start);
+    for (let i = 1; i < cs.length; i++) if (cs[i].start < cs[i - 1].start + cs[i - 1].duration - EPS) return tl;
+  }
+  return { ...tl, tracks };
+}
+
+/** Delete several clips at once (clips on locked tracks stay). */
+export function deleteClips(tl: Timeline, ids: string[]): Timeline {
+  const set = new Set(ids);
+  return { ...tl, tracks: tl.tracks.map(t => (t.locked ? t : { ...t, clips: t.clips.filter(c => !set.has(c.id)) })) };
+}

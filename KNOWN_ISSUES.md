@@ -48,3 +48,5 @@
 - Fill frame: fixed focus point per clip (no subject tracking, no blurred-background fill).
 - Blurred-background fit: preview shows plain fit; fixed blur strength.
 - Caption styles: six fixed presets (no outline/shadow/word highlight, no custom fonts); no remembered default.
+- Smooth joins: fixed 12 ms de-click, not an adjustable crossfade.
+- Multi-select: group move/delete only; split/copy/duplicate/effects act on the main clip; no rubber-band.

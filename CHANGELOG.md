@@ -1,4 +1,6 @@
 # Changelog
+## 1.22.0 — Multi-select: Shift/Ctrl+click, Ctrl+A, group move and delete
+## 1.21.0 — Smooth audio joins: a 12 ms de-click fade at every audio cut
 ## 1.20.0 — Caption style presets and 'apply this look to the whole track'
 ## 1.19.0 — Blurred-background fit for clips whose shape differs from the canvas
 ## 1.18.0 — Fill frame (cover) with focus control and Fill all; thumbnails follow the project's shape

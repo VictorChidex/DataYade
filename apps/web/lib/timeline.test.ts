@@ -465,3 +465,40 @@ test("blurred-background fit is stored per clip and clears back to the default",
   tl = T.setFx(tl, id, { fit: "contain" });
   assert.equal(tl.tracks[0].clips[0].fx, undefined);
 });
+
+test("multi-select: toggle, select all skips locked tracks", () => {
+  assert.deepEqual(T.toggleSel(["a"], "b"), ["a", "b"]);
+  assert.deepEqual(T.toggleSel(["a", "b"], "a"), ["b"]);
+  let tl = T.emptyTimeline();
+  tl = T.addClip(tl, "V1", { asset_id: "x", start: 0, duration: 2, in_point: 0, speed: 1, volume: 1, muted: false });
+  tl = T.addClip(tl, "A1", { asset_id: "x", start: 0, duration: 2, in_point: 0, speed: 1, volume: 1, muted: false });
+  assert.equal(T.allClipIds(tl).length, 2);
+  const locked = { ...tl, tracks: tl.tracks.map(t => (t.id === "A1" ? { ...t, locked: true } : t)) };
+  assert.equal(T.allClipIds(locked).length, 1);
+});
+
+test("moveClips shifts a group together and clamps at zero", () => {
+  let tl = T.emptyTimeline();
+  for (const s of [1, 5]) tl = T.addClip(tl, "V1", { asset_id: "x", start: s, duration: 2, in_point: 0, speed: 1, volume: 1, muted: false });
+  tl = T.addClip(tl, "A1", { asset_id: "x", start: 2, duration: 2, in_point: 0, speed: 1, volume: 1, muted: false });
+  const ids = T.allClipIds(tl);
+  const starts = (x: T.Timeline) => x.tracks.flatMap(t => t.clips.map(c => c.start)).sort((a, b) => a - b);
+  assert.deepEqual(starts(T.moveClips(tl, ids, 3)), [4, 5, 8]);
+  assert.deepEqual(starts(T.moveClips(tl, ids, -10)), [0, 1, 4], "stops when the earliest clip reaches 0; spacing is kept");
+  assert.equal(T.moveClips(tl, ids, 0), tl);
+  assert.equal(T.moveClips(tl, [], 2), tl);
+});
+
+test("moveClips refuses locked tracks and audio collisions; deleteClips respects locks", () => {
+  let tl = T.emptyTimeline();
+  tl = T.addClip(tl, "A1", { asset_id: "x", start: 0, duration: 2, in_point: 0, speed: 1, volume: 1, muted: false });
+  tl = T.addClip(tl, "A1", { asset_id: "x", start: 3, duration: 2, in_point: 0, speed: 1, volume: 1, muted: false });
+  const [a, b] = tl.tracks.find(t => t.id === "A1")!.clips.map(c => c.id);
+  assert.equal(T.moveClips(tl, [a], 2), tl, "would land on the other audio clip");
+  assert.notEqual(T.moveClips(tl, [a, b], 2), tl, "both moving: spacing kept, fine");
+  const locked = { ...tl, tracks: tl.tracks.map(t => (t.id === "A1" ? { ...t, locked: true } : t)) };
+  assert.equal(T.moveClips(locked, [a], 1), locked);
+  assert.equal(T.deleteClips(locked, [a, b]).tracks.find(t => t.id === "A1")!.clips.length, 2);
+  assert.equal(T.deleteClips(tl, [a, b]).tracks.find(t => t.id === "A1")!.clips.length, 0);
+  assert.equal(T.deleteClips(tl, [a]).tracks.find(t => t.id === "A1")!.clips.length, 1);
+});
