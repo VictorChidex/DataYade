@@ -43,6 +43,15 @@ export default function CaptionsPanel({ ws, asset, clip, pieces, btn, onAdd, onC
           if (!caps.length) { setMsg(clip.reverse || clip.freeze ? "Reversed or frozen clips have no matching speech." : "No speech in the part of the clip you kept."); return; }
           setMsg(`Added ${onAdd(caps)} captions on a new text track.`);
         })}>Add captions to timeline</button>
+        <button className={btn + " w-full"} disabled={busy} title="Finds um / uh / hmm in the speech and cuts them out of this clip. Undo brings them back." onClick={() => run(async () => {
+          const r = await api<{ fillers: { start: number; end: number; word: string }[]; has_word_timings: boolean }>(`${url}/fillers`);
+          if (!r.has_word_timings) { setMsg("This transcript has no word timings. Use Redo to transcribe again, then try again."); return; }
+          const sp = clip.speed || 1, w0 = clip.in_point, w1 = clip.in_point + clip.duration * sp;
+          const ranges = r.fillers.map(f => [Math.max(f.start, w0), Math.min(f.end, w1)] as [number, number]).filter(([x, y]) => y - x > 0.02);
+          if (clip.reverse || clip.freeze) { setMsg("Not available on reversed or frozen clips."); return; }
+          if (!ranges.length) { setMsg(r.fillers.length ? "No filler words in the part of the clip you kept." : "No filler words (um, uh, hmm) found."); return; }
+          onCut(ranges); setMsg(`Removed ${ranges.length} filler word${ranges.length > 1 ? "s" : ""} (${ranges.reduce((n, [x, y]) => n + (y - x) / sp, 0).toFixed(1)}s). Undo brings them back.`);
+        })}>Remove filler words (um, uh)</button>
         <div className="flex gap-2">
           <button className={btn + " flex-1"} onClick={() => run(() => download(`${url}/srt`, `${asset.filename.replace(/\.[^.]+$/, "")}.srt`))}>SRT</button>
           <button className={btn + " flex-1"} onClick={() => run(() => download(`${url}/vtt`, `${asset.filename.replace(/\.[^.]+$/, "")}.vtt`))}>VTT</button>

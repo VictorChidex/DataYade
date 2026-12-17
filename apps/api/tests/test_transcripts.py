@@ -49,7 +49,8 @@ class FakeEngine:
         if self.fail:
             raise self.fail
         progress(0.5)
-        return [{"start": 0.0, "end": 1.4, "text": "Welcome to the show."}, {"start": 1.6, "end": 2.9, "text": "Let's begin."}], language
+        return [{"start": 0.0, "end": 1.4, "text": "Welcome to the show.", "words": [[0.0, 0.3, "Welcome"], [0.3, 0.4, "to"], [0.5, 0.8, "um,"], [0.9, 1.0, "uh"], [1.0, 1.4, "show."]]},
+                {"start": 1.6, "end": 2.9, "text": "Let's begin.", "words": [[1.6, 2.0, "Let's"], [2.5, 2.9, "Hmm"]]}], language
 
 
 @pytest.fixture()
@@ -313,3 +314,55 @@ def test_silences_endpoint(c):
     assert c.get(f"/api/v1/workspaces/{w}/assets/{img}/silences", headers=h).status_code == 404
     # the waveform route still works after the refactor
     assert c.get(f"/api/v1/workspaces/{w}/assets/{aid}/waveform", headers=h).json()["peaks"]
+
+
+# ------------------------------------------------------------------ filler words
+def test_filler_helpers_pure():
+    from app.transcribe import find_fillers, is_filler, strip_fillers
+    assert [is_filler(w) for w in ("um,", "Uh", "HMM.", "umbrella", "hum", "yeah", "")] == [True, True, True, False, False, False, False]
+    assert strip_fillers("So, um, today I want to talk about, uh, pricing.") == "So, today I want to talk about, pricing."
+    assert strip_fillers("Um, it is, uh, quite simple.") == "It is, quite simple."
+    assert strip_fillers("Umbrella hummus is human.") == "Umbrella hummus is human."
+    assert strip_fillers("It was pricing. Um, it is simple. Uh, yes, vs. the rest.") == "It was pricing. It is simple. Yes, vs. the rest."
+    assert strip_fillers("Hmm.") == "" and strip_fillers("uh") == ""
+    r = find_fillers([[0.0, 0.3, "Hi"], [0.5, 0.8, "um,"], [0.82, 1.0, "uh"], [3.0, 3.2, "Hmm."]])
+    assert [(f["start"], f["end"]) for f in r] == [(0.42, 1.15), (2.92, 3.35)], r  # padded, but never into the neighbouring word
+    assert r[0]["word"] == "um uh"
+    assert find_fillers([[0.0, 0.1, "um"]])[0]["start"] == 0.0  # never negative
+    tight = find_fillers([[0.0, 0.50, "so"], [0.52, 0.7, "um"], [0.71, 1.0, "then"]])
+    assert (tight[0]["start"], tight[0]["end"]) == (0.5, 0.71), tight  # squeezed between two words: cut stops at their edges
+    assert find_fillers([]) == []
+
+
+def test_words_are_stored_and_fillers_endpoint(c, eng):
+    r = c.post("/api/v1/auth/register", json={"email": "fl1@x.com", "password": PW, "name": "F"})
+    h = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    w = ws_of(c, h)
+    aid = upload_wav(c, h, w, "fill.wav", 3)
+    assert c.post(f"/api/v1/workspaces/{w}/assets/{aid}/transcript", headers=h).status_code == 202
+    t = wait(c, h, f"/api/v1/workspaces/{w}/assets/{aid}/transcript")
+    assert t["status"] == "ready" and "words" not in str(t["segments"]), "word timings stay out of the caption payload"
+    f = c.get(f"/api/v1/workspaces/{w}/assets/{aid}/transcript/fillers", headers=h).json()
+    assert f["has_word_timings"] and [x["word"] for x in f["fillers"]] == ["um uh", "Hmm"]
+    assert f["fillers"][0]["start"] == 0.42 and f["fillers"][1]["end"] == 3.05 and f["removable_seconds"] == 1.21, f
+    # editing captions never disturbs the word timings
+    segs = c.get(f"/api/v1/workspaces/{w}/assets/{aid}/transcript", headers=h).json()["segments"]
+    segs[0]["text"] = "Edited caption."
+    assert c.put(f"/api/v1/workspaces/{w}/assets/{aid}/transcript", json={"segments": segs}, headers=h).status_code == 200
+    assert c.get(f"/api/v1/workspaces/{w}/assets/{aid}/transcript/fillers", headers=h).json()["fillers"] == f["fillers"]
+    # access control and the static export routes still resolve
+    st = {"Authorization": "Bearer " + c.post("/api/v1/auth/register", json={"email": "fl2@x.com", "password": PW, "name": "G"}).json()["access_token"]}
+    assert c.get(f"/api/v1/workspaces/{w}/assets/{aid}/transcript/fillers", headers=st).status_code in (403, 404)
+    assert c.get(f"/api/v1/workspaces/{w}/assets/{aid}/transcript/srt", headers=h).status_code == 200
+    # redoing the transcript resets the words, a file with none reports that honestly
+    eng.gate = None
+    other = upload_wav(c, h, w, "nowords.wav", 4)
+    c.post(f"/api/v1/workspaces/{w}/assets/{other}/transcript", headers=h)
+    wait(c, h, f"/api/v1/workspaces/{w}/assets/{other}/transcript")
+    with SessionLocal() as db:
+        tr = db.scalar(select(Transcript).where(Transcript.asset_id == other))
+        tr.words = []
+        db.commit()
+    g = c.get(f"/api/v1/workspaces/{w}/assets/{other}/transcript/fillers", headers=h).json()
+    assert g == {"fillers": [], "has_word_timings": False, "removable_seconds": 0}
+    assert c.get(f"/api/v1/workspaces/{w}/assets/{upload_wav(c, h, w, 'none.wav', 5)}/transcript/fillers", headers=h).status_code == 404

@@ -1,4 +1,5 @@
 # Changelog
+## 1.8.0 — Word-level timings and one-click filler-word removal (um, uh)
 ## 1.7.0 — Remove silences: find and cut dead air from a clip in one click
 ## 1.6.0 — Edit by transcript: select captions and cut those moments from the clip
 ## 1.5.1 — Account page: change password (with 2FA code when enabled)

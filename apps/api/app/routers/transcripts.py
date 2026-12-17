@@ -56,7 +56,7 @@ def start(workspace_id: str, asset_id: str, user: User = Depends(current_user), 
     if not t:
         t = Transcript(asset_id=a.id, workspace_id=workspace_id, requested_by=user.id)
         db.add(t)
-    t.status, t.progress, t.error, t.segments, t.edited, t.requested_by = "queued", 0.0, "", [], False, user.id
+    t.status, t.progress, t.error, t.segments, t.words, t.edited, t.requested_by = "queued", 0.0, "", [], [], False, user.id
     db.add(AuditLog(actor_id=user.id, action="transcript.start", detail={"asset": a.id}))
     db.commit()
     transcribe.enqueue(t.id)
@@ -101,6 +101,17 @@ def remove(workspace_id: str, asset_id: str, user: User = Depends(current_user),
     if t:
         db.delete(t)
         db.commit()
+
+
+@router.get("/fillers")
+def fillers(workspace_id: str, asset_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Hesitation sounds ("um", "uh", ...) with their time ranges in the source, for one-click removal in the editor."""
+    a = _asset(db, user, workspace_id, asset_id, "viewer")
+    t = _get(db, a)
+    if not t or t.status != "ready":
+        raise HTTPException(404, "No finished transcript")
+    found = transcribe.find_fillers(t.words or [])
+    return {"fillers": found, "has_word_timings": bool(t.words), "removable_seconds": round(sum(f["end"] - f["start"] for f in found), 2)}
 
 
 @router.get("/{fmt}")

@@ -61,15 +61,20 @@ class WhisperEngine:
             model = self._load()
             total = max(len(samples) / SAMPLE_RATE, 0.001)
             # word timestamps make caption boundaries follow the actual speech (segment times alone are coarse)
+            # the prompt makes the model keep hesitations ("um", "uh") instead of silently dropping them: we need them to cut them out
             segs, info = model.transcribe(samples, language=language or None, vad_filter=False, condition_on_previous_text=False,
-                                          word_timestamps=True)
+                                          word_timestamps=True, initial_prompt=FILLER_PROMPT if (language or "en").startswith("en") else None)
             out = []
             for s in segs:  # lazy: lets us report progress
-                text = s.text.strip()
+                words = [w for w in (s.words or []) if w.end > w.start]
+                text = strip_fillers(s.text.strip())  # captions read clean; the fillers stay in `words` so they can be cut
                 if text:
-                    words = [w for w in (s.words or []) if w.end > w.start]
-                    start, end = (words[0].start, words[-1].end) if words else (s.start, s.end)
-                    out.append({"start": round(float(start), 2), "end": round(float(end), 2), "text": text})
+                    clean = [w for w in words if not is_filler(w.word)] or words
+                    start, end = (clean[0].start, clean[-1].end) if clean else (s.start, s.end)
+                    out.append({"start": round(float(start), 2), "end": round(float(end), 2), "text": text,
+                                "words": [[round(float(w.start), 2), round(float(w.end), 2), w.word.strip()] for w in words]})
+                elif words:
+                    out.append({"start": 0, "end": 0, "text": "", "words": [[round(float(w.start), 2), round(float(w.end), 2), w.word.strip()] for w in words]})
                 progress(min(1.0, float(s.end) / total))
             return out, info.language
 
@@ -160,9 +165,11 @@ def run(transcript_id: str) -> None:
                     _set(db, t, progress=round(p, 3))
 
             segs, lang = get_engine().transcribe(samples, settings.transcribe_language, progress)
+            words = [w for s in segs for w in s.pop("words", [])]
+            segs = [s for s in segs if s["text"].strip()]
             for i, s in enumerate(segs):
                 s["id"] = i
-            _set(db, t, status="ready", progress=1.0, segments=segs, language=lang or "", duration=round(dur, 2),
+            _set(db, t, status="ready", progress=1.0, segments=segs, words=words, language=lang or "", duration=round(dur, 2),
                  engine=get_engine().name, edited=False)
         except EngineUnavailable as e:
             _set(db, t, status="failed", error=str(e)[:300])
@@ -204,3 +211,65 @@ def auto_enqueue(asset_id: str) -> bool:
     except Exception:  # noqa: BLE001
         log.exception("auto-transcribe could not be queued")
         return False
+
+
+# ------------------------------------------------------------------ filler words
+FILLER_PROMPT = "Um, uh, so, you know, I mean, er, hmm, like."
+FILLERS = {"um", "umm", "uhm", "uh", "uhh", "er", "err", "erm", "ah", "ahh", "hm", "hmm", "hmmm", "mm", "mmm", "mhm"}
+_FILLER_RE = None
+
+
+def _norm(w: str) -> str:
+    return "".join(ch for ch in w.lower() if ch.isalpha())
+
+
+def is_filler(word: str) -> bool:
+    return _norm(word) in FILLERS
+
+
+def strip_fillers(text: str) -> str:
+    """Remove stand-alone hesitation sounds from caption text (and the punctuation hugging them).
+    If a removed filler started a sentence, the next word gets the capital."""
+    import re
+    global _FILLER_RE
+    _FILLER_RE = _FILLER_RE or re.compile(r"(?:(?<=\s)|^)(?:%s)\b[,.!?…-]*\s*" % "|".join(sorted(FILLERS, key=len, reverse=True)), re.I)
+    out, last, cap_at = [], 0, []
+    for m in _FILLER_RE.finditer(text):
+        before = text[:m.start()].rstrip()
+        out.append(text[last:m.start()])
+        if not before or before[-1] in ".!?":
+            cap_at.append(sum(len(x) for x in out))  # index in the output where the next word starts
+        last = m.end()
+    out.append(text[last:])
+    res = "".join(out)
+    res = re.sub(r"\s+([,.!?])", r"\1", res)
+    lead = len(res) - len(res.lstrip(" ,."))
+    res = res.lstrip(" ,.")
+    res = res.rstrip()
+    chars = list(res)
+    for k in cap_at:
+        k = max(0, k - lead)
+        while k < len(chars) and not chars[k].isalpha():
+            k += 1
+        if k < len(chars):
+            chars[k] = chars[k].upper()
+    return "".join(chars)
+
+
+def find_fillers(words: list, pad_before: float = 0.08, pad_after: float = 0.15) -> list[dict]:
+    """Hesitation words with padding (the model's word edges are a little tight, a tail of the sound would remain),
+    clamped so a cut never reaches into the neighbouring word; touching cuts are merged. words: [[start, end, text], ...]."""
+    out: list[dict] = []
+    for i, (s, e, w) in enumerate(words):
+        if not is_filler(str(w)):
+            continue
+        prev_end = float(words[i - 1][1]) if i > 0 else 0.0
+        next_start = float(words[i + 1][0]) if i + 1 < len(words) else float("inf")
+        a = max(float(s) - pad_before, min(prev_end, float(s)), 0.0)
+        b = min(float(e) + pad_after, max(next_start, float(e)))
+        if out and a <= out[-1]["end"] + 1e-6:
+            out[-1]["end"] = round(max(out[-1]["end"], b), 3)
+            out[-1]["word"] += " " + str(w).strip(" ,.")
+        else:
+            out.append({"start": round(a, 3), "end": round(b, 3), "word": str(w).strip(" ,.")})
+    return out

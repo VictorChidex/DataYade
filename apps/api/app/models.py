@@ -199,6 +199,7 @@ class Transcript(Base):
     engine: Mapped[str] = mapped_column(String(40), default="")
     duration: Mapped[float] = mapped_column(default=0.0)
     segments: Mapped[list] = mapped_column(JSON, default=list)
+    words: Mapped[list] = mapped_column(JSON, default=list)  # raw recognition [[start, end, word], ...]; unaffected by caption edits
     edited: Mapped[bool] = mapped_column(default=False)
     error: Mapped[str] = mapped_column(String(300), default="")
     requested_by: Mapped[str] = mapped_column(String(32), default="")
