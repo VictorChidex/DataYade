@@ -136,8 +136,12 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
             keyed = bool(fx and fx.key_color)
             pix = "yuva420p" if (fade or anim_opacity or keyed) else "yuv420p"  # alpha lets a clip blend with what is beneath
             chain = trim + "".join("," + p for p in pre)
-            chain += (f",scale={W}:{H}:force_original_aspect_ratio=decrease,"
-                      f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:{'black@0' if keyed else 'black'},setsar=1,fps={FPS},format={pix}{fade}")
+            if fx and fx.fit == "cover":  # fill the canvas: scale up until both sides are covered, then keep the chosen part
+                chain += (f",scale={W}:{H}:force_original_aspect_ratio=increase,"
+                          f"crop={W}:{H}:(in_w-out_w)*{fx.focus_x:.4f}:(in_h-out_h)*{fx.focus_y:.4f},setsar=1,fps={FPS},format={pix}{fade}")
+            else:
+                chain += (f",scale={W}:{H}:force_original_aspect_ratio=decrease,"
+                          f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:{'black@0' if keyed else 'black'},setsar=1,fps={FPS},format={pix}{fade}")
             ox, oy = "(main_w-overlay_w)/2", "(main_h-overlay_h)/2"
             if animated:
                 sc = _interp([(k.t, k.scale) for k in ks], "t")

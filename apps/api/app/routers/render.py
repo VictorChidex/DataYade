@@ -119,7 +119,7 @@ def cancel(workspace_id: str, job_id: str, user: User = Depends(current_user), d
 class ThumbIn(BaseModel):
     at: float = Field(ge=0, le=3600, description="Seconds into the timeline")
     title: str = Field(default="", max_length=120)
-    preset: str = Field(default="720p", description="Picture size, e.g. 720p (1280x720, the usual video thumbnail), 1080p")
+    preset: str | None = Field(default=None, description="Picture size, e.g. 720p or vertical-1080. Default: the project's own shape, scaled so the short side is at most 720 px")
 
 
 @router.post("/projects/{project_id}/thumbnail", status_code=201)
@@ -138,13 +138,17 @@ async def make_thumbnail(workspace_id: str, project_id: str, body: ThumbIn, user
     p = db.get(Project, project_id)
     if not p or p.workspace_id != workspace_id:
         raise HTTPException(404, "Project not found")
-    if body.preset not in PRESETS:
+    if body.preset is not None and body.preset not in PRESETS:
         raise HTTPException(422, f"Unknown preset; choose from {sorted(PRESETS)}")
     try:
         tl = Timeline.model_validate(p.document or {})
     except Exception as e:
         raise HTTPException(422, f"Invalid timeline: {e}")
-    tl = tl.model_copy(update=PRESETS[body.preset])
+    if body.preset is not None:
+        tl = tl.model_copy(update=PRESETS[body.preset])
+    elif min(tl.width, tl.height) > 720:  # same shape as the project (vertical stays vertical), kept small and even-sized for the encoder
+        k = 720 / min(tl.width, tl.height)
+        tl = tl.model_copy(update={"width": round(tl.width * k / 2) * 2, "height": round(tl.height * k / 2) * 2})
     if min(tl.width, tl.height) > db.get(Plan, db.get(Workspace, workspace_id).plan_key).limits.get("max_export_height", 1080):
         raise HTTPException(402, "Resolution exceeds your plan's limit")
     font = find_font()

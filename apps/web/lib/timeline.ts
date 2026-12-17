@@ -1,8 +1,8 @@
 // Pure timeline-editing logic (no React, no imports) so it is unit-testable with `node --test`.
 export type TextSpec = { content: string; size: number; color: string; position: "top" | "center" | "bottom"; box: boolean };
 export type Keyframe = { t: number; opacity: number; scale: number; x: number; y: number };
-export type Fx = { brightness: number; contrast: number; saturation: number; blur: number; rotate: 0 | 90 | 180 | 270; flip_h: boolean; flip_v: boolean; crop_x: number; crop_y: number; crop_w: number; crop_h: number; key_color: string; key_similarity: number; key_blend: number };
-export const DEFAULT_FX: Fx = { brightness: 0, contrast: 1, saturation: 1, blur: 0, rotate: 0, flip_h: false, flip_v: false, crop_x: 0, crop_y: 0, crop_w: 1, crop_h: 1, key_color: "", key_similarity: 0.15, key_blend: 0.05 };
+export type Fx = { brightness: number; contrast: number; saturation: number; blur: number; rotate: 0 | 90 | 180 | 270; flip_h: boolean; flip_v: boolean; crop_x: number; crop_y: number; crop_w: number; crop_h: number; key_color: string; key_similarity: number; key_blend: number; fit: "contain" | "cover"; focus_x: number; focus_y: number };
+export const DEFAULT_FX: Fx = { brightness: 0, contrast: 1, saturation: 1, blur: 0, rotate: 0, flip_h: false, flip_v: false, crop_x: 0, crop_y: 0, crop_w: 1, crop_h: 1, key_color: "", key_similarity: 0.15, key_blend: 0.05, fit: "contain", focus_x: 0.5, focus_y: 0.5 };
 export const MAX_REVERSE_SECONDS = 10;
 export type VolKey = { t: number; gain: number };
 export type Clip = { vol_keys?: VolKey[]; fx?: Fx; keys?: Keyframe[]; reverse?: boolean; freeze?: boolean; enhance?: boolean; duck?: boolean; text?: TextSpec; id: string; asset_id: string; start: number; duration: number; in_point: number; speed: number; volume: number; muted: boolean; fade_in?: number; fade_out?: number };
@@ -502,4 +502,15 @@ export function trimToPlayhead(tl: Timeline, id: string, t: number, edge: "start
   const f = findClip(tl, id);
   if (!f || t <= f.clip.start + MIN_CLIP || t >= f.clip.start + f.clip.duration - MIN_CLIP) return tl;
   return edge === "start" ? trimLeft(tl, id, t) : trimRight(tl, id, t);
+}
+
+
+/** Set "fit the whole picture" or "fill the frame" on every unlocked video-track clip (e.g. after switching to a vertical canvas). */
+export function setFitAll(tl: Timeline, fit: "contain" | "cover"): Timeline {
+  let out = tl;
+  for (const tr of tl.tracks) {
+    if (tr.kind !== "video" || tr.locked) continue;
+    for (const c of tr.clips) if (!c.text) out = setFx(out, c.id, { fit });
+  }
+  return out;
 }

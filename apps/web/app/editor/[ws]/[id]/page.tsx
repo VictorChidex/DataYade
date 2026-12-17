@@ -41,6 +41,8 @@ export default function Editor() {
   const tl = draft ?? h.present;
   const dirty = saved !== h.present;
   const total = T.totalDuration(tl);
+  const videoClips = tl.tracks.filter(x => x.kind === "video").flatMap(x => x.clips).filter(c => !c.text);
+  const allFill = videoClips.length > 0 && videoClips.every(c => c.fx?.fit === "cover");
   const assetMap = useMemo(() => new Map(assets.map(a => [a.id, a])), [assets]);
   const downloadUrl = useCallback((aid: string) => `${BASE}/workspaces/${ws}/assets/${aid}/content?t=${mtoken}`, [ws, mtoken]);
   // Preview uses the light proxy when one exists; export always uses the original.
@@ -255,6 +257,7 @@ export default function Editor() {
           {!Object.values(CANVAS).some(([w, hh]) => w === cw && hh === ch) && <option value="">{cw}×{ch}</option>}
           {Object.keys(CANVAS).map(k => <option key={k}>{k}</option>)}
         </select>
+        <button className={btn} onClick={() => commit(T.setFitAll(h.present, allFill ? "contain" : "cover"))} disabled={total <= 0} title="Fill the whole frame with every video clip (cropping the overflow), or go back to fitting the whole picture. Good after switching to a vertical or square canvas.">{allFill ? "Fit all" : "Fill all"}</button>
         <div className="relative">
           <button className={btn} onClick={() => setThumbOpen(o => !o)} disabled={total <= 0} title="Make a thumbnail from the frame at the playhead">Thumbnail</button>
           {thumbOpen && (
@@ -452,11 +455,13 @@ function Layer({ clip, asset, tl, t, playing, url, ready }: { clip: T.Clip; asse
   const isVideo = asset?.media_type === "video";
   useSync(vRef, isVideo ? clip : null, t, playing, ready ? url(clip.asset_id) : "");
   const ps = T.previewStyle(clip, t - clip.start, tl.height);
+  const fx = { ...T.DEFAULT_FX, ...clip.fx };
+  const fit = { objectFit: fx.fit === "cover" ? "cover" : "contain", objectPosition: `${fx.focus_x * 100}% ${fx.focus_y * 100}%` } as const;
   return (
     <div className="absolute inset-0" style={{ opacity: T.fadeFactor(clip, t) * ps.opacity }}>
       <div className="h-full w-full" style={{ transform: ps.transform, filter: ps.filter, clipPath: ps.clipPath }}>
-        {asset?.media_type === "image" && ready && /* eslint-disable-next-line @next/next/no-img-element */ <img src={url(clip.asset_id)} alt="" className="h-full w-full object-contain" />}
-        <video ref={vRef} playsInline className={`h-full w-full object-contain ${isVideo ? "" : "hidden"}`} />
+        {asset?.media_type === "image" && ready && /* eslint-disable-next-line @next/next/no-img-element */ <img src={url(clip.asset_id)} alt="" className="h-full w-full" style={fit} />}
+        <video ref={vRef} playsInline className={`h-full w-full ${isVideo ? "" : "hidden"}`} style={fit} />
       </div>
     </div>
   );
@@ -549,6 +554,16 @@ function FxPanel(p: { clip: T.Clip; playheadLocal: number; btn: string; onFx: (x
           <label key={side} className="block capitalize">{side}
             <input aria-label={`Crop ${side}`} type="range" min={0} max={0.8} step={0.01} value={ins[side]} className="w-full" onChange={e => p.onCrop({ ...ins, [side]: +e.target.value })} /></label>))}
       </div>
+      <div className="text-mute">Picture fit</div>
+      <div className="flex items-center gap-2">
+        <select aria-label="Picture fit" className="rounded border border-line bg-raised p-1" value={fx.fit} onChange={e => p.onFx({ fit: e.target.value as T.Fx["fit"] })}>
+          <option value="contain">Fit whole picture (bars if the shape differs)</option><option value="cover">Fill frame (crop the overflow)</option></select>
+      </div>
+      {fx.fit === "cover" && <>
+        {slider("Focus left ↔ right", fx.focus_x, 0, 1, 0.01, n => p.onFx({ focus_x: n }))}
+        {slider("Focus top ↔ bottom", fx.focus_y, 0, 1, 0.01, n => p.onFx({ focus_y: n }))}
+        <div className="text-mute">Choose which part of the picture stays in view. Only has an effect when the clip's shape differs from the canvas.</div>
+      </>}
       <div className="text-mute">Green screen (chroma key)</div>
       <div className="flex items-center gap-2">
         <label className="flex items-center gap-1"><input type="checkbox" aria-label="Remove a colour" checked={!!fx.key_color} onChange={e => p.onFx({ key_color: e.target.checked ? "#00ff00" : "" })} />Remove colour</label>

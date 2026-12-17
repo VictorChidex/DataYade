@@ -158,3 +158,14 @@ def test_trimmed_and_reversed_clips_show_the_right_frame(c, ctx, tmp_path):
         f.write_bytes(c.get(f"/api/v1/workspaces/{w}/assets/{r.json()['id']}/content", headers=h).content)
         px = pixel(f)
         assert (px[2] > 150 and px[0] < 60) if want_blue else (px[0] > 200 and px[2] < 60), (at, px)
+
+
+def test_default_size_follows_the_project_shape(c, ctx, tmp_path):
+    h, w, pid, ids = ctx
+    # a vertical 1080x1920 project gives a vertical thumbnail (720x1280), a square one a square (720x720), 720p-or-smaller stays as is
+    for (cw, ch), want in (((1080, 1920), (720, 1280)), ((1080, 1080), (720, 720)), ((1280, 720), (1280, 720)), ((1080, 1350), (720, 900))):
+        tl = Timeline(width=cw, height=ch, tracks=[Track(id="V1", kind="video", clips=[Clip(id="a", asset_id=ids["red"], start=0, duration=2)])])
+        pr = _project(c, ctx, f"shape{cw}x{ch}", tl)
+        r = c.post(f"/api/v1/workspaces/{w}/projects/{pr}/thumbnail", json={"at": 1.0}, headers=h)
+        assert r.status_code == 201, r.text
+        assert (r.json()["width"], r.json()["height"]) == want, (cw, ch, r.json())

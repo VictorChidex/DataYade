@@ -441,3 +441,19 @@ test("trim to playhead cuts the start or end, and ignores a playhead outside the
   assert.equal(T.trimToPlayhead(tl, id, 1, "start"), tl, "before the clip: nothing happens (it must not extend the clip)");
   assert.equal(T.trimToPlayhead(tl, id, 9, "end"), tl, "after the clip: nothing happens");
 });
+
+test("fill frame: set per clip or for all video clips, and going back to fit removes the effect", () => {
+  let tl = T.addClip(T.emptyTimeline(), "V1", clip({ start: 0, duration: 2 }));
+  tl = T.addClip(tl, "V1", clip({ start: 2, duration: 2 }));
+  tl = T.addClip(tl, "A1", clip({ start: 0, duration: 2 }));
+  const filled = T.setFitAll(tl, "cover");
+  assert.ok(filled.tracks[0].clips.every(c => c.fx?.fit === "cover" && c.fx.focus_x === 0.5), "every video clip fills, focus defaults to the centre");
+  assert.equal(filled.tracks[1].clips[0].fx, undefined, "audio clips are untouched");
+  const moved = T.setFx(filled, filled.tracks[0].clips[0].id, { focus_x: 0.1 });
+  assert.equal(moved.tracks[0].clips[0].fx?.focus_x, 0.1);
+  assert.equal(moved.tracks[0].clips[1].fx?.focus_x, 0.5, "focus is per clip");
+  const back = T.setFitAll(T.setFitAll(tl, "cover"), "contain");
+  assert.ok(back.tracks[0].clips.every(c => c.fx === undefined), "back to fit leaves no effect stored");
+  const lockedTl = { ...tl, tracks: tl.tracks.map(t => (t.id === "V1" ? { ...t, locked: true } : t)) };
+  assert.ok(T.setFitAll(lockedTl, "cover").tracks[0].clips.every(c => c.fx === undefined), "locked tracks are left alone");
+});

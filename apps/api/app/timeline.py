@@ -38,6 +38,9 @@ class Fx(BaseModel):
     crop_y: float = Field(default=0.0, ge=0, le=0.9)
     crop_w: float = Field(default=1.0, ge=0.1, le=1)
     crop_h: float = Field(default=1.0, ge=0.1, le=1)
+    fit: Literal["contain", "cover"] = Field(default="contain", description="contain = whole picture, with bars if the shape differs; cover = fill the canvas and crop the overflow")
+    focus_x: float = Field(default=0.5, ge=0, le=1, description="With fit=cover: which part of a too-wide picture stays (0 left, 0.5 centre, 1 right)")
+    focus_y: float = Field(default=0.5, ge=0, le=1, description="With fit=cover: which part of a too-tall picture stays (0 top, 1 bottom)")
     key_color: str = Field(default="", pattern=r"^(#[0-9a-fA-F]{6})?$", description="Chroma key (green screen): this colour becomes transparent. Empty = off")  # validated: goes into a filtergraph
     key_similarity: float = Field(default=0.15, ge=0.01, le=0.6, description="How far from key_color still counts as background")
     key_blend: float = Field(default=0.05, ge=0, le=0.5, description="Soft edge between kept and removed pixels")

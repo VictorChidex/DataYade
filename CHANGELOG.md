@@ -1,4 +1,5 @@
 # Changelog
+## 1.18.0 — Fill frame (cover) with focus control and Fill all; thumbnails follow the project's shape
 ## 1.17.0 — Editor shortcuts: copy/paste clips, frame stepping, Home/End, trim to playhead; fixes volume envelope on end-trim
 ## 1.16.0 — Dashboard project management: rename, duplicate, delete
 ## 1.15.0 — Audio-only export (MP3 / WAV) from the timeline mix

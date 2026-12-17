@@ -1,0 +1,98 @@
+import os
+import subprocess
+import tempfile
+
+_tmp = tempfile.mkdtemp()
+os.environ["DY_DATABASE_URL"] = f"sqlite:///{_tmp}/f.db"
+os.environ["DY_MEDIA_DIR"] = f"{_tmp}/media"
+os.environ["DY_RENDER_DIR"] = f"{_tmp}/renders"
+
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
+
+from app import mediatools
+from app.main import app
+from app.timeline import Clip, Fx, Timeline, Track
+
+pytestmark = pytest.mark.skipif(not mediatools.available(), reason="FFmpeg not installed")
+FF = mediatools.find_bin("ffmpeg")
+
+
+def pixel(path, x, y):
+    r = subprocess.run([FF, "-v", "error", "-i", str(path), "-vf", f"crop=4:4:{x}:{y},scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True)
+    return tuple(r.stdout[:3])
+
+
+@pytest.fixture(scope="module")
+def c():
+    with TestClient(app) as client:
+        yield client
+
+
+@pytest.fixture(scope="module")
+def ctx(c, tmp_path_factory):
+    d = tmp_path_factory.mktemp("ff")
+    r = c.post("/api/v1/auth/register", json={"email": "ff@x.com", "password": "correct-horse-1"})
+    h = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    w = c.get("/api/v1/workspaces", headers=h).json()[0]["id"]
+    # 1280x720 landscape: left third red, middle third green, right third blue
+    subprocess.run([FF, "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=red:s=427x720:r=25:d=2", "-f", "lavfi", "-i", "color=c=0x00ff00:s=426x720:r=25:d=2",
+                    "-f", "lavfi", "-i", "color=c=blue:s=427x720:r=25:d=2", "-filter_complex", "[0][1][2]hstack=inputs=3", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "10", str(d / "land.mp4")], check=True)
+    aid = c.post(f"/api/v1/workspaces/{w}/assets", files={"file": ("land.mp4", open(d / "land.mp4", "rb"))}, headers=h).json()["id"]
+    return h, w, aid, d
+
+
+def still(c, ctx, fx, size=(1080, 1920), name="s"):
+    h, w, aid, d = ctx
+    tl = Timeline(width=size[0], height=size[1], tracks=[Track(id="V1", kind="video", clips=[Clip(id="a", asset_id=aid, start=0, duration=2, fx=fx)])])
+    pr = c.post(f"/api/v1/workspaces/{w}/projects", json={"name": name}, headers=h).json()
+    c.patch(f"/api/v1/workspaces/{w}/projects/{pr['id']}", json={"document": tl.model_dump(), "base_revision": pr["revision"]}, headers=h)
+    # thumbnail presets are fixed sizes, so render the still through the preset that matches the canvas
+    preset = {(1080, 1920): "vertical-1080", (1080, 1080): "square-1080", (1920, 1080): "1080p"}[size]
+    r = c.post(f"/api/v1/workspaces/{w}/projects/{pr['id']}/thumbnail", json={"at": 1.0, "preset": preset}, headers=h)
+    assert r.status_code == 201, r.text
+    f = d / f"{name}.jpg"
+    f.write_bytes(c.get(f"/api/v1/workspaces/{w}/assets/{r.json()['id']}/content", headers=h).content)
+    return f, r.json()
+
+
+def test_contain_letterboxes_and_cover_fills_vertical(c, ctx):
+    f, info = still(c, ctx, None, name="contain")
+    assert (info["width"], info["height"]) == (1080, 1920)
+    assert sum(pixel(f, 540, 100)) < 40 and sum(pixel(f, 540, 1800)) < 40, "contain: black bars above and below the picture"
+    f2, _ = still(c, ctx, Fx(fit="cover"), name="cover")
+    assert sum(pixel(f2, 540, 100)) > 150 and sum(pixel(f2, 540, 1800)) > 150, "cover: no bars, picture reaches the top and bottom edges"
+    mid = pixel(f2, 540, 960)
+    assert mid[1] > 200 and mid[0] < 60 and mid[2] < 60, f"centred focus keeps the green middle third: {mid}"
+
+
+def test_focus_picks_which_part_stays(c, ctx):
+    left, _ = still(c, ctx, Fx(fit="cover", focus_x=0.0), name="fl")
+    right, _ = still(c, ctx, Fx(fit="cover", focus_x=1.0), name="fr")
+    a, b = pixel(left, 540, 960), pixel(right, 540, 960)
+    assert a[0] > 200 and a[1] < 60 and a[2] < 60, f"focus left shows the red part: {a}"
+    assert b[2] > 200 and b[0] < 60 and b[1] < 60, f"focus right shows the blue part: {b}"
+
+
+def test_cover_on_a_square_canvas_and_matching_shape(c, ctx):
+    sq, _ = still(c, ctx, Fx(fit="cover"), size=(1080, 1080), name="sq")
+    assert sum(pixel(sq, 540, 20)) > 150 and sum(pixel(sq, 540, 1050)) > 150, "square: filled top and bottom"
+    wide, _ = still(c, ctx, Fx(fit="cover", focus_x=0.0), size=(1920, 1080), name="same")
+    assert pixel(wide, 100, 540)[0] > 200 and pixel(wide, 1800, 540)[2] > 200, "same shape as the source: nothing is cropped, focus changes nothing"
+
+
+def test_cover_combines_with_other_effects(c, ctx):
+    f, _ = still(c, ctx, Fx(fit="cover", flip_h=True), name="flip")
+    mid = pixel(f, 540, 960)
+    assert mid[1] > 200, f"a flip is symmetric about the centre, so the middle third is still green: {mid}"
+    g, _ = still(c, ctx, Fx(fit="cover", focus_x=0.0, flip_h=True), name="flipleft")
+    assert pixel(g, 540, 960)[2] > 200, "flip happens before the crop, so focus-left now lands on the (flipped) blue side"
+
+
+def test_validation_and_defaults():
+    assert Fx().fit == "contain" and Fx().focus_x == 0.5
+    with pytest.raises(ValidationError):
+        Fx(fit="stretch")
+    with pytest.raises(ValidationError):
+        Fx(fit="cover", focus_x=1.5)
