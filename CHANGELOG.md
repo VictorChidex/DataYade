@@ -1,0 +1,18 @@
+# Changelog
+## 1.5.1 — Account page: change password (with 2FA code when enabled)
+## 1.5.0 — Auto-captions: opt-in workspace setting that transcribes new uploads and recordings in the background
+## 1.4.0 — Two-step sign-in (TOTP + recovery codes) and verified email change; 2FA required for destructive account actions
+## 1.3.0 — Captions: local Whisper transcription, editable captions, SRT/VTT export, one-click captions on the timeline
+## 1.2.0 — Recording and replay: record the scene picture to the media library, REC badge for everyone, one-click project in the editor
+## 1.1.0 — Privacy and deletion: data export, account and team deletion that erases files, daily retention purge, profile edit, /account and /privacy pages
+## 1.0.0 — Scenes and overlays: custom stream layout page, backstage, logo/lower third/banner, saved scenes, screen sharing, live scene changes on air (verified against a local RTMP receiver)
+## 0.9.0 — Phase 1 hardening: Alembic migrations, rotating refresh-token sessions, lockout/rate limits, email verification + password reset, workspace invitations and roles, CSP/security headers
+## 0.8.0 — Live output: LiveKit Egress to RTMP, encrypted stream-key destinations, Go live panel (verified against a local RTMP receiver)
+## 0.7.0 — Live studio spike: self-hosted LiveKit, studios, guest invite links, host/guest room UI (verified with two browser participants)
+## 0.6.0 — Effects, crop/rotate/flip, keyframes, reverse, freeze frame; stacked crossfade preview; filtergraph via file (Windows command-length fix)
+## 0.5.0 — Fades/crossfade, ripple delete, track lock/hide, autosave, preview proxies; fixed re-export crash, stuck jobs, clip stacking order, SQLite contention
+## 0.4.0 — Thumbnails, waveforms, text clips (editor + renderer)
+## 0.3.0 — Editor UI v0 (timeline, preview, export), scoped media tokens
+## 0.2.0 — Phase 2 backend: ffprobe, timeline schema, FFmpeg renderer, render jobs
+## 0.1.0 — 2026-12-17
+- Phase 0 docs; Phase 1 foundation (API + web dashboard). See PROJECT_STATUS.md.

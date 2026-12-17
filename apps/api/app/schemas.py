@@ -1,0 +1,87 @@
+from typing import Any
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
+
+class ORM(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class RegisterIn(BaseModel):
+    email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$", max_length=255)
+    password: str = Field(min_length=10, max_length=200)
+    name: str = Field(default="", max_length=120)
+
+
+class LoginIn(BaseModel):
+    email: str
+    password: str
+
+
+class TokenOut(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+
+
+class MfaRequired(BaseModel):
+    mfa_required: bool = True
+    mfa_token: str
+
+
+class UserOut(ORM):
+    id: str
+    email: str
+    name: str
+    email_verified: bool = False
+    two_factor: bool = False
+
+
+class WorkspaceIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+
+
+class WorkspaceOut(ORM):
+    id: str
+    name: str
+    kind: str
+    plan_key: str
+    role: str | None = None
+    auto_captions: bool = False
+
+
+class ProjectIn(BaseModel):
+    name: str = Field(min_length=1, max_length=160)
+    kind: str = Field(default="video", pattern=r"^(video|broadcast|audio|design)$")
+
+
+class ProjectUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=160)
+    document: dict[str, Any] | None = None
+    base_revision: int  # required: optimistic concurrency
+
+
+class ProjectOut(ORM):
+    id: str
+    workspace_id: str
+    name: str
+    kind: str
+    revision: int
+    document: dict[str, Any]
+
+
+class AssetOut(ORM):
+    id: str
+    workspace_id: str
+    filename: str
+    media_type: str
+    mime: str
+    size: int
+    sha256: str
+    meta: dict[str, Any] = {}
+    source: str = "upload"
+
+
+class UsageOut(BaseModel):
+    plan: str
+    storage_used_mb: float
+    storage_limit_mb: int
+    limits: dict[str, Any]

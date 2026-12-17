@@ -1,0 +1,53 @@
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ..db import get_db
+from ..deps import current_user, require_role
+from ..models import Asset, AuditLog, Membership, Plan, User, Workspace
+from ..schemas import UsageOut, WorkspaceIn, WorkspaceOut
+from sqlalchemy import func
+
+router = APIRouter(prefix="/workspaces", tags=["workspaces"])
+
+
+@router.get("", response_model=list[WorkspaceOut])
+def list_workspaces(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    rows = db.execute(select(Workspace, Membership.role).join(Membership)
+                      .where(Membership.user_id == user.id)).all()
+    return [WorkspaceOut(id=w.id, name=w.name, kind=w.kind, plan_key=w.plan_key, role=r, auto_captions=w.auto_captions) for w, r in rows]
+
+
+@router.post("", response_model=WorkspaceOut, status_code=201)
+def create_team(body: WorkspaceIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    ws = Workspace(name=body.name, kind="team")
+    db.add(ws)
+    db.flush()
+    db.add(Membership(user_id=user.id, workspace_id=ws.id, role="owner"))
+    db.commit()
+    return WorkspaceOut(id=ws.id, name=ws.name, kind=ws.kind, plan_key=ws.plan_key, role="owner")
+
+
+@router.get("/{workspace_id}/usage", response_model=UsageOut)
+def usage(workspace_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require_role(db, user, workspace_id, "viewer")
+    ws = db.get(Workspace, workspace_id)
+    plan = db.get(Plan, ws.plan_key)
+    used = db.scalar(select(func.coalesce(func.sum(Asset.size), 0)).where(Asset.workspace_id == workspace_id))
+    return UsageOut(plan=plan.key, storage_used_mb=round(used / 1048576, 2),
+                    storage_limit_mb=plan.limits["storage_mb"], limits=plan.limits)
+
+
+class SettingsIn(BaseModel):
+    auto_captions: bool
+
+
+@router.patch("/{workspace_id}/settings", response_model=WorkspaceOut)
+def update_settings(workspace_id: str, body: SettingsIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    m = require_role(db, user, workspace_id, "admin")
+    ws = db.get(Workspace, workspace_id)
+    ws.auto_captions = body.auto_captions
+    db.add(AuditLog(actor_id=user.id, action="workspace.settings", detail={"workspace": workspace_id, "auto_captions": body.auto_captions}))
+    db.commit()
+    return WorkspaceOut(id=ws.id, name=ws.name, kind=ws.kind, plan_key=ws.plan_key, role=m.role, auto_captions=ws.auto_captions)

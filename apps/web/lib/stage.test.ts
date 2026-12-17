@@ -1,0 +1,66 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import * as S from "./stage.ts";
+
+const P = (...ids: string[]): S.PartLite[] => ids.map(identity => ({ identity, hasScreen: false }));
+const st = (o: Partial<S.StageState> = {}): S.StageState => ({ ...S.DEFAULT_STAGE, ...o });
+const inside = (t: S.Tile) => t.x >= -0.01 && t.y >= -0.01 && t.x + t.w <= S.W + 0.01 && t.y + t.h <= S.H + 0.01 && t.w > 0 && t.h > 0;
+const overlap = (a: S.Tile, b: S.Tile) => a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5;
+
+test("every layout keeps tiles on-canvas and non-overlapping for 1..9 people", () => {
+  for (const layout of ["grid", "speaker", "side", "solo"] as const)
+    for (let n = 1; n <= 9; n++) {
+      const tiles = S.computeTiles(st({ layout }), P(...Array.from({ length: n }, (_, i) => `p${i}`)));
+      assert.ok(tiles.length >= 1, `${layout} n=${n}`);
+      tiles.forEach(t => assert.ok(inside(t), `${layout} n=${n} off-canvas ${JSON.stringify(t)}`));
+      for (let i = 0; i < tiles.length; i++) for (let j = i + 1; j < tiles.length; j++) assert.ok(!overlap(tiles[i], tiles[j]), `${layout} n=${n} overlap`);
+    }
+});
+test("backstage people are not on stage; empty stage is empty", () => {
+  assert.deepEqual(S.computeTiles(st({ offstage: ["a"] }), P("a", "b")).map(t => t.identity), ["b"]);
+  assert.deepEqual(S.computeTiles(st({ offstage: ["a", "b"] }), P("a", "b")), []);
+  assert.deepEqual(S.computeTiles(st(), []), []);
+});
+test("the egress recorder participant never appears on stage", () => {
+  assert.deepEqual(S.computeTiles(st(), P("EG_abc", "host")).map(t => t.identity), ["host"]);
+});
+test("speaker puts the focus person big and the rest in the strip; unknown focus falls back to first", () => {
+  const t = S.computeTiles(st({ layout: "speaker", focus: "c" }), P("a", "b", "c"));
+  assert.equal(t[0].identity, "c"); assert.ok(t[0].w > t[1].w * 2);
+  assert.equal(S.computeTiles(st({ layout: "speaker", focus: "ghost" }), P("a", "b"))[0].identity, "a");
+});
+test("solo shows exactly one full-bleed tile", () => {
+  const t = S.computeTiles(st({ layout: "solo", focus: "b" }), P("a", "b"));
+  assert.equal(t.length, 1); assert.deepEqual([t[0].identity, t[0].w, t[0].h], ["b", S.W, S.H]);
+});
+test("screen layout shows the shared screen big and falls back to speaker if nobody shares", () => {
+  const parts: S.PartLite[] = [{ identity: "a", hasScreen: false }, { identity: "b", hasScreen: true }];
+  const t = S.computeTiles(st({ layout: "screen" }), parts);
+  assert.equal(t[0].kind, "screen"); assert.equal(t[0].identity, "b"); assert.equal(t[0].fit, "contain");
+  assert.deepEqual(t.slice(1).map(x => x.identity).sort(), ["a", "b"]);
+  const none = S.computeTiles(st({ layout: "screen" }), P("a", "b"));
+  assert.ok(none.every(x => x.kind === "camera") && none.length === 2);
+});
+test("a screen share from someone backstage is not shown", () => {
+  const t = S.computeTiles(st({ layout: "screen", offstage: ["b"] }), [{ identity: "a", hasScreen: false }, { identity: "b", hasScreen: true }]);
+  assert.ok(t.every(x => x.kind === "camera" && x.identity === "a"));
+});
+test("parseStage survives garbage and rejects unsafe values", () => {
+  assert.deepEqual(S.parseStage("not json"), S.DEFAULT_STAGE);
+  assert.deepEqual(S.parseStage(""), S.DEFAULT_STAGE);
+  const s = S.parseStage(JSON.stringify({ layout: "evil", background: "url(javascript:1)", logo: { url: "http://evil/x.png", size: 9999, pos: "middle" }, lower_third: { visible: true, title: "x".repeat(500), color: "red" }, offstage: ["a", 5, null] }));
+  assert.equal(s.layout, "grid"); assert.equal(s.background, "#0b0c0f"); assert.equal(s.logo.url, null); assert.equal(s.logo.size, 40);
+  assert.equal(s.logo.pos, "tr"); assert.equal(s.lower_third.title.length, 80); assert.equal(s.lower_third.color, "#e5484d"); assert.deepEqual(s.offstage, ["a"]);
+  assert.equal(S.parseStage(JSON.stringify({ logo: { url: "/overlay/" + "a".repeat(32) + "/" + "b".repeat(32) } })).logo.url, "/overlay/" + "a".repeat(32) + "/" + "b".repeat(32));
+});
+
+test("a visible banner reserves its height: no tile (except full-bleed solo) runs underneath it", () => {
+  const banner = { visible: true, text: "x", color: "#111111" };
+  for (const layout of ["grid", "speaker", "side"] as const)
+    for (let n = 1; n <= 6; n++) {
+      const tiles = S.computeTiles(st({ layout, banner }), P(...Array.from({ length: n }, (_, i) => `p${i}`)));
+      tiles.forEach(t => assert.ok(t.y + t.h <= S.H - S.BANNER_H + 0.01, `${layout} n=${n} tile bottom ${t.y + t.h}`));
+    }
+  assert.equal(S.computeTiles(st({ layout: "solo", banner }), P("a"))[0].h, S.H);
+  assert.equal(S.computeTiles(st({ layout: "grid" }), P("a"))[0].h > 0, true);
+});

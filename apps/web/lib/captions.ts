@@ -1,0 +1,68 @@
+// Pure caption logic (no React): turn transcript segments into timeline text clips for a given source clip.
+import * as T from "./timeline.ts";
+
+export type Seg = { id?: number; start: number; end: number; text: string };
+export const MAX_CHARS = 60;     // per caption on screen
+export const MIN_DURATION = 0.3; // drop slivers that would flash by
+
+/** Split text at word boundaries into pieces of at most `max` characters. */
+export function splitText(text: string, max = MAX_CHARS): string[] {
+  const out: string[] = []; let cur = "";
+  for (const w of text.split(/\s+/).filter(Boolean)) {
+    if (cur && cur.length + 1 + w.length > max) { out.push(cur); cur = w; } else cur = cur ? `${cur} ${w}` : w;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
+export type CaptionClip = { start: number; duration: number; text: string };
+
+/**
+ * Captions for one clip on the timeline. Only speech inside the clip's trimmed source window is kept
+ * (partly covered segments are cut at the window edge), times follow the clip's position and speed,
+ * and long segments are split in proportion to text length. Reversed/frozen clips have no matching speech.
+ */
+export function captionsForClip(segs: Seg[], clip: Pick<T.Clip, "start" | "duration" | "in_point" | "speed" | "reverse" | "freeze">): CaptionClip[] {
+  if (clip.reverse || clip.freeze) return [];
+  const speed = clip.speed || 1, w0 = clip.in_point, w1 = clip.in_point + clip.duration * speed;
+  const out: CaptionClip[] = [];
+  for (const s of [...segs].sort((a, b) => a.start - b.start)) {
+    const a = Math.max(s.start, w0), b = Math.min(s.end, w1);
+    if (b - a <= 1e-6 || !s.text.trim()) continue;
+    const frac = (b - a) / Math.max(s.end - s.start, 1e-6);
+    const parts = splitText(s.text.trim());
+    // if the window cut the segment, keep only the share of text that falls inside (by time)
+    const kept = frac < 0.999 ? [splitWords(s.text, (a - s.start) / (s.end - s.start), (b - s.start) / (s.end - s.start))] : parts;
+    const pieces = kept.flatMap(k => splitText(k));
+    const total = pieces.reduce((n, p) => n + p.length, 0) || 1;
+    let t = a;
+    for (const p of pieces) {
+      const d = (b - a) * p.length / total;
+      const start = clip.start + (t - w0) / speed, duration = d / speed;
+      if (duration >= MIN_DURATION) out.push({ start: round(start), duration: round(duration), text: p });
+      t += d;
+    }
+  }
+  return out;
+}
+
+function splitWords(text: string, f0: number, f1: number): string {
+  const w = text.trim().split(/\s+/); const n = w.length;
+  const i0 = Math.round(f0 * n), i1 = Math.max(i0 + 1, Math.round(f1 * n));
+  return w.slice(i0, i1).join(" ");
+}
+const round = (x: number) => Math.round(x * 1000) / 1000;
+
+/** Put captions on a brand-new text track (so adding twice never collides). Returns the new timeline and how many were added. */
+export function addCaptionTrack(tl: T.Timeline, caps: CaptionClip[], style: Partial<T.TextSpec> = {}): { tl: T.Timeline; added: number } {
+  if (!caps.length) return { tl, added: 0 };
+  let next = T.addTrack(tl, "text");
+  const trackId = next.tracks[next.tracks.length - 1].id;
+  for (const c of caps) {
+    const before = next;
+    next = T.addClip(next, trackId, { asset_id: "", start: c.start, duration: c.duration, in_point: 0, speed: 1, volume: 1, muted: false,
+      text: { content: c.text, size: 44, color: "#ffffff", position: "bottom", box: true, ...style } });
+    if (next === before) return { tl, added: 0 }; // locked/invalid: change nothing
+  }
+  return { tl: next, added: caps.length };
+}

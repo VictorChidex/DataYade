@@ -1,0 +1,10 @@
+# Optional: local speech-to-text (captions). Not needed for anything else.
+# Python 3.15 has no PyAV wheel, so faster-whisper is installed WITHOUT dependencies and we decode audio with FFmpeg instead:
+#   pip install --no-deps faster-whisper
+#   pip install -r requirements-transcribe.txt
+# Model (English, ~150 MB) into data/models/base.en:
+#   python -c "from huggingface_hub import snapshot_download as d; d('Systran/faster-whisper-base.en', local_dir='data/models/base.en', allow_patterns=['config.json','model.bin','tokenizer.json','vocabulary.*'])"
+ctranslate2
+numpy
+huggingface_hub
+tokenizers>=0.21,<0.23   # tokenizers 1.0 changed its API; faster-whisper 1.2 needs 0.x

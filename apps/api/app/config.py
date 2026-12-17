@@ -1,0 +1,65 @@
+from pathlib import Path
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=ROOT / ".env", env_prefix="DY_", extra="ignore")
+
+    env: str = "dev"
+    secret_key: str = "dev-insecure-change-me-0123456789abcdef"
+    database_url: str = f"sqlite:///{(ROOT / 'data' / 'dataYade.db').as_posix()}"
+    media_dir: Path = ROOT / "data" / "media"
+    token_minutes: int = 15                 # access token lifetime; sessions persist via the refresh cookie
+    refresh_days: int = 30                  # sliding lifetime of one refresh token
+    session_max_days: int = 90              # absolute cap for a login session, however often it refreshes
+    refresh_grace_seconds: int = 10         # concurrent tabs may reuse a just-rotated token once within this window
+    lockout_threshold: int = 5              # failed logins before an email is locked
+    lockout_minutes: int = 15
+    auth_rate_per_min: int = 20             # per-IP budget for login/refresh/forgot/accept endpoints
+    register_rate_per_hour: int = 10        # per-IP
+    require_verified_email: bool = True     # gate outward-facing actions (invites, go-live) on a verified email
+    app_url: str = "http://localhost:3000"  # used in emailed links
+    mail_backend: str = "console"           # console (dev outbox files) | smtp
+    mail_from: str = "DataYade <no-reply@localhost>"
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    outbox_dir: Path = ROOT / "data" / "outbox"
+    max_upload_mb: int = 500
+    cors_origins: str = "http://localhost:3000"
+    ffmpeg_dir: str = ""
+    livekit_url: str = "ws://localhost:7880"        # what browsers connect to
+    livekit_api_url: str = "http://localhost:7880"  # what this server calls for admin actions
+    livekit_key: str = ""
+    livekit_secret: str = ""
+    # Page Egress renders as the stream picture. Must be reachable FROM the egress container (not just your browser).
+    egress_layout_url: str = ""
+    font_file: str = ""
+    cache_dir: Path = ROOT / "data" / "cache"
+    render_dir: Path = ROOT / "data" / "renders"
+    recordings_dir: Path = ROOT / "data" / "recordings"  # Egress writes here (mounted into its container); we move finished files into media storage
+    recording_import_wait_s: int = 60  # how long to wait for a finished file to show up in the shared folder (Docker file shares lag)
+    # Transcription (local Whisper via faster-whisper; "off" disables). English-only model by default.
+    transcribe_engine: str = "whisper"
+    transcribe_model_dir: Path = ROOT / "data" / "models" / "base.en"
+    transcribe_language: str = "en"
+    transcribe_max_minutes: int = 90
+    # Retention (days). Operational records are purged on a schedule; user content is kept until its owner deletes it.
+    retention_audit_days: int = 365
+    retention_usage_days: int = 365
+    retention_jobs_days: int = 90
+    retention_token_days: int = 30
+    retention_purge_hours: int = 24
+
+
+settings = Settings()
+
+if settings.env != "dev" and settings.secret_key == "dev-insecure-change-me-0123456789abcdef":
+    raise RuntimeError("DY_SECRET_KEY must be set outside dev")
+
+if settings.env != "dev" and settings.mail_backend == "console":
+    import logging
+    logging.getLogger("dy.config").warning("DY_MAIL_BACKEND=console outside dev: emails are written to disk, not sent")

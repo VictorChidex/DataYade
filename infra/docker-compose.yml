@@ -1,0 +1,42 @@
+# Optional services.
+#   SFU only:      docker compose --env-file .env -f infra/docker-compose.yml up -d livekit
+#   + live output: docker compose --env-file .env -f infra/docker-compose.yml --profile output up -d
+# egress / rtmp-test share livekit's network namespace so that "localhost" means the same thing
+# for every component (otherwise egress's headless Chrome cannot reach the SFU's advertised 127.0.0.1).
+services:
+  livekit:
+    image: livekit/livekit-server:latest
+    command: --config /etc/livekit.yaml --node-ip ${DY_NODE_IP:-127.0.0.1}
+    environment:
+      LIVEKIT_KEYS: "${DY_LIVEKIT_KEY}: ${DY_LIVEKIT_SECRET}"
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml:ro
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "7882:7882/udp"
+      - "1935:1935"      # local test RTMP receiver (rtmp-test), loopback use
+      - "8554:8554"
+    restart: unless-stopped
+    depends_on:
+      redis: {condition: service_started, required: false}
+  redis:
+    image: redis:7-alpine
+    profiles: [output]
+  egress:
+    image: livekit/egress:latest
+    network_mode: "service:livekit"
+    profiles: [output]
+    depends_on: [redis, livekit]
+    cap_add: [SYS_ADMIN]   # headless Chrome sandbox
+    environment:
+      EGRESS_CONFIG_FILE: /etc/egress.yaml
+      LIVEKIT_API_KEY: "${DY_LIVEKIT_KEY}"
+      LIVEKIT_API_SECRET: "${DY_LIVEKIT_SECRET}"
+    volumes:
+      - ./egress.yaml:/etc/egress.yaml:ro
+      - ../data/recordings:/out   # recordings land here; the API moves finished files into the media library
+  rtmp-test:               # stands in for YouTube/Twitch during development; no account or key needed
+    image: bluenviron/mediamtx:latest
+    network_mode: "service:livekit"
+    profiles: [output]

@@ -1,0 +1,1 @@
+{ "name": "dataYade", "private": true, "workspaces": ["apps/web"] }

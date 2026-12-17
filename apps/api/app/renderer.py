@@ -1,0 +1,174 @@
+"""Timeline -> FFmpeg command. Pure function (testable without running FFmpeg)."""
+import os
+from dataclasses import dataclass
+
+from .timeline import Timeline
+
+PRESETS = {
+    "1080p":  {"width": 1920, "height": 1080, "fps": 30},
+    "720p":   {"width": 1280, "height": 720,  "fps": 30},
+    "vertical-1080": {"width": 1080, "height": 1920, "fps": 30},  # 9:16
+    "square-1080":   {"width": 1080, "height": 1080, "fps": 30},  # 1:1
+    "portrait-4x5":  {"width": 1080, "height": 1350, "fps": 30},  # 4:5
+}
+
+
+@dataclass
+class AssetRef:
+    path: str
+    media_type: str  # video|audio|image
+    has_audio: bool
+
+
+def _interp(points: list[tuple[float, float]], var: str) -> str:
+    """Piecewise-linear FFmpeg expression of `var` through (time, value) points; holds the ends."""
+    if len(points) == 1:
+        return f"{points[0][1]:.5f}"
+    expr = f"{points[-1][1]:.5f}"
+    for (t0, v0), (t1, v1) in reversed(list(zip(points, points[1:]))):
+        expr = f"if(lt({var},{t1:.4f}),{v0:.5f}+({v1 - v0:.5f})*({var}-{t0:.4f})/{t1 - t0:.4f},{expr})"
+    return f"if(lte({var},{points[0][0]:.4f}),{points[0][1]:.5f},{expr})"
+
+
+def _atempo(speed: float) -> str:
+    parts = []
+    while speed > 2.0:
+        parts.append("atempo=2.0"); speed /= 2.0
+    while speed < 0.5:
+        parts.append("atempo=0.5"); speed /= 0.5
+    parts.append(f"atempo={speed:.5f}")
+    return ",".join(parts)
+
+
+def _fpath(p: str) -> str:
+    """Escape a filesystem path for use inside a single-quoted filtergraph option value."""
+    return p.replace("\\", "/").replace(":", "\\:").replace("'", "")
+
+
+def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, encoder: str,
+                  enc_args: list[str], ffmpeg: str = "ffmpeg", font: str | None = None,
+                  workdir: str | None = None, graph_flag: str | None = None) -> tuple[list[str], float]:
+    W, H, FPS = tl.width, tl.height, tl.fps
+    dur = tl.total_duration()
+    if dur <= 0:
+        raise ValueError("Timeline is empty")
+    cmd = [ffmpeg, "-y", "-hide_banner", "-nostdin", "-progress", "pipe:1", "-nostats"]
+    inputs: list[tuple] = []  # (clip, asset)
+    for t in tl.tracks:
+        if t.kind == "text" or t.hidden:
+            continue
+        for c in sorted(t.clips, key=lambda c: c.start):  # later start = drawn on top
+            a = assets[c.asset_id]
+            if t.kind == "video" and a.media_type == "audio":
+                raise ValueError("Audio asset placed on a video track")
+            if t.kind == "audio" and a.media_type == "image":
+                raise ValueError("Image asset placed on an audio track")
+            idx = len(inputs)
+            if a.media_type == "image":
+                cmd += ["-loop", "1", "-framerate", str(FPS), "-t", f"{c.duration:.3f}", "-i", a.path]
+            else:
+                cmd += ["-i", a.path]
+            inputs.append((t, c, a, idx))
+
+    f = [f"color=c=black:s={W}x{H}:r={FPS}:d={dur:.3f},format=yuv420p[v0]"]
+    last, n = "v0", 0
+    audio_labels = []
+    for t, c, a, i in inputs:
+        if t.kind == "video" and a.media_type in ("video", "image"):
+            n += 1
+            fx = c.fx
+            if a.media_type == "video" and c.freeze:
+                trim = (f"trim=start={c.in_point:.3f}:duration=0.2,setpts=PTS-STARTPTS,"
+                        f"tpad=stop_mode=clone:stop_duration={c.duration:.3f},trim=duration={c.duration:.3f},setpts=PTS-STARTPTS")
+            elif a.media_type == "video":
+                src = c.duration * c.speed
+                trim = f"trim=start={c.in_point:.3f}:duration={src:.3f},setpts=PTS-STARTPTS"
+                if c.reverse:
+                    trim += ",reverse,setpts=PTS-STARTPTS"
+                trim += f",setpts=PTS/{c.speed}"
+            else:
+                trim = f"trim=duration={c.duration:.3f},setpts=PTS-STARTPTS"
+            pre = []  # geometry + colour, applied at source resolution before fitting to the canvas
+            if fx:
+                if (fx.crop_x, fx.crop_y, fx.crop_w, fx.crop_h) != (0, 0, 1, 1):
+                    pre.append(f"crop=trunc(iw*{fx.crop_w:.4f}/2)*2:trunc(ih*{fx.crop_h:.4f}/2)*2:"
+                               f"trunc(iw*{fx.crop_x:.4f}/2)*2:trunc(ih*{fx.crop_y:.4f}/2)*2")
+                pre += {0: [], 90: ["transpose=1"], 180: ["hflip", "vflip"], 270: ["transpose=2"]}[fx.rotate]
+                if fx.flip_h:
+                    pre.append("hflip")
+                if fx.flip_v:
+                    pre.append("vflip")
+                if (fx.brightness, fx.contrast, fx.saturation) != (0, 1, 1):
+                    pre.append(f"eq=brightness={fx.brightness:.3f}:contrast={fx.contrast:.3f}:saturation={fx.saturation:.3f}")
+                if fx.blur > 0:
+                    pre.append(f"gblur=sigma={fx.blur:.2f}")
+            fade = ""
+            if c.fade_in > 0:
+                fade += f",fade=t=in:st=0:d={c.fade_in:.3f}:alpha=1"
+            if c.fade_out > 0:
+                fade += f",fade=t=out:st={max(0.0, c.duration - c.fade_out):.3f}:d={c.fade_out:.3f}:alpha=1"
+            ks = sorted(c.keys, key=lambda k: k.t)
+            animated = len(ks) > 0
+            anim_opacity = animated and any(k.opacity != 1 for k in ks)
+            pix = "yuva420p" if (fade or anim_opacity) else "yuv420p"  # alpha lets a clip blend with what is beneath
+            chain = trim + "".join("," + p for p in pre)
+            chain += (f",scale={W}:{H}:force_original_aspect_ratio=decrease,"
+                      f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,fps={FPS},format={pix}{fade}")
+            ox, oy = "(main_w-overlay_w)/2", "(main_h-overlay_h)/2"
+            if animated:
+                sc = _interp([(k.t, k.scale) for k in ks], "t")
+                chain += f",scale=w='trunc({W}*max(0.05,{sc})/2)*2':h='trunc({H}*max(0.05,{sc})/2)*2':eval=frame"
+                if anim_opacity:
+                    op = _interp([(k.t, k.opacity) for k in ks], "T")
+                    chain += f",geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='alpha(X,Y)*({op})'"
+                lt = f"(t-{c.start:.3f})"
+                ox += f"+({_interp([(k.t, k.x) for k in ks], lt)})*main_w"
+                oy += f"+({_interp([(k.t, k.y) for k in ks], lt)})*main_h"
+            chain += f",setpts=PTS+{c.start:.3f}/TB"
+            f.append(f"[{i}:v]{chain}[c{n}]")
+            f.append(f"[{last}][c{n}]overlay=x='{ox}':y='{oy}':eof_action=pass:repeatlast=0[v{n}]")
+            last = f"v{n}"
+        has_audio = a.has_audio if a.media_type == "video" else a.media_type == "audio"
+        if has_audio and not c.muted and not c.freeze:
+            src = c.duration * c.speed
+            afade = (f",afade=t=in:st=0:d={c.fade_in:.3f}" if c.fade_in > 0 else "") + \
+                (f",afade=t=out:st={max(0.0, c.duration - c.fade_out):.3f}:d={c.fade_out:.3f}" if c.fade_out > 0 else "")
+            lbl = f"a{len(audio_labels)}"
+            delay = int(round(c.start * 1000))
+            f.append(f"[{i}:a]atrim=start={c.in_point:.3f}:duration={src:.3f},asetpts=PTS-STARTPTS,{'areverse,asetpts=PTS-STARTPTS,' if c.reverse else ''}"
+                     f"{_atempo(c.speed)},volume={c.volume}{afade},aresample=48000,"
+                     f"aformat=channel_layouts=stereo,adelay={delay}|{delay}[{lbl}]")
+            audio_labels.append(lbl)
+    # Burned-in text: content goes through a file (no filtergraph escaping of user text).
+    texts = [c for t in tl.tracks if t.kind == "text" and not t.hidden for c in t.clips]
+    if texts:
+        if not font or not workdir:
+            raise ValueError("Text clips need a font file and a work directory")
+        for k, c in enumerate(texts):
+            sp = c.text
+            tf = os.path.join(workdir, f"text{k}.txt")
+            with open(tf, "w", encoding="utf-8") as fh:
+                fh.write(sp.content)
+            y = {"top": "h*0.12", "center": "h*0.5", "bottom": "h*0.88"}[sp.position]
+            box = f":box=1:boxcolor=black@0.55:boxborderw={max(4, int(sp.size * H / 1080 * 0.25))}" if sp.box else ""
+            f.append(f"[{last}]drawtext=fontfile='{_fpath(font)}':textfile='{_fpath(tf)}':expansion=none:"
+                     f"fontsize={sp.size * H / 1080:.1f}:fontcolor=0x{sp.color[1:]}:x=(w-text_w)/2:y={y}-text_h/2:"
+                     f"enable='between(t,{c.start:.3f},{c.start + c.duration:.3f})'{box}[t{k}]")
+            last = f"t{k}"
+    # A silent bed guarantees the audio stream spans the full duration.
+    f.append(f"anullsrc=r=48000:cl=stereo,atrim=duration={dur:.3f}[bed]")
+    mix_in = "".join(f"[{l}]" for l in audio_labels) + "[bed]"
+    f.append(f"{mix_in}amix=inputs={len(audio_labels) + 1}:normalize=0:duration=longest,"
+             f"atrim=duration={dur:.3f},alimiter=limit=0.97[aout]")
+    graph = ";".join(f)
+    if workdir and graph_flag:  # long graphs go via a file: command lines are length-limited on Windows
+        gp = os.path.join(workdir, "graph.txt")
+        with open(gp, "w", encoding="utf-8") as fh:
+            fh.write(graph)
+        cmd += [graph_flag, gp]
+    else:
+        cmd += ["-filter_complex", graph]
+    cmd += ["-map", f"[{last}]", "-map", "[aout]",
+            "-c:v", encoder, *enc_args, "-pix_fmt", "yuv420p", "-r", str(FPS),
+            "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-t", f"{dur:.3f}", out_path]
+    return cmd, dur

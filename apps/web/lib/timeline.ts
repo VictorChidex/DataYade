@@ -1,0 +1,381 @@
+// Pure timeline-editing logic (no React, no imports) so it is unit-testable with `node --test`.
+export type TextSpec = { content: string; size: number; color: string; position: "top" | "center" | "bottom"; box: boolean };
+export type Keyframe = { t: number; opacity: number; scale: number; x: number; y: number };
+export type Fx = { brightness: number; contrast: number; saturation: number; blur: number; rotate: 0 | 90 | 180 | 270; flip_h: boolean; flip_v: boolean; crop_x: number; crop_y: number; crop_w: number; crop_h: number };
+export const DEFAULT_FX: Fx = { brightness: 0, contrast: 1, saturation: 1, blur: 0, rotate: 0, flip_h: false, flip_v: false, crop_x: 0, crop_y: 0, crop_w: 1, crop_h: 1 };
+export const MAX_REVERSE_SECONDS = 10;
+export type Clip = { fx?: Fx; keys?: Keyframe[]; reverse?: boolean; freeze?: boolean; text?: TextSpec; id: string; asset_id: string; start: number; duration: number; in_point: number; speed: number; volume: number; muted: boolean; fade_in?: number; fade_out?: number };
+export type Track = { id: string; kind: "video" | "audio" | "text"; clips: Clip[]; locked?: boolean; hidden?: boolean };
+export type Timeline = { version: 1; width: number; height: number; fps: number; tracks: Track[] };
+
+export const MAX_SECONDS = 3600;
+export const MIN_CLIP = 0.1;
+const EPS = 1e-6;
+
+export const emptyTimeline = (): Timeline => ({
+  version: 1, width: 1920, height: 1080, fps: 30,
+  tracks: [{ id: "V1", kind: "video", clips: [] }, { id: "A1", kind: "audio", clips: [] }],
+});
+
+export function normalize(doc: Partial<Timeline> | null | undefined): Timeline {
+  if (!doc || !Array.isArray(doc.tracks) || doc.tracks.length === 0) return emptyTimeline();
+  return { ...emptyTimeline(), ...doc, version: 1 } as Timeline;
+}
+
+export const totalDuration = (tl: Timeline) =>
+  tl.tracks.reduce((m, t) => t.hidden ? m : t.clips.reduce((mm, c) => Math.max(mm, c.start + c.duration), m), 0);
+
+export const findClip = (tl: Timeline, id: string | null) => {
+  for (const t of tl.tracks) for (const c of t.clips) if (c.id === id) return { track: t, clip: c };
+  return null;
+};
+
+const mapClip = (tl: Timeline, id: string, f: (c: Clip) => Clip): Timeline => ({
+  ...tl, tracks: tl.tracks.map(t => ({ ...t, clips: t.clips.map(c => (c.id === id ? f(c) : c)) })),
+});
+
+/** Clamp keyframe times into the clip, keep them strictly increasing. */
+export function normKeys(keys: Keyframe[] | undefined, duration: number): Keyframe[] | undefined {
+  if (!keys?.length) return keys;
+  const out: Keyframe[] = [];
+  for (const k of [...keys].sort((a, b) => a.t - b.t)) {
+    const t = Math.max(0, Math.min(k.t, duration));
+    if (!out.length || t > out[out.length - 1].t + 1e-6) out.push({ ...k, t });
+  }
+  return out;
+}
+
+/** Keep fades within the clip: in + out <= duration, and keyframes inside the clip. */
+const fit = (c0: Clip): Clip => {
+  const c = c0.keys?.length ? { ...c0, keys: normKeys(c0.keys, c0.duration) } : c0;
+  const fi = Math.max(0, Math.min(c.fade_in ?? 0, c.duration)), fo = Math.max(0, Math.min(c.fade_out ?? 0, c.duration - fi));
+  return fi === (c.fade_in ?? 0) && fo === (c.fade_out ?? 0) ? c : { ...c, fade_in: fi, fade_out: fo };
+};
+const locked = (tl: Timeline, trackId: string) => !!tl.tracks.find(t => t.id === trackId)?.locked;
+
+export const overlaps = (t: Track, start: number, dur: number, ignoreId?: string) =>
+  t.clips.some(c => c.id !== ignoreId && start < c.start + c.duration - EPS && start + dur > c.start + EPS);
+
+/** Snap a time to 0, the playhead, or any clip edge if within `tol` seconds. */
+export function snap(tl: Timeline, t: number, tol: number, playhead: number, ignoreId?: string): number {
+  const pts = [0, playhead];
+  for (const tr of tl.tracks) for (const c of tr.clips) if (c.id !== ignoreId) pts.push(c.start, c.start + c.duration);
+  let best = t, d = tol;
+  for (const p of pts) if (Math.abs(p - t) <= d) { best = p; d = Math.abs(p - t); }
+  return best;
+}
+
+let n = 0;
+export const newId = (p = "c") => `${p}${Date.now().toString(36)}${(n++).toString(36)}`;
+
+/** Add a clip at `start` on the first suitable track (audio never overlaps; video may layer). */
+export function addClip(tl: Timeline, trackId: string, clip: Omit<Clip, "id">): Timeline {
+  const tr = tl.tracks.find(t => t.id === trackId);
+  if (!tr || tr.locked) return tl;
+  let start = Math.max(0, clip.start);
+  if (tr.kind === "audio") {
+    // push after any overlapping clip so audio tracks stay valid
+    let moved = true;
+    while (moved) {
+      moved = false;
+      for (const c of tr.clips) if (start < c.start + c.duration - EPS && start + clip.duration > c.start + EPS) { start = c.start + c.duration; moved = true; }
+    }
+  }
+  return { ...tl, tracks: tl.tracks.map(t => (t.id === trackId ? { ...t, clips: [...t.clips, { ...clip, start, id: newId() }] } : t)) };
+}
+
+export function moveClip(tl: Timeline, id: string, start: number, trackId?: string): Timeline {
+  const f = findClip(tl, id);
+  if (!f) return tl;
+  const dest = tl.tracks.find(t => t.id === (trackId ?? f.track.id));
+  if (!dest || dest.kind !== f.track.kind || dest.locked || f.track.locked) return tl;
+  start = Math.max(0, Math.min(start, MAX_SECONDS - f.clip.duration));
+  if (dest.kind === "audio" && overlaps(dest, start, f.clip.duration, id)) return tl; // reject
+  const moved = { ...f.clip, start };
+  return { ...tl, tracks: tl.tracks.map(t => {
+    const rest = t.clips.filter(c => c.id !== id);
+    return t.id === dest.id ? { ...t, clips: [...rest, moved] } : { ...t, clips: rest };
+  }) };
+}
+
+/** Trim the left edge to timeline time `t` (keeps the right edge fixed). */
+export function trimLeft(tl: Timeline, id: string, t: number): Timeline {
+  const f = findClip(tl, id);
+  if (!f) return tl;
+  if (f.track.locked) return tl;
+  const c = f.clip, end = c.start + c.duration;
+  let ns = Math.max(0, Math.min(t, end - MIN_CLIP));
+  ns = Math.max(ns, c.start - c.in_point / c.speed); // can't extend before source start
+  if (f.track.kind === "audio" && overlaps(f.track, ns, end - ns, id)) return tl;
+  const dIn = (ns - c.start) * c.speed;
+  const shift = ns - c.start; // keyframes are relative to clip start: keep them glued to the picture
+  return mapClip(tl, id, x => fit({ ...x, start: ns, duration: end - ns, in_point: Math.max(0, x.in_point + dIn), keys: x.keys?.map(k => ({ ...k, t: k.t - shift })) }));
+}
+
+/** Trim the right edge to timeline time `t`. `srcDuration` limits extension (undefined for images). */
+export function trimRight(tl: Timeline, id: string, t: number, srcDuration?: number): Timeline {
+  const f = findClip(tl, id);
+  if (!f) return tl;
+  if (f.track.locked) return tl;
+  const c = f.clip;
+  let nd = Math.max(MIN_CLIP, t - c.start);
+  if (srcDuration !== undefined) nd = Math.min(nd, (srcDuration - c.in_point) / c.speed);
+  nd = Math.min(nd, MAX_SECONDS - c.start);
+  if (f.track.kind === "audio" && overlaps(f.track, c.start, nd, id)) return tl;
+  return mapClip(tl, id, x => fit({ ...x, duration: nd }));
+}
+
+export function splitAt(tl: Timeline, id: string, t: number): Timeline {
+  const f = findClip(tl, id);
+  if (!f) return tl;
+  if (f.track.locked) return tl;
+  const c = f.clip;
+  if (t <= c.start + MIN_CLIP || t >= c.start + c.duration - MIN_CLIP) return tl;
+  const left = fit({ ...c, duration: t - c.start, fade_out: 0 });
+  const right = fit({ ...c, id: newId(), start: t, duration: c.start + c.duration - t, in_point: c.in_point + (t - c.start) * c.speed, fade_in: 0, keys: c.keys?.map(k => ({ ...k, t: k.t - (t - c.start) })) });
+  return { ...tl, tracks: tl.tracks.map(tr => tr.id !== f.track.id ? tr : { ...tr, clips: tr.clips.flatMap(x => (x.id === id ? [left, right] : [x])) }) };
+}
+
+export const deleteClip = (tl: Timeline, id: string): Timeline => {
+  const f = findClip(tl, id);
+  if (!f || f.track.locked) return tl;
+  return { ...tl, tracks: tl.tracks.map(t => ({ ...t, clips: t.clips.filter(c => c.id !== id) })) };
+};
+
+/** Delete and close the gap: later clips on the same track shift left by the clip's length. */
+export function rippleDelete(tl: Timeline, id: string): Timeline {
+  const f = findClip(tl, id);
+  if (!f || f.track.locked) return tl;
+  const { start, duration } = f.clip;
+  return { ...tl, tracks: tl.tracks.map(t => t.id !== f.track.id ? t : { ...t,
+    clips: t.clips.filter(c => c.id !== id).map(c => (c.start >= start + duration - EPS ? { ...c, start: Math.max(0, c.start - duration) } : c)) }) };
+}
+
+/** Overlap this clip onto the end of the previous clip on its track and fade it in: a crossfade. */
+export function crossfadeWithPrevious(tl: Timeline, id: string, d = 1): Timeline {
+  const f = findClip(tl, id);
+  if (!f || f.track.locked || f.track.kind !== "video") return tl;
+  const prev = f.track.clips.filter(c => c.id !== id && c.start < f.clip.start && c.start + c.duration <= f.clip.start + 0.05)
+    .sort((a, b) => b.start + b.duration - (a.start + a.duration))[0];
+  if (!prev) return tl;
+  const pend = prev.start + prev.duration;
+  const ns = Math.max(prev.start + MIN_CLIP, pend - Math.min(d, f.clip.duration / 2));
+  const eff = pend - ns;
+  return mapClip(tl, id, c => fit({ ...c, start: ns, fade_in: eff }));
+}
+
+export const toggleTrack = (tl: Timeline, trackId: string, key: "locked" | "hidden"): Timeline =>
+  ({ ...tl, tracks: tl.tracks.map(t => (t.id === trackId ? { ...t, [key]: !t[key] } : t)) });
+
+/** 0..1 opacity/gain multiplier of a clip's fades at time t. */
+export function fadeFactor(c: Clip, t: number): number {
+  const fi = c.fade_in ?? 0, fo = c.fade_out ?? 0;
+  let k = 1;
+  if (fi > 0) k = Math.min(k, (t - c.start) / fi);
+  if (fo > 0) k = Math.min(k, (c.start + c.duration - t) / fo);
+  return Math.max(0, Math.min(1, k));
+}
+
+export const duplicateClip = (tl: Timeline, id: string): Timeline => {
+  const f = findClip(tl, id);
+  if (!f) return tl;
+  return addClip(tl, f.track.id, { ...f.clip, start: f.clip.start + f.clip.duration });
+};
+
+export const setClip = (tl: Timeline, id: string, patch: Partial<Pick<Clip, "volume" | "muted" | "speed" | "fade_in" | "fade_out">>): Timeline => {
+  const f = findClip(tl, id);
+  if (!f || f.track.locked) return tl;
+  if (patch.speed !== undefined) { // keep source span constant: duration scales inversely
+    const sp = Math.min(4, Math.max(0.25, patch.speed));
+    const span = f.clip.duration * f.clip.speed;
+    const nd = span / sp;
+    if (f.track.kind === "audio" && overlaps(f.track, f.clip.start, nd, id)) return tl;
+    return mapClip(tl, id, c => fit({ ...c, speed: sp, duration: nd, keys: c.keys?.map(k => ({ ...k, t: k.t * (nd / c.duration) })) }));
+  }
+  return mapClip(tl, id, c => {
+    const n = { ...c, ...patch };
+    // a fade edit wins: shrink the other fade if the pair no longer fits
+    if (patch.fade_in !== undefined) n.fade_out = Math.min(n.fade_out ?? 0, Math.max(0, n.duration - patch.fade_in));
+    if (patch.fade_out !== undefined) n.fade_in = Math.min(n.fade_in ?? 0, Math.max(0, n.duration - patch.fade_out));
+    return fit(n);
+  });
+};
+
+export const addTrack = (tl: Timeline, kind: Track["kind"]): Timeline => {
+  const k = tl.tracks.filter(t => t.kind === kind).length + 1;
+  return { ...tl, tracks: [...tl.tracks, { id: `${{ video: "V", audio: "A", text: "T" }[kind]}${k}`, kind, clips: [] }] };
+};
+
+/** Add a title at `start` on the first text track (creating one if needed). */
+export function addText(tl: Timeline, start: number): { tl: Timeline; id: string } {
+  const withTrack = tl.tracks.some(t => t.kind === "text") ? tl : addTrack(tl, "text");
+  const tr = withTrack.tracks.find(t => t.kind === "text")!;
+  const next = addClip(withTrack, tr.id, { asset_id: "", start, duration: 3, in_point: 0, speed: 1, volume: 1, muted: false,
+    text: { content: "Title", size: 72, color: "#ffffff", position: "bottom", box: true } });
+  const added = next.tracks.find(t => t.id === tr.id)!.clips.find(c => !tr.clips.some(o => o.id === c.id))!;
+  return { tl: next, id: added.id };
+}
+
+export const setText = (tl: Timeline, id: string, patch: Partial<TextSpec>): Timeline => findClip(tl, id)?.track.locked ? tl : mapClip(tl, id, c => (c.text ? { ...c, text: { ...c.text, ...patch } } : c));
+
+/** All text clips visible at t, in track order (later tracks draw on top). */
+export const activeTexts = (tl: Timeline, t: number) =>
+  tl.tracks.filter(tr => tr.kind === "text" && !tr.hidden).flatMap(tr => tr.clips).filter(c => t >= c.start - EPS && t < c.start + c.duration - EPS);
+
+/** Every video/image clip visible at t, bottom to top (track order, then start time: the exporter's stacking). */
+export function activeVideoClips(tl: Timeline, t: number): Clip[] {
+  const out: Clip[] = [];
+  for (const tr of tl.tracks) {
+    if (tr.kind !== "video" || tr.hidden) continue;
+    out.push(...[...tr.clips].sort((a, b) => a.start - b.start).filter(c => t >= c.start - EPS && t < c.start + c.duration - EPS));
+  }
+  return out;
+}
+
+/** Topmost video/image clip at time t (later tracks draw above earlier ones, as in the renderer). */
+export function activeVideoClip(tl: Timeline, t: number) {
+  for (let i = tl.tracks.length - 1; i >= 0; i--) {
+    const tr = tl.tracks[i];
+    if (tr.kind !== "video" || tr.hidden) continue;
+    // later-starting clip is drawn on top (same rule as the exporter)
+    const c = [...tr.clips].sort((a, b) => a.start - b.start).filter(c => t >= c.start - EPS && t < c.start + c.duration - EPS).pop();
+    if (c) return c;
+  }
+  return null;
+}
+
+/** Topmost audio-track clip at t (preview plays only this; export mixes everything). */
+export function activeAudioClip(tl: Timeline, t: number) {
+  for (let i = tl.tracks.length - 1; i >= 0; i--) {
+    const tr = tl.tracks[i];
+    if (tr.kind !== "audio" || tr.hidden) continue;
+    const c = tr.clips.find(c => t >= c.start - EPS && t < c.start + c.duration - EPS);
+    if (c) return c;
+  }
+  return null;
+}
+
+// ---------------- effects & keyframes ----------------
+const sameFx = (a: Fx) => (Object.keys(DEFAULT_FX) as (keyof Fx)[]).every(k => a[k] === DEFAULT_FX[k]);
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+export function setFx(tl: Timeline, id: string, patch: Partial<Fx>): Timeline {
+  const f = findClip(tl, id);
+  if (!f || f.track.locked || f.track.kind !== "video") return tl;
+  const next: Fx = { ...DEFAULT_FX, ...f.clip.fx, ...patch };
+  next.crop_x = clamp(next.crop_x, 0, 0.9); next.crop_y = clamp(next.crop_y, 0, 0.9);
+  next.crop_w = clamp(next.crop_w, 0.1, 1 - next.crop_x); next.crop_h = clamp(next.crop_h, 0.1, 1 - next.crop_y);
+  return mapClip(tl, id, c => ({ ...c, fx: sameFx(next) ? undefined : next }));
+}
+
+/** Crop as insets from each edge (0..0.8), the form the UI edits. */
+export const setCrop = (tl: Timeline, id: string, ins: { left: number; top: number; right: number; bottom: number }) =>
+  setFx(tl, id, { crop_x: ins.left, crop_y: ins.top, crop_w: 1 - ins.left - ins.right, crop_h: 1 - ins.top - ins.bottom });
+
+export const cropInsets = (fx?: Fx) => { const f = { ...DEFAULT_FX, ...fx }; return { left: f.crop_x, top: f.crop_y, right: 1 - f.crop_x - f.crop_w, bottom: 1 - f.crop_y - f.crop_h }; };
+
+const KEYDEF = { opacity: 1, scale: 1, x: 0, y: 0 };
+/** Linear interpolation of the keyframes at clip-local time (same maths as the exporter; ends are held). */
+export function evalKeys(c: Clip, tl: number): Omit<Keyframe, "t"> {
+  const ks = c.keys ?? [];
+  if (!ks.length) return { ...KEYDEF };
+  if (tl <= ks[0].t) return { ...ks[0] };
+  for (let i = 0; i < ks.length - 1; i++) {
+    const a = ks[i], b = ks[i + 1];
+    if (tl < b.t) { const u = (tl - a.t) / (b.t - a.t); const L = (p: number, q: number) => p + (q - p) * u; return { opacity: L(a.opacity, b.opacity), scale: L(a.scale, b.scale), x: L(a.x, b.x), y: L(a.y, b.y) }; }
+  }
+  return { ...ks[ks.length - 1] };
+}
+
+/** Capture the current animated values as a keyframe at clip-local time `tl` (replaces one within 50 ms). */
+export function addKeyframe(tl: Timeline, id: string, local: number): Timeline {
+  const f = findClip(tl, id);
+  if (!f || f.track.locked || f.track.kind !== "video") return tl;
+  const t = clamp(local, 0, f.clip.duration);
+  const vals = evalKeys(f.clip, t);
+  const keys = (f.clip.keys ?? []).filter(k => Math.abs(k.t - t) > 0.05);
+  if ((f.clip.keys ?? []).length === 0 && t > 0.05) keys.push({ t: 0, ...vals }); // anchor so the animation starts from the current look
+  keys.push({ t, ...vals });
+  return mapClip(tl, id, c => fit({ ...c, keys: keys.sort((a, b) => a.t - b.t).slice(0, 50) }));
+}
+
+export function updateKeyframe(tl: Timeline, id: string, index: number, patch: Partial<Keyframe>): Timeline {
+  const f = findClip(tl, id);
+  const ks = f?.clip.keys;
+  if (!f || f.track.locked || !ks?.[index]) return tl;
+  const lo = index > 0 ? ks[index - 1].t + 0.01 : 0, hi = index < ks.length - 1 ? ks[index + 1].t - 0.01 : f.clip.duration;
+  const k = { ...ks[index], ...patch };
+  k.t = clamp(k.t, lo, Math.max(lo, hi)); k.opacity = clamp(k.opacity, 0, 1); k.scale = clamp(k.scale, 0.05, 5);
+  k.x = clamp(k.x, -2, 2); k.y = clamp(k.y, -2, 2);
+  return mapClip(tl, id, c => ({ ...c, keys: ks.map((x, i) => (i === index ? k : x)) }));
+}
+
+export const deleteKeyframe = (tl: Timeline, id: string, index: number): Timeline => {
+  const f = findClip(tl, id);
+  if (!f || f.track.locked) return tl;
+  return mapClip(tl, id, c => ({ ...c, keys: (c.keys ?? []).filter((_, i) => i !== index) }));
+};
+
+export type Preset = "zoom-in" | "zoom-out" | "slide-in-left" | "clear";
+export function applyPreset(tl: Timeline, id: string, p: Preset): Timeline {
+  const f = findClip(tl, id);
+  if (!f || f.track.locked || f.track.kind !== "video") return tl;
+  const d = f.clip.duration, k = (t: number, o: Partial<Keyframe>): Keyframe => ({ t, ...KEYDEF, ...o });
+  const keys: Keyframe[] = p === "zoom-in" ? [k(0, {}), k(d, { scale: 1.25 })]
+    : p === "zoom-out" ? [k(0, { scale: 1.25 }), k(d, {})]
+    : p === "slide-in-left" ? [k(0, { x: -1 }), k(Math.min(1, d / 2), {})] : [];
+  return mapClip(tl, id, c => ({ ...c, keys }));
+}
+
+/** Reverse is memory-bound in FFmpeg: refuse long clips (same limit the server enforces). */
+export function toggleReverse(tl: Timeline, id: string): Timeline {
+  const f = findClip(tl, id);
+  if (!f || f.track.locked || f.track.kind === "text") return tl;
+  if (!f.clip.reverse && f.clip.duration * f.clip.speed > MAX_REVERSE_SECONDS + 1e-6) return tl;
+  return mapClip(tl, id, c => ({ ...c, reverse: !c.reverse, freeze: false }));
+}
+
+/** Insert a held frame at `t`: splits the clip there, pushes everything after it later by `hold` seconds. */
+export function freezeAt(tl: Timeline, id: string, t: number, hold = 2): Timeline {
+  const f = findClip(tl, id);
+  if (!f || f.track.locked || f.track.kind !== "video") return tl;
+  const c = f.clip;
+  if (t <= c.start + MIN_CLIP || t >= c.start + c.duration - MIN_CLIP) return tl;
+  const srcTime = c.in_point + (t - c.start) * c.speed;
+  const split = splitAt(tl, id, t);
+  const moved: Timeline = { ...split, tracks: split.tracks.map(tr => tr.id !== f.track.id ? tr : { ...tr,
+    clips: tr.clips.map(x => (x.start >= t - EPS ? { ...x, start: x.start + hold } : x)) }) };
+  return addClip(moved, f.track.id, { ...c, start: t, duration: hold, in_point: srcTime, speed: 1, freeze: true, reverse: false,
+    fade_in: 0, fade_out: 0, keys: [], muted: true });
+}
+
+/** CSS approximation of a clip's effects/keyframes for the live preview (export is authoritative). */
+export function previewStyle(c: Clip, localT: number, canvasH: number): { opacity: number; transform: string; filter: string; clipPath: string } {
+  const k = evalKeys(c, localT), fx = { ...DEFAULT_FX, ...c.fx };
+  const cx = fx.crop_x + fx.crop_w / 2, cy = fx.crop_y + fx.crop_h / 2, refit = Math.min(1 / fx.crop_w, 1 / fx.crop_h);
+  const turned = fx.rotate === 90 || fx.rotate === 270;
+  const parts = [`translate(${k.x * 100}%, ${k.y * 100}%)`, `scale(${k.scale})`,
+    `rotate(${fx.rotate}deg)`, turned ? "scale(0.5625)" : "", `scale(${fx.flip_h ? -1 : 1}, ${fx.flip_v ? -1 : 1})`,
+    `scale(${refit})`, `translate(${(0.5 - cx) * 100}%, ${(0.5 - cy) * 100}%)`].filter(Boolean);
+  return {
+    opacity: k.opacity,
+    transform: parts.join(" "),
+    filter: `brightness(${1 + fx.brightness}) contrast(${fx.contrast}) saturate(${fx.saturation}) blur(${(fx.blur / canvasH) * 100}cqh)`,
+    clipPath: `inset(${fx.crop_y * 100}% ${(1 - fx.crop_x - fx.crop_w) * 100}% ${(1 - fx.crop_y - fx.crop_h) * 100}% ${fx.crop_x * 100}%)`,
+  };
+}
+
+export const fmt = (s: number) => {
+  const m = Math.floor(s / 60), sec = s - m * 60;
+  return `${m}:${sec.toFixed(2).padStart(5, "0")}`;
+};
+
+/** Undo/redo stack. */
+export type History<T> = { past: T[]; present: T; future: T[] };
+export const hist = <T,>(present: T): History<T> => ({ past: [], present, future: [] });
+export const commit = <T,>(h: History<T>, next: T): History<T> =>
+  next === h.present ? h : { past: [...h.past.slice(-99), h.present], present: next, future: [] };
+export const undo = <T,>(h: History<T>): History<T> =>
+  h.past.length ? { past: h.past.slice(0, -1), present: h.past[h.past.length - 1], future: [h.present, ...h.future] } : h;
+export const redo = <T,>(h: History<T>): History<T> =>
+  h.future.length ? { past: [...h.past, h.present], present: h.future[0], future: h.future.slice(1) } : h;

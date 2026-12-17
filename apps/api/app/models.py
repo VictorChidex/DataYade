@@ -1,0 +1,274 @@
+import uuid
+from datetime import datetime, timezone
+
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, JSON, String, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from .db import Base
+
+
+def uid() -> str:
+    return uuid.uuid4().hex
+
+
+def now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Plan(Base):
+    """Config-driven tier. No prices hardcoded; limits editable by admin."""
+    __tablename__ = "plans"
+    key: Mapped[str] = mapped_column(String(32), primary_key=True)
+    name: Mapped[str] = mapped_column(String(64))
+    limits: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(120), default="")
+    password_hash: Mapped[str] = mapped_column(String(255))
+    is_admin: Mapped[bool] = mapped_column(default=False)
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    password_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    totp_secret: Mapped[str | None] = mapped_column(String(400), nullable=True)  # encrypted; pending until totp_enabled_at is set
+    totp_enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    totp_last_step: Mapped[int] = mapped_column(BigInteger, default=0)  # last accepted 30 s step: a code can't be used twice
+    recovery_hashes: Mapped[list] = mapped_column(JSON, default=list)   # SHA-256 of unused recovery codes
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Workspace(Base):
+    __tablename__ = "workspaces"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    name: Mapped[str] = mapped_column(String(120))
+    kind: Mapped[str] = mapped_column(String(16), default="personal")  # personal | team
+    plan_key: Mapped[str] = mapped_column(ForeignKey("plans.key"), default="free")
+    auto_captions: Mapped[bool] = mapped_column(default=False)  # transcribe new uploads/recordings automatically (opt-in: CPU heavy)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    members: Mapped[list["Membership"]] = relationship(back_populates="workspace")
+
+
+class Membership(Base):
+    __tablename__ = "memberships"
+    __table_args__ = (UniqueConstraint("user_id", "workspace_id"),)
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    role: Mapped[str] = mapped_column(String(16), default="viewer")  # owner|admin|editor|viewer
+    workspace: Mapped[Workspace] = relationship(back_populates="members")
+
+
+class Project(Base):
+    __tablename__ = "projects"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    name: Mapped[str] = mapped_column(String(160))
+    kind: Mapped[str] = mapped_column(String(24), default="video")  # video|broadcast|audio|design
+    revision: Mapped[int] = mapped_column(Integer, default=1)  # optimistic concurrency
+    document: Mapped[dict] = mapped_column(JSON, default=dict)  # timeline JSON (Phase 2)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+
+class Asset(Base):
+    __tablename__ = "assets"
+    __table_args__ = (UniqueConstraint("workspace_id", "sha256"),)
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    uploader_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    filename: Mapped[str] = mapped_column(String(255))
+    media_type: Mapped[str] = mapped_column(String(16))  # video|audio|image
+    mime: Mapped[str] = mapped_column(String(64))
+    size: Mapped[int] = mapped_column(BigInteger)
+    sha256: Mapped[str] = mapped_column(String(64))
+    storage_key: Mapped[str] = mapped_column(String(128))
+    meta: Mapped[dict] = mapped_column(JSON, default=dict)  # ffprobe: duration,width,height,fps,has_audio
+    source: Mapped[str] = mapped_column(String(16), default="upload")  # upload|render|ai
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class UsageEvent(Base):
+    """Cost/usage ledger (X-01)."""
+    __tablename__ = "usage_events"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    workspace_id: Mapped[str] = mapped_column(String(32), index=True)
+    user_id: Mapped[str] = mapped_column(String(32))
+    kind: Mapped[str] = mapped_column(String(32))
+    quantity: Mapped[int] = mapped_column(BigInteger, default=0)
+    meta: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_log"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    actor_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    action: Mapped[str] = mapped_column(String(64))
+    detail: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Job(Base):
+    """Background job (render now; transcription/AI later)."""
+    __tablename__ = "jobs"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    user_id: Mapped[str] = mapped_column(String(32))
+    project_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    kind: Mapped[str] = mapped_column(String(24), default="render")
+    status: Mapped[str] = mapped_column(String(16), default="queued")  # queued|running|done|failed|cancelled
+    progress: Mapped[float] = mapped_column(default=0.0)
+    params: Mapped[dict] = mapped_column(JSON, default=dict)
+    result_asset_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    error: Mapped[str] = mapped_column(String(2000), default="")
+    idempotency_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Studio(Base):
+    """A reusable live-broadcast room."""
+    __tablename__ = "studios"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    room_name: Mapped[str] = mapped_column(String(64), unique=True)  # unguessable LiveKit room id
+    created_by: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    stage: Mapped[dict] = mapped_column(JSON, default=dict)      # what the stream shows right now (layout, overlays, backstage)
+    scenes: Mapped[list] = mapped_column(JSON, default=list)     # saved presets: [{id, name, state}]
+
+
+class StudioInvite(Base):
+    """Guest link. Only a SHA-256 of the secret is stored; the link itself is shown once."""
+    __tablename__ = "studio_invites"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    studio_id: Mapped[str] = mapped_column(ForeignKey("studios.id"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    label: Mapped[str] = mapped_column(String(80), default="")
+    allow_video: Mapped[bool] = mapped_column(default=True)
+    allow_audio: Mapped[bool] = mapped_column(default=True)
+    allow_screen: Mapped[bool] = mapped_column(default=False)
+    max_uses: Mapped[int] = mapped_column(Integer, default=5)
+    uses: Mapped[int] = mapped_column(Integer, default=0)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoked: Mapped[bool] = mapped_column(default=False)
+    created_by: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class StreamDestination(Base):
+    """Where a studio can broadcast (YouTube/Twitch/custom RTMP). The stream key is encrypted at rest."""
+    __tablename__ = "stream_destinations"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    platform: Mapped[str] = mapped_column(String(20))  # youtube | twitch | facebook | custom
+    rtmp_url: Mapped[str] = mapped_column(String(300))
+    key_encrypted: Mapped[str] = mapped_column(String(600))
+    key_hint: Mapped[str] = mapped_column(String(8), default="")
+    created_by: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Broadcast(Base):
+    __tablename__ = "broadcasts"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    studio_id: Mapped[str] = mapped_column(ForeignKey("studios.id"), index=True)
+    egress_id: Mapped[str] = mapped_column(String(64), default="")
+    status: Mapped[str] = mapped_column(String(16), default="starting")  # starting|live|ended|failed
+    layout: Mapped[str] = mapped_column(String(16), default="grid")
+    destination_ids: Mapped[list] = mapped_column(JSON, default=list)
+    error: Mapped[str] = mapped_column(String(300), default="")
+    started_by: Mapped[str] = mapped_column(String(32))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Transcript(Base):
+    """Speech-to-text for one asset. Segments are user-editable: [{id, start, end, text}] (seconds into the source)."""
+    __tablename__ = "transcripts"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    asset_id: Mapped[str] = mapped_column(String(32), unique=True, index=True)
+    workspace_id: Mapped[str] = mapped_column(String(32), index=True)
+    status: Mapped[str] = mapped_column(String(16), default="queued")  # queued|running|ready|failed
+    progress: Mapped[float] = mapped_column(default=0.0)
+    language: Mapped[str] = mapped_column(String(8), default="")
+    engine: Mapped[str] = mapped_column(String(40), default="")
+    duration: Mapped[float] = mapped_column(default=0.0)
+    segments: Mapped[list] = mapped_column(JSON, default=list)
+    edited: Mapped[bool] = mapped_column(default=False)
+    error: Mapped[str] = mapped_column(String(300), default="")
+    requested_by: Mapped[str] = mapped_column(String(32), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+
+class Recording(Base):
+    """A recording of what the stream shows (the composed scene), saved into the media library when it finishes."""
+    __tablename__ = "recordings"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    studio_id: Mapped[str] = mapped_column(ForeignKey("studios.id"), index=True)
+    workspace_id: Mapped[str] = mapped_column(String(32), index=True)
+    egress_id: Mapped[str] = mapped_column(String(64), default="")
+    status: Mapped[str] = mapped_column(String(16), default="starting")  # starting|recording|processing|ingesting|ready|failed
+    quality: Mapped[str] = mapped_column(String(8), default="720p")
+    asset_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    error: Mapped[str] = mapped_column(String(300), default="")
+    started_by: Mapped[str] = mapped_column(String(32))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class RefreshToken(Base):
+    """One row per issued refresh token. Tokens rotate on every use; a family is one login session."""
+    __tablename__ = "refresh_tokens"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    family_id: Mapped[str] = mapped_column(String(32), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    family_started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    rotated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    user_agent: Mapped[str] = mapped_column(String(200), default="")
+    ip: Mapped[str] = mapped_column(String(64), default="")
+
+
+class LoginThrottle(Base):
+    """Failed-login counter keyed by a hash of the email (so unknown emails throttle identically to real ones)."""
+    __tablename__ = "login_throttle"
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    failures: Mapped[int] = mapped_column(Integer, default=0)
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class EmailToken(Base):
+    """Single-use emailed secrets: email verification and password reset. Only a hash is stored."""
+    __tablename__ = "email_tokens"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    purpose: Mapped[str] = mapped_column(String(16))  # verify | reset | email_change
+    data: Mapped[str] = mapped_column(String(255), default="")  # email_change: the new address
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class WorkspaceInvite(Base):
+    __tablename__ = "workspace_invites"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    email: Mapped[str] = mapped_column(String(255), index=True)
+    role: Mapped[str] = mapped_column(String(16))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    invited_by: Mapped[str] = mapped_column(String(32))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

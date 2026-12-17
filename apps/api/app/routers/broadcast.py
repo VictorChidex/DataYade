@@ -1,0 +1,202 @@
+import ipaddress
+import socket
+from datetime import datetime, timezone
+from urllib.parse import urlparse
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .. import livekit, secretbox
+from . import stage as stage_router
+from ..config import settings
+from ..db import get_db
+from ..deps import current_user, require_role, verified_user
+from ..models import AuditLog, Broadcast, Studio, StreamDestination, User
+
+router = APIRouter(prefix="/workspaces/{workspace_id}", tags=["broadcast"])
+
+PLATFORM_URLS = {"youtube": "rtmp://a.rtmp.youtube.com/live2", "twitch": "rtmp://live.twitch.tv/app",
+                 "facebook": "rtmps://live-api-s.facebook.com:443/rtmp/"}
+PRESETS = {"720p": "H264_720P_30", "1080p": "H264_1080P_30"}
+LAYOUTS = {"grid", "speaker"}
+
+
+class DestIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    platform: str = Field(pattern="^(youtube|twitch|facebook|custom)$")
+    rtmp_url: str = Field(default="", max_length=300)  # required for custom, ignored otherwise
+    stream_key: str = Field(min_length=1, max_length=400)
+
+
+class DestOut(BaseModel):
+    id: str
+    name: str
+    platform: str
+    rtmp_url: str
+    key_hint: str  # last 4 characters only; the key itself is never returned again
+    model_config = {"from_attributes": True}
+
+
+def _check_url(url: str) -> str:
+    """RTMP(S) only. Unless in dev, refuse private/loopback targets so a destination can't be used to probe the host's network."""
+    u = urlparse(url)
+    if u.scheme not in ("rtmp", "rtmps") or not u.hostname or u.username or u.password:
+        raise HTTPException(422, "Destination URL must look like rtmp://host/app (no credentials in the URL)")
+    if settings.env != "dev":
+        try:
+            for fam, *_, sa in socket.getaddrinfo(u.hostname, u.port or 1935, proto=socket.IPPROTO_TCP):
+                ip = ipaddress.ip_address(sa[0])
+                if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+                    raise HTTPException(422, "Destination host is not allowed")
+        except socket.gaierror:
+            raise HTTPException(422, "Destination host cannot be resolved")
+    return url.rstrip("/")
+
+
+@router.post("/destinations", response_model=DestOut, status_code=201)
+def add_destination(workspace_id: str, body: DestIn, user: User = Depends(verified_user), db: Session = Depends(get_db)):
+    require_role(db, user, workspace_id, "editor")
+    url = PLATFORM_URLS.get(body.platform) or body.rtmp_url
+    key = body.stream_key.strip()
+    if not key or any(ch.isspace() for ch in key):
+        raise HTTPException(422, "Stream key must not contain spaces")
+    d = StreamDestination(workspace_id=workspace_id, name=body.name, platform=body.platform, rtmp_url=_check_url(url),
+                          key_encrypted=secretbox.seal(key), key_hint=key[-4:], created_by=user.id)
+    db.add(d)
+    db.add(AuditLog(actor_id=user.id, action="destination.created", detail={"destination": d.id, "platform": d.platform}))
+    db.commit()
+    return d
+
+
+@router.get("/destinations", response_model=list[DestOut])
+def list_destinations(workspace_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require_role(db, user, workspace_id, "editor")  # viewers must not even learn where we stream to
+    return db.scalars(select(StreamDestination).where(StreamDestination.workspace_id == workspace_id)
+                      .order_by(StreamDestination.created_at.desc())).all()
+
+
+@router.delete("/destinations/{dest_id}", status_code=204)
+def delete_destination(workspace_id: str, dest_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require_role(db, user, workspace_id, "editor")
+    d = db.get(StreamDestination, dest_id)
+    if not d or d.workspace_id != workspace_id:
+        raise HTTPException(404, "Destination not found")
+    db.delete(d)
+    db.add(AuditLog(actor_id=user.id, action="destination.deleted", detail={"destination": dest_id}))
+    db.commit()
+
+
+class StartIn(BaseModel):
+    destination_ids: list[str] = Field(min_length=1, max_length=3)
+    layout: str = "grid"
+    quality: str = "720p"
+
+
+class BroadcastOut(BaseModel):
+    id: str
+    status: str
+    layout: str
+    error: str = ""
+    started_at: datetime
+    model_config = {"from_attributes": True}
+
+
+def _studio(db, user, workspace_id, studio_id) -> Studio:
+    require_role(db, user, workspace_id, "editor")
+    s = db.get(Studio, studio_id)
+    if not s or s.workspace_id != workspace_id:
+        raise HTTPException(404, "Studio not found")
+    return s
+
+
+def _active(db, studio_id) -> Broadcast | None:
+    return db.scalar(select(Broadcast).where(Broadcast.studio_id == studio_id, Broadcast.status.in_(("starting", "live")))
+                     .order_by(Broadcast.started_at.desc()))
+
+
+def _sync(db: Session, studio: Studio, b: Broadcast) -> Broadcast:
+    """Reconcile our row with what Egress says (a stream can end on its own: platform dropped, room empty)."""
+    if b.status not in ("starting", "live") or not b.egress_id:
+        return b
+    try:
+        items = livekit.list_egress(studio.room_name, b.egress_id)
+    except Exception:
+        return b  # keep last known state if LiveKit is briefly unreachable
+    st = (items[0].get("status") if items else "EGRESS_COMPLETE") or ""
+    if st == "EGRESS_ACTIVE" and b.status != "live":
+        b.status = "live"
+    elif st == "EGRESS_COMPLETE":
+        b.status, b.ended_at = "ended", datetime.now(timezone.utc)
+    elif st in ("EGRESS_FAILED", "EGRESS_ABORTED", "EGRESS_LIMIT_REACHED"):
+        b.status, b.ended_at = "failed", datetime.now(timezone.utc)
+        b.error = "The stream ended unexpectedly (check the destination and your stream key)"
+    db.commit()
+    return b
+
+
+@router.post("/studios/{studio_id}/broadcast/start", response_model=BroadcastOut, status_code=201)
+def start(workspace_id: str, studio_id: str, body: StartIn, user: User = Depends(verified_user), db: Session = Depends(get_db)):
+    s = _studio(db, user, workspace_id, studio_id)
+    if body.layout not in LAYOUTS or body.quality not in PRESETS:
+        raise HTTPException(422, "Unknown layout or quality")
+    cur = _active(db, s.id)
+    if cur and _sync(db, s, cur).status in ("starting", "live"):
+        raise HTTPException(409, "This studio is already broadcasting")
+    dests = [db.get(StreamDestination, i) for i in dict.fromkeys(body.destination_ids)]
+    if any(d is None or d.workspace_id != workspace_id for d in dests):
+        raise HTTPException(404, "Destination not found")
+    try:
+        urls = [f"{d.rtmp_url}/{secretbox.unseal(d.key_encrypted)}" for d in dests]
+    except ValueError:
+        raise HTTPException(409, "A stored stream key can no longer be read; re-add that destination")
+    b = Broadcast(studio_id=s.id, layout=body.layout, destination_ids=[d.id for d in dests], started_by=user.id)
+    db.add(b)
+    db.commit()
+    try:
+        if settings.egress_layout_url:
+            stage_router.push(s)  # make sure the stream page boots with the current scene
+            res = livekit.start_stream(s.room_name, urls, "scene", PRESETS[body.quality], custom_base_url=settings.egress_layout_url)
+        else:  # no custom page configured: fall back to LiveKit's built-in grid/speaker layouts
+            res = livekit.start_stream(s.room_name, urls, body.layout, PRESETS[body.quality])
+        b.egress_id = res.get("egress_id", "")
+    except livekit.LiveKitNotConfigured as e:
+        b.status, b.error = "failed", str(e)[:200]
+    except livekit.EgressError as e:
+        b.status, b.error = "failed", "Live output service refused the request (is the room empty or egress down?)"
+    except Exception:
+        b.status, b.error = "failed", "Live output service unreachable"
+    db.add(AuditLog(actor_id=user.id, action="broadcast.start", detail={"studio": s.id, "broadcast": b.id, "status": b.status,
+                                                                         "destinations": b.destination_ids}))
+    db.commit()
+    if b.status == "failed":
+        raise HTTPException(502, b.error)
+    return b
+
+
+@router.get("/studios/{studio_id}/broadcast", response_model=BroadcastOut | None)
+def status(workspace_id: str, studio_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    s = _studio(db, user, workspace_id, studio_id)
+    b = db.scalar(select(Broadcast).where(Broadcast.studio_id == s.id).order_by(Broadcast.started_at.desc()))
+    return _sync(db, s, b) if b else None
+
+
+@router.post("/studios/{studio_id}/broadcast/stop", response_model=BroadcastOut)
+def stop(workspace_id: str, studio_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    s = _studio(db, user, workspace_id, studio_id)
+    b = _active(db, s.id)
+    if not b:
+        raise HTTPException(409, "Not broadcasting")
+    try:
+        if b.egress_id:
+            livekit.stop_stream(s.room_name, b.egress_id)
+    except livekit.EgressError as e:
+        if e.code not in (404, 412):  # already gone / already ending: that is the state we wanted
+            raise HTTPException(502, "Live output service refused to stop the stream; try again")
+    except Exception:
+        raise HTTPException(502, "Could not reach the live output service; try again")
+    b.status, b.ended_at = "ended", datetime.now(timezone.utc)
+    db.add(AuditLog(actor_id=user.id, action="broadcast.stop", detail={"studio": s.id, "broadcast": b.id}))
+    db.commit()
+    return b

@@ -1,0 +1,143 @@
+"use client";
+import { Room } from "livekit-client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import SceneStage, { partsFromRoom } from "@/components/SceneStage";
+import { api, Asset, BASE } from "@/lib/api";
+import { DEFAULT_STAGE, Layout, onStage, StageState } from "@/lib/stage";
+
+type Scene = { id: string; name: string; state: StageState };
+const LAYOUTS: [Layout, string][] = [["grid", "Grid"], ["speaker", "Speaker"], ["side", "Side by side"], ["solo", "Solo"], ["screen", "Screen"]];
+const LOGO_MIMES = ["image/png", "image/jpeg", "image/webp"];
+
+export default function ScenesPanel({ ws, studio, room, tick }: { ws: string; studio: string; room: Room | null; tick: number }) {
+  const [state, setState] = useState<StageState>(DEFAULT_STAGE);
+  const [scenes, setScenes] = useState<Scene[]>([]);
+  const [images, setImages] = useState<Asset[]>([]);
+  const [name, setName] = useState("");
+  const [err, setErr] = useState(""); const [saving, setSaving] = useState(false);
+  const base = `/workspaces/${ws}/studios/${studio}`;
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const queue = useRef<{ next: StageState | null; busy: boolean }>({ next: null, busy: false });
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const r = await api<{ state: StageState; scenes: Scene[] }>(`${base}/stage/sync`, { method: "POST" }); // also pushes the saved look into the room
+        setState(r.state); setScenes(r.scenes);
+        setImages((await api<Asset[]>(`/workspaces/${ws}/assets`)).filter(a => a.media_type === "image" && LOGO_MIMES.includes((a as Asset & { mime?: string }).mime ?? "image/png")));
+      } catch (e) { setErr((e as Error).message); }
+    })();
+    return () => { if (timer.current) clearTimeout(timer.current); if (hideTimer.current) clearTimeout(hideTimer.current); };
+  }, [base, ws]);
+
+  // Latest-wins sender: rapid edits collapse into one request, and requests never overlap/reorder.
+  const flush = useCallback(async () => {
+    const q = queue.current; if (q.busy) return; q.busy = true; setSaving(true);
+    try {
+      while (q.next) {
+        const body = q.next; q.next = null;
+        try { const r = await api<{ state: StageState }>(`${base}/stage`, { method: "PUT", body: JSON.stringify(body) }); if (!q.next) setState(r.state); setErr(""); }
+        catch (e) { setErr((e as Error).message); }
+      }
+    } finally { q.busy = false; setSaving(false); }
+  }, [base]);
+  const change = useCallback((patch: Partial<StageState> | ((s: StageState) => StageState), immediate = false) => {
+    setState(prev => {
+      const next = typeof patch === "function" ? patch(prev) : { ...prev, ...patch };
+      queue.current.next = next;
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(flush, immediate ? 0 : 250);
+      return next;
+    });
+  }, [flush]);
+
+  const parts = partsFromRoom(room).filter(p => !p.identity.startsWith("EG_"));
+  const live = onStage(state, parts);
+  const inp = "w-full rounded border border-line bg-raised p-1.5";
+  const sec = "space-y-1.5 rounded border border-line p-2";
+  const lbl = "text-[10px] uppercase tracking-wide text-mute";
+
+  async function sceneCall(fn: () => Promise<{ state?: StageState; scenes: Scene[] }>) {
+    try { const r = await fn(); if (r.state) setState(r.state); setScenes(r.scenes); setErr(""); } catch (e) { setErr((e as Error).message); }
+  }
+  function showLowerThird(seconds?: number) {
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+    change(s => ({ ...s, lower_third: { ...s.lower_third, visible: true } }), true);
+    if (seconds) hideTimer.current = setTimeout(() => change(s => ({ ...s, lower_third: { ...s.lower_third, visible: false } }), true), seconds * 1000);
+  }
+
+  return (
+    <section aria-label="Scenes" className="space-y-2" data-testid="scenes" data-layout={state.layout}>
+      <div className="flex items-center"><div className="uppercase tracking-wide text-mute">Stream preview</div><span className="ml-auto text-mute">{saving ? "saving…" : ""}</span></div>
+      <div className="overflow-hidden rounded border border-line"><SceneStage state={state} parts={parts} apiBase={BASE} /></div>
+
+      <div className={sec}>
+        <div className={lbl}>Layout</div>
+        <div className="flex flex-wrap gap-1">{LAYOUTS.map(([k, label]) => <button key={k} aria-pressed={state.layout === k} onClick={() => change({ layout: k }, true)}
+          className={`rounded border px-2 py-1 ${state.layout === k ? "border-accent text-accent" : "border-line hover:border-accent"}`}>{label}</button>)}</div>
+        <label className="block">Featured person
+          <select aria-label="Featured person" className={inp} value={state.focus ?? ""} onChange={e => change({ focus: e.target.value || null }, true)}>
+            <option value="">Automatic (first)</option>{live.map(p => <option key={p.identity} value={p.identity}>{p.name}</option>)}</select></label>
+      </div>
+
+      <div className={sec}>
+        <div className={lbl}>Who is on the stream</div>
+        {parts.length === 0 && <p className="text-mute">Nobody here yet.</p>}
+        {parts.map(p => { const on = !state.offstage.includes(p.identity); return (
+          <label key={p.identity} className="flex items-center gap-2"><input type="checkbox" checked={on} aria-label={`${p.name} on stream`}
+            onChange={e => change(s => ({ ...s, offstage: e.target.checked ? s.offstage.filter(x => x !== p.identity) : [...s.offstage, p.identity] }), true)} />
+            <span className="truncate">{p.name}</span>{!on && <span className="ml-auto rounded bg-raised px-1.5 text-mute">backstage</span>}</label>); })}
+        <p className="text-mute">Backstage people can talk with you but are not seen or heard on the stream.</p>
+      </div>
+
+      <div className={sec}>
+        <div className={lbl}>Look</div>
+        <div className="flex items-center gap-3"><label className="flex items-center gap-1">Background <input type="color" aria-label="Background colour" value={state.background} onChange={e => change({ background: e.target.value })} /></label>
+          <label className="flex items-center gap-1"><input type="checkbox" checked={state.names} onChange={e => change({ names: e.target.checked }, true)} /> Name tags</label></div>
+        <label className="block">Logo
+          <select aria-label="Logo image" className={inp} value={state.logo.asset_id ?? ""} onChange={e => change(s => ({ ...s, logo: { ...s.logo, asset_id: e.target.value || null, visible: true } }), true)}>
+            <option value="">None</option>{images.map(a => <option key={a.id} value={a.id}>{a.filename}</option>)}</select></label>
+        {state.logo.asset_id && <div className="flex gap-2">
+          <select aria-label="Logo position" className={inp} value={state.logo.pos} onChange={e => change(s => ({ ...s, logo: { ...s.logo, pos: e.target.value as StageState["logo"]["pos"] } }), true)}>
+            <option value="tl">Top left</option><option value="tr">Top right</option><option value="bl">Bottom left</option><option value="br">Bottom right</option></select>
+          <input aria-label="Logo size" type="range" min={4} max={40} value={state.logo.size} onChange={e => change(s => ({ ...s, logo: { ...s.logo, size: +e.target.value } }))} />
+        </div>}
+        {!images.length && <p className="text-mute">Upload a PNG/JPEG/WebP on the dashboard to use it as a logo.</p>}
+      </div>
+
+      <div className={sec}>
+        <div className={lbl}>Lower third</div>
+        <input aria-label="Lower third title" className={inp} placeholder="Name" maxLength={80} value={state.lower_third.title} onChange={e => change(s => ({ ...s, lower_third: { ...s.lower_third, title: e.target.value } }))} />
+        <input aria-label="Lower third subtitle" className={inp} placeholder="Title / role" maxLength={120} value={state.lower_third.subtitle} onChange={e => change(s => ({ ...s, lower_third: { ...s.lower_third, subtitle: e.target.value } }))} />
+        <div className="flex items-center gap-2"><input type="color" aria-label="Lower third colour" value={state.lower_third.color} onChange={e => change(s => ({ ...s, lower_third: { ...s.lower_third, color: e.target.value } }))} />
+          {state.lower_third.visible
+            ? <button className="flex-1 rounded border border-accent py-1 text-accent" onClick={() => { if (hideTimer.current) clearTimeout(hideTimer.current); change(s => ({ ...s, lower_third: { ...s.lower_third, visible: false } }), true); }}>Hide</button>
+            : <><button className="flex-1 rounded bg-accent py-1 font-medium text-black disabled:opacity-40" disabled={!state.lower_third.title} onClick={() => showLowerThird()}>Show</button>
+              <button className="flex-1 rounded border border-line py-1 hover:border-accent disabled:opacity-40" disabled={!state.lower_third.title} onClick={() => showLowerThird(8)}>Show 8 s</button></>}
+        </div>
+      </div>
+
+      <div className={sec}>
+        <div className={lbl}>Banner</div>
+        <input aria-label="Banner text" className={inp} placeholder="Message along the bottom" maxLength={200} value={state.banner.text} onChange={e => change(s => ({ ...s, banner: { ...s.banner, text: e.target.value } }))} />
+        <button className={`w-full rounded py-1 ${state.banner.visible ? "border border-accent text-accent" : "border border-line hover:border-accent"} disabled:opacity-40`} disabled={!state.banner.text && !state.banner.visible}
+          onClick={() => change(s => ({ ...s, banner: { ...s.banner, visible: !s.banner.visible } }), true)}>{state.banner.visible ? "Hide banner" : "Show banner"}</button>
+      </div>
+
+      <div className={sec}>
+        <div className={lbl}>Saved scenes</div>
+        {scenes.map(sc => (
+          <div key={sc.id} className="flex items-center gap-2">
+            <button className="flex-1 truncate rounded border border-line px-2 py-1 text-left hover:border-accent" onClick={() => sceneCall(() => api(`${base}/scenes/${sc.id}/apply`, { method: "POST" }))}>▶ {sc.name} <span className="text-mute">· {sc.state.layout}</span></button>
+            <button aria-label={`Delete scene ${sc.name}`} className="text-accent" onClick={() => confirm(`Delete scene "${sc.name}"?`) && sceneCall(async () => { await api(`${base}/scenes/${sc.id}`, { method: "DELETE" }); return { scenes: scenes.filter(x => x.id !== sc.id) }; })}>✕</button>
+          </div>))}
+        <form className="flex gap-2" onSubmit={e => { e.preventDefault(); if (timer.current) { clearTimeout(timer.current); } flush().then(() => sceneCall(() => api(`${base}/scenes`, { method: "POST", body: JSON.stringify({ name }) }))).then(() => setName("")); }}>
+          <input aria-label="Scene name" required className={inp} placeholder="Name this look" maxLength={40} value={name} onChange={e => setName(e.target.value)} />
+          <button className="rounded border border-line px-2 hover:border-accent">Save</button></form>
+      </div>
+      {err && <p role="alert" className="text-accent">{err}</p>}
+      <span hidden data-tick={tick} />
+    </section>
+  );
+}

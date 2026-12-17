@@ -1,0 +1,240 @@
+"""Privacy operations: export a user's data, delete accounts/workspaces completely, purge old operational records.
+
+Deletion removes database rows *and* the files they point to (originals, proxies, thumbnails, waveforms, renders),
+ends any live room, and scrubs the person from records that must survive in a team workspace.
+"""
+import io
+import json
+import logging
+import os
+import shutil
+import tempfile
+import threading
+import zipfile
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from sqlalchemy import delete, or_, select, update
+from sqlalchemy.orm import Session
+
+from . import livekit
+from .config import settings
+from .models import (Asset, AuditLog, Broadcast, EmailToken, Job, Membership, Project, Recording, Transcript, RefreshToken, Studio,
+                     StreamDestination, StudioInvite, UsageEvent, User, Workspace, WorkspaceInvite, LoginThrottle)
+from .storage import storage
+
+log = logging.getLogger("dy.privacy")
+CACHE_SUFFIXES = ("thumb.jpg", "peaks.json", "proxy.mp4")
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def iso(d: datetime | None) -> str | None:
+    if d is None:
+        return None
+    return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)).isoformat()
+
+
+# ---------------------------------------------------------------- files
+def delete_asset_files(a: Asset) -> None:
+    stem = a.storage_key.split(".")[0]
+    try:
+        storage.delete(a.storage_key)
+    except ValueError:
+        log.warning("skipping unsafe storage key on asset %s", a.id)
+    for suf in CACHE_SUFFIXES:
+        (settings.cache_dir / f"{stem}.{suf}").unlink(missing_ok=True)
+
+
+def _delete_job_files(job_id: str) -> None:
+    (settings.render_dir / f"{job_id}.mp4").unlink(missing_ok=True)
+    shutil.rmtree(settings.render_dir / f"{job_id}-work", ignore_errors=True)
+
+
+# ---------------------------------------------------------------- workspace deletion
+def delete_workspace_data(db: Session, ws_id: str) -> dict:
+    """Irreversibly remove a workspace and everything in it. Caller commits."""
+    counts = {"assets": 0, "projects": 0, "studios": 0}
+    studios = db.scalars(select(Studio).where(Studio.workspace_id == ws_id)).all()
+    for s in studios:
+        for b in db.scalars(select(Broadcast).where(Broadcast.studio_id == s.id, Broadcast.status.in_(["starting", "live"]))):
+            try:
+                livekit.stop_stream(s.room_name, b.egress_id)
+            except Exception:  # noqa: BLE001 - best effort, the room is closed next anyway
+                log.warning("could not stop egress for studio %s", s.id)
+        livekit.delete_room(s.room_name)
+        for rid in db.scalars(select(Recording.id).where(Recording.studio_id == s.id)).all():
+            (settings.recordings_dir / f"{rid}.mp4").unlink(missing_ok=True)
+        db.execute(delete(Recording).where(Recording.studio_id == s.id))
+        db.execute(delete(Broadcast).where(Broadcast.studio_id == s.id))
+        db.execute(delete(StudioInvite).where(StudioInvite.studio_id == s.id))
+        db.delete(s)
+        counts["studios"] += 1
+    db.execute(delete(Transcript).where(Transcript.workspace_id == ws_id))
+    for a in db.scalars(select(Asset).where(Asset.workspace_id == ws_id)):
+        delete_asset_files(a)
+        db.delete(a)
+        counts["assets"] += 1
+    for j in db.scalars(select(Job).where(Job.workspace_id == ws_id)):
+        _delete_job_files(j.id)
+        db.delete(j)
+    counts["projects"] = db.execute(delete(Project).where(Project.workspace_id == ws_id)).rowcount or 0
+    db.execute(delete(StreamDestination).where(StreamDestination.workspace_id == ws_id))
+    db.execute(delete(WorkspaceInvite).where(WorkspaceInvite.workspace_id == ws_id))
+    db.execute(delete(UsageEvent).where(UsageEvent.workspace_id == ws_id))
+    db.execute(delete(Membership).where(Membership.workspace_id == ws_id))
+    db.execute(delete(Workspace).where(Workspace.id == ws_id))
+    return counts
+
+
+# ---------------------------------------------------------------- account deletion
+def deletion_blockers(db: Session, user: User) -> list[dict]:
+    """Teams where this person is the only owner but others still depend on the workspace."""
+    out = []
+    for m in db.scalars(select(Membership).where(Membership.user_id == user.id, Membership.role == "owner")):
+        ws = db.get(Workspace, m.workspace_id)
+        if ws.kind != "team":
+            continue
+        others = db.scalars(select(Membership).where(Membership.workspace_id == ws.id, Membership.user_id != user.id)).all()
+        if others and not any(o.role == "owner" for o in others):
+            out.append({"workspace": ws.id, "name": ws.name, "members": len(others)})
+    return out
+
+
+def delete_user_data(db: Session, user: User) -> dict:
+    """Delete the account. Personal workspace and sole-member teams are erased; in other teams the person leaves and
+    their uploads stay with the team (re-assigned to a remaining owner). Caller must check deletion_blockers() first."""
+    erased = []
+    for m in db.scalars(select(Membership).where(Membership.user_id == user.id)).all():
+        ws = db.get(Workspace, m.workspace_id)
+        others = db.scalars(select(Membership).where(Membership.workspace_id == ws.id, Membership.user_id != user.id)).all()
+        if ws.kind == "personal" or not others:
+            erased.append(ws.id)
+            delete_workspace_data(db, ws.id)
+        else:
+            new_owner = next(o.user_id for o in others if o.role == "owner")
+            db.execute(update(Asset).where(Asset.workspace_id == ws.id, Asset.uploader_id == user.id).values(uploader_id=new_owner))
+            db.delete(m)
+    # pseudonymous ids left in surviving team records no longer point at anyone
+    for model, col in ((Job, Job.user_id), (UsageEvent, UsageEvent.user_id), (Studio, Studio.created_by),
+                       (StudioInvite, StudioInvite.created_by), (StreamDestination, StreamDestination.created_by),
+                       (Broadcast, Broadcast.started_by), (Recording, Recording.started_by), (WorkspaceInvite, WorkspaceInvite.invited_by)):
+        db.execute(update(model).where(col == user.id).values({col.key: "deleted"}))
+    db.execute(delete(WorkspaceInvite).where(WorkspaceInvite.email == user.email.lower()))
+    db.execute(delete(RefreshToken).where(RefreshToken.user_id == user.id))
+    db.execute(delete(EmailToken).where(EmailToken.user_id == user.id))
+    db.execute(delete(AuditLog).where(AuditLog.actor_id == user.id))
+    db.execute(delete(Membership).where(Membership.user_id == user.id))
+    db.delete(user)
+    # a data-free record that a deletion happened (no id, no email)
+    db.add(AuditLog(actor_id=None, action="account.deleted"))
+    return {"workspaces_erased": len(erased)}
+
+
+# ---------------------------------------------------------------- export
+def _rows(db, model, where):
+    out = []
+    for r in db.scalars(select(model).where(where)):
+        d = {}
+        for c in model.__table__.columns:
+            v = getattr(r, c.key)
+            d[c.key] = iso(v) if isinstance(v, datetime) else v
+        out.append(d)
+    return out
+
+
+SECRET_COLS = {"password_hash", "token_hash", "key_encrypted", "stage", "totp_secret", "recovery_hashes", "totp_last_step"}
+
+
+def _strip(rows: list[dict], drop=SECRET_COLS) -> list[dict]:
+    return [{k: v for k, v in r.items() if k not in drop} for r in rows]
+
+
+def build_export(db: Session, user: User, include_media: bool) -> Path:
+    """Write a zip with everything we hold about the user. Secrets (password hash, token hashes, stream keys) are excluded."""
+    ws_ids = [m.workspace_id for m in db.scalars(select(Membership).where(Membership.user_id == user.id))]
+    data = {
+        "exported_at": iso(_now()),
+        "account": _strip(_rows(db, User, User.id == user.id))[0],
+        "memberships": _rows(db, Membership, Membership.user_id == user.id),
+        "workspaces": _rows(db, Workspace, Workspace.id.in_(ws_ids)),
+        "projects": _rows(db, Project, Project.workspace_id.in_(ws_ids)),
+        "assets": _rows(db, Asset, Asset.workspace_id.in_(ws_ids)),
+        "transcripts": _rows(db, Transcript, Transcript.workspace_id.in_(ws_ids)),
+        "studios": _strip(_rows(db, Studio, Studio.workspace_id.in_(ws_ids))),
+        "stream_destinations": _strip(_rows(db, StreamDestination, StreamDestination.workspace_id.in_(ws_ids))),
+        "jobs": _rows(db, Job, Job.workspace_id.in_(ws_ids)),
+        "sign_in_sessions": _strip(_rows(db, RefreshToken, RefreshToken.user_id == user.id)),
+        "activity_log": _rows(db, AuditLog, AuditLog.actor_id == user.id),
+        "usage": _rows(db, UsageEvent, UsageEvent.user_id == user.id),
+    }
+    readme = ("DataYade data export\n\ndata.json holds your account and everything in the workspaces you belong to "
+              "(a team's data is included because you are a member of it).\n"
+              "Left out on purpose: your password hash, session/token hashes and saved stream keys.\n"
+              + ("media/ holds your original files.\n" if include_media else "Media files were not included.\n"))
+    fd, name = tempfile.mkstemp(prefix="dy-export-", suffix=".zip", dir=_tmpdir())
+    os.close(fd)
+    tmp = Path(name)
+    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("README.txt", readme)
+        z.writestr("data.json", json.dumps(data, indent=2, default=str))
+        if include_media:
+            for a in data["assets"]:
+                try:
+                    p = storage.path(a["storage_key"])
+                except ValueError:
+                    continue
+                if p.exists():
+                    z.write(p, f"media/{a['workspace_id']}/{a['id']}_{Path(a['filename']).name}")
+    return tmp
+
+
+def _tmpdir() -> str:
+    d = settings.cache_dir / "exports"
+    d.mkdir(parents=True, exist_ok=True)
+    return str(d)
+
+
+# ---------------------------------------------------------------- retention
+def purge(db: Session, now: datetime | None = None) -> dict:
+    """Delete operational records past their retention. User content (media, projects) is never touched here."""
+    now = now or _now()
+    day = timedelta(days=1)
+    tok = now - settings.retention_token_days * day
+    r = {}
+    r["email_tokens"] = db.execute(delete(EmailToken).where(or_(EmailToken.expires_at < tok, EmailToken.used_at < tok))).rowcount
+    r["refresh_tokens"] = db.execute(delete(RefreshToken).where(or_(RefreshToken.expires_at < tok, RefreshToken.revoked_at < tok))).rowcount
+    r["login_throttle"] = db.execute(delete(LoginThrottle).where(LoginThrottle.updated_at < now - day)).rowcount
+    r["studio_invites"] = db.execute(delete(StudioInvite).where(StudioInvite.expires_at < tok)).rowcount
+    r["workspace_invites"] = db.execute(delete(WorkspaceInvite).where(or_(WorkspaceInvite.expires_at < tok, WorkspaceInvite.accepted_at < tok))).rowcount
+    r["audit_log"] = db.execute(delete(AuditLog).where(AuditLog.created_at < now - settings.retention_audit_days * day)).rowcount
+    r["usage_events"] = db.execute(delete(UsageEvent).where(UsageEvent.created_at < now - settings.retention_usage_days * day)).rowcount
+    r["recordings"] = db.execute(delete(Recording).where(Recording.status.in_(("ready", "failed")), Recording.started_at < now - settings.retention_jobs_days * day)).rowcount
+    old_jobs = db.scalars(select(Job).where(Job.finished_at.is_not(None), Job.finished_at < now - settings.retention_jobs_days * day)).all()
+    for j in old_jobs:
+        _delete_job_files(j.id)
+        db.delete(j)
+    r["jobs"] = len(old_jobs)
+    db.commit()
+    # stale export files that a crashed request left behind
+    for f in (settings.cache_dir / "exports").glob("dy-export-*.zip") if (settings.cache_dir / "exports").exists() else []:
+        if now.timestamp() - f.stat().st_mtime > 3600:
+            f.unlink(missing_ok=True)
+    return r
+
+
+def start_purge_loop() -> None:
+    """Daily purge in a daemon thread (single-process deployment; move to a scheduler when scaling out)."""
+    from .db import SessionLocal
+    stop = threading.Event()
+
+    def run():
+        while not stop.wait(settings.retention_purge_hours * 3600):
+            try:
+                with SessionLocal() as db:
+                    log.info("retention purge: %s", purge(db))
+            except Exception:  # noqa: BLE001
+                log.exception("retention purge failed")
+    threading.Thread(target=run, name="retention-purge", daemon=True).start()

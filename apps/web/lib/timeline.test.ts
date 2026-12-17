@@ -1,0 +1,281 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import * as T from "./timeline.ts";
+
+const clip = (o: Partial<T.Clip> = {}) => ({ asset_id: "a", start: 0, duration: 4, in_point: 0, speed: 1, volume: 1, muted: false, ...o });
+const base = () => T.addClip(T.emptyTimeline(), "V1", clip());
+const id0 = (tl: T.Timeline, tr = 0) => tl.tracks[tr].clips[0].id;
+
+test("split preserves total span and advances in_point", () => {
+  const tl = base();
+  const s = T.splitAt(tl, id0(tl), 1.5);
+  const [a, b] = s.tracks[0].clips;
+  assert.equal(a.duration, 1.5); assert.equal(b.start, 1.5); assert.equal(b.duration, 2.5); assert.equal(b.in_point, 1.5);
+});
+test("split respects speed for in_point", () => {
+  let tl = base(); tl = T.setClip(tl, id0(tl), { speed: 2 }); // duration 2, span 4
+  const s = T.splitAt(tl, id0(tl), 1);
+  assert.equal(s.tracks[0].clips[1].in_point, 2);
+});
+test("split near edges is a no-op", () => {
+  const tl = base();
+  assert.equal(T.splitAt(tl, id0(tl), 0.05), tl);
+});
+test("trimLeft keeps right edge and bumps in_point; cannot extend before source", () => {
+  let tl = T.moveClip(base(), id0(base()), 0); tl = base();
+  const t1 = T.trimLeft(tl, id0(tl), 1);
+  const c = t1.tracks[0].clips[0];
+  assert.equal(c.start, 1); assert.equal(c.duration, 3); assert.equal(c.in_point, 1);
+  const t2 = T.trimLeft(t1, c.id, -5);
+  assert.equal(t2.tracks[0].clips[0].start, 0); assert.equal(t2.tracks[0].clips[0].in_point, 0);
+});
+test("trimRight limited by source duration", () => {
+  const tl = base();
+  assert.equal(T.trimRight(tl, id0(tl), 100, 10).tracks[0].clips[0].duration, 10);
+  assert.equal(T.trimRight(tl, id0(tl), 0, 10).tracks[0].clips[0].duration, T.MIN_CLIP);
+});
+test("audio tracks reject overlap, video tracks layer", () => {
+  let a = T.addClip(T.emptyTimeline(), "A1", clip());
+  a = T.addClip(a, "A1", clip({ start: 1 }));
+  assert.equal(a.tracks[1].clips[1].start, 4); // pushed after
+  const m = T.moveClip(a, a.tracks[1].clips[1].id, 2);
+  assert.equal(m, a); // rejected
+  let v = T.addClip(T.emptyTimeline(), "V1", clip());
+  v = T.addClip(v, "V1", clip({ start: 1 }));
+  assert.equal(v.tracks[0].clips[1].start, 1);
+});
+test("move across tracks only within same kind", () => {
+  let tl = T.addTrack(base(), "video");
+  const moved = T.moveClip(tl, id0(tl), 2, "V2");
+  assert.equal(moved.tracks[0].clips.length, 0); assert.equal(moved.tracks[2].clips[0].start, 2);
+  assert.equal(T.moveClip(tl, id0(tl), 2, "A1"), tl);
+});
+test("speed change rescales duration, keeps source span", () => {
+  const tl = base();
+  const f = T.setClip(tl, id0(tl), { speed: 4 }).tracks[0].clips[0];
+  assert.equal(f.duration, 1); assert.equal(f.speed, 4);
+  assert.equal(T.setClip(tl, id0(tl), { speed: 99 }).tracks[0].clips[0].speed, 4);
+});
+test("snap picks nearest edge within tolerance", () => {
+  const tl = base();
+  assert.equal(T.snap(tl, 3.95, 0.1, 10), 4);
+  assert.equal(T.snap(tl, 7, 0.1, 7.05), 7.05);
+  assert.equal(T.snap(tl, 6, 0.1, 10), 6);
+});
+test("active clips: topmost video wins", () => {
+  let tl = T.addTrack(T.emptyTimeline(), "video");
+  tl = T.addClip(tl, "V1", clip({ asset_id: "low" })); tl = T.addClip(tl, "V2", clip({ asset_id: "high", start: 1 }));
+  assert.equal(T.activeVideoClip(tl, 0.5)!.asset_id, "low");
+  assert.equal(T.activeVideoClip(tl, 2)!.asset_id, "high");
+  assert.equal(T.activeVideoClip(tl, 9), null);
+});
+test("history undo/redo", () => {
+  let h = T.hist(1); h = T.commit(h, 2); h = T.commit(h, 3);
+  h = T.undo(h); assert.equal(h.present, 2);
+  h = T.redo(h); assert.equal(h.present, 3);
+  h = T.undo(T.undo(h)); h = T.commit(h, 9); assert.equal(h.future.length, 0);
+});
+test("duplicate and delete", () => {
+  let tl = base(); tl = T.duplicateClip(tl, id0(tl));
+  assert.equal(tl.tracks[0].clips.length, 2); assert.equal(tl.tracks[0].clips[1].start, 4);
+  tl = T.deleteClip(tl, id0(tl)); assert.equal(tl.tracks[0].clips.length, 1);
+  assert.equal(T.totalDuration(tl), 8);
+});
+
+test("text clips: add, edit, active, split keeps text, text tracks may layer", () => {
+  const { tl, id } = T.addText(T.emptyTimeline(), 2);
+  assert.equal(tl.tracks.at(-1)!.kind, "text");
+  const c = T.findClip(tl, id)!.clip;
+  assert.equal(c.start, 2); assert.equal(c.asset_id, ""); assert.equal(c.text!.content, "Title");
+  const edited = T.setText(tl, id, { content: "Hi", color: "#ff0000" });
+  assert.equal(T.findClip(edited, id)!.clip.text!.content, "Hi");
+  assert.equal(T.activeTexts(edited, 3).length, 1);
+  assert.equal(T.activeTexts(edited, 5.5).length, 0);
+  const sp = T.splitAt(edited, id, 3);
+  const parts = sp.tracks.at(-1)!.clips;
+  assert.equal(parts.length, 2); assert.equal(parts[1].text!.color, "#ff0000");
+  const again = T.addText(sp, 2.5); // second title overlaps existing: allowed on text track
+  assert.equal(again.tl.tracks.filter(t => t.kind === "text").length, 1);
+  assert.equal(again.tl.tracks.at(-1)!.clips.length, 3);
+});
+
+test("fades are clamped and survive split correctly", () => {
+  let tl = base(); const id = id0(tl);
+  tl = T.setClip(tl, id, { fade_in: 1, fade_out: 1 });
+  let c = tl.tracks[0].clips[0]; assert.equal(c.fade_in, 1); assert.equal(c.fade_out, 1);
+  tl = T.setClip(tl, id, { fade_in: 3.5 });            // 4s clip: out shrinks to fit
+  c = tl.tracks[0].clips[0]; assert.equal(c.fade_in, 3.5); assert.ok(Math.abs(c.fade_out! - 0.5) < 1e-9);
+  let t2 = base(); const i2 = id0(t2); t2 = T.setClip(t2, i2, { fade_in: 1, fade_out: 1 });
+  const s2 = T.splitAt(t2, i2, 2).tracks[0].clips;
+  assert.equal(s2[0].fade_in, 1); assert.equal(s2[0].fade_out, 0); assert.equal(s2[1].fade_in, 0); assert.equal(s2[1].fade_out, 1);
+  const t3 = T.trimRight(t2, i2, 1.5);                  // duration 1.5 → fades 1 + 0.5
+  assert.ok(t3.tracks[0].clips[0].fade_in! + t3.tracks[0].clips[0].fade_out! <= 1.5 + 1e-9);
+  const sh = T.setClip(t2, i2, { speed: 4 });           // duration 1 → fades fit in 1s
+  assert.ok(sh.tracks[0].clips[0].fade_in! + sh.tracks[0].clips[0].fade_out! <= 1 + 1e-9);
+});
+test("fadeFactor", () => {
+  const c = { ...clip({ duration: 4 }), id: "x", fade_in: 1, fade_out: 2 } as T.Clip;
+  assert.equal(T.fadeFactor(c, 0), 0); assert.equal(T.fadeFactor(c, 0.5), 0.5); assert.equal(T.fadeFactor(c, 1.5), 1);
+  assert.equal(T.fadeFactor(c, 3), 0.5); assert.equal(T.fadeFactor(c, 4), 0);
+});
+test("ripple delete closes the gap only on its own track", () => {
+  let tl = T.addTrack(T.emptyTimeline(), "video");
+  tl = T.addClip(tl, "V1", clip()); tl = T.addClip(tl, "V1", clip({ start: 4 })); tl = T.addClip(tl, "V1", clip({ start: 8 }));
+  tl = T.addClip(tl, "V2", clip({ start: 6 }));
+  const r = T.rippleDelete(tl, tl.tracks[0].clips[1].id);
+  assert.deepEqual(r.tracks[0].clips.map(c => c.start), [0, 4]);
+  assert.deepEqual(r.tracks[2].clips.map(c => c.start), [6]);
+});
+test("crossfade overlaps previous clip and sets fade_in", () => {
+  let tl = T.addClip(T.emptyTimeline(), "V1", clip()); tl = T.addClip(tl, "V1", clip({ start: 4 }));
+  const x = T.crossfadeWithPrevious(tl, tl.tracks[0].clips[1].id, 1).tracks[0].clips[1];
+  assert.equal(x.start, 3); assert.equal(x.fade_in, 1);
+  assert.equal(T.crossfadeWithPrevious(tl, tl.tracks[0].clips[0].id), tl); // nothing before it
+});
+test("locked tracks reject edits; hidden tracks drop out of duration and preview", () => {
+  let tl = base(); const id = id0(tl);
+  const L = T.toggleTrack(tl, "V1", "locked");
+  for (const r of [T.deleteClip(L, id), T.moveClip(L, id, 2), T.splitAt(L, id, 2), T.trimRight(L, id, 1), T.setClip(L, id, { volume: 0 }), T.rippleDelete(L, id), T.addClip(L, "V1", clip())])
+    assert.equal(r.tracks[0].clips.length === 1 && r.tracks[0].clips[0].start === 0 && r.tracks[0].clips[0].duration === 4, true);
+  const H = T.toggleTrack(tl, "V1", "hidden");
+  assert.equal(T.totalDuration(H), 0); assert.equal(T.activeVideoClip(H, 1), null);
+});
+
+test("overlapping clips on one track: later start is on top regardless of array order", () => {
+  let tl = T.addClip(T.emptyTimeline(), "V1", clip({ asset_id: "late", start: 2 }));
+  tl = T.addClip(tl, "V1", clip({ asset_id: "early", start: 0 })); // array order: late, early
+  assert.equal(T.activeVideoClip(tl, 2.5)!.asset_id, "late");
+  assert.equal(T.activeVideoClip(tl, 1)!.asset_id, "early");
+});
+
+const withClip = (o: Partial<T.Clip> = {}) => { const tl = T.addClip(T.emptyTimeline(), "V1", clip(o)); return { tl, id: tl.tracks[0].clips[0].id }; };
+
+test("setFx stores changes, drops fx when everything is default, clamps crop, ignores non-video", () => {
+  let { tl, id } = withClip();
+  tl = T.setFx(tl, id, { saturation: 0, blur: 3 });
+  assert.equal(tl.tracks[0].clips[0].fx!.saturation, 0);
+  tl = T.setFx(tl, id, { saturation: 1, blur: 0 });
+  assert.equal(tl.tracks[0].clips[0].fx, undefined);
+  tl = T.setFx(tl, id, { crop_x: 0.7, crop_w: 0.9 });
+  const fx = tl.tracks[0].clips[0].fx!; assert.ok(fx.crop_x + fx.crop_w <= 1 + 1e-9);
+  const a = T.addClip(T.emptyTimeline(), "A1", clip());
+  assert.equal(T.setFx(a, a.tracks[1].clips[0].id, { blur: 5 }), a);
+});
+test("crop insets round-trip", () => {
+  let { tl, id } = withClip();
+  tl = T.setCrop(tl, id, { left: 0.1, top: 0.2, right: 0.3, bottom: 0.0 });
+  const ins = T.cropInsets(tl.tracks[0].clips[0].fx);
+  for (const [k, v] of Object.entries({ left: 0.1, top: 0.2, right: 0.3, bottom: 0 })) assert.ok(Math.abs((ins as any)[k] - v) < 1e-9, k);
+});
+test("keyframes: eval interpolates and holds ends; add/update/delete keep order and bounds", () => {
+  let { tl, id } = withClip({ duration: 4 });
+  tl = T.applyPreset(tl, id, "zoom-in");
+  let c = tl.tracks[0].clips[0];
+  assert.equal(T.evalKeys(c, 0).scale, 1); assert.ok(Math.abs(T.evalKeys(c, 2).scale - 1.125) < 1e-9);
+  assert.equal(T.evalKeys(c, 99).scale, 1.25); assert.equal(T.evalKeys(c, -5).scale, 1);
+  tl = T.addKeyframe(tl, id, 2);                                   // captures the interpolated value
+  c = tl.tracks[0].clips[0]; assert.equal(c.keys!.length, 3); assert.ok(Math.abs(c.keys![1].scale - 1.125) < 1e-9);
+  tl = T.updateKeyframe(tl, id, 1, { t: 99, opacity: 7 });          // clamped between neighbours, opacity capped
+  c = tl.tracks[0].clips[0]; assert.ok(c.keys![1].t < c.keys![2].t); assert.equal(c.keys![1].opacity, 1);
+  tl = T.deleteKeyframe(tl, id, 1); assert.equal(tl.tracks[0].clips[0].keys!.length, 2);
+  assert.equal(T.evalKeys(T.findClip(T.applyPreset(tl, id, "clear"), id)!.clip, 1).scale, 1);
+});
+test("first keyframe added mid-clip anchors t=0 so the animation starts from the current look", () => {
+  let { tl, id } = withClip({ duration: 4 });
+  tl = T.addKeyframe(tl, id, 3);
+  assert.deepEqual(tl.tracks[0].clips[0].keys!.map(k => k.t), [0, 3]);
+});
+test("keyframes stay glued to the picture through split, trimLeft and speed changes; always valid", () => {
+  let { tl, id } = withClip({ duration: 4 });
+  tl = T.applyPreset(tl, id, "zoom-in");                           // keys at 0 and 4
+  const parts = T.splitAt(tl, id, 1).tracks[0].clips;
+  assert.deepEqual(parts[1].keys!.map(k => k.t), [0, 3]);          // right half re-based
+  assert.equal(parts[0].keys!.at(-1)!.t, 1);                       // left half clamped to its length
+  const tr = T.trimLeft(tl, id, 1).tracks[0].clips[0];
+  assert.ok(tr.keys!.every((k, i, a) => k.t >= 0 && k.t <= tr.duration && (i === 0 || k.t > a[i - 1].t)));
+  const sp = T.setClip(tl, id, { speed: 2 }).tracks[0].clips[0];
+  assert.deepEqual(sp.keys!.map(k => k.t), [0, 2]);
+  const short = T.trimRight(tl, id, 1.5).tracks[0].clips[0];
+  assert.ok(short.keys!.at(-1)!.t <= short.duration + 1e-9);
+});
+test("reverse guard (10s) and exclusivity with freeze", () => {
+  let { tl, id } = withClip({ duration: 4 });
+  tl = T.toggleReverse(tl, id); assert.equal(tl.tracks[0].clips[0].reverse, true);
+  tl = T.toggleReverse(tl, id); assert.equal(tl.tracks[0].clips[0].reverse, false);
+  const long = withClip({ duration: 12 }); assert.equal(T.toggleReverse(long.tl, long.id), long.tl);
+});
+test("freezeAt splits, inserts a held frame with the right source time, and pushes the rest later", () => {
+  let tl = T.addClip(T.emptyTimeline(), "V1", clip({ duration: 6, in_point: 1 }));
+  tl = T.addClip(tl, "V1", clip({ start: 6, duration: 2 }));
+  const id = tl.tracks[0].clips[0].id;
+  const r = T.freezeAt(tl, id, 2.5, 2);
+  const cs = [...r.tracks[0].clips].sort((a, b) => a.start - b.start);
+  assert.equal(cs.length, 4);
+  assert.deepEqual(cs.map(c => [c.start, c.duration]), [[0, 2.5], [2.5, 2], [4.5, 3.5], [8, 2]]);
+  assert.equal(cs[1].freeze, true); assert.equal(cs[1].in_point, 3.5);   // 1 + 2.5
+  assert.equal(cs[2].in_point, 3.5);                                       // continues from the same frame
+  assert.equal(T.freezeAt(tl, id, 0.01), tl);                              // too close to an edge
+});
+test("previewStyle: identity by default; keys/fx change it", () => {
+  const { tl, id } = withClip();
+  const s0 = T.previewStyle(T.findClip(tl, id)!.clip, 0, 1080);
+  assert.equal(s0.opacity, 1); assert.match(s0.filter, /brightness\(1\)/);
+  const t2 = T.setFx(T.applyPreset(tl, id, "zoom-in"), id, { saturation: 0 });
+  const s1 = T.previewStyle(T.findClip(t2, id)!.clip, 4, 1080);
+  assert.match(s1.transform, /scale\(1.25\)/); assert.match(s1.filter, /saturate\(0\)/);
+});
+
+test("activeVideoClips lists the whole visible stack bottom-to-top (for crossfade preview)", () => {
+  let tl = T.addTrack(T.emptyTimeline(), "video");
+  tl = T.addClip(tl, "V1", clip({ asset_id: "a", start: 0 })); tl = T.addClip(tl, "V1", clip({ asset_id: "b", start: 3 }));
+  tl = T.addClip(tl, "V2", clip({ asset_id: "c", start: 3.5 }));
+  assert.deepEqual(T.activeVideoClips(tl, 3.7).map(c => c.asset_id), ["a", "b", "c"]);
+  assert.deepEqual(T.activeVideoClips(T.toggleTrack(tl, "V2", "hidden"), 3.7).map(c => c.asset_id), ["a", "b"]);
+  assert.deepEqual(T.activeVideoClips(tl, 5).map(c => c.asset_id), ["b", "c"]);
+});
+
+import * as C from "./captions.ts";
+const segs = [{ start: 0, end: 2, text: "Welcome to the show." }, { start: 2.5, end: 4, text: "Let's begin." }, { start: 10, end: 12, text: "Much later on." }];
+const cc = (o: Partial<T.Clip> = {}) => ({ start: 0, duration: 5, in_point: 0, speed: 1, ...o });
+
+test("captions follow clip position, trim and speed", () => {
+  assert.deepEqual(C.captionsForClip(segs, cc()).map(c => [c.start, c.duration, c.text]), [[0, 2, "Welcome to the show."], [2.5, 1.5, "Let's begin."]]);
+  // clip placed at t=10 on the timeline
+  assert.equal(C.captionsForClip(segs, cc({ start: 10 }))[0].start, 10);
+  // trimmed: source starts at 2.5, so the first caption is gone and the second lines up at the clip start
+  const trimmed = C.captionsForClip(segs, cc({ in_point: 2.5, duration: 2 }));
+  assert.deepEqual(trimmed.map(c => [c.start, c.text]), [[0, "Let's begin."]]);
+  // 2x speed halves the timeline durations and positions
+  const fast = C.captionsForClip(segs, cc({ speed: 2, duration: 2.5 }));
+  assert.deepEqual(fast.map(c => [c.start, c.duration]), [[0, 1], [1.25, 0.75]]);
+  assert.deepEqual(C.captionsForClip(segs, cc({ reverse: true })), []);
+  assert.deepEqual(C.captionsForClip(segs, cc({ freeze: true })), []);
+});
+
+test("a window that cuts through a segment keeps only the matching words", () => {
+  const out = C.captionsForClip([{ start: 0, end: 4, text: "one two three four five six seven eight" }], cc({ in_point: 2, duration: 2 }));
+  assert.equal(out.length, 1);
+  assert.equal(out[0].text, "five six seven eight");
+  assert.equal(out[0].start, 0); assert.ok(Math.abs(out[0].duration - 2) < 1e-6);
+});
+
+test("long segments split into readable, non-overlapping captions", () => {
+  const long = "word ".repeat(40).trim();
+  const out = C.captionsForClip([{ start: 0, end: 20, text: long }], cc({ duration: 20 }));
+  assert.ok(out.length >= 3 && out.every(c => c.text.length <= C.MAX_CHARS));
+  for (let i = 1; i < out.length; i++) assert.ok(out[i].start >= out[i - 1].start + out[i - 1].duration - 1e-6);
+  assert.ok(Math.abs(out.reduce((n, c) => n + c.duration, 0) - 20) < 0.01);
+});
+
+test("addCaptionTrack adds one new text track, never touches existing clips", () => {
+  const tl = base();
+  const caps = C.captionsForClip(segs, cc());
+  const r = C.addCaptionTrack(tl, caps);
+  assert.equal(r.added, 2);
+  const texts = r.tl.tracks.filter(t => t.kind === "text");
+  assert.equal(texts.length, 1);
+  assert.deepEqual(texts[0].clips.map(c => c.text?.content), ["Welcome to the show.", "Let's begin."]);
+  assert.deepEqual(r.tl.tracks[0], tl.tracks[0]);
+  assert.equal(C.addCaptionTrack(r.tl, caps).tl.tracks.filter(t => t.kind === "text").length, 2, "second run gets its own track");
+  assert.equal(C.addCaptionTrack(tl, []).added, 0);
+});

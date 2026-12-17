@@ -1,0 +1,76 @@
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from .config import settings
+from .db import Base, SessionLocal, engine
+from .models import Plan
+from .plans import DEFAULT_PLANS
+from .routers import account, mfa as mfa_router, transcripts, recordings, auth, broadcast, media, members, stage, projects, render, studio, workspaces
+from . import jobs, privacy, recorder, transcribe
+
+
+def migrate(bind=None):
+    """Bring the schema to the latest Alembic revision. A database made by the old create_all() is adopted at baseline 0001."""
+    from alembic import command
+    from alembic.config import Config
+    from sqlalchemy import inspect
+    cfg = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+    cfg.set_main_option("script_location", str(Path(__file__).resolve().parents[1] / "migrations"))
+    with (bind or engine).begin() as conn:
+        cfg.attributes["connection"] = conn
+        names = set(inspect(conn).get_table_names())
+        if "users" in names and "alembic_version" not in names:
+            command.stamp(cfg, "0001")
+        command.upgrade(cfg, "head")
+
+
+def init_db():
+    settings.media_dir.mkdir(parents=True, exist_ok=True)
+    if settings.database_url.startswith("sqlite"):
+        from pathlib import Path
+        Path(engine.url.database).parent.mkdir(parents=True, exist_ok=True)
+    migrate()
+    with SessionLocal() as db:
+        for key, (name, limits) in DEFAULT_PLANS.items():
+            if not db.get(Plan, key):
+                db.add(Plan(key=key, name=name, limits=limits))
+        db.commit()
+    jobs.recover_stale()
+    recorder.recover()
+    transcribe.recover()
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    init_db()
+    privacy.start_purge_loop()
+    yield
+
+
+app = FastAPI(title="DataYade API", version="0.1.0", lifespan=lifespan)
+app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins.split(","), allow_credentials=True,
+                   allow_methods=["*"], allow_headers=["*"])
+
+
+@app.middleware("http")
+async def security_headers(request, call_next):
+    resp = await call_next(request)
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("X-Frame-Options", "DENY")
+    resp.headers.setdefault("Referrer-Policy", "no-referrer")
+    if request.url.path.startswith("/api/v1/auth") or request.url.path.startswith("/api/v1/guest"):
+        resp.headers["Cache-Control"] = "no-store"
+    if settings.env != "dev":
+        resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    return resp
+
+for r in (account.router, mfa_router.router, transcripts.router, recordings.router, auth.router, workspaces.router, projects.router, media.router, render.router, studio.router, studio.public, broadcast.router, members.router, members.public, stage.router, stage.public):
+    app.include_router(r, prefix="/api/v1")
+
+
+@app.get("/api/v1/health")
+def health():
+    return {"status": "ok"}

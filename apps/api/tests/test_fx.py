@@ -1,0 +1,183 @@
+"""Effects, crop/rotate, keyframes, reverse, freeze: verified by sampling real rendered pixels."""
+import os
+import subprocess
+import tempfile
+import time
+
+_tmp = tempfile.mkdtemp()
+os.environ["DY_DATABASE_URL"] = f"sqlite:///{_tmp}/f.db"
+os.environ["DY_MEDIA_DIR"] = f"{_tmp}/media"
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import mediatools
+from app.main import app
+
+pytestmark = pytest.mark.skipif(not mediatools.available(), reason="FFmpeg not installed")
+FF = mediatools.find_bin("ffmpeg")
+ENC = ["-c:v", "libx264", "-pix_fmt", "yuv420p"]
+
+
+def lavfi(path, *inputs, graph=None, extra=None):
+    args = [FF, "-v", "error", "-y"]
+    for i in inputs:
+        args += ["-f", "lavfi", "-i", i]
+    if graph:
+        args += ["-filter_complex", graph]
+    subprocess.run(args + (extra or []) + ENC + [str(path)], check=True)
+
+
+def px(path, t, x, y):
+    r = subprocess.run([FF, "-v", "error", "-ss", str(t), "-i", str(path), "-frames:v", "1",
+                        "-vf", f"crop=4:4:{x}:{y},scale=1:1:flags=area", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                       capture_output=True, check=True)
+    return tuple(r.stdout[:3])
+
+
+def edge_energy(path, t=0.5):
+    r = subprocess.run([FF, "-v", "error", "-ss", str(t), "-i", str(path), "-frames:v", "1", "-vf", "scale=640:360",
+                        "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True, check=True)
+    d = r.stdout
+    return sum(abs(d[i] - d[i + 1]) for i in range(len(d) - 1))
+
+
+@pytest.fixture(scope="module")
+def c():
+    with TestClient(app) as client:
+        yield client
+
+
+@pytest.fixture(scope="module")
+def media(c):
+    """Own workspace (the Free plan caps exports per month, so each test group gets fresh quota)."""
+    out = {}
+    lavfi(f"{_tmp}/halves.mp4", "color=c=red:s=320x360:r=25:d=3", "color=c=blue:s=320x360:r=25:d=3",
+          graph="[0:v][1:v]hstack")
+    lavfi(f"{_tmp}/seq.mp4", "color=c=red:s=640x360:r=25:d=1", "color=c=blue:s=640x360:r=25:d=1",
+          graph="[0:v][1:v]concat=n=2:v=1:a=0")
+    lavfi(f"{_tmp}/bars.mp4", "testsrc2=s=640x360:r=25:d=3")
+    lavfi(f"{_tmp}/blue.mp4", "color=c=0x2255ff:s=640x360:r=25:d=3")
+    lavfi(f"{_tmp}/red.mp4", "color=c=red:s=640x360:r=25:d=3")
+    return {k: f"{_tmp}/{k}.mp4" for k in ("halves", "seq", "bars", "blue", "red")}
+
+
+class Ws:
+    def __init__(self, c, media, n):
+        r = c.post("/api/v1/auth/register", json={"email": f"fx{n}@x.com", "password": "correct-horse-1"})
+        self.h = {"Authorization": f"Bearer {r.json()['access_token']}"}
+        self.c = c
+        self.w = c.get("/api/v1/workspaces", headers=self.h).json()[0]["id"]
+        self.ids = {}
+        for k, p in media.items():
+            up = c.post(f"/api/v1/workspaces/{self.w}/assets", files={"file": (k + ".mp4", open(p, "rb"))}, headers=self.h)
+            assert up.status_code == 201, up.text
+            self.ids[k] = up.json()["id"]
+        self.n = 0
+
+    def render(self, clips, dur=None, size=(640, 360), expect=200):
+        self.n += 1
+        tl = {"width": size[0], "height": size[1], "fps": 25, "tracks": [{"id": "V", "kind": "video", "clips": clips}]}
+        pr = self.c.post(f"/api/v1/workspaces/{self.w}/projects", json={"name": f"p{self.n}"}, headers=self.h).json()
+        url = f"/api/v1/workspaces/{self.w}/projects/{pr['id']}"
+        r = self.c.patch(url, json={"document": tl, "base_revision": 1}, headers=self.h)
+        if expect != 200:
+            assert r.status_code == expect, r.text
+            return None
+        assert r.status_code == 200, r.text
+        job = self.c.post(url + "/render", json={"hardware": False}, headers=self.h).json()
+        end = time.time() + 120
+        while time.time() < end:
+            j = self.c.get(f"/api/v1/workspaces/{self.w}/jobs/{job['id']}", headers=self.h).json()
+            if j["status"] in ("done", "failed", "cancelled"):
+                break
+            time.sleep(0.4)
+        assert j["status"] == "done", j
+        out = f"{_tmp}/out{self.n}.mp4"
+        open(out, "wb").write(self.c.get(f"/api/v1/workspaces/{self.w}/assets/{j['result_asset_id']}/content",
+                                          headers=self.h).content)
+        return out
+
+
+def clip(asset, **kw):
+    return {"id": "c1", "asset_id": asset, "start": 0, "duration": 2, **kw}
+
+
+def test_colour_grade_desaturates_and_brightens(c, media):
+    ws = Ws(c, media, 1)
+    base = ws.render([clip(ws.ids["blue"], muted=True)])
+    r, g, b = px(base, 1, 320, 180)
+    assert b > r + 80, "baseline is clearly blue"
+    gray = ws.render([clip(ws.ids["blue"], muted=True, fx={"saturation": 0})])
+    r, g, b = px(gray, 1, 320, 180)
+    assert max(r, g, b) - min(r, g, b) < 12, f"saturation 0 must be grayscale, got {(r, g, b)}"
+    bright = ws.render([clip(ws.ids["blue"], muted=True, fx={"saturation": 0, "brightness": 0.4})])
+    assert sum(px(bright, 1, 320, 180)) > sum(px(gray, 1, 320, 180)) + 60
+
+
+def test_blur_reduces_detail(c, media):
+    ws = Ws(c, media, 2)
+    sharp = edge_energy(ws.render([clip(ws.ids["bars"], muted=True)]))
+    soft = edge_energy(ws.render([clip(ws.ids["bars"], muted=True, fx={"blur": 12})]))
+    assert soft < sharp * 0.5, f"blur should cut edge energy (sharp={sharp}, blurred={soft})"
+
+
+def test_crop_rotate_flip(c, media):
+    ws = Ws(c, media, 3)
+    plain = ws.render([clip(ws.ids["halves"], muted=True)])
+    assert px(plain, 1, 250, 180)[0] > 200 and px(plain, 1, 390, 180)[2] > 200  # red | blue around centre
+    flipped = ws.render([clip(ws.ids["halves"], muted=True, fx={"flip_h": True})])
+    assert px(flipped, 1, 250, 180)[2] > 200 and px(flipped, 1, 390, 180)[0] > 200
+    rot = ws.render([clip(ws.ids["halves"], muted=True, fx={"rotate": 180})])
+    assert px(rot, 1, 250, 180)[2] > 200, "rotate 180 swaps left/right"
+    left_only = ws.render([clip(ws.ids["halves"], muted=True, fx={"crop_x": 0, "crop_w": 0.5})])
+    assert px(left_only, 1, 320, 180)[0] > 200 and px(left_only, 1, 400, 180)[2] < 60, "cropped to the red half only"
+
+
+def test_keyframes_scale_position_opacity(c, media):
+    ws = Ws(c, media, 4)
+    small = ws.render([clip(ws.ids["red"], muted=True, keys=[{"t": 0, "scale": 0.5}, {"t": 2, "scale": 0.5}])])
+    assert px(small, 1, 320, 180)[0] > 200 and max(px(small, 1, 20, 20)) < 40, "half-size: red centre, black corners"
+    slide = ws.render([clip(ws.ids["red"], muted=True, keys=[{"t": 0, "scale": 0.5, "x": -0.25}, {"t": 2, "scale": 0.5, "x": 0.25}])])
+    assert px(slide, 0.1, 100, 180)[0] > 200 and max(px(slide, 0.1, 540, 180)) < 40, "starts on the left"
+    assert px(slide, 1.9, 540, 180)[0] > 200 and max(px(slide, 1.9, 100, 180)) < 60, "ends on the right"
+    fade = ws.render([clip(ws.ids["red"], muted=True, keys=[{"t": 0, "opacity": 1}, {"t": 2, "opacity": 0}])])
+    assert px(fade, 0.1, 320, 180)[0] > 200 and px(fade, 1.9, 320, 180)[0] < 60, "opacity keyframes fade to black"
+    mid = px(fade, 1.0, 320, 180)[0]
+    assert 70 < mid < 190, f"linear interpolation should be about half way, got {mid}"
+
+
+def test_reverse_and_freeze(c, media):
+    ws = Ws(c, media, 5)
+    fwd = ws.render([clip(ws.ids["seq"], muted=True)])
+    assert px(fwd, 0.3, 320, 180)[0] > 200 and px(fwd, 1.7, 320, 180)[2] > 200
+    rev = ws.render([clip(ws.ids["seq"], reverse=True, muted=True)])
+    assert px(rev, 0.3, 320, 180)[2] > 200 and px(rev, 1.7, 320, 180)[0] > 200, "reverse plays blue then red"
+    frozen = ws.render([clip(ws.ids["seq"], freeze=True, in_point=0.5, duration=2.0)])
+    assert px(frozen, 0.2, 320, 180)[0] > 200 and px(frozen, 1.8, 320, 180)[0] > 200, "frame at 0.5s (red) is held"
+    assert px(frozen, 1.8, 320, 180)[2] < 60
+
+
+def test_validation(c, media):
+    ws = Ws(c, media, 6)
+    a = ws.ids["red"]
+    ws.render([clip(a, keys=[{"t": 1}, {"t": 0.5}])], expect=422)          # not increasing
+    ws.render([clip(a, keys=[{"t": 0}, {"t": 5}])], expect=422)            # beyond clip
+    ws.render([clip(a, fx={"crop_x": 0.6, "crop_w": 0.6})], expect=422)    # crop exceeds frame
+    ws.render([clip(a, fx={"blur": 999})], expect=422)
+    ws.render([clip(a, duration=12, reverse=True)], expect=422)            # reverse too long
+    ws.render([clip(a, reverse=True, freeze=True)], expect=422)
+    ws.render([clip(a, keys=[{"t": 0, "scale": 99}])], expect=422)
+
+
+def test_command_line_stays_short_for_huge_timelines(tmp_path):
+    """Windows caps command lines near 32k chars; the filtergraph must travel via a file."""
+    from app.renderer import AssetRef, build_command
+    from app.timeline import Clip, Fx, Keyframe, Timeline, Track
+    clips = [Clip(id=f"c{i}", asset_id="x", start=i, duration=1, fx=Fx(blur=2, saturation=0.5),
+                  keys=[Keyframe(t=0, scale=1), Keyframe(t=1, scale=1.2, opacity=0.5)]) for i in range(200)]
+    tl = Timeline(tracks=[Track(id="V", kind="video", clips=clips)])
+    cmd, _ = build_command(tl, {"x": AssetRef("/m.mp4", "video", False)}, "o.mp4", "libx264", [],
+                           workdir=str(tmp_path), graph_flag="-/filter_complex")
+    assert len(" ".join(cmd)) < 20000
+    assert len((tmp_path / "graph.txt").read_text()) > 50000, "graph really was large"

@@ -1,0 +1,15 @@
+@import "tailwindcss";
+
+/* Design tokens: dark production-studio palette */
+@theme {
+  --color-bg: #0b0d12;
+  --color-panel: #12151c;
+  --color-raised: #1a1e28;
+  --color-line: #262b38;
+  --color-ink: #e8eaf0;
+  --color-mute: #8a92a6;
+  --color-accent: #ff5a3c;
+  --color-ok: #3ecf8e;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+body { background: var(--color-bg); color: var(--color-ink); font-family: var(--font-sans); }

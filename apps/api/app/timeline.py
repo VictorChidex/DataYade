@@ -1,0 +1,110 @@
+"""Timeline document schema (versioned). Single source of truth consumed by every renderer."""
+from typing import Literal
+from pydantic import BaseModel, Field, model_validator
+
+MAX_TIMELINE_SECONDS = 3600
+
+
+class TextSpec(BaseModel):
+    content: str = Field(min_length=1, max_length=500)
+    size: int = Field(default=72, ge=8, le=400, description="Font size in px on a 1080-high canvas")
+    color: str = Field(default="#ffffff", pattern=r"^#[0-9a-fA-F]{6}$")  # validated: goes into a filtergraph
+    position: Literal["top", "center", "bottom"] = "bottom"
+    box: bool = True
+
+
+class Keyframe(BaseModel):
+    t: float = Field(ge=0, description="Seconds from clip start (timeline time)")
+    opacity: float = Field(default=1.0, ge=0, le=1)
+    scale: float = Field(default=1.0, ge=0.05, le=5)
+    x: float = Field(default=0.0, ge=-2, le=2, description="Horizontal offset, fraction of canvas width")
+    y: float = Field(default=0.0, ge=-2, le=2, description="Vertical offset, fraction of canvas height")
+
+
+class Fx(BaseModel):
+    brightness: float = Field(default=0.0, ge=-1, le=1)
+    contrast: float = Field(default=1.0, ge=0, le=4)
+    saturation: float = Field(default=1.0, ge=0, le=4)
+    blur: float = Field(default=0.0, ge=0, le=30)
+    rotate: Literal[0, 90, 180, 270] = 0
+    flip_h: bool = False
+    flip_v: bool = False
+    crop_x: float = Field(default=0.0, ge=0, le=0.9)
+    crop_y: float = Field(default=0.0, ge=0, le=0.9)
+    crop_w: float = Field(default=1.0, ge=0.1, le=1)
+    crop_h: float = Field(default=1.0, ge=0.1, le=1)
+
+    @model_validator(mode="after")
+    def _crop(self):
+        if self.crop_x + self.crop_w > 1 + 1e-6 or self.crop_y + self.crop_h > 1 + 1e-6:
+            raise ValueError("Crop rectangle exceeds the frame")
+        return self
+
+
+MAX_REVERSE_SECONDS = 10  # FFmpeg's reverse buffers every frame in memory
+
+
+class Clip(BaseModel):
+    id: str = Field(max_length=64)
+    asset_id: str = ""
+    text: TextSpec | None = None  # only on text tracks
+    start: float = Field(ge=0, description="Position on the timeline, seconds")
+    duration: float = Field(gt=0, le=MAX_TIMELINE_SECONDS, description="Length on the timeline, seconds")
+    in_point: float = Field(default=0, ge=0, description="Offset into the source, seconds")
+    speed: float = Field(default=1.0, ge=0.25, le=4.0)
+    volume: float = Field(default=1.0, ge=0, le=4.0)
+    muted: bool = False
+    fx: Fx | None = None
+    keys: list[Keyframe] = Field(default_factory=list, max_length=50)
+    reverse: bool = False
+    freeze: bool = Field(default=False, description="Hold the frame at in_point for the clip's duration")
+    fade_in: float = Field(default=0, ge=0, le=MAX_TIMELINE_SECONDS, description="Seconds; video fades from transparent (a crossfade when overlapping a clip below), audio fades in")
+    fade_out: float = Field(default=0, ge=0, le=MAX_TIMELINE_SECONDS)
+
+
+class Track(BaseModel):
+    id: str = Field(max_length=64)
+    kind: Literal["video", "audio", "text"]  # video tracks may contain video or image assets
+    clips: list[Clip] = Field(default_factory=list, max_length=500)
+    locked: bool = False   # editor-only
+    hidden: bool = False   # excluded from preview and export
+
+
+class Timeline(BaseModel):
+    version: Literal[1] = 1
+    width: int = Field(default=1920, ge=16, le=7680)
+    height: int = Field(default=1080, ge=16, le=4320)
+    fps: int = Field(default=30, ge=1, le=120)
+    tracks: list[Track] = Field(default_factory=list, max_length=32)
+
+    @model_validator(mode="after")
+    def _check(self):
+        for t in self.tracks:
+            for c in t.clips:
+                if c.fade_in + c.fade_out > c.duration + 1e-6:
+                    raise ValueError(f"Fades on clip {c.id} exceed its duration")
+                if (c.fx or c.keys or c.freeze) and t.kind != "video":
+                    raise ValueError(f"Effects, keyframes and freeze are only for video tracks (clip {c.id})")
+                if c.keys:
+                    ts = [k.t for k in c.keys]
+                    if any(b <= a for a, b in zip(ts, ts[1:])) or ts[-1] > c.duration + 1e-6:
+                        raise ValueError(f"Keyframes on clip {c.id} must be strictly increasing and within the clip")
+                if c.reverse and c.duration * c.speed > MAX_REVERSE_SECONDS + 1e-6:
+                    raise ValueError(f"Reverse is limited to {MAX_REVERSE_SECONDS}s of source (clip {c.id})")
+                if c.reverse and c.freeze:
+                    raise ValueError("A clip cannot be both reversed and frozen")
+                if t.kind == "text" and c.text is None:
+                    raise ValueError(f"Clip {c.id} on text track {t.id} needs text")
+                if t.kind != "text" and (c.text is not None or not c.asset_id):
+                    raise ValueError(f"Clip {c.id} on {t.kind} track {t.id} needs an asset and no text")
+            cs = sorted(t.clips, key=lambda c: c.start)
+            if t.kind == "audio":
+                for a, b in zip(cs, cs[1:]):
+                    if a.start + a.duration > b.start + 1e-6:
+                        raise ValueError(f"Overlapping clips on audio track {t.id}")
+        if self.total_duration() > MAX_TIMELINE_SECONDS:
+            raise ValueError("Timeline too long")
+        return self
+
+    def total_duration(self) -> float:
+        return max((c.start + c.duration for t in self.tracks if not t.hidden for c in t.clips), default=0.0)

@@ -1,0 +1,31 @@
+# dependencies and build output
+node_modules/
+.next/
+out/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.tsbuildinfo
+next-env.d.ts
+
+# secrets and local config (copy .env.example to .env)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# local data: databases, uploads, renders, recordings, models, email outbox
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+
+# editor / OS / tooling
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log

@@ -1,0 +1,142 @@
+"""In-process render worker. Single concurrent render (CPU-friendly); the same Job table
+will feed a Redis-backed worker later without API changes."""
+import hashlib
+import logging
+import time
+import shutil
+import subprocess
+import threading
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+
+from .config import settings
+from .db import SessionLocal
+from .mediatools import find_bin, find_font, graph_file_flag, pick_encoder
+from .models import Asset, Job, UsageEvent
+from .renderer import AssetRef, build_command
+from .storage import storage
+from .timeline import Timeline
+
+log = logging.getLogger("dataYade.jobs")
+_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="render")
+_procs: dict[str, subprocess.Popen] = {}
+_cancel: set[str] = set()
+_lock = threading.Lock()
+_NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
+def recover_stale() -> None:
+    """Jobs left 'running' by a crash are marked failed so users can retry."""
+    with SessionLocal() as db:
+        for j in db.query(Job).filter(Job.status.in_(["running", "queued"])).all():
+            j.status, j.error = "failed", "Interrupted by server restart"
+        db.commit()
+
+
+def submit(job_id: str) -> None:
+    _pool.submit(_run, job_id)
+
+
+def request_cancel(job_id: str) -> None:
+    with _lock:
+        _cancel.add(job_id)
+        p = _procs.get(job_id)
+    if p and p.poll() is None:
+        p.terminate()
+
+
+def _finish(db, job: Job, status: str, error: str = "") -> None:
+    """Final state write. Retried: a job must never be left 'running' because of a transient DB error."""
+    for attempt in range(5):
+        try:
+            job.status, job.error = status, error[:2000]
+            job.finished_at = datetime.now(timezone.utc)
+            db.commit()
+            return
+        except Exception:
+            log.exception("could not record final status for job %s (attempt %d)", job.id, attempt + 1)
+            db.rollback()
+            time.sleep(0.5 * (attempt + 1))
+
+
+def _run(job_id: str) -> None:
+    settings.render_dir.mkdir(parents=True, exist_ok=True)
+    tmp = settings.render_dir / f"{job_id}.mp4"
+    with SessionLocal() as db:
+        job = db.get(Job, job_id)
+        if not job or job.status != "queued":
+            return
+        if job_id in _cancel:
+            _finish(db, job, "cancelled"); return
+        job.status = "running"
+        db.commit()
+        try:
+            tl = Timeline.model_validate(job.params["timeline"])
+            refs = {}
+            for a in db.query(Asset).filter(Asset.workspace_id == job.workspace_id,
+                                            Asset.id.in_({c.asset_id for t in tl.tracks if t.kind != 'text' and not t.hidden for c in t.clips})):
+                refs[a.id] = AssetRef(str(storage.path(a.storage_key)), a.media_type,
+                                      bool(a.meta.get("has_audio")))
+            missing = {c.asset_id for t in tl.tracks if t.kind != 'text' and not t.hidden for c in t.clips} - refs.keys()
+            if missing:
+                raise ValueError(f"Missing assets: {sorted(missing)}")
+            enc, enc_args = pick_encoder(job.params.get("hardware", True))
+            workdir = settings.render_dir / f"{job_id}-work"
+            workdir.mkdir(exist_ok=True)
+            cmd, total = build_command(tl, refs, str(tmp), enc, enc_args, find_bin("ffmpeg"),
+                                       find_font(), str(workdir), graph_file_flag())
+            p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                 creationflags=_NOWIN)
+            with _lock:
+                _procs[job_id] = p
+            err_buf: list[str] = []
+            threading.Thread(target=lambda: err_buf.append(p.stderr.read()), daemon=True).start()
+            for line in p.stdout:
+                if line.startswith("out_time_us="):
+                    try:
+                        prog = min(0.99, int(line.split("=")[1]) / 1e6 / total)
+                        if prog - job.progress >= 0.01:  # keep DB writes sparse
+                            job.progress = prog
+                            db.commit()
+                    except ValueError:
+                        pass
+            p.wait()
+            if job_id in _cancel:
+                _finish(db, job, "cancelled"); return
+            if p.returncode != 0 or not tmp.exists():
+                raise RuntimeError("FFmpeg failed: " + "".join(err_buf)[-800:])
+            # Promote render into the library as a new asset (content-addressed key).
+            h = hashlib.sha256()
+            with open(tmp, "rb") as fh:
+                while chunk := fh.read(1 << 20):
+                    h.update(chunk)
+            digest = h.hexdigest()
+            existing = db.query(Asset).filter(Asset.workspace_id == job.workspace_id,
+                                              Asset.sha256 == digest).first()
+            if existing:  # identical output already in the library (e.g. re-export of an unchanged project)
+                asset = existing
+            else:
+                key = f"{uuid.uuid4().hex}.mp4"
+                tmp.replace(storage.path(key))
+                from .mediatools import probe
+                asset = Asset(workspace_id=job.workspace_id, uploader_id=job.user_id,
+                              filename=f"render-{job_id[:8]}.mp4", media_type="video", mime="video/mp4",
+                              size=storage.path(key).stat().st_size, sha256=digest,
+                              storage_key=key, meta=probe(storage.path(key)), source="render")
+                db.add(asset)
+                db.flush()
+            db.add(UsageEvent(workspace_id=job.workspace_id, user_id=job.user_id, kind="export",
+                              quantity=1, meta={"seconds": total, "encoder": enc, "job": job_id}))
+            job.result_asset_id, job.progress = asset.id, 1.0
+            _finish(db, job, "done")
+        except Exception as e:  # failure => no export usage recorded (no charge)
+            log.exception("render job %s failed", job_id)
+            db.rollback()
+            _finish(db, job, "failed", str(e))
+        finally:
+            with _lock:
+                _procs.pop(job_id, None)
+                _cancel.discard(job_id)
+            tmp.unlink(missing_ok=True)
+            shutil.rmtree(settings.render_dir / f"{job_id}-work", ignore_errors=True)

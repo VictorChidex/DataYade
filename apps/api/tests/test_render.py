@@ -1,0 +1,323 @@
+import io
+import os
+import subprocess
+import tempfile
+import time
+
+_tmp = tempfile.mkdtemp()
+os.environ["DY_DATABASE_URL"] = f"sqlite:///{_tmp}/r.db"
+os.environ["DY_MEDIA_DIR"] = f"{_tmp}/media"
+os.environ["DY_RENDER_DIR"] = f"{_tmp}/renders"
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import mediatools
+from app.main import app
+from app.renderer import AssetRef, build_command
+from app.timeline import Clip, Timeline, Track
+
+pytestmark = pytest.mark.skipif(not mediatools.available(), reason="FFmpeg not installed")
+FF = mediatools.find_bin("ffmpeg")
+
+
+def make_clip(path, color, secs, tone=None):
+    args = [FF, "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c={color}:s=640x360:r=25:d={secs}"]
+    if tone:
+        args += ["-f", "lavfi", "-i", f"sine=f={tone}:d={secs}", "-c:a", "aac"]
+    subprocess.run(args + ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-shortest", str(path)], check=True)
+
+
+def pixel(path, t):
+    r = subprocess.run([FF, "-v", "error", "-ss", str(t), "-i", str(path), "-frames:v", "1",
+                        "-vf", "scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                       capture_output=True, check=True)
+    return tuple(r.stdout[:3])
+
+
+@pytest.fixture(scope="module")
+def c():
+    with TestClient(app) as client:
+        yield client
+
+
+@pytest.fixture(scope="module")
+def ctx(c):
+    r = c.post("/api/v1/auth/register", json={"email": "r@x.com", "password": "correct-horse-1"})
+    h = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    w = c.get("/api/v1/workspaces", headers=h).json()[0]["id"]
+    ids = {}
+    for name, color, tone in (("red", "red", 440), ("blue", "blue", None)):
+        p = f"{_tmp}/{name}.mp4"
+        make_clip(p, color, 2, tone)
+        up = c.post(f"/api/v1/workspaces/{w}/assets", files={"file": (f"{name}.mp4", open(p, "rb"))}, headers=h)
+        assert up.status_code == 201, up.text
+        ids[name] = up.json()
+    return h, w, ids
+
+
+def wait(c, h, w, jid, timeout=120):
+    end = time.time() + timeout
+    while time.time() < end:
+        j = c.get(f"/api/v1/workspaces/{w}/jobs/{jid}", headers=h).json()
+        if j["status"] in ("done", "failed", "cancelled"):
+            return j
+        time.sleep(0.5)
+    raise AssertionError(f"render timed out: {j}")
+
+
+def test_probe_on_upload(ctx):
+    _, _, ids = ctx
+    m = ids["red"]["meta"]
+    assert abs(m["duration"] - 2.0) < 0.2 and m["width"] == 640 and m["has_audio"] is True
+    assert ids["blue"]["meta"]["has_audio"] is False
+
+
+def test_render_real_media(c, ctx):
+    h, w, ids = ctx
+    tl = {"width": 640, "height": 360, "fps": 25, "tracks": [
+        {"id": "v1", "kind": "video", "clips": [
+            {"id": "a", "asset_id": ids["red"]["id"], "start": 0, "duration": 2},
+            {"id": "b", "asset_id": ids["blue"]["id"], "start": 3, "duration": 2}]}]}
+    pr = c.post(f"/api/v1/workspaces/{w}/projects", json={"name": "R"}, headers=h).json()
+    url = f"/api/v1/workspaces/{w}/projects/{pr['id']}"
+    assert c.patch(url, json={"document": {"width": 1, "bogus": 1, "tracks": "x"}, "base_revision": 1},
+                   headers=h).status_code == 422
+    assert c.patch(url, json={"document": tl, "base_revision": 1}, headers=h).status_code == 200
+    job = c.post(url + "/render", json={"hardware": False}, headers=h)
+    assert job.status_code == 202, job.text
+    j = wait(c, h, w, job.json()["id"])
+    assert j["status"] == "done", j
+    asset = next(a for a in c.get(f"/api/v1/workspaces/{w}/assets", headers=h).json()
+                 if a["id"] == j["result_asset_id"])
+    assert asset["source"] == "render" and abs(asset["meta"]["duration"] - 5.0) < 0.3
+    assert asset["meta"]["has_audio"] and asset["meta"]["width"] == 640
+    out = f"{_tmp}/out.mp4"
+    open(out, "wb").write(c.get(f"/api/v1/workspaces/{w}/assets/{asset['id']}/content", headers=h).content)
+    r, g, b = pixel(out, 1.0)
+    assert r > 200 and g < 60 and b < 60, "expected red at 1s"
+    assert max(pixel(out, 2.5)) < 40, "expected black gap at 2.5s"
+    r, g, b = pixel(out, 4.0)
+    assert b > 200 and r < 60, "expected blue at 4s"
+
+
+def test_speed_and_vertical_preset(c, ctx):
+    h, w, ids = ctx
+    tl = {"tracks": [{"id": "v", "kind": "video", "clips": [
+        {"id": "a", "asset_id": ids["red"]["id"], "start": 0, "duration": 1, "speed": 2.0}]}]}
+    pr = c.post(f"/api/v1/workspaces/{w}/projects", json={"name": "S"}, headers=h).json()
+    url = f"/api/v1/workspaces/{w}/projects/{pr['id']}"
+    c.patch(url, json={"document": tl, "base_revision": 1}, headers=h)
+    j = wait(c, h, w, c.post(url + "/render", json={"preset": "vertical-1080", "hardware": False},
+                             headers=h).json()["id"])
+    assert j["status"] == "done", j
+    a = next(a for a in c.get(f"/api/v1/workspaces/{w}/assets", headers=h).json() if a["id"] == j["result_asset_id"])
+    assert (a["meta"]["width"], a["meta"]["height"]) == (1080, 1920)
+    assert abs(a["meta"]["duration"] - 1.0) < 0.3
+
+
+def test_failed_job_not_counted_and_validation(c, ctx):
+    h, w, ids = ctx
+    pr = c.post(f"/api/v1/workspaces/{w}/projects", json={"name": "E"}, headers=h).json()
+    url = f"/api/v1/workspaces/{w}/projects/{pr['id']}"
+    assert c.post(url + "/render", json={}, headers=h).status_code == 422  # empty timeline
+    bad = {"tracks": [{"id": "v", "kind": "video", "clips": [{"id": "a", "asset_id": "nope", "start": 0, "duration": 1}]}]}
+    c.patch(url, json={"document": bad, "base_revision": 1}, headers=h)
+    assert c.post(url + "/render", json={}, headers=h).status_code == 422  # unknown asset
+    assert c.post(url + "/render", json={"preset": "8k"}, headers=h).status_code == 422
+
+
+def test_cancel(c, ctx):
+    h, w, ids = ctx
+    big = {"width": 1920, "height": 1080, "fps": 30, "tracks": [{"id": "v", "kind": "video", "clips": [
+        {"id": f"c{i}", "asset_id": ids["red"]["id"], "start": i * 2, "duration": 2} for i in range(60)]}]}
+    pr = c.post(f"/api/v1/workspaces/{w}/projects", json={"name": "C"}, headers=h).json()
+    url = f"/api/v1/workspaces/{w}/projects/{pr['id']}"
+    assert c.patch(url, json={"document": big, "base_revision": 1}, headers=h).status_code == 200
+    jid = c.post(url + "/render", json={"hardware": False}, headers=h).json()["id"]
+    time.sleep(2)
+    c.post(f"/api/v1/workspaces/{w}/jobs/{jid}/cancel", headers=h)
+    assert wait(c, h, w, jid)["status"] == "cancelled"
+
+
+def test_overlap_rejected_and_command_is_pure():
+    with pytest.raises(ValueError):
+        Timeline(tracks=[Track(id="a", kind="audio", clips=[
+            Clip(id="1", asset_id="x", start=0, duration=2), Clip(id="2", asset_id="x", start=1, duration=2)])])
+    tl = Timeline(tracks=[Track(id="v", kind="video", clips=[Clip(id="1", asset_id="x", start=0, duration=1)])])
+    cmd, d = build_command(tl, {"x": AssetRef("/m.mp4", "video", True)}, "o.mp4", "libx264", [])
+    assert d == 1.0 and "-filter_complex" in cmd
+
+
+def test_hardware_encoder_path(c, ctx):
+    """Uses h264_qsv/nvenc where this machine has it, else falls back to libx264."""
+    h, w, ids = ctx
+    tl = {"tracks": [{"id": "v", "kind": "video", "clips": [
+        {"id": "a", "asset_id": ids["red"]["id"], "start": 0, "duration": 2}]}]}
+    pr = c.post(f"/api/v1/workspaces/{w}/projects", json={"name": "H"}, headers=h).json()
+    url = f"/api/v1/workspaces/{w}/projects/{pr['id']}"
+    c.patch(url, json={"document": tl, "base_revision": 1}, headers=h)
+    j = wait(c, h, w, c.post(url + "/render", json={"preset": "720p", "hardware": True}, headers=h).json()["id"])
+    assert j["status"] == "done", j
+
+
+def test_thumbnail_and_waveform(c, ctx):
+    h, w, ids = ctx
+    base = f"/api/v1/workspaces/{w}/assets"
+    tok = c.get("/api/v1/auth/media-token", headers=h).json()["access_token"]
+    r = c.get(f"{base}/{ids['red']['id']}/thumb", params={"t": tok})
+    assert r.status_code == 200 and r.content[:3] == b"\xff\xd8\xff"
+    wf = c.get(f"{base}/{ids['red']['id']}/waveform", headers=h).json()  # 2 s sine tone
+    assert wf["peaks_per_second"] == 50 and 95 <= len(wf["peaks"]) <= 105
+    assert 28 <= max(wf["peaks"]) <= 36, "FFmpeg sine is 1/8 full scale = ~32 of 255"
+    assert c.get(f"{base}/{ids['blue']['id']}/waveform", headers=h).status_code == 404  # no audio
+    assert c.get(f"{base}/{ids['red']['id']}/thumb").status_code == 401
+
+
+def avg_color(path, t, crop):
+    r = subprocess.run([FF, "-v", "error", "-ss", str(t), "-i", str(path), "-frames:v", "1",
+                        "-vf", f"crop={crop},scale=1:1:flags=area", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                       capture_output=True, check=True)
+    return tuple(r.stdout[:3])
+
+
+def test_text_clip_burned_in(c, ctx):
+    h, w, ids = ctx
+    tl = {"width": 1280, "height": 720, "fps": 25, "tracks": [
+        {"id": "T1", "kind": "text", "clips": [{"id": "t", "start": 1, "duration": 1, "text": {
+            "content": "HELLO: 100% 'quoted' [x],y;z", "size": 200, "color": "#ff0000", "position": "center", "box": False}}]},
+        {"id": "V1", "kind": "video", "clips": [{"id": "v", "asset_id": ids["blue"]["id"], "start": 0, "duration": 3}]}]}
+    pr = c.post(f"/api/v1/workspaces/{w}/projects", json={"name": "TXT"}, headers=h).json()
+    url = f"/api/v1/workspaces/{w}/projects/{pr['id']}"
+    assert c.patch(url, json={"document": tl, "base_revision": 1}, headers=h).status_code == 200
+    j = wait(c, h, w, c.post(url + "/render", json={"hardware": False}, headers=h).json()["id"])
+    assert j["status"] == "done", j
+    out = f"{_tmp}/text.mp4"
+    open(out, "wb").write(c.get(f"/api/v1/workspaces/{w}/assets/{j['result_asset_id']}/content", headers=h).content)
+    crop = "900:250:190:235"
+    on, off = avg_color(out, 1.5, crop), avg_color(out, 0.5, crop)
+    assert on[0] > off[0] + 8, f"red text should raise red channel: on={on} off={off}"
+
+
+def test_text_track_validation(c, ctx):
+    h, w, ids = ctx
+    pr = c.post(f"/api/v1/workspaces/{w}/projects", json={"name": "BAD"}, headers=h).json()
+    url = f"/api/v1/workspaces/{w}/projects/{pr['id']}"
+    def put(tl, rev=1):
+        return c.patch(url, json={"document": tl, "base_revision": rev}, headers=h).status_code
+    bad_color = {"tracks": [{"id": "T", "kind": "text", "clips": [{"id": "t", "start": 0, "duration": 1,
+                 "text": {"content": "x", "color": "red'];evil"}}]}]}
+    assert put(bad_color) == 422  # color is injected into a filtergraph: must be strict hex
+    no_text = {"tracks": [{"id": "T", "kind": "text", "clips": [{"id": "t", "start": 0, "duration": 1}]}]}
+    assert put(no_text) == 422
+    text_on_video = {"tracks": [{"id": "V", "kind": "video", "clips": [{"id": "t", "start": 0, "duration": 1,
+                     "asset_id": ids["red"]["id"], "text": {"content": "x"}}]}]}
+    assert put(text_on_video) == 422
+
+
+def _settle(c, h, w, tl_doc, name):
+    pr = c.post(f"/api/v1/workspaces/{w}/projects", json={"name": name}, headers=h).json()
+    url = f"/api/v1/workspaces/{w}/projects/{pr['id']}"
+    assert c.patch(url, json={"document": tl_doc, "base_revision": 1}, headers=h).status_code == 200
+    j = wait(c, h, w, c.post(url + "/render", json={"hardware": False}, headers=h).json()["id"])
+    assert j["status"] == "done", j
+    out = f"{_tmp}/{name}.mp4"
+    open(out, "wb").write(c.get(f"/api/v1/workspaces/{w}/assets/{j['result_asset_id']}/content", headers=h).content)
+    return out
+
+
+def test_crossfade_and_fade_from_black(c, ctx):
+    h, w, ids = ctx
+    R, B = ids["red"]["id"], ids["blue"]["id"]
+    out = _settle(c, h, w, {"width": 640, "height": 360, "fps": 25, "tracks": [{"id": "V", "kind": "video", "clips": [
+        {"id": "r", "asset_id": R, "start": 0, "duration": 2, "muted": True},
+        {"id": "b", "asset_id": B, "start": 1, "duration": 2, "fade_in": 1}]}]}, "xfade")
+    r0, g0, b0 = pixel(out, 0.5)
+    rm, gm, bm = pixel(out, 1.5)   # halfway through the crossfade: both colours present
+    r2, g2, b2 = pixel(out, 2.8)
+    assert r0 > 200 and b0 < 60
+    assert rm > 60 and bm > 60, f"crossfade midpoint should mix red and blue, got {(rm, gm, bm)}"
+    assert b2 > 200 and r2 < 60
+    out2 = _settle(c, h, w, {"width": 640, "height": 360, "fps": 25, "tracks": [{"id": "V", "kind": "video", "clips": [
+        {"id": "r", "asset_id": R, "start": 0, "duration": 2, "fade_in": 1, "fade_out": 1}]}]}, "fadeblack")
+    assert max(pixel(out2, 0.1)) < 60 and pixel(out2, 1.0)[0] > 180 and max(pixel(out2, 1.9)) < 60
+
+
+def test_audio_fade_out(c, ctx):
+    h, w, ids = ctx
+    out = _settle(c, h, w, {"width": 640, "height": 360, "fps": 25, "tracks": [{"id": "V", "kind": "video", "clips": [
+        {"id": "r", "asset_id": ids["red"]["id"], "start": 0, "duration": 2, "fade_out": 1.0}]}]}, "afade")
+    def level(ss):
+        r = subprocess.run([FF, "-hide_banner", "-ss", str(ss), "-t", "0.2", "-i", out, "-af", "volumedetect",
+                            "-vn", "-f", "null", "-"], capture_output=True, text=True)
+        return float([l for l in r.stderr.splitlines() if "max_volume" in l][0].split(":")[1].split()[0])
+    assert level(0.2) > level(1.8) + 10, "audio should be much quieter at the end of a fade-out"
+
+
+def test_hidden_track_and_fade_validation(c, ctx):
+    h, w, ids = ctx
+    R, B = ids["red"]["id"], ids["blue"]["id"]
+    out = _settle(c, h, w, {"width": 640, "height": 360, "fps": 25, "tracks": [
+        {"id": "V1", "kind": "video", "clips": [{"id": "r", "asset_id": R, "start": 0, "duration": 2}]},
+        {"id": "V2", "kind": "video", "hidden": True, "clips": [{"id": "b", "asset_id": B, "start": 0, "duration": 5}]}]}, "hid")
+    meta = mediatools.probe(out)
+    assert abs(meta["duration"] - 2.0) < 0.3, "hidden track must not extend or appear in export"
+    assert pixel(out, 1.0)[0] > 200
+    pr = c.post(f"/api/v1/workspaces/{w}/projects", json={"name": "FV"}, headers=h).json()
+    bad = {"tracks": [{"id": "V", "kind": "video", "clips": [
+        {"id": "r", "asset_id": R, "start": 0, "duration": 1, "fade_in": 0.8, "fade_out": 0.8}]}]}
+    assert c.patch(f"/api/v1/workspaces/{w}/projects/{pr['id']}", json={"document": bad, "base_revision": 1},
+                   headers=h).status_code == 422
+
+
+def test_proxy_generated_for_large_video(c, ctx):
+    h, w, _ = ctx
+    p = f"{_tmp}/big.mp4"
+    subprocess.run([FF, "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=1920x1080:r=25:d=1",
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", p], check=True)
+    up = c.post(f"/api/v1/workspaces/{w}/assets", files={"file": ("big.mp4", open(p, "rb"))}, headers=h).json()
+    tok = c.get("/api/v1/auth/media-token", headers=h).json()["access_token"]
+    url = f"/api/v1/workspaces/{w}/assets/{up['id']}"
+    end = time.time() + 60
+    while time.time() < end and c.get(url + "/proxy", params={"t": tok}).status_code != 200:
+        time.sleep(0.5)
+    r = c.get(url + "/proxy", params={"t": tok})
+    assert r.status_code == 200
+    open(f"{_tmp}/proxy.mp4", "wb").write(r.content)
+    assert mediatools.probe(f"{_tmp}/proxy.mp4")["height"] == 540
+    meta = next(a for a in c.get(f"/api/v1/workspaces/{w}/assets", headers=h).json() if a["id"] == up["id"])["meta"]
+    assert meta.get("proxy") == "ready"
+    small = c.get(f"/api/v1/workspaces/{w}/assets", headers=h).json()
+    assert all(a["meta"].get("proxy") != "ready" for a in small if a["meta"].get("height", 0) <= 720)
+
+
+def test_crossfade_independent_of_clip_array_order(c, ctx):
+    h, w, ids = ctx
+    R, B = ids["red"]["id"], ids["blue"]["id"]
+    # blue (later start, fading in) listed FIRST in the array: it must still draw on top.
+    out = _settle(c, h, w, {"width": 640, "height": 360, "fps": 25, "tracks": [{"id": "V", "kind": "video", "clips": [
+        {"id": "b", "asset_id": B, "start": 1, "duration": 2, "fade_in": 1},
+        {"id": "r", "asset_id": R, "start": 0, "duration": 2, "muted": True}]}]}, "xfade-order")
+    rm, _, bm = pixel(out, 1.5)
+    assert rm > 60 and bm > 60, f"crossfade must survive reordered clips, got r={rm} b={bm}"
+
+
+def test_reexport_of_identical_timeline_reuses_asset(c):
+    # own workspace: the shared one has used up the Free plan's monthly export cap by now
+    r = c.post("/api/v1/auth/register", json={"email": "same@x.com", "password": "correct-horse-1"})
+    h = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    w = c.get("/api/v1/workspaces", headers=h).json()[0]["id"]
+    p = f"{_tmp}/same.mp4"
+    make_clip(p, "blue", 1)
+    up = c.post(f"/api/v1/workspaces/{w}/assets", files={"file": ("s.mp4", open(p, "rb"))}, headers=h).json()
+    tl = {"width": 320, "height": 180, "fps": 25, "tracks": [{"id": "V", "kind": "video", "clips": [
+        {"id": "r", "asset_id": up["id"], "start": 0, "duration": 1}]}]}
+    pr = c.post(f"/api/v1/workspaces/{w}/projects", json={"name": "SAME"}, headers=h).json()
+    url = f"/api/v1/workspaces/{w}/projects/{pr['id']}"
+    c.patch(url, json={"document": tl, "base_revision": 1}, headers=h)
+    results = []
+    for _ in range(2):
+        j = wait(c, h, w, c.post(url + "/render", json={"hardware": False}, headers=h).json()["id"])
+        assert j["status"] == "done", j  # previously: IntegrityError on the 2nd export
+        results.append(j["result_asset_id"])
+    assert results[0] == results[1]

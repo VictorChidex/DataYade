@@ -1,0 +1,502 @@
+"use client";
+import CaptionsPanel from "@/components/CaptionsPanel";
+import { addCaptionTrack } from "@/lib/captions";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { api, Asset, BASE, ensureSession, Project } from "@/lib/api";
+import * as T from "@/lib/timeline";
+
+type Job = { id: string; status: string; progress: number; error: string; result_asset_id: string | null };
+type Drag = { mode: "move" | "left" | "right"; id: string; x0: number; start0: number; base: T.Timeline };
+const CANVAS: Record<string, [number, number]> = { "16:9 · 1080p": [1920, 1080], "16:9 · 720p": [1280, 720], "9:16 · vertical": [1080, 1920], "1:1 · square": [1080, 1080], "4:5 · portrait": [1080, 1350] };
+const LABEL_W = 56;
+
+export default function Editor() {
+  const { ws, id } = useParams<{ ws: string; id: string }>();
+  const router = useRouter();
+  const [project, setProject] = useState<Project | null>(null);
+  const [h, setH] = useState<T.History<T.Timeline>>(() => T.hist(T.emptyTimeline()));
+  const [draft, setDraft] = useState<T.Timeline | null>(null);
+  const [saved, setSaved] = useState<T.Timeline | null>(null);
+  const [rev, setRev] = useState(1);
+  const [assets, setAssets] = useState<Asset[]>([]);
+  const [mtoken, setMtoken] = useState("");
+  const [t, setT] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [sel, setSel] = useState<string | null>(null);
+  const [pps, setPps] = useState(60);
+  const [msg, setMsg] = useState("");
+  const [job, setJob] = useState<Job | null>(null);
+  const [peaks, setPeaks] = useState<Record<string, number[]>>({});
+  const drag = useRef<Drag | null>(null);
+  const tl = draft ?? h.present;
+  const dirty = saved !== h.present;
+  const total = T.totalDuration(tl);
+  const assetMap = useMemo(() => new Map(assets.map(a => [a.id, a])), [assets]);
+  const downloadUrl = useCallback((aid: string) => `${BASE}/workspaces/${ws}/assets/${aid}/content?t=${mtoken}`, [ws, mtoken]);
+  // Preview uses the light proxy when one exists; export always uses the original.
+  const mediaUrl = useCallback((aid: string) => `${BASE}/workspaces/${ws}/assets/${aid}/${assetMap.get(aid)?.meta?.proxy === "ready" ? "proxy" : "content"}?t=${mtoken}`, [ws, mtoken, assetMap]);
+  const commit = (next: T.Timeline) => setH(x => T.commit(x, next));
+
+  // ---- load ----
+  const loadAssets = useCallback(() => api<Asset[]>(`/workspaces/${ws}/assets`).then(setAssets), [ws]);
+  useEffect(() => {
+    ensureSession().then(ok => { if (!ok) router.replace("/"); });
+    (async () => {
+      try {
+        const p = await api<Project>(`/workspaces/${ws}/projects/${id}`);
+        const doc = T.normalize(p.document as Partial<T.Timeline>);
+        setProject(p); setRev(p.revision); setH(T.hist(doc)); setSaved(doc);
+        await loadAssets();
+        const refresh = async () => setMtoken((await api<{ access_token: string }>("/auth/media-token")).access_token);
+        await refresh();
+        const iv = setInterval(refresh, 25 * 60 * 1000);
+        return () => clearInterval(iv);
+      } catch (e) { setMsg((e as Error).message); }
+    })();
+  }, [ws, id, router, loadAssets]);
+
+  const proxyPending = assets.some(a => a.media_type === "video" && (a.meta?.height ?? 0) > 720 && !a.meta?.proxy);
+  useEffect(() => { if (!proxyPending) return; const iv = setInterval(loadAssets, 4000); return () => clearInterval(iv); }, [proxyPending, loadAssets]);
+
+  // ---- waveforms (fetched lazily for audio-bearing assets in use) ----
+  const requested = useRef(new Set<string>());
+  useEffect(() => {
+    for (const tr of tl.tracks) for (const c of tr.clips) {
+      const a = assetMap.get(c.asset_id);
+      if (!a || requested.current.has(a.id) || !(a.media_type === "audio" || a.meta?.has_audio)) continue;
+      requested.current.add(a.id);
+      api<{ peaks: number[] }>(`/workspaces/${ws}/assets/${a.id}/waveform`)
+        .then(r => setPeaks(p => ({ ...p, [a.id]: r.peaks })))
+        .catch(() => {});
+    }
+  }, [tl, assetMap, ws]);
+
+  // ---- save / render ----
+  const save = useCallback(async (): Promise<boolean> => {
+    try {
+      const doc = h.present;
+      const p = await api<Project>(`/workspaces/${ws}/projects/${id}`, { method: "PATCH", body: JSON.stringify({ document: doc, base_revision: rev }) });
+      setRev(p.revision); setSaved(doc); setMsg("Saved"); return true;
+    } catch (e) { setMsg(`Save failed: ${(e as Error).message}`); return false; }
+  }, [h.present, ws, id, rev]);
+
+  const saveRef = useRef(save); saveRef.current = save;
+  useEffect(() => { // autosave 2 s after the last edit
+    if (!dirty || !project) return;
+    const to = setTimeout(() => { saveRef.current(); }, 2000);
+    return () => clearTimeout(to);
+  }, [h.present, dirty, project]);
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  async function render() {
+    setMsg(""); setJob(null);
+    if (dirty && !(await save())) return;
+    try {
+      const j = await api<Job>(`/workspaces/${ws}/projects/${id}/render`, { method: "POST", body: JSON.stringify({}), headers: { "Idempotency-Key": crypto.randomUUID() } });
+      setJob(j);
+    } catch (e) { setMsg((e as Error).message); }
+  }
+  useEffect(() => {
+    if (!job || ["done", "failed", "cancelled"].includes(job.status)) return;
+    const iv = setInterval(async () => {
+      const j = await api<Job>(`/workspaces/${ws}/jobs/${job.id}`).catch(() => null);
+      if (j) { setJob(j); if (j.status === "done") loadAssets(); }
+    }, 700);
+    return () => clearInterval(iv);
+  }, [job, ws, loadAssets]);
+
+  // ---- playback clock ----
+  useEffect(() => {
+    if (!playing) return;
+    let last = performance.now(), raf = 0;
+    const tick = (now: number) => {
+      const dt = (now - last) / 1000; last = now;
+      setT(prev => { const n = prev + dt; if (n >= total) { setPlaying(false); return total; } return n; });
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [playing, total]);
+
+  // ---- editing actions ----
+  const selInfo = sel ? T.findClip(tl, sel) : null;
+  const act = {
+    split: () => { const c = selInfo?.clip ?? T.activeVideoClip(tl, t) ?? T.activeAudioClip(tl, t); if (c) { const n = T.splitAt(h.present, c.id, t); commit(n); } },
+    del: () => { if (sel) { commit(T.deleteClip(h.present, sel)); setSel(null); } },
+    dup: () => sel && commit(T.duplicateClip(h.present, sel)),
+    ripple: () => { if (sel) { commit(T.rippleDelete(h.present, sel)); setSel(null); } },
+    undo: () => setH(T.undo), redo: () => setH(T.redo),
+  };
+  const addTitle = () => { const r = T.addText(h.present, t); commit(r.tl); setSel(r.id); };
+  const addAsset = (a: Asset) => {
+    const kind = a.media_type === "audio" ? "audio" : "video";
+    const track = h.present.tracks.find(x => x.kind === kind)!;
+    const dur = a.media_type === "image" ? 5 : a.meta?.duration ?? 5;
+    const next = T.addClip(h.present, track.id, { asset_id: a.id, start: t, duration: dur, in_point: 0, speed: 1, volume: 1, muted: false });
+    commit(next);
+  };
+  async function upload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]; if (!file) return;
+    const fd = new FormData(); fd.append("file", file); setMsg("Uploading…");
+    try { await api(`/workspaces/${ws}/assets`, { method: "POST", body: fd }); await loadAssets(); setMsg("Uploaded"); } catch (x) { setMsg((x as Error).message); }
+    e.target.value = "";
+  }
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (["INPUT", "SELECT", "TEXTAREA"].includes(el.tagName)) return;
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key === "z") { e.preventDefault(); e.shiftKey ? act.redo() : act.undo(); }
+      else if (mod && e.key === "y") { e.preventDefault(); act.redo(); }
+      else if (mod && e.key === "s") { e.preventDefault(); save(); }
+      else if (e.key === " ") { e.preventDefault(); setPlaying(p => !p); }
+      else if (e.key === "s" || e.key === "S") act.split();
+      else if (e.key === "Delete" || e.key === "Backspace") (e.shiftKey ? act.ripple : act.del)();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  // ---- drag (move / trim) ----
+  const onClipDown = (e: React.MouseEvent, c: T.Clip, mode: Drag["mode"]) => {
+    e.stopPropagation(); setSel(c.id); setPlaying(false);
+    drag.current = { mode, id: c.id, x0: e.clientX, start0: c.start, base: h.present };
+    const move = (ev: MouseEvent) => {
+      const d = drag.current; if (!d) return;
+      const dt = (ev.clientX - d.x0) / pps, tol = 8 / pps, f = T.findClip(d.base, d.id)!;
+      let next: T.Timeline;
+      if (d.mode === "move") {
+        let s = T.snap(d.base, d.start0 + dt, tol, t, d.id);
+        const e2 = T.snap(d.base, d.start0 + dt + f.clip.duration, tol, t, d.id) - f.clip.duration;
+        if (Math.abs(e2 - (d.start0 + dt)) < Math.abs(s - (d.start0 + dt))) s = e2;
+        const row = (document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null)?.closest("[data-track]") as HTMLElement | null;
+        next = T.moveClip(d.base, d.id, s, row?.dataset.track);
+      } else if (d.mode === "left") next = T.trimLeft(d.base, d.id, T.snap(d.base, d.start0 + dt, tol, t, d.id));
+      else {
+        const a = assetMap.get(f.clip.asset_id);
+        const end = T.snap(d.base, f.clip.start + f.clip.duration + dt, tol, t, d.id);
+        next = T.trimRight(d.base, d.id, end, a?.media_type === "image" ? undefined : a?.meta?.duration);
+      }
+      setDraft(next);
+    };
+    const up = () => {
+      window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up);
+      drag.current = null;
+      setDraft(cur => { if (cur) commit(cur); return null; });
+    };
+    window.addEventListener("mousemove", move); window.addEventListener("mouseup", up);
+  };
+
+  const scrub = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    const seek = (cx: number) => setT(Math.max(0, (cx - el.getBoundingClientRect().left) / pps));
+    seek(e.clientX); setPlaying(false); setSel(null);
+    const mv = (ev: MouseEvent) => seek(ev.clientX);
+    const up = () => { window.removeEventListener("mousemove", mv); window.removeEventListener("mouseup", up); };
+    window.addEventListener("mousemove", mv); window.addEventListener("mouseup", up);
+  };
+
+  const width = Math.max(total + 15, 30) * pps;
+  const step = pps >= 100 ? 1 : pps >= 40 ? 5 : 10;
+  const btn = "rounded px-2.5 py-1 text-xs border border-line bg-raised hover:border-accent disabled:opacity-40";
+  const [cw, ch] = [tl.width, tl.height];
+
+  return (
+    <div className="h-screen flex flex-col select-none">
+      <header className="flex items-center gap-2 border-b border-line bg-panel px-3 py-2 text-sm">
+        <Link href="/dashboard" className="text-mute hover:text-ink">←</Link>
+        <b className="mr-2">{project?.name ?? "…"}</b>
+        <button className={btn} onClick={act.undo} disabled={!h.past.length} title="Ctrl+Z">Undo</button>
+        <button className={btn} onClick={act.redo} disabled={!h.future.length} title="Ctrl+Shift+Z">Redo</button>
+        <button className={btn} onClick={addTitle} title="Add a title at the playhead">+ Text</button>
+        <button className={btn} onClick={act.split} title="S">Split</button>
+        <button className={btn} onClick={act.dup} disabled={!sel}>Duplicate</button>
+        <button className={btn} onClick={act.del} disabled={!sel} title="Delete">Delete</button>
+        <button className={btn} onClick={act.ripple} disabled={!sel} title="Shift+Delete: delete and close the gap">Ripple</button>
+        <select className={btn} value={Object.keys(CANVAS).find(k => CANVAS[k][0] === cw && CANVAS[k][1] === ch) ?? ""} onChange={e => { const [w, hh] = CANVAS[e.target.value]; commit({ ...h.present, width: w, height: hh }); }}>
+          {!Object.values(CANVAS).some(([w, hh]) => w === cw && hh === ch) && <option value="">{cw}×{ch}</option>}
+          {Object.keys(CANVAS).map(k => <option key={k}>{k}</option>)}
+        </select>
+        <span className="ml-auto text-xs text-mute">{msg}{dirty ? " · unsaved (autosaves)" : ""}</span>
+        <button className={btn} onClick={save} disabled={!dirty} title="Ctrl+S">{dirty ? "Save ●" : "Saved"}</button>
+        <button className="rounded bg-accent px-3 py-1 text-xs font-medium text-black disabled:opacity-40" onClick={render} disabled={total <= 0 || (!!job && ["queued", "running"].includes(job.status))}>Export MP4</button>
+      </header>
+
+      {job && (
+        <div className="flex items-center gap-3 border-b border-line bg-raised px-3 py-1.5 text-xs" role="status">
+          <span>Export: {job.status}</span>
+          <div className="h-1.5 w-48 rounded bg-bg"><div className="h-full rounded bg-ok" style={{ width: `${job.progress * 100}%` }} /></div>
+          {["queued", "running"].includes(job.status) && <button className="underline" onClick={() => api(`/workspaces/${ws}/jobs/${job.id}/cancel`, { method: "POST" })}>Cancel</button>}
+          {job.status === "failed" && <span className="text-accent">{job.error.slice(0, 160)}</span>}
+          {job.status === "done" && job.result_asset_id && <a className="text-ok underline" href={downloadUrl(job.result_asset_id)} download target="_blank">Download render</a>}
+        </div>
+      )}
+
+      <div className="flex min-h-0 flex-1">
+        <aside className="w-60 shrink-0 overflow-y-auto border-r border-line bg-panel p-3 text-sm">
+          <div className="mb-2 text-xs uppercase tracking-wide text-mute">Media</div>
+          <input type="file" accept="video/*,audio/*,image/*" onChange={upload} className="mb-3 w-full text-xs" />
+          <ul className="space-y-1">
+            {assets.map(a => (
+              <li key={a.id} className="flex items-center gap-2 rounded border border-line bg-raised px-2 py-1.5">
+                {a.media_type !== "audio" && mtoken && /* eslint-disable-next-line @next/next/no-img-element */ <img src={`${BASE}/workspaces/${ws}/assets/${a.id}/thumb?t=${mtoken}`} alt="" className="h-8 w-12 shrink-0 rounded object-cover" />}
+                <div className="min-w-0 flex-1"><div className="truncate text-xs">{a.filename}</div>
+                  <div className="text-[10px] text-mute">{a.media_type}{a.meta?.duration ? ` · ${a.meta.duration.toFixed(1)}s` : ""}{a.source === "render" ? " · render" : ""}</div></div>
+                <button className="rounded bg-accent/20 px-1.5 text-accent hover:bg-accent hover:text-black" title="Add at playhead" onClick={() => addAsset(a)}>+</button>
+              </li>))}
+            {!assets.length && <li className="text-xs text-mute">Upload media to begin.</li>}
+          </ul>
+        </aside>
+
+        <section className="flex min-w-0 flex-1 flex-col items-center justify-center bg-black p-3">
+          <div className="relative max-h-full max-w-full overflow-hidden bg-black ring-1 ring-line" style={{ aspectRatio: `${cw}/${ch}`, height: "min(100%, 46vh)", containerType: "size" }}>
+            <Player tl={tl} t={t} playing={playing} url={mediaUrl} assets={assetMap} ready={!!mtoken} />
+            <div className="pointer-events-none absolute inset-0">
+              {T.activeTexts(tl, t).map(c => c.text && (
+                <div key={c.id} className="absolute left-0 right-0 whitespace-pre-wrap text-center leading-tight" style={{ top: { top: "12%", center: "50%", bottom: "88%" }[c.text.position], transform: "translateY(-50%)", fontSize: `${(c.text.size / ch) * 100}cqh`, color: c.text.color, fontFamily: "Arial, sans-serif" }}>
+                  <span style={c.text.box ? { background: "#0008", padding: "0.1em 0.3em" } : undefined}>{c.text.content}</span></div>))}
+            </div>
+          </div>
+          <div className="mt-2 flex items-center gap-3 text-xs">
+            <button className={btn} onClick={() => setT(0)}>⏮</button>
+            <button className={btn + " w-16"} onClick={() => { if (t >= total) setT(0); setPlaying(p => !p); }}>{playing ? "Pause" : "Play"}</button>
+            <span className="font-mono">{T.fmt(t)} / {T.fmt(total)}</span>
+            <span className="text-mute">Preview plays the top video clip + top audio clip; export mixes all tracks.</span>
+          </div>
+        </section>
+
+        <aside className="w-64 shrink-0 overflow-y-auto border-l border-line bg-panel p-3 text-xs">
+          <div className="mb-2 uppercase tracking-wide text-mute">Clip</div>
+          {selInfo ? (
+            <div className="space-y-3">
+              <div className="truncate text-sm">{selInfo.clip.text ? "Title" : assetMap.get(selInfo.clip.asset_id)?.filename}</div>
+              <div className="text-mute">start {T.fmt(selInfo.clip.start)} · len {T.fmt(selInfo.clip.duration)}<br />source in {T.fmt(selInfo.clip.in_point)}</div>
+              {selInfo.clip.text && (() => { const tx = selInfo.clip.text, id = selInfo.clip.id; const up = (p: Partial<T.TextSpec>) => commit(T.setText(h.present, id, p)); return (
+                <div className="space-y-2">
+                  <textarea aria-label="Title text" className="w-full rounded border border-line bg-raised p-1" rows={3} maxLength={500} value={tx.content} onChange={e => up({ content: e.target.value || " " })} />
+                  <label className="block">Size {tx.size}<input type="range" min={20} max={200} value={tx.size} className="w-full" onChange={e => up({ size: +e.target.value })} /></label>
+                  <label className="flex items-center gap-2">Color <input type="color" value={tx.color} onChange={e => up({ color: e.target.value })} /></label>
+                  <select aria-label="Position" className="w-full rounded border border-line bg-raised p-1" value={tx.position} onChange={e => up({ position: e.target.value as T.TextSpec["position"] })}>
+                    <option value="top">Top</option><option value="center">Center</option><option value="bottom">Bottom</option></select>
+                  <label className="flex items-center gap-2"><input type="checkbox" checked={tx.box} onChange={e => up({ box: e.target.checked })} />Background box</label>
+                </div>); })()}
+              {!selInfo.clip.text && <>
+              <label className="block">Speed
+                <select className="mt-1 w-full rounded border border-line bg-raised p-1" value={selInfo.clip.speed} onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { speed: +e.target.value }))}>
+                  {[0.25, 0.5, 1, 1.5, 2, 4].map(s => <option key={s} value={s}>{s}×</option>)}
+                </select></label>
+              <label className="block">Volume {Math.round(selInfo.clip.volume * 100)}%
+                <input type="range" min={0} max={2} step={0.05} value={selInfo.clip.volume} className="w-full" onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { volume: +e.target.value }))} /></label>
+              <label className="block">Fade in {(selInfo.clip.fade_in ?? 0).toFixed(1)}s
+                <input type="range" min={0} max={selInfo.clip.duration} step={0.1} value={selInfo.clip.fade_in ?? 0} className="w-full" onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { fade_in: +e.target.value }))} /></label>
+              <label className="block">Fade out {(selInfo.clip.fade_out ?? 0).toFixed(1)}s
+                <input type="range" min={0} max={selInfo.clip.duration} step={0.1} value={selInfo.clip.fade_out ?? 0} className="w-full" onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { fade_out: +e.target.value }))} /></label>
+              {selInfo.track.kind === "video" && <button className={btn + " w-full"} title="Overlap the previous clip by 1s and fade this one in" onClick={() => commit(T.crossfadeWithPrevious(h.present, selInfo.clip.id, 1))}>Crossfade with previous</button>}
+              <label className="flex items-center gap-2"><input type="checkbox" checked={selInfo.clip.muted} onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { muted: e.target.checked }))} />Mute</label></>}
+              {!selInfo.clip.text && selInfo.track.kind !== "text" && (() => { const a = assetMap.get(selInfo.clip.asset_id); return a && a.media_type !== "image" && a.meta?.has_audio !== false
+                ? <CaptionsPanel ws={ws} asset={a} clip={selInfo.clip} btn={btn} onAdd={caps => { const r = addCaptionTrack(h.present, caps); commit(r.tl); return r.added; }} /> : null; })()}
+              {selInfo.track.kind !== "text" && <ReverseToggle clip={selInfo.clip} onToggle={() => commit(T.toggleReverse(h.present, selInfo.clip.id))} />}
+              {selInfo.track.kind === "video" && !selInfo.clip.text && <FxPanel clip={selInfo.clip} playheadLocal={t - selInfo.clip.start} btn={btn}
+                onFx={p => commit(T.setFx(h.present, selInfo.clip.id, p))} onCrop={i => commit(T.setCrop(h.present, selInfo.clip.id, i))}
+                onKey={() => commit(T.addKeyframe(h.present, selInfo.clip.id, t - selInfo.clip.start))}
+                onKeyEdit={(i, p) => commit(T.updateKeyframe(h.present, selInfo.clip.id, i, p))} onKeyDel={i => commit(T.deleteKeyframe(h.present, selInfo.clip.id, i))}
+                onPreset={p => commit(T.applyPreset(h.present, selInfo.clip.id, p))}
+                onFreeze={() => commit(T.freezeAt(h.present, selInfo.clip.id, t))} />}
+            </div>) : <p className="text-mute">Select a clip.<br /><br />Keys: Space play · S split · Del delete · Ctrl+Z/Y undo/redo · Ctrl+S save</p>}
+        </aside>
+      </div>
+
+      <div className="h-[34vh] shrink-0 border-t border-line bg-panel">
+        <div className="flex items-center gap-2 border-b border-line px-3 py-1 text-xs">
+          <button className={btn} onClick={() => commit(T.addTrack(h.present, "video"))}>+ Video track</button>
+          <button className={btn} onClick={() => commit(T.addTrack(h.present, "audio"))}>+ Audio track</button>
+          <button className={btn} onClick={() => commit(T.addTrack(h.present, "text"))}>+ Text track</button>
+          <span className="ml-auto text-mute">Zoom</span>
+          <input type="range" min={10} max={240} value={pps} onChange={e => setPps(+e.target.value)} />
+        </div>
+        <div className="h-[calc(100%-29px)] overflow-auto" data-testid="timeline">
+          <div className="relative" style={{ width: width + LABEL_W, minHeight: "100%" }}>
+            <div className="sticky top-0 z-20 flex h-6 bg-panel">
+              <div style={{ width: LABEL_W }} className="shrink-0 border-r border-b border-line" />
+              <div className="relative flex-1 cursor-col-resize border-b border-line" onMouseDown={scrub}>
+                {Array.from({ length: Math.ceil(width / pps / step) + 1 }, (_, i) => i * step).map(s => (
+                  <div key={s} className="absolute top-0 h-full border-l border-line pl-1 text-[10px] text-mute" style={{ left: s * pps }}>{T.fmt(s).slice(0, -3)}</div>))}
+              </div>
+            </div>
+            {tl.tracks.map(tr => (
+              <div key={tr.id} className="flex h-14 border-b border-line">
+                <div style={{ width: LABEL_W }} className="sticky left-0 z-10 shrink-0 border-r border-line bg-panel px-2 py-1 text-[11px] text-mute">
+                  {tr.id}
+                  <div className="mt-1 flex gap-1">
+                    <button aria-label={`${tr.hidden ? "Show" : "Hide"} track ${tr.id}`} title={tr.hidden ? "Hidden: excluded from preview and export" : "Hide track"} className={`rounded px-1 ${tr.hidden ? "bg-accent text-black" : "bg-raised"}`} onClick={() => commit(T.toggleTrack(h.present, tr.id, "hidden"))}>{tr.hidden ? "◌" : "◉"}</button>
+                    <button aria-label={`${tr.locked ? "Unlock" : "Lock"} track ${tr.id}`} title={tr.locked ? "Locked" : "Lock track"} className={`rounded px-1 ${tr.locked ? "bg-accent text-black" : "bg-raised"}`} onClick={() => commit(T.toggleTrack(h.present, tr.id, "locked"))}>{tr.locked ? "🔒" : "🔓"}</button>
+                  </div>
+                </div>
+                <div data-track={tr.id} className={`relative flex-1 ${tr.hidden ? "opacity-35" : ""} ${tr.kind === "audio" ? "bg-ok/5" : "bg-accent/5"}`} onMouseDown={scrub}>
+                  {tr.clips.map(c => {
+                    const a = assetMap.get(c.asset_id);
+                    return (
+                      <div key={c.id} onMouseDown={e => (tr.locked ? (e.stopPropagation(), setSel(c.id)) : onClipDown(e, c, "move"))} data-clip={c.id}
+                        className={`absolute top-1 bottom-1 cursor-grab overflow-hidden rounded border text-[11px] ${sel === c.id ? "border-white" : "border-transparent"} ${tr.kind === "audio" ? "bg-ok/60 text-black" : tr.kind === "text" ? "bg-violet-500/70 text-white" : "bg-accent/70 text-black"}`}
+                        style={{ left: c.start * pps, width: Math.max(4, c.duration * pps),
+                          ...(tr.kind === "video" && a && a.media_type !== "audio" && mtoken ? { backgroundImage: `linear-gradient(#0006,#0006),url(${BASE}/workspaces/${ws}/assets/${a.id}/thumb?t=${mtoken})`, backgroundSize: "auto, auto 100%", backgroundRepeat: "no-repeat, repeat-x" } : {}) }}>
+                        {a && peaks[a.id] && (tr.kind === "audio" || a.media_type === "video") && <Wave peaks={peaks[a.id]} c={c} pps={pps} />}
+                        {!!c.fade_in && <div className="pointer-events-none absolute left-0 top-0 h-full bg-gradient-to-r from-black/70 to-transparent" style={{ width: c.fade_in * pps }} />}
+                        {!!c.fade_out && <div className="pointer-events-none absolute right-0 top-0 h-full bg-gradient-to-l from-black/70 to-transparent" style={{ width: c.fade_out * pps }} />}
+                        <div className="absolute left-0 top-0 h-full w-1.5 cursor-ew-resize bg-black/40" onMouseDown={e => !tr.locked && onClipDown(e, c, "left")} />
+                        <div className="relative truncate px-2 py-0.5 font-medium drop-shadow">{c.text ? `T  ${c.text.content}` : a?.filename ?? c.asset_id}{c.speed !== 1 ? ` · ${c.speed}×` : ""}{c.fx ? " · FX" : ""}{c.reverse ? " · ⇄" : ""}{c.freeze ? " · ❄" : ""}</div>
+                        {c.keys?.map((k, ki) => <div key={ki} title={`Keyframe @ ${k.t.toFixed(2)}s`} className="pointer-events-none absolute bottom-0.5 h-2 w-2 rotate-45 bg-yellow-300 ring-1 ring-black" style={{ left: Math.max(0, k.t * pps - 4) }} />)}
+                        <div className="absolute right-0 top-0 h-full w-1.5 cursor-ew-resize bg-black/40" onMouseDown={e => !tr.locked && onClipDown(e, c, "right")} />
+                      </div>);
+                  })}
+                </div>
+              </div>))}
+            <div className="pointer-events-none absolute top-0 z-30 h-full w-px bg-white" style={{ left: LABEL_W + t * pps }}><div className="-ml-1 h-2 w-2 bg-white" /></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Player({ tl, t, playing, url, assets, ready }: { tl: T.Timeline; t: number; playing: boolean; url: (id: string) => string; assets: Map<string, Asset>; ready: boolean }) {
+  const aRef = useRef<HTMLAudioElement>(null);
+  const ac = T.activeAudioClip(tl, t);
+  useSync(aRef, ac, t, playing, ac && ready ? url(ac.asset_id) : "");
+  // Show the top two visible clips so a fading/animated top clip blends with what is beneath it (as in the export).
+  const stack = T.activeVideoClips(tl, t).slice(-2);
+  return (
+    <div className="h-full w-full">
+      {stack.map(c => <Layer key={c.id} clip={c} asset={assets.get(c.asset_id)} tl={tl} t={t} playing={playing} url={url} ready={ready} />)}
+      <audio ref={aRef} />
+    </div>
+  );
+}
+
+function Layer({ clip, asset, tl, t, playing, url, ready }: { clip: T.Clip; asset?: Asset; tl: T.Timeline; t: number; playing: boolean; url: (id: string) => string; ready: boolean }) {
+  const vRef = useRef<HTMLVideoElement>(null);
+  const isVideo = asset?.media_type === "video";
+  useSync(vRef, isVideo ? clip : null, t, playing, ready ? url(clip.asset_id) : "");
+  const ps = T.previewStyle(clip, t - clip.start, tl.height);
+  return (
+    <div className="absolute inset-0" style={{ opacity: T.fadeFactor(clip, t) * ps.opacity }}>
+      <div className="h-full w-full" style={{ transform: ps.transform, filter: ps.filter, clipPath: ps.clipPath }}>
+        {asset?.media_type === "image" && ready && /* eslint-disable-next-line @next/next/no-img-element */ <img src={url(clip.asset_id)} alt="" className="h-full w-full object-contain" />}
+        <video ref={vRef} playsInline className={`h-full w-full object-contain ${isVideo ? "" : "hidden"}`} />
+      </div>
+    </div>
+  );
+}
+
+function useSync(ref: React.RefObject<HTMLMediaElement | null>, clip: T.Clip | null, t: number, playing: boolean, src: string) {
+  const clipId = clip?.id;
+  useEffect(() => { // clip or source changed
+    const m = ref.current; if (!m) return;
+    if (!clip || !src) { m.pause(); return; }
+    if (!m.src.endsWith(src.split("/workspaces/")[1] ?? "§")) m.src = src;
+    const seek = () => { m.currentTime = srcTime(clip, t); if (playing && !clip.freeze && !clip.reverse) m.play().catch(() => {}); };
+    if (m.readyState >= 1) seek(); else m.addEventListener("loadedmetadata", seek, { once: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clipId, src]);
+  useEffect(() => { // play/pause + rate + volume
+    const m = ref.current; if (!m || !clip) return;
+    m.playbackRate = clip.speed; m.volume = Math.min(1, clip.volume * T.fadeFactor(clip, t)); m.muted = clip.muted;
+    if (playing && !clip.freeze && !clip.reverse) m.play().catch(() => {}); else m.pause();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing, clip, ref]);
+  useEffect(() => { // fade gain follows the playhead
+    const m = ref.current; if (m && clip) m.volume = Math.min(1, clip.volume * T.fadeFactor(clip, t));
+  }, [t, clip, ref]);
+  useEffect(() => { // scrub while paused / drift correction while playing
+    const m = ref.current; if (!m || !clip || m.readyState < 1) return;
+    const want = srcTime(clip, t), stepped = clip.freeze || clip.reverse;  // these can't play natively: seek instead
+    if (!playing || stepped ? Math.abs(m.currentTime - want) > 0.03 : Math.abs(m.currentTime - want) > 0.35) m.currentTime = want;
+  }, [t, playing, clip, ref]);
+}
+
+function Wave({ peaks, c, pps }: { peaks: number[]; c: T.Clip; pps: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const w = Math.max(4, Math.min(4000, Math.round(c.duration * pps)));
+  useEffect(() => {
+    const cv = ref.current; if (!cv) return;
+    const g = cv.getContext("2d")!; g.clearRect(0, 0, cv.width, cv.height);
+    const per = 50, a = c.in_point * per, span = c.duration * c.speed * per;
+    g.fillStyle = "rgba(0,0,0,0.55)";
+    for (let x = 0; x < w; x++) {
+      const i0 = Math.floor(a + (x / w) * span), i1 = Math.max(i0 + 1, Math.floor(a + ((x + 1) / w) * span));
+      let m = 0; for (let i = i0; i < i1 && i < peaks.length; i++) m = Math.max(m, peaks[i]);
+      const hgt = Math.max(1, (m / 255) * cv.height * Math.min(4, c.volume));
+      g.fillRect(x, (cv.height - Math.min(hgt, cv.height)) / 2, 1, Math.min(hgt, cv.height));
+    }
+  }, [peaks, c.in_point, c.duration, c.speed, c.volume, w]);
+  return <canvas ref={ref} width={w} height={40} data-testid="waveform" className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 w-full" />;
+}
+
+/** Source-media time shown at timeline time t (the preview mirror of the exporter's trim/reverse/freeze). */
+function srcTime(c: T.Clip, t: number) {
+  if (c.freeze) return c.in_point;
+  const local = t - c.start;
+  return c.reverse ? c.in_point + Math.max(0, c.duration - local) * c.speed : c.in_point + local * c.speed;
+}
+
+function ReverseToggle({ clip, onToggle }: { clip: T.Clip; onToggle: () => void }) {
+  const tooLong = !clip.reverse && clip.duration * clip.speed > T.MAX_REVERSE_SECONDS;
+  return (
+    <label className={`flex items-center gap-2 ${tooLong ? "opacity-50" : ""}`} title={tooLong ? `Reverse is limited to ${T.MAX_REVERSE_SECONDS}s of source: split the clip first` : "Play backwards (preview steps frame by frame)"}>
+      <input type="checkbox" checked={!!clip.reverse} disabled={tooLong} onChange={onToggle} />Reverse{tooLong ? ` (max ${T.MAX_REVERSE_SECONDS}s)` : ""}
+    </label>
+  );
+}
+
+function FxPanel(p: { clip: T.Clip; playheadLocal: number; btn: string; onFx: (x: Partial<T.Fx>) => void; onCrop: (i: { left: number; top: number; right: number; bottom: number }) => void;
+  onKey: () => void; onKeyEdit: (i: number, k: Partial<T.Keyframe>) => void; onKeyDel: (i: number) => void; onPreset: (x: T.Preset) => void; onFreeze: () => void }) {
+  const fx = { ...T.DEFAULT_FX, ...p.clip.fx }, ins = T.cropInsets(p.clip.fx);
+  const slider = (label: string, v: number, min: number, max: number, step: number, on: (n: number) => void, fmtv = (n: number) => n.toFixed(2)) => (
+    <label className="block">{label} <span className="text-mute">{fmtv(v)}</span>
+      <input aria-label={label} type="range" min={min} max={max} step={step} value={v} className="w-full" onChange={e => on(+e.target.value)} /></label>);
+  const num = "w-14 rounded border border-line bg-raised p-0.5";
+  const inside = p.playheadLocal >= 0 && p.playheadLocal <= p.clip.duration;
+  return (
+    <div className="space-y-2 border-t border-line pt-3">
+      <div className="uppercase tracking-wide text-mute">Effects</div>
+      {slider("Brightness", fx.brightness, -1, 1, 0.05, n => p.onFx({ brightness: n }))}
+      {slider("Contrast", fx.contrast, 0, 3, 0.05, n => p.onFx({ contrast: n }))}
+      {slider("Saturation", fx.saturation, 0, 3, 0.05, n => p.onFx({ saturation: n }))}
+      {slider("Blur", fx.blur, 0, 30, 0.5, n => p.onFx({ blur: n }), n => n.toFixed(1))}
+      <div className="flex items-center gap-2">
+        <select aria-label="Rotate" className="rounded border border-line bg-raised p-1" value={fx.rotate} onChange={e => p.onFx({ rotate: +e.target.value as T.Fx["rotate"] })}>
+          {[0, 90, 180, 270].map(r => <option key={r} value={r}>{r}°</option>)}</select>
+        <label className="flex items-center gap-1"><input type="checkbox" checked={fx.flip_h} onChange={e => p.onFx({ flip_h: e.target.checked })} />Flip H</label>
+        <label className="flex items-center gap-1"><input type="checkbox" checked={fx.flip_v} onChange={e => p.onFx({ flip_v: e.target.checked })} />Flip V</label>
+      </div>
+      <div className="text-mute">Crop (inset from each edge)</div>
+      <div className="grid grid-cols-2 gap-x-2">
+        {(["left", "top", "right", "bottom"] as const).map(side => (
+          <label key={side} className="block capitalize">{side}
+            <input aria-label={`Crop ${side}`} type="range" min={0} max={0.8} step={0.01} value={ins[side]} className="w-full" onChange={e => p.onCrop({ ...ins, [side]: +e.target.value })} /></label>))}
+      </div>
+      <button className={p.btn + " w-full"} onClick={p.onFreeze} disabled={!inside} title="Splits here and holds this frame for 2 seconds">Freeze frame at playhead</button>
+      <div className="uppercase tracking-wide text-mute pt-2">Animation</div>
+      <div className="flex flex-wrap gap-1">
+        {([["zoom-in", "Zoom in"], ["zoom-out", "Zoom out"], ["slide-in-left", "Slide in"], ["clear", "Clear"]] as const).map(([k, l]) => <button key={k} className={p.btn} onClick={() => p.onPreset(k)}>{l}</button>)}
+      </div>
+      <button className={p.btn + " w-full"} onClick={p.onKey} disabled={!inside} title="Records the current look at the playhead">+ Keyframe at playhead</button>
+      {p.clip.keys?.map((k, i) => (
+        <div key={i} className="rounded border border-line bg-raised p-1.5" data-testid="keyframe">
+          <div className="mb-1 flex items-center justify-between"><span>◆ {k.t.toFixed(2)}s</span><button aria-label={`Delete keyframe ${i + 1}`} className="text-accent" onClick={() => p.onKeyDel(i)}>✕</button></div>
+          <div className="grid grid-cols-2 gap-1">
+            {(["opacity", "scale", "x", "y"] as const).map(f => (
+              <label key={f} className="flex items-center justify-between gap-1">{f}
+                <input aria-label={`Keyframe ${i + 1} ${f}`} type="number" step={0.05} className={num} value={Number(k[f].toFixed(3))} onChange={e => p.onKeyEdit(i, { [f]: +e.target.value })} /></label>))}
+          </div>
+        </div>))}
+    </div>
+  );
+}

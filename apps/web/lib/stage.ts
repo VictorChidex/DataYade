@@ -1,0 +1,96 @@
+// Stage state (mirrors the API's `Stage` model) and pure layout math. No React, no LiveKit: unit-testable.
+export type Layout = "grid" | "speaker" | "side" | "solo" | "screen";
+export type StageState = {
+  layout: Layout; focus: string | null; offstage: string[]; background: string; names: boolean;
+  logo: { asset_id: string | null; url: string | null; pos: "tl" | "tr" | "bl" | "br"; size: number; visible: boolean };
+  lower_third: { visible: boolean; title: string; subtitle: string; color: string };
+  banner: { visible: boolean; text: string; color: string };
+};
+export const DEFAULT_STAGE: StageState = {
+  layout: "grid", focus: null, offstage: [], background: "#0b0c0f", names: true,
+  logo: { asset_id: null, url: null, pos: "tr", size: 12, visible: true },
+  lower_third: { visible: false, title: "", subtitle: "", color: "#e5484d" },
+  banner: { visible: false, text: "", color: "#111318" },
+};
+
+/** Parse room metadata defensively: it is shared state anyone in the room could have influenced. */
+export function parseStage(raw: string | undefined | null): StageState {
+  try {
+    const o = JSON.parse(raw || "{}");
+    const hex = (v: unknown, d: string) => (typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v) ? v : d);
+    const str = (v: unknown, n: number) => (typeof v === "string" ? v.slice(0, n) : "");
+    const D = DEFAULT_STAGE;
+    return {
+      layout: (["grid", "speaker", "side", "solo", "screen"] as const).includes(o.layout) ? o.layout : D.layout,
+      focus: typeof o.focus === "string" ? o.focus.slice(0, 64) : null,
+      offstage: Array.isArray(o.offstage) ? o.offstage.filter((x: unknown) => typeof x === "string").slice(0, 50) : [],
+      background: hex(o.background, D.background), names: o.names !== false,
+      logo: { asset_id: null, url: typeof o.logo?.url === "string" && /^\/overlay\/[a-f0-9]{32}\/[a-f0-9]{32}$/.test(o.logo.url) ? o.logo.url : null,
+        pos: ["tl", "tr", "bl", "br"].includes(o.logo?.pos) ? o.logo.pos : D.logo.pos,
+        size: Math.min(40, Math.max(4, Number(o.logo?.size) || D.logo.size)), visible: o.logo?.visible !== false },
+      lower_third: { visible: !!o.lower_third?.visible, title: str(o.lower_third?.title, 80), subtitle: str(o.lower_third?.subtitle, 120), color: hex(o.lower_third?.color, D.lower_third.color) },
+      banner: { visible: !!o.banner?.visible, text: str(o.banner?.text, 200), color: hex(o.banner?.color, D.banner.color) },
+    };
+  } catch { return DEFAULT_STAGE; }
+}
+
+export const W = 1280, H = 720, BANNER_H = 72;
+export type Tile = { key: string; identity: string; kind: "camera" | "screen"; x: number; y: number; w: number; h: number; fit: "cover" | "contain" };
+export type PartLite = { identity: string; hasScreen: boolean };
+
+const isRecorder = (id: string) => id.startsWith("EG_");
+export const onStage = <T extends PartLite>(state: StageState, parts: T[]): T[] => parts.filter(p => !state.offstage.includes(p.identity) && !isRecorder(p.identity));
+
+function gridRects(n: number, x0: number, y0: number, w: number, h: number, gap: number) {
+  if (n === 0) return [];
+  const cols = Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols);
+  const cw = (w - gap * (cols - 1)) / cols, ch = (h - gap * (rows - 1)) / rows;
+  // letterbox each cell to 16:9 so tiles keep their shape, centred in the cell
+  const tw = Math.min(cw, (ch * 16) / 9), th = (tw * 9) / 16;
+  return Array.from({ length: n }, (_, i) => {
+    const r = Math.floor(i / cols), c = i % cols, inRow = r === rows - 1 ? n - cols * (rows - 1) : cols;
+    const rowW = inRow * tw + (inRow - 1) * gap;                       // centre a short last row
+    return { x: x0 + (w - rowW) / 2 + c * (tw + gap), y: y0 + (h - (rows * th + (rows - 1) * gap)) / 2 + r * (th + gap), w: tw, h: th };
+  });
+}
+
+export function computeTiles(state: StageState, all: PartLite[]): Tile[] {
+  const Hh = state.banner.visible ? H - BANNER_H : H; // tiles make room for the banner instead of hiding under it
+  const parts = onStage(state, all);
+  if (!parts.length) return [];
+  const pad = 24, gap = 16;
+  const cam = (p: PartLite, r: { x: number; y: number; w: number; h: number }, fit: Tile["fit"] = "cover"): Tile => ({ key: p.identity + ":camera", identity: p.identity, kind: "camera", fit, ...r });
+  const ordered = (() => { const f = parts.find(p => p.identity === state.focus); return f ? [f, ...parts.filter(p => p !== f)] : parts; })();
+
+  const withStrip = (main: Tile, rest: PartLite[]): Tile[] => {
+    if (!rest.length) return [{ ...main, x: pad, y: pad, w: W - 2 * pad, h: Hh - 2 * pad }];
+    const sw = 280, mainW = W - 3 * pad - sw;
+    const sh = Math.min((sw * 9) / 16, (Hh - 2 * pad - (rest.length - 1) * gap) / rest.length);
+    const top = pad + (Hh - 2 * pad - (rest.length * sh + (rest.length - 1) * gap)) / 2;
+    return [{ ...main, x: pad, y: pad, w: mainW, h: Hh - 2 * pad },
+      ...rest.map((p, i) => cam(p, { x: W - pad - sw, y: top + i * (sh + gap), w: sw, h: sh }))];
+  };
+
+  switch (state.layout) {
+    case "solo": { const p = ordered[0]; return [cam(p, { x: 0, y: 0, w: W, h: H })]; } // full bleed: the banner overlays it
+    case "side": {
+      const two = ordered.slice(0, 2);
+      if (two.length === 1) return [cam(two[0], { x: 0, y: 0, w: W, h: Hh })];
+      const tw = (W - 3 * pad) / 2, th = Math.min(Hh - 2 * pad, (tw * 9) / 16 * 1.6);
+      return two.map((p, i) => cam(p, { x: pad + i * (tw + pad), y: (Hh - th) / 2, w: tw, h: th }));
+    }
+    case "speaker": return withStrip(cam(ordered[0], { x: 0, y: 0, w: 0, h: 0 }), ordered.slice(1));
+    case "screen": {
+      const sharer = ordered.find(p => p.hasScreen);
+      if (!sharer) return computeTiles({ ...state, layout: "speaker" }, all);  // nobody is sharing: behave like speaker
+      const main: Tile = { key: sharer.identity + ":screen", identity: sharer.identity, kind: "screen", fit: "contain", x: 0, y: 0, w: 0, h: 0 };
+      return withStrip(main, ordered);                                           // everyone (incl. the sharer's camera) in the strip
+    }
+    default: return gridRects(parts.length, pad, pad, W - 2 * pad, Hh - 2 * pad, gap).map((r, i) => cam(parts[i], r));
+  }
+}
+
+export function logoBox(pos: StageState["logo"]["pos"], sizePct: number) {
+  const w = (W * sizePct) / 100, m = 28;
+  return { width: w, left: pos.endsWith("l") ? m : undefined, right: pos.endsWith("r") ? m : undefined, top: pos.startsWith("t") ? m : undefined, bottom: pos.startsWith("b") ? m : undefined };
+}

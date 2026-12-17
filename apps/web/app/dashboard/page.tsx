@@ -1,0 +1,124 @@
+"use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import TeamPanel from "@/components/TeamPanel";
+import { api, Asset, ensureSession, Project, signOut, Usage, Workspace } from "@/lib/api";
+
+export default function Dashboard() {
+  const router = useRouter();
+  const [ws, setWs] = useState<Workspace[]>([]);
+  const [cur, setCur] = useState<string>("");
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [assets, setAssets] = useState<Asset[]>([]);
+  const [usage, setUsage] = useState<Usage | null>(null);
+  const [name, setName] = useState("");
+  const [studios, setStudios] = useState<{ id: string; name: string }[]>([]);
+  const [sname, setSname] = useState("");
+  const [err, setErr] = useState("");
+  const [me, setMe] = useState<{ id: string; email: string; email_verified: boolean } | null>(null);
+  const [resent, setResent] = useState("");
+  const loadWs = useCallback(() => api<Workspace[]>("/workspaces").then(w => { setWs(w); return w; }), []);
+
+  const load = useCallback(async (id: string) => {
+    try {
+      const [p, a, u] = await Promise.all([
+        api<Project[]>(`/workspaces/${id}/projects`),
+        api<Asset[]>(`/workspaces/${id}/assets`),
+        api<Usage>(`/workspaces/${id}/usage`),
+      ]);
+      setProjects(p); setAssets(a); setUsage(u);
+      setStudios(await api<{ id: string; name: string }[]>(`/workspaces/${id}/studios`).catch(() => []));
+    } catch (e) { setErr((e as Error).message); }
+  }, []);
+
+  useEffect(() => {
+    ensureSession().then(ok => { if (!ok) router.replace("/"); });
+    api<{ id: string; email: string; email_verified: boolean }>("/auth/me").then(setMe).catch(() => {});
+    loadWs().then(w => { if (w[0]) setCur(w[0].id); })
+      .catch(() => router.replace("/"));
+  }, [router, loadWs]);
+  useEffect(() => { if (cur) load(cur); }, [cur, load]);
+
+  async function create(e: React.FormEvent) {
+    e.preventDefault(); setErr("");
+    try { await api(`/workspaces/${cur}/projects`, { method: "POST", body: JSON.stringify({ name }) }); setName(""); load(cur); }
+    catch (x) { setErr((x as Error).message); }
+  }
+  async function createStudio(e: React.FormEvent) {
+    e.preventDefault(); setErr("");
+    try { await api(`/workspaces/${cur}/studios`, { method: "POST", body: JSON.stringify({ name: sname }) }); setSname(""); load(cur); }
+    catch (x) { setErr((x as Error).message); }
+  }
+  async function upload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]; if (!file) return;
+    setErr("");
+    const fd = new FormData(); fd.append("file", file);
+    try { await api(`/workspaces/${cur}/assets`, { method: "POST", body: fd }); load(cur); }
+    catch (x) { setErr((x as Error).message); }
+    e.target.value = "";
+  }
+  const pct = usage ? Math.min(100, (usage.storage_used_mb / usage.storage_limit_mb) * 100) : 0;
+
+  return (
+    <div className="min-h-screen grid grid-cols-[220px_1fr]">
+      <aside className="border-r border-line bg-panel p-4 space-y-4">
+        <div className="font-semibold">DataYade <span className="text-accent">Studio</span></div>
+        <select value={cur} onChange={e => setCur(e.target.value)} className="w-full rounded-md bg-raised border border-line px-2 py-1.5 text-sm">
+          {ws.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
+        </select>
+        {usage && <div className="text-xs text-mute space-y-1">
+          <div>Plan: <span className="text-ink">{usage.plan}</span></div>
+          <div className="h-1.5 rounded bg-raised"><div className="h-full rounded bg-ok" style={{ width: `${pct}%` }} /></div>
+          <div>{usage.storage_used_mb} / {usage.storage_limit_mb} MB</div>
+        </div>}
+        {(() => { const w = ws.find(x => x.id === cur); return w && (w.role === "owner" || w.role === "admin") ? (
+          <label className="flex items-start gap-2 text-xs text-mute" title="Runs speech-to-text on this computer for every new video/audio upload and recording">
+            <input type="checkbox" aria-label="Auto-transcribe new uploads" className="mt-0.5" checked={!!w.auto_captions}
+              onChange={async e => { try { const u = await api<Workspace>(`/workspaces/${w.id}/settings`, { method: "PATCH", body: JSON.stringify({ auto_captions: e.target.checked }) }); setWs(l => l.map(x => x.id === u.id ? { ...x, auto_captions: u.auto_captions } : x)); } catch (x) { setErr((x as Error).message); } }} />
+            <span>Auto-transcribe new uploads and recordings</span></label>) : null; })()}
+        <Link href="/account" className="text-xs text-mute hover:text-ink">Account</Link>
+        <button onClick={async () => { await signOut(); router.push("/"); }} className="text-xs text-mute hover:text-ink">Sign out</button>
+      </aside>
+      <main className="p-8 space-y-10">
+        {err && <p role="alert" className="text-sm text-accent">{err}</p>}
+        {me && !me.email_verified && (
+          <div role="status" className="flex items-center gap-3 rounded-md border border-line bg-panel px-4 py-3 text-sm">
+            <span className="flex-1">Please confirm <b>{me.email}</b> to invite people, add stream destinations and go live.</span>
+            {resent ? <span className="text-mute">{resent}</span> : <button className="text-accent underline" onClick={async () => { try { const r = await api<{ status: string }>("/auth/resend-verification", { method: "POST" }); setResent(r.status === "sent" ? "Email sent" : "Already verified"); } catch (e) { setResent((e as Error).message); } }}>Resend email</button>}
+          </div>)}
+        <section>
+          <h2 className="mb-3 text-sm font-medium text-mute uppercase tracking-wide">Projects</h2>
+          <form onSubmit={create} className="mb-4 flex gap-2">
+            <input required value={name} onChange={e => setName(e.target.value)} placeholder="New project name" className="rounded-md bg-raised border border-line px-3 py-2 text-sm" />
+            <button className="rounded-md bg-accent px-4 text-sm font-medium text-black">Create</button>
+          </form>
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {projects.map(p => <li key={p.id}><Link href={`/editor/${cur}/${p.id}`} className="block rounded-lg border border-line bg-panel p-4 hover:border-accent"><div className="font-medium">{p.name}</div><div className="text-xs text-mute">{p.kind} · rev {p.revision} · open editor →</div></Link></li>)}
+            {!projects.length && <li className="text-sm text-mute">No projects yet.</li>}
+          </ul>
+        </section>
+        {me && ws.find(w => w.id === cur) && <TeamPanel ws={ws.find(w => w.id === cur)!} me={me.id} onCreated={() => loadWs().then(w => setCur(w[w.length - 1].id))} />}
+        <section>
+          <h2 className="mb-3 text-sm font-medium text-mute uppercase tracking-wide">Live studios</h2>
+          <form onSubmit={createStudio} className="mb-4 flex gap-2">
+            <input required value={sname} onChange={e => setSname(e.target.value)} placeholder="New studio name" className="rounded-md bg-raised border border-line px-3 py-2 text-sm" />
+            <button className="rounded-md bg-accent px-4 text-sm font-medium text-black">Create studio</button>
+          </form>
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {studios.map(s => <li key={s.id}><Link href={`/studio/${cur}/${s.id}`} className="block rounded-lg border border-line bg-panel p-4 hover:border-accent"><div className="font-medium">{s.name}</div><div className="text-xs text-mute">enter studio →</div></Link></li>)}
+            {!studios.length && <li className="text-sm text-mute">No studios yet.</li>}
+          </ul>
+        </section>
+        <section>
+          <h2 className="mb-3 text-sm font-medium text-mute uppercase tracking-wide">Media library</h2>
+          <input type="file" accept="video/*,audio/*,image/*" onChange={upload} className="mb-4 text-sm" />
+          <ul className="space-y-1 text-sm">
+            {assets.map(a => <li key={a.id} className="flex justify-between border-b border-line py-1.5"><span>{a.filename}</span><span className="text-mute">{a.media_type} · {(a.size / 1048576).toFixed(2)} MB</span></li>)}
+            {!assets.length && <li className="text-mute">No media uploaded.</li>}
+          </ul>
+        </section>
+      </main>
+    </div>
+  );
+}
