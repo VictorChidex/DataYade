@@ -1,4 +1,5 @@
 # Changelog
+## 1.20.0 — Caption style presets and 'apply this look to the whole track'
 ## 1.19.0 — Blurred-background fit for clips whose shape differs from the canvas
 ## 1.18.0 — Fill frame (cover) with focus control and Fill all; thumbnails follow the project's shape
 ## 1.17.0 — Editor shortcuts: copy/paste clips, frame stepping, Home/End, trim to playhead; fixes volume envelope on end-trim

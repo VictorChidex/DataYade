@@ -1,17 +1,18 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { api, Asset, download } from "@/lib/api";
-import { captionsForClip, CaptionClip, Seg } from "@/lib/captions";
-import type { Clip } from "@/lib/timeline";
+import { captionsForClip, CAPTION_STYLES, CaptionClip, Seg } from "@/lib/captions";
+import type { Clip, TextSpec } from "@/lib/timeline";
 
 type Tr = { status: "queued" | "running" | "ready" | "failed"; progress: number; segments: (Seg & { id: number })[]; error: string; edited: boolean; language: string };
 
-export default function CaptionsPanel({ ws, asset, clip, pieces, btn, onAdd, onCut }: { ws: string; asset: Asset; clip: Clip; pieces: Clip[]; btn: string; onAdd: (caps: CaptionClip[]) => number; onCut: (ranges: [number, number][]) => void }) {
+export default function CaptionsPanel({ ws, asset, clip, pieces, btn, onAdd, onCut }: { ws: string; asset: Asset; clip: Clip; pieces: Clip[]; btn: string; onAdd: (caps: CaptionClip[], style: Partial<TextSpec>) => number; onCut: (ranges: [number, number][]) => void }) {
   const url = `/workspaces/${ws}/assets/${asset.id}/transcript`;
   const [tr, setTr] = useState<Tr | null>(null);
   const [draft, setDraft] = useState<Seg[] | null>(null);
   const [pick, setPick] = useState<Set<number>>(new Set());
   const [msg, setMsg] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false); const [open, setOpen] = useState(false);
+  const [styleKey, setStyleKey] = useState("classic");
 
   const load = useCallback(async () => {
     try { const t = await api<Tr>(url); setTr(t); setDraft(d => (d && t.status === "ready" ? d : t.status === "ready" ? t.segments : null)); }
@@ -37,11 +38,13 @@ export default function CaptionsPanel({ ws, asset, clip, pieces, btn, onAdd, onC
         <p className="text-mute">{tr.status === "queued" ? "Waiting its turn…" : `Transcribing… ${Math.round((tr.progress || 0) * 100)}%`}</p>
       </> : <>
         <p className="text-mute">{tr.segments.length} captions{tr.edited ? " · edited" : ""}. Check names and spelling before using them.</p>
+        <select aria-label="Caption style" className="w-full rounded border border-line bg-raised p-1" value={styleKey} onChange={e => setStyleKey(e.target.value)}>
+          {Object.entries(CAPTION_STYLES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select>
         <button className={btn + " w-full !bg-accent !text-black"} disabled={busy} onClick={() => run(async () => {
           if (dirty) await save();
           const segs = draft ?? tr.segments; const caps = (pieces.length ? pieces : [clip]).flatMap(p => captionsForClip(segs, p)).sort((a, b) => a.start - b.start);
           if (!caps.length) { setMsg(clip.reverse || clip.freeze ? "Reversed or frozen clips have no matching speech." : "No speech in the part of the clip you kept."); return; }
-          setMsg(`Added ${onAdd(caps)} captions on a new text track.`);
+          setMsg(`Added ${onAdd(caps, CAPTION_STYLES[styleKey].style)} captions on a new text track.`);
         })}>Add captions to timeline</button>
         <button className={btn + " w-full"} disabled={busy} title="Finds um / uh / hmm in the speech and cuts them out of this clip. Undo brings them back." onClick={() => run(async () => {
           const r = await api<{ fillers: { start: number; end: number; word: string }[]; has_word_timings: boolean }>(`${url}/fillers`);

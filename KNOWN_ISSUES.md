@@ -47,3 +47,4 @@
 - Editor shortcuts: single-clip clipboard (per page load); no multi-select, shuttle keys or in/out marks.
 - Fill frame: fixed focus point per clip (no subject tracking, no blurred-background fill).
 - Blurred-background fit: preview shows plain fit; fixed blur strength.
+- Caption styles: six fixed presets (no outline/shadow/word highlight, no custom fonts); no remembered default.

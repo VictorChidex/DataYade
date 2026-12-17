@@ -340,6 +340,7 @@ export default function Editor() {
                   <select aria-label="Position" className="w-full rounded border border-line bg-raised p-1" value={tx.position} onChange={e => up({ position: e.target.value as T.TextSpec["position"] })}>
                     <option value="top">Top</option><option value="center">Center</option><option value="bottom">Bottom</option></select>
                   <label className="flex items-center gap-2"><input type="checkbox" checked={tx.box} onChange={e => up({ box: e.target.checked })} />Background box</label>
+                  {selInfo.track.clips.length > 1 && <button className={btn + " w-full"} title="Gives every title on this track the same size, colour, position and box as this one. The words stay as they are." onClick={() => { commit(T.restyleTrack(h.present, id)); setMsg(`Applied this look to ${selInfo.track.clips.length} titles`); }}>Apply this look to all {selInfo.track.clips.length} titles on the track</button>}
                 </div>); })()}
               {!selInfo.clip.text && <>
               <label className="block">Speed
@@ -371,7 +372,7 @@ export default function Editor() {
               {!selInfo.clip.text && selInfo.track.kind !== "text" && (() => { const a = assetMap.get(selInfo.clip.asset_id); return a && a.media_type !== "image" && a.meta?.has_audio !== false
                 ? <SilencePanel ws={ws} asset={a} clip={selInfo.clip} btn={btn} onCut={r => commit(T.cutRanges(h.present, selInfo.clip.id, r))} /> : null; })()}
               {!selInfo.clip.text && selInfo.track.kind !== "text" && (() => { const a = assetMap.get(selInfo.clip.asset_id); return a && a.media_type !== "image" && a.meta?.has_audio !== false
-                ? <CaptionsPanel ws={ws} asset={a} clip={selInfo.clip} pieces={selInfo.track.clips.filter(c => c.asset_id === a.id && !c.text)} btn={btn} onCut={r => commit(T.cutRanges(h.present, selInfo.clip.id, r))} onAdd={caps => { const r = addCaptionTrack(h.present, caps); commit(r.tl); return r.added; }} /> : null; })()}
+                ? <CaptionsPanel ws={ws} asset={a} clip={selInfo.clip} pieces={selInfo.track.clips.filter(c => c.asset_id === a.id && !c.text)} btn={btn} onCut={r => commit(T.cutRanges(h.present, selInfo.clip.id, r))} onAdd={(caps, style) => { const r = addCaptionTrack(h.present, caps, style); commit(r.tl); return r.added; }} /> : null; })()}
               {selInfo.track.kind !== "text" && <ReverseToggle clip={selInfo.clip} onToggle={() => commit(T.toggleReverse(h.present, selInfo.clip.id))} />}
               {selInfo.track.kind === "video" && !selInfo.clip.text && <FxPanel clip={selInfo.clip} playheadLocal={t - selInfo.clip.start} btn={btn}
                 onFx={p => commit(T.setFx(h.present, selInfo.clip.id, p))} onCrop={i => commit(T.setCrop(h.present, selInfo.clip.id, i))}

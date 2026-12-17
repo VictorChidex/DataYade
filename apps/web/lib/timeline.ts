@@ -514,3 +514,12 @@ export function setFitAll(tl: Timeline, fit: "contain" | "cover"): Timeline {
   }
   return out;
 }
+
+
+/** Copy one title's look (size, colour, position, box) onto every title on the same track; the words stay as they are. */
+export function restyleTrack(tl: Timeline, id: string): Timeline {
+  const f = findClip(tl, id);
+  if (!f || f.track.locked || f.track.kind !== "text" || !f.clip.text) return tl;
+  const { size, color, position, box } = f.clip.text;
+  return { ...tl, tracks: tl.tracks.map(t => (t.id !== f.track.id ? t : { ...t, clips: t.clips.map(c => (c.text ? { ...c, text: { ...c.text, size, color, position, box } } : c)) })) };
+}
