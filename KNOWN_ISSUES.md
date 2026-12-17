@@ -41,3 +41,4 @@
 - Thumbnail maker: one title line only (fixed style), JPEG at 1280x720 from the UI; no templates, stickers, crop or background removal.
 - Chroma key: preview shows the clip unkeyed (export and Thumbnail are exact); no spill suppression, eyedropper or garbage mask; only tested on clean synthetic green.
 - Volume points: edited in the clip panel only (no envelope drawn on the timeline or waveform); per clip; preview caps at 100%.
+- Audio export: MP3 192k / WAV only; no tags or cover art, no whole-file loudness target; counts toward the monthly export limit.

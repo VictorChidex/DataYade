@@ -66,7 +66,8 @@ def _fpath(p: str) -> str:
 
 def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, encoder: str,
                   enc_args: list[str], ffmpeg: str = "ffmpeg", font: str | None = None,
-                  workdir: str | None = None, graph_flag: str | None = None) -> tuple[list[str], float]:
+                  workdir: str | None = None, graph_flag: str | None = None, audio_only: str = "") -> tuple[list[str], float]:
+    """audio_only: \"\" for a video file, or \"mp3\" / \"wav\" for a sound-only file (no picture is built at all)."""
     W, H, FPS = tl.width, tl.height, tl.fps
     dur = tl.total_duration()
     if dur <= 0:
@@ -89,12 +90,12 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                 cmd += ["-i", a.path]
             inputs.append((t, c, a, idx))
 
-    f = [f"color=c=black:s={W}x{H}:r={FPS}:d={dur:.3f},format=yuv420p[v0]"]
+    f = [] if audio_only else [f"color=c=black:s={W}x{H}:r={FPS}:d={dur:.3f},format=yuv420p[v0]"]
     last, n = "v0", 0
     audio_labels = []
     duck_labels = []  # music-like clips that dip under the rest of the audio
     for t, c, a, i in inputs:
-        if t.kind == "video" and a.media_type in ("video", "image"):
+        if t.kind == "video" and a.media_type in ("video", "image") and not audio_only:
             n += 1
             fx = c.fx
             if a.media_type == "video" and c.freeze:
@@ -163,7 +164,7 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                      f"aformat=channel_layouts=stereo,adelay={delay}|{delay}[{lbl}]")
             (duck_labels if c.duck and t.kind == "audio" else audio_labels).append(lbl)
     # Burned-in text: content goes through a file (no filtergraph escaping of user text).
-    texts = [c for t in tl.tracks if t.kind == "text" and not t.hidden for c in t.clips]
+    texts = [] if audio_only else [c for t in tl.tracks if t.kind == "text" and not t.hidden for c in t.clips]
     if texts:
         if not font or not workdir:
             raise ValueError("Text clips need a font file and a work directory")
@@ -202,6 +203,10 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
         cmd += [graph_flag, gp]
     else:
         cmd += ["-filter_complex", graph]
+    if audio_only:
+        codec = ["-c:a", "libmp3lame", "-b:a", "192k"] if audio_only == "mp3" else ["-c:a", "pcm_s16le"]
+        cmd += ["-map", "[aout]", "-vn", *codec, "-t", f"{dur:.3f}", out_path]
+        return cmd, dur
     cmd += ["-map", f"[{last}]", "-map", "[aout]",
             "-c:v", encoder, *enc_args, "-pix_fmt", "yuv420p", "-r", str(FPS),
             "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-t", f"{dur:.3f}", out_path]

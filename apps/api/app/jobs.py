@@ -62,11 +62,12 @@ def _finish(db, job: Job, status: str, error: str = "") -> None:
 
 def _run(job_id: str) -> None:
     settings.render_dir.mkdir(parents=True, exist_ok=True)
-    tmp = settings.render_dir / f"{job_id}.mp4"
     with SessionLocal() as db:
         job = db.get(Job, job_id)
         if not job or job.status != "queued":
             return
+        fmt = job.params.get("format", "mp4")  # mp4 (video) or mp3 / wav (sound only)
+        tmp = settings.render_dir / f"{job_id}.{fmt}"
         if job_id in _cancel:
             _finish(db, job, "cancelled"); return
         job.status = "running"
@@ -85,7 +86,7 @@ def _run(job_id: str) -> None:
             workdir = settings.render_dir / f"{job_id}-work"
             workdir.mkdir(exist_ok=True)
             cmd, total = build_command(tl, refs, str(tmp), enc, enc_args, find_bin("ffmpeg"),
-                                       find_font(), str(workdir), graph_file_flag())
+                                       find_font(), str(workdir), graph_file_flag(), "" if fmt == "mp4" else fmt)
             p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                  creationflags=_NOWIN)
             with _lock:
@@ -117,11 +118,12 @@ def _run(job_id: str) -> None:
             if existing:  # identical output already in the library (e.g. re-export of an unchanged project)
                 asset = existing
             else:
-                key = f"{uuid.uuid4().hex}.mp4"
+                key = f"{uuid.uuid4().hex}.{fmt}"
                 tmp.replace(storage.path(key))
                 from .mediatools import probe
                 asset = Asset(workspace_id=job.workspace_id, uploader_id=job.user_id,
-                              filename=f"render-{job_id[:8]}.mp4", media_type="video", mime="video/mp4",
+                              filename=f"render-{job_id[:8]}.{fmt}", media_type="video" if fmt == "mp4" else "audio",
+                              mime={"mp4": "video/mp4", "mp3": "audio/mpeg", "wav": "audio/wav"}[fmt],
                               size=storage.path(key).stat().st_size, sha256=digest,
                               storage_key=key, meta=probe(storage.path(key)), source="render")
                 db.add(asset)

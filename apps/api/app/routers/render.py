@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from fastapi.concurrency import run_in_threadpool
@@ -19,6 +20,7 @@ router = APIRouter(prefix="/workspaces/{workspace_id}", tags=["render"])
 class RenderIn(BaseModel):
     preset: str | None = Field(default=None, description="Overrides timeline size, e.g. 720p, vertical-1080")
     hardware: bool = True
+    format: Literal["mp4", "mp3", "wav"] = Field(default="mp4", description="mp4 = video; mp3 / wav = sound only (the timeline's mixed audio)")
 
 
 class JobOut(BaseModel):
@@ -63,7 +65,7 @@ def render(workspace_id: str, project_id: str, body: RenderIn, user: User = Depe
         raise HTTPException(422, "Timeline is empty")
 
     ids = {c.asset_id for t in tl.tracks if t.kind != "text" and not t.hidden for c in t.clips}
-    if any(t.kind == "text" and not t.hidden for t in tl.tracks) and not mediatools.find_font():
+    if body.format == "mp4" and any(t.kind == "text" and not t.hidden for t in tl.tracks) and not mediatools.find_font():
         raise HTTPException(503, "No font available on the server for text clips (set DY_FONT_FILE)")
     found = set(db.scalars(select(Asset.id).where(Asset.workspace_id == workspace_id, Asset.id.in_(ids))))
     if ids - found:
@@ -71,7 +73,7 @@ def render(workspace_id: str, project_id: str, body: RenderIn, user: User = Depe
 
     limits = db.get(Plan, db.get(Workspace, workspace_id).plan_key).limits
     # Plan limit applies to the short edge so 1080x1920 (9:16) counts as "1080p".
-    if min(tl.width, tl.height) > limits.get("max_export_height", 1080):
+    if body.format == "mp4" and min(tl.width, tl.height) > limits.get("max_export_height", 1080):
         raise HTTPException(402, "Resolution exceeds your plan's limit")
     month = datetime.now(timezone.utc).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     used = db.scalar(select(func.count()).select_from(UsageEvent).where(
@@ -83,7 +85,7 @@ def render(workspace_id: str, project_id: str, body: RenderIn, user: User = Depe
 
     job = Job(workspace_id=workspace_id, user_id=user.id, project_id=p.id, kind="render",
               idempotency_key=idempotency_key,
-              params={"timeline": tl.model_dump(), "hardware": body.hardware})
+              params={"timeline": tl.model_dump(), "hardware": body.hardware, "format": body.format})
     db.add(job)
     db.commit()
     jobs.submit(job.id)
