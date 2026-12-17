@@ -40,3 +40,4 @@
 - Chunked uploads: resume memory is per browser; per-chunk progress only; the quota is checked at start and complete but not for bytes in flight; tested with synthetic large files.
 - Thumbnail maker: one title line only (fixed style), JPEG at 1280x720 from the UI; no templates, stickers, crop or background removal.
 - Chroma key: preview shows the clip unkeyed (export and Thumbnail are exact); no spill suppression, eyedropper or garbage mask; only tested on clean synthetic green.
+- Volume points: edited in the clip panel only (no envelope drawn on the timeline or waveform); per clip; preview caps at 100%.

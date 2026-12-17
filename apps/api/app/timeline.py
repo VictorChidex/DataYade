@@ -21,6 +21,11 @@ class Keyframe(BaseModel):
     y: float = Field(default=0.0, ge=-2, le=2, description="Vertical offset, fraction of canvas height")
 
 
+class VolKey(BaseModel):
+    t: float = Field(ge=0, description="Seconds from clip start (timeline time)")
+    gain: float = Field(default=1.0, ge=0, le=4, description="Multiplies the clip's volume at this moment; 0 is silent")
+
+
 class Fx(BaseModel):
     brightness: float = Field(default=0.0, ge=-1, le=1)
     contrast: float = Field(default=1.0, ge=0, le=4)
@@ -61,6 +66,7 @@ class Clip(BaseModel):
     enhance: bool = Field(default=False, description="Export-time audio clean-up: rumble filter, noise reduction, loudness normalisation")
     fx: Fx | None = None
     keys: list[Keyframe] = Field(default_factory=list, max_length=50)
+    vol_keys: list[VolKey] = Field(default_factory=list, max_length=50, description="Volume envelope: gain points, linearly interpolated, ends held")
     reverse: bool = False
     freeze: bool = Field(default=False, description="Hold the frame at in_point for the clip's duration")
     fade_in: float = Field(default=0, ge=0, le=MAX_TIMELINE_SECONDS, description="Seconds; video fades from transparent (a crossfade when overlapping a clip below), audio fades in")

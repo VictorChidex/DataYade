@@ -4,7 +4,8 @@ export type Keyframe = { t: number; opacity: number; scale: number; x: number; y
 export type Fx = { brightness: number; contrast: number; saturation: number; blur: number; rotate: 0 | 90 | 180 | 270; flip_h: boolean; flip_v: boolean; crop_x: number; crop_y: number; crop_w: number; crop_h: number; key_color: string; key_similarity: number; key_blend: number };
 export const DEFAULT_FX: Fx = { brightness: 0, contrast: 1, saturation: 1, blur: 0, rotate: 0, flip_h: false, flip_v: false, crop_x: 0, crop_y: 0, crop_w: 1, crop_h: 1, key_color: "", key_similarity: 0.15, key_blend: 0.05 };
 export const MAX_REVERSE_SECONDS = 10;
-export type Clip = { fx?: Fx; keys?: Keyframe[]; reverse?: boolean; freeze?: boolean; enhance?: boolean; duck?: boolean; text?: TextSpec; id: string; asset_id: string; start: number; duration: number; in_point: number; speed: number; volume: number; muted: boolean; fade_in?: number; fade_out?: number };
+export type VolKey = { t: number; gain: number };
+export type Clip = { vol_keys?: VolKey[]; fx?: Fx; keys?: Keyframe[]; reverse?: boolean; freeze?: boolean; enhance?: boolean; duck?: boolean; text?: TextSpec; id: string; asset_id: string; start: number; duration: number; in_point: number; speed: number; volume: number; muted: boolean; fade_in?: number; fade_out?: number };
 export type Track = { id: string; kind: "video" | "audio" | "text"; clips: Clip[]; locked?: boolean; hidden?: boolean };
 export type Timeline = { version: 1; width: number; height: number; fps: number; tracks: Track[] };
 
@@ -45,9 +46,39 @@ export function normKeys(keys: Keyframe[] | undefined, duration: number): Keyfra
   return out;
 }
 
+/** Gain of the volume envelope at clip-local time (linear between points, ends held, 1 when there are none). Same maths as the exporter. */
+export function evalVol(keys: VolKey[] | undefined, t: number): number {
+  if (!keys?.length) return 1;
+  if (t <= keys[0].t) return keys[0].gain;
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i], b = keys[i + 1];
+    if (t < b.t) return a.gain + (b.gain - a.gain) * ((t - a.t) / (b.t - a.t));
+  }
+  return keys[keys.length - 1].gain;
+}
+
+/** Clamp envelope points into the clip and keep them strictly increasing. */
+export function normVol(keys: VolKey[] | undefined, duration: number): VolKey[] | undefined {
+  if (!keys?.length) return keys;
+  const out: VolKey[] = [];
+  for (const k of [...keys].sort((a, b) => a.t - b.t)) {
+    const t = Math.max(0, Math.min(k.t, duration)), gain = Math.max(0, Math.min(4, k.gain));
+    if (!out.length || t > out[out.length - 1].t + 1e-6) out.push({ t, gain });
+  }
+  return out;
+}
+
+/** The envelope for a piece of a clip: the part from `from` to `from + len` (clip-local seconds), re-based to 0, with exact values at both new edges. */
+export function sliceVol(keys: VolKey[] | undefined, from: number, len: number): VolKey[] | undefined {
+  if (!keys?.length) return keys;
+  const inner = keys.filter(k => k.t > from + 1e-6 && k.t < from + len - 1e-6).map(k => ({ t: k.t - from, gain: k.gain }));
+  return normVol([{ t: 0, gain: evalVol(keys, from) }, ...inner, { t: len, gain: evalVol(keys, from + len) }], len);
+}
+
 /** Keep fades within the clip: in + out <= duration, and keyframes inside the clip. */
 const fit = (c0: Clip): Clip => {
-  const c = c0.keys?.length ? { ...c0, keys: normKeys(c0.keys, c0.duration) } : c0;
+  const c1 = c0.keys?.length ? { ...c0, keys: normKeys(c0.keys, c0.duration) } : c0;
+  const c = c1.vol_keys?.length ? { ...c1, vol_keys: normVol(c1.vol_keys, c1.duration) } : c1;
   const fi = Math.max(0, Math.min(c.fade_in ?? 0, c.duration)), fo = Math.max(0, Math.min(c.fade_out ?? 0, c.duration - fi));
   return fi === (c.fade_in ?? 0) && fo === (c.fade_out ?? 0) ? c : { ...c, fade_in: fi, fade_out: fo };
 };
@@ -109,7 +140,7 @@ export function trimLeft(tl: Timeline, id: string, t: number): Timeline {
   if (f.track.kind === "audio" && overlaps(f.track, ns, end - ns, id)) return tl;
   const dIn = (ns - c.start) * c.speed;
   const shift = ns - c.start; // keyframes are relative to clip start: keep them glued to the picture
-  return mapClip(tl, id, x => fit({ ...x, start: ns, duration: end - ns, in_point: Math.max(0, x.in_point + dIn), keys: x.keys?.map(k => ({ ...k, t: k.t - shift })) }));
+  return mapClip(tl, id, x => fit({ ...x, start: ns, duration: end - ns, in_point: Math.max(0, x.in_point + dIn), keys: x.keys?.map(k => ({ ...k, t: k.t - shift })), vol_keys: sliceVol(x.vol_keys, shift, end - ns) }));
 }
 
 /** Trim the right edge to timeline time `t`. `srcDuration` limits extension (undefined for images). */
@@ -131,8 +162,8 @@ export function splitAt(tl: Timeline, id: string, t: number): Timeline {
   if (f.track.locked) return tl;
   const c = f.clip;
   if (t <= c.start + MIN_CLIP || t >= c.start + c.duration - MIN_CLIP) return tl;
-  const left = fit({ ...c, duration: t - c.start, fade_out: 0 });
-  const right = fit({ ...c, id: newId(), start: t, duration: c.start + c.duration - t, in_point: c.in_point + (t - c.start) * c.speed, fade_in: 0, keys: c.keys?.map(k => ({ ...k, t: k.t - (t - c.start) })) });
+  const left = fit({ ...c, duration: t - c.start, fade_out: 0, vol_keys: sliceVol(c.vol_keys, 0, t - c.start) });
+  const right = fit({ ...c, id: newId(), start: t, duration: c.start + c.duration - t, in_point: c.in_point + (t - c.start) * c.speed, fade_in: 0, keys: c.keys?.map(k => ({ ...k, t: k.t - (t - c.start) })), vol_keys: sliceVol(c.vol_keys, t - c.start, c.start + c.duration - t) });
   return { ...tl, tracks: tl.tracks.map(tr => tr.id !== f.track.id ? tr : { ...tr, clips: tr.clips.flatMap(x => (x.id === id ? [left, right] : [x])) }) };
 }
 
@@ -171,7 +202,7 @@ export function cutRanges(tl: Timeline, id: string, ranges: [number, number][]):
   const pieces = good.map(([a, b], i) => {
     const d = (b - a) / sp, off = (a - w0) / sp;
     const p = fit({ ...c, id: i === 0 ? c.id : newId(), start: pos, duration: d, in_point: a,
-      fade_in: i === 0 ? c.fade_in : 0, fade_out: i === good.length - 1 ? c.fade_out : 0, keys: c.keys?.map(k => ({ ...k, t: k.t - off })) });
+      fade_in: i === 0 ? c.fade_in : 0, fade_out: i === good.length - 1 ? c.fade_out : 0, keys: c.keys?.map(k => ({ ...k, t: k.t - off })), vol_keys: sliceVol(c.vol_keys, off, d) });
     pos += d; return p;
   });
   const removed = c.duration - pieces.reduce((n, p) => n + p.duration, 0), end = c.start + c.duration;
@@ -218,7 +249,7 @@ export const setClip = (tl: Timeline, id: string, patch: Partial<Pick<Clip, "vol
     const span = f.clip.duration * f.clip.speed;
     const nd = span / sp;
     if (f.track.kind === "audio" && overlaps(f.track, f.clip.start, nd, id)) return tl;
-    return mapClip(tl, id, c => fit({ ...c, speed: sp, duration: nd, keys: c.keys?.map(k => ({ ...k, t: k.t * (nd / c.duration) })) }));
+    return mapClip(tl, id, c => fit({ ...c, speed: sp, duration: nd, keys: c.keys?.map(k => ({ ...k, t: k.t * (nd / c.duration) })), vol_keys: c.vol_keys?.map(k => ({ ...k, t: k.t * (nd / c.duration) })) }));
   }
   return mapClip(tl, id, c => {
     const n = { ...c, ...patch };
@@ -325,6 +356,35 @@ export function addKeyframe(tl: Timeline, id: string, local: number): Timeline {
   if ((f.clip.keys ?? []).length === 0 && t > 0.05) keys.push({ t: 0, ...vals }); // anchor so the animation starts from the current look
   keys.push({ t, ...vals });
   return mapClip(tl, id, c => fit({ ...c, keys: keys.sort((a, b) => a.t - b.t).slice(0, 50) }));
+}
+
+/** Add a volume point at clip-local time `local` holding the volume the envelope has there (or `gain` if given); replaces one within 50 ms. */
+export function addVolKey(tl: Timeline, id: string, local: number, gain?: number): Timeline {
+  const f = findClip(tl, id);
+  if (!f || f.track.locked || f.clip.text) return tl;
+  const t = clamp(local, 0, f.clip.duration);
+  const cur = f.clip.vol_keys ?? [];
+  const g = gain ?? evalVol(cur, t);
+  const keys = cur.filter(k => Math.abs(k.t - t) > 0.05);
+  if (cur.length === 0 && t > 0.05) keys.push({ t: 0, gain: g }); // anchor: the level before this point stays as it was
+  keys.push({ t, gain: g });
+  return mapClip(tl, id, c => fit({ ...c, vol_keys: keys.sort((a, b) => a.t - b.t).slice(0, 50) }));
+}
+
+export function updateVolKey(tl: Timeline, id: string, index: number, patch: Partial<VolKey>): Timeline {
+  const f = findClip(tl, id);
+  const ks = f?.clip.vol_keys;
+  if (!f || f.track.locked || !ks?.[index]) return tl;
+  const lo = index > 0 ? ks[index - 1].t + 0.01 : 0, hi = index < ks.length - 1 ? ks[index + 1].t - 0.01 : f.clip.duration;
+  const k = { t: clamp(patch.t ?? ks[index].t, lo, Math.max(lo, hi)), gain: clamp(patch.gain ?? ks[index].gain, 0, 4) };
+  return mapClip(tl, id, c => ({ ...c, vol_keys: ks.map((x, i) => (i === index ? k : x)) }));
+}
+
+export function deleteVolKey(tl: Timeline, id: string, index: number): Timeline {
+  const f = findClip(tl, id);
+  if (!f || f.track.locked) return tl;
+  const rest = (f.clip.vol_keys ?? []).filter((_, i) => i !== index);
+  return mapClip(tl, id, c => ({ ...c, vol_keys: rest.length > 1 ? rest : undefined })); // a single point is just a constant: drop it
 }
 
 export function updateKeyframe(tl: Timeline, id: string, index: number, patch: Partial<Keyframe>): Timeline {

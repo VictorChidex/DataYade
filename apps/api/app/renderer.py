@@ -30,6 +30,16 @@ def _interp(points: list[tuple[float, float]], var: str) -> str:
     return f"if(lte({var},{points[0][0]:.4f}),{points[0][1]:.5f},{expr})"
 
 
+def _envelope(c) -> str:
+    """Per-frame volume following the clip's gain points (clip-local seconds). Empty when the clip has none."""
+    pts: dict[float, float] = {}
+    for k in sorted(c.vol_keys, key=lambda k: k.t):
+        pts[round(k.t, 3)] = k.gain  # two points at the same instant: the later one wins (avoids a divide by zero)
+    if not pts:
+        return ""
+    return f",volume='{_interp(sorted(pts.items()), 't')}':eval=frame"
+
+
 # Speech clean-up for the "Enhance audio" clip option: remove rumble below the voice, reduce steady background noise,
 # then even out loudness to a streaming-friendly level (about -16 LUFS) without clipping.
 ENHANCE_CHAIN = "highpass=f=80,afftdn=nr=14:nf=-45:tn=1,loudnorm=I=-16:TP=-1.5:LRA=11"
@@ -149,7 +159,7 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
             lbl = f"a{len(audio_labels)}"
             delay = int(round(c.start * 1000))
             f.append(f"[{i}:a]atrim=start={c.in_point:.3f}:duration={src:.3f},asetpts=PTS-STARTPTS,{'areverse,asetpts=PTS-STARTPTS,' if c.reverse else ''}"
-                     f"{_atempo(c.speed)},{ENHANCE_CHAIN + ',' if c.enhance else ''}volume={c.volume}{afade},aresample=48000,"
+                     f"{_atempo(c.speed)},{ENHANCE_CHAIN + ',' if c.enhance else ''}volume={c.volume}{_envelope(c)}{afade},aresample=48000,"
                      f"aformat=channel_layouts=stereo,adelay={delay}|{delay}[{lbl}]")
             (duck_labels if c.duck and t.kind == "audio" else audio_labels).append(lbl)
     # Burned-in text: content goes through a file (no filtergraph escaping of user text).

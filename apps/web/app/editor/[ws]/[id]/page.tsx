@@ -326,6 +326,18 @@ export default function Editor() {
                 </select></label>
               <label className="block">Volume {Math.round(selInfo.clip.volume * 100)}%
                 <input type="range" min={0} max={2} step={0.05} value={selInfo.clip.volume} className="w-full" onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { volume: +e.target.value }))} /></label>
+              <div className="space-y-1" data-testid="volume-points">
+                <div className="flex items-center justify-between"><span>Volume points</span>
+                  <button className={btn} onClick={() => commit(T.addVolKey(h.present, selInfo.clip.id, t - selInfo.clip.start))} disabled={t < selInfo.clip.start || t > selInfo.clip.start + selInfo.clip.duration} title="Adds a point at the playhead holding the current level; then change its level to raise or lower the volume from there">+ At playhead</button></div>
+                {selInfo.clip.vol_keys?.map((k, i) => (
+                  <div key={i} className="flex items-center gap-1 rounded border border-line bg-raised p-1">
+                    <span className="w-14">◆ {k.t.toFixed(2)}s</span>
+                    <input aria-label={`Volume point ${i + 1} level`} type="range" min={0} max={2} step={0.05} value={Math.min(2, k.gain)} className="min-w-0 flex-1" onChange={e => commit(T.updateVolKey(h.present, selInfo.clip.id, i, { gain: +e.target.value }))} />
+                    <span className="w-9 text-right text-mute">{Math.round(k.gain * 100)}%</span>
+                    <button aria-label={`Delete volume point ${i + 1}`} className="text-accent" onClick={() => commit(T.deleteVolKey(h.present, selInfo.clip.id, i))}>✕</button>
+                  </div>))}
+                {!!selInfo.clip.vol_keys?.length && <div className="text-mute">Levels multiply the Volume slider; the playhead preview follows them (preview caps at 100%).</div>}
+              </div>
               <label className="block">Fade in {(selInfo.clip.fade_in ?? 0).toFixed(1)}s
                 <input type="range" min={0} max={selInfo.clip.duration} step={0.1} value={selInfo.clip.fade_in ?? 0} className="w-full" onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { fade_in: +e.target.value }))} /></label>
               <label className="block">Fade out {(selInfo.clip.fade_out ?? 0).toFixed(1)}s
@@ -443,12 +455,12 @@ function useSync(ref: React.RefObject<HTMLMediaElement | null>, clip: T.Clip | n
   }, [clipId, src]);
   useEffect(() => { // play/pause + rate + volume
     const m = ref.current; if (!m || !clip) return;
-    m.playbackRate = clip.speed; m.volume = Math.min(1, clip.volume * T.fadeFactor(clip, t)); m.muted = clip.muted;
+    m.playbackRate = clip.speed; m.volume = Math.min(1, clip.volume * T.fadeFactor(clip, t) * T.evalVol(clip.vol_keys, t - clip.start)); m.muted = clip.muted;
     if (playing && !clip.freeze && !clip.reverse) m.play().catch(() => {}); else m.pause();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing, clip, ref]);
   useEffect(() => { // fade gain follows the playhead
-    const m = ref.current; if (m && clip) m.volume = Math.min(1, clip.volume * T.fadeFactor(clip, t));
+    const m = ref.current; if (m && clip) m.volume = Math.min(1, clip.volume * T.fadeFactor(clip, t) * T.evalVol(clip.vol_keys, t - clip.start));
   }, [t, clip, ref]);
   useEffect(() => { // scrub while paused / drift correction while playing
     const m = ref.current; if (!m || !clip || m.readyState < 1) return;

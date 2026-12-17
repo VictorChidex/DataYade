@@ -345,3 +345,45 @@ test("chroma key: turning it on stores the key, turning it off drops the effect 
   tl = T.setFx(tl, id, { key_color: "", key_similarity: 0.15 });
   assert.equal(tl.tracks[0].clips[0].fx, undefined, "all default again, so no effect is stored");
 });
+
+test("volume envelope: evaluation holds the ends and interpolates linearly", () => {
+  const k = [{ t: 1, gain: 1 }, { t: 3, gain: 0 }];
+  assert.equal(T.evalVol(undefined, 2), 1);
+  assert.equal(T.evalVol(k, 0), 1, "before the first point");
+  assert.equal(T.evalVol(k, 2), 0.5);
+  assert.equal(T.evalVol(k, 9), 0, "after the last point");
+});
+
+test("volume points: add holds the current level, edit and delete work, a lone point is dropped", () => {
+  let tl = base(); const id = id0(tl);
+  tl = T.addVolKey(tl, id, 2);
+  assert.deepEqual(tl.tracks[0].clips[0].vol_keys, [{ t: 0, gain: 1 }, { t: 2, gain: 1 }], "anchored at the start so nothing changes yet");
+  tl = T.updateVolKey(tl, id, 1, { gain: 0.2 });
+  assert.equal(T.evalVol(tl.tracks[0].clips[0].vol_keys, 1), 0.6, "ramps down from the anchor");
+  tl = T.addVolKey(tl, id, 1);
+  assert.equal(tl.tracks[0].clips[0].vol_keys!.length, 3);
+  assert.equal(tl.tracks[0].clips[0].vol_keys![1].gain, 0.6, "a new point holds what the envelope already was there");
+  tl = T.updateVolKey(tl, id, 1, { t: 99, gain: 9 });
+  const k = tl.tracks[0].clips[0].vol_keys!;
+  assert.ok(k[1].t < k[2].t && k[1].gain === 4, "time stays between neighbours, gain is capped at 4");
+  tl = T.deleteVolKey(tl, id, 1); tl = T.deleteVolKey(tl, id, 0);
+  assert.equal(tl.tracks[0].clips[0].vol_keys, undefined, "one point left means a constant, so none are stored");
+});
+
+test("volume points stay right when a clip is split, trimmed, cut or re-timed", () => {
+  let tl = base(); const id = id0(tl); // 4 s clip
+  tl = T.addVolKey(tl, id, 0, 1); tl = T.addVolKey(tl, id, 4, 0); // linear fade 1 -> 0 over 4 s
+  const s = T.splitAt(tl, id, 1);
+  const [a, b] = s.tracks[0].clips;
+  assert.equal(T.evalVol(a.vol_keys, 1), 0.75, "left piece ends exactly where the envelope was at the cut");
+  assert.equal(T.evalVol(b.vol_keys, 0), 0.75, "right piece starts at the same level: no jump");
+  assert.equal(T.evalVol(b.vol_keys, 3), 0, "and still ends at silence");
+  const tr = T.trimLeft(tl, id, 2);
+  const c = tr.tracks[0].clips[0];
+  assert.equal(c.duration, 2); assert.equal(T.evalVol(c.vol_keys, 0), 0.5, "trimming the head keeps the later part of the fade");
+  const sp = T.setClip(tl, id, { speed: 2 }).tracks[0].clips[0];
+  assert.equal(sp.duration, 2); assert.equal(T.evalVol(sp.vol_keys, 1), 0.5, "twice as fast: the fade takes half as long, half way is still half");
+  const cut = T.cutRanges(tl, id, [[1, 2]]).tracks[0].clips;
+  assert.equal(cut.length, 2);
+  assert.equal(T.evalVol(cut[1].vol_keys, 0), 0.5, "after cutting 1..2 s the second piece starts at the 2 s level");
+});
