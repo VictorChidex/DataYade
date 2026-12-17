@@ -30,6 +30,7 @@ export default function Editor() {
   const [pps, setPps] = useState(60);
   const [msg, setMsg] = useState("");
   const [job, setJob] = useState<Job | null>(null);
+  const clipboard = useRef<T.ClipboardItem | null>(null);
   const [exportFmt, setExportFmt] = useState<"mp4" | "mp3" | "wav">("mp4");
   const [thumbOpen, setThumbOpen] = useState(false);
   const [thumbTitle, setThumbTitle] = useState("");
@@ -172,6 +173,20 @@ export default function Editor() {
       if (mod && e.key === "z") { e.preventDefault(); e.shiftKey ? act.redo() : act.undo(); }
       else if (mod && e.key === "y") { e.preventDefault(); act.redo(); }
       else if (mod && e.key === "s") { e.preventDefault(); save(); }
+      else if (mod && (e.key === "c" || e.key === "C")) { const it = T.copyClip(h.present, sel); if (it) { e.preventDefault(); clipboard.current = it; setMsg("Copied"); } }
+      else if (mod && (e.key === "v" || e.key === "V")) {
+        if (!clipboard.current) return;
+        e.preventDefault();
+        const r = T.pasteClip(h.present, clipboard.current, t, selInfo?.track.id);
+        if (r) { commit(r.tl); setSel(r.id); setMsg("Pasted at the playhead"); } else setMsg("No unlocked track of that kind to paste onto");
+      }
+      else if (!mod && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); setPlaying(false); setT(T.stepTime(t, e.key === "ArrowLeft" ? -1 : 1, h.present.fps, e.shiftKey, total)); }
+      else if (!mod && e.key === "Home") { e.preventDefault(); setPlaying(false); setT(0); }
+      else if (!mod && e.key === "End") { e.preventDefault(); setPlaying(false); setT(total); }
+      else if (!mod && (e.key === "[" || e.key === "]")) {
+        const c = selInfo?.clip ?? T.activeVideoClip(h.present, t) ?? T.activeAudioClip(h.present, t);
+        if (c) { e.preventDefault(); commit(T.trimToPlayhead(h.present, c.id, t, e.key === "[" ? "start" : "end")); }
+      }
       else if (e.key === " ") { e.preventDefault(); setPlaying(p => !p); }
       else if (e.key === "s" || e.key === "S") act.split();
       else if (e.key === "Delete" || e.key === "Backspace") (e.shiftKey ? act.ripple : act.del)();
@@ -226,7 +241,7 @@ export default function Editor() {
 
   return (
     <div className="h-screen flex flex-col select-none">
-      <header className="flex items-center gap-2 border-b border-line bg-panel px-3 py-2 text-sm">
+      <header className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line bg-panel px-3 py-2 text-sm [&_button]:whitespace-nowrap">
         <Link href="/dashboard" className="text-mute hover:text-ink">←</Link>
         <b className="mr-2">{project?.name ?? "…"}</b>
         <button className={btn} onClick={act.undo} disabled={!h.past.length} title="Ctrl+Z">Undo</button>
@@ -361,7 +376,7 @@ export default function Editor() {
                 onKeyEdit={(i, p) => commit(T.updateKeyframe(h.present, selInfo.clip.id, i, p))} onKeyDel={i => commit(T.deleteKeyframe(h.present, selInfo.clip.id, i))}
                 onPreset={p => commit(T.applyPreset(h.present, selInfo.clip.id, p))}
                 onFreeze={() => commit(T.freezeAt(h.present, selInfo.clip.id, t))} />}
-            </div>) : <p className="text-mute">Select a clip.<br /><br />Keys: Space play · S split · Del delete · Ctrl+Z/Y undo/redo · Ctrl+S save</p>}
+            </div>) : <p className="text-mute">Select a clip.<br /><br />Keys: Space play · S split · Del delete · Ctrl+Z/Y undo/redo · Ctrl+S save · Ctrl+C/V copy/paste clip · ←/→ one frame (Shift: 1 s) · Home/End · [ ] trim start/end to playhead</p>}
         </aside>
       </div>
 

@@ -44,3 +44,4 @@
 - Audio export: MP3 192k / WAV only; no tags or cover art, no whole-file loudness target; counts toward the monthly export limit.
 - Project management: delete has no undo; no folders, search or sorting on the dashboard.
 - Test suite: once, the second of two back-to-back full API runs stalled for over 20 minutes with almost no CPU use and had to be killed; three later full runs (one with a 4-minute hang detector) passed in about 2 minutes each. Cause not found; if it recurs, run `pytest -o faulthandler_timeout=240` to capture where it blocks.
+- Editor shortcuts: single-clip clipboard (per page load); no multi-select, shuttle keys or in/out marks.

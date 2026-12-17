@@ -387,3 +387,57 @@ test("volume points stay right when a clip is split, trimmed, cut or re-timed", 
   assert.equal(cut.length, 2);
   assert.equal(T.evalVol(cut[1].vol_keys, 0), 0.5, "after cutting 1..2 s the second piece starts at the 2 s level");
 });
+
+test("trimming a clip's end keeps the volume envelope's real levels (no clamp to silence)", () => {
+  let tl = base(); const id = id0(tl); // 4 s
+  tl = T.addVolKey(tl, id, 0, 1); tl = T.addVolKey(tl, id, 4, 0);
+  const c = T.trimRight(tl, id, 2).tracks[0].clips[0];
+  assert.equal(c.duration, 2);
+  assert.equal(T.evalVol(c.vol_keys, 2), 0.5, "the fade now ends at the level it had at 2 s, not at silence");
+});
+
+test("copy and paste: a separate copy at the playhead, on the same track when possible", () => {
+  let tl = T.addClip(T.emptyTimeline(), "V1", clip({ start: 1, duration: 2, volume: 0.5 }));
+  const id = id0(tl);
+  const item = T.copyClip(tl, id)!;
+  assert.equal(item.kind, "video");
+  const r = T.pasteClip(tl, item, 5, "V1")!;
+  const [a, b] = r.tl.tracks[0].clips;
+  assert.equal(r.tl.tracks[0].clips.length, 2);
+  assert.ok(a.id !== b.id && b.id === r.id, "new id, and it is the one we are told to select");
+  assert.equal(b.start, 5); assert.equal(b.volume, 0.5); assert.equal(b.duration, 2);
+  b.volume = 1; assert.equal(item.clip.volume, 0.5, "the clipboard is a snapshot, not a live link");
+  // audio never overlaps: pasting onto the original's own spot lands right after it
+  let au = T.addClip(T.emptyTimeline(), "A1", clip({ start: 0, duration: 3 }));
+  const ai = T.copyClip(au, id0(au, 1))!;
+  const ap = T.pasteClip(au, ai, 1, "A1")!;
+  assert.equal(ap.tl.tracks[1].clips.find(c => c.id === ap.id)!.start, 3);
+  // wrong kind or locked: falls back to another track of the right kind, or refuses
+  const locked = { ...tl, tracks: tl.tracks.map(t => (t.id === "V1" ? { ...t, locked: true } : t)) };
+  assert.equal(T.pasteClip(locked, item, 0, "V1"), null, "the only video track is locked");
+  assert.equal(T.copyClip(tl, "nope"), null);
+  const onAudioPref = T.pasteClip(tl, item, 0, "A1")!;
+  assert.equal(onAudioPref.tl.tracks[0].clips.length, 2, "preferring an audio track for a video clip falls back to the video track");
+});
+
+test("frame stepping stays on the frame grid and inside the timeline", () => {
+  assert.equal(T.stepTime(0, -1, 30, false, 10), 0);
+  assert.equal(T.stepTime(10, 1, 30, false, 10), 10);
+  const one = T.stepTime(0, 1, 30, false, 10);
+  assert.ok(Math.abs(one - 1 / 30) < 1e-6);
+  let t = 0.5; for (let i = 0; i < 30; i++) t = T.stepTime(t, 1, 30, false, 10);
+  assert.ok(Math.abs(t - 1.5) < 1e-6, "30 frame steps at 30 fps is exactly one second, no drift");
+  assert.equal(T.stepTime(2.3, 1, 30, true, 10), 3.3);
+  assert.equal(T.stepTime(2.3, -1, 30, true, 10), 1.3);
+  assert.equal(T.stepTime(0.4, -1, 30, true, 10), 0);
+});
+
+test("trim to playhead cuts the start or end, and ignores a playhead outside the clip", () => {
+  let tl = T.addClip(T.emptyTimeline(), "V1", clip({ start: 2, duration: 4 })); const id = id0(tl);
+  const s = T.trimToPlayhead(tl, id, 3, "start").tracks[0].clips[0];
+  assert.equal(s.start, 3); assert.equal(s.duration, 3); assert.equal(s.in_point, 1);
+  const e = T.trimToPlayhead(tl, id, 5, "end").tracks[0].clips[0];
+  assert.equal(e.start, 2); assert.equal(e.duration, 3);
+  assert.equal(T.trimToPlayhead(tl, id, 1, "start"), tl, "before the clip: nothing happens (it must not extend the clip)");
+  assert.equal(T.trimToPlayhead(tl, id, 9, "end"), tl, "after the clip: nothing happens");
+});

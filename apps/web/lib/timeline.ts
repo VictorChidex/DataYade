@@ -153,7 +153,7 @@ export function trimRight(tl: Timeline, id: string, t: number, srcDuration?: num
   if (srcDuration !== undefined) nd = Math.min(nd, (srcDuration - c.in_point) / c.speed);
   nd = Math.min(nd, MAX_SECONDS - c.start);
   if (f.track.kind === "audio" && overlaps(f.track, c.start, nd, id)) return tl;
-  return mapClip(tl, id, x => fit({ ...x, duration: nd }));
+  return mapClip(tl, id, x => fit({ ...x, duration: nd, vol_keys: sliceVol(x.vol_keys, 0, nd) }));
 }
 
 export function splitAt(tl: Timeline, id: string, t: number): Timeline {
@@ -467,3 +467,39 @@ export const undo = <T,>(h: History<T>): History<T> =>
   h.past.length ? { past: h.past.slice(0, -1), present: h.past[h.past.length - 1], future: [h.present, ...h.future] } : h;
 export const redo = <T,>(h: History<T>): History<T> =>
   h.future.length ? { past: [...h.past, h.present], present: h.future[0], future: h.future.slice(1) } : h;
+
+
+// ---- clipboard and keyboard navigation ----
+export type ClipboardItem = { kind: Track["kind"]; clip: Clip };
+
+/** A deep copy of a clip (and the kind of track it came from) to paste later. */
+export function copyClip(tl: Timeline, id: string | null): ClipboardItem | null {
+  const f = findClip(tl, id);
+  return f ? { kind: f.track.kind, clip: JSON.parse(JSON.stringify(f.clip)) } : null;
+}
+
+/** Paste at time `at` on `preferTrackId` if it is the same kind and unlocked, otherwise the first unlocked track of that kind. Returns the new clip's id. */
+export function pasteClip(tl: Timeline, item: ClipboardItem, at: number, preferTrackId?: string | null): { tl: Timeline; id: string } | null {
+  const ok = (t: Track) => t.kind === item.kind && !t.locked;
+  const track = tl.tracks.find(t => t.id === preferTrackId && ok(t)) ?? tl.tracks.find(ok);
+  if (!track) return null;
+  const before = new Set(tl.tracks.flatMap(t => t.clips.map(c => c.id)));
+  const { id: _old, ...rest } = JSON.parse(JSON.stringify(item.clip)) as Clip;
+  const next = addClip(tl, track.id, { ...rest, start: at });
+  const added = next.tracks.flatMap(t => t.clips).find(c => !before.has(c.id));
+  return added ? { tl: next, id: added.id } : null;
+}
+
+/** Playhead after an arrow key: one frame (or `big` seconds), kept inside 0..total. */
+export function stepTime(t: number, dir: -1 | 1, fps: number, big: boolean, total: number): number {
+  const frame = 1 / Math.max(1, fps);
+  const next = big ? t + dir * 1 : (Math.round(t / frame) + dir) * frame; // snap to the frame grid so repeated steps do not drift
+  return Math.max(0, Math.min(total, Math.round(next * 1e6) / 1e6));
+}
+
+/** Trim the start or end of a clip to the playhead; does nothing unless the playhead is inside the clip. */
+export function trimToPlayhead(tl: Timeline, id: string, t: number, edge: "start" | "end"): Timeline {
+  const f = findClip(tl, id);
+  if (!f || t <= f.clip.start + MIN_CLIP || t >= f.clip.start + f.clip.duration - MIN_CLIP) return tl;
+  return edge === "start" ? trimLeft(tl, id, t) : trimRight(tl, id, t);
+}
