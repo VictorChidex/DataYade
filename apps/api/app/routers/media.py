@@ -2,7 +2,7 @@ import hashlib
 import json
 import uuid
 
-from fastapi import APIRouter, Depends, Header, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from sqlalchemy import delete, func, select
@@ -133,22 +133,35 @@ def proxy(workspace_id: str, asset_id: str, t: str | None = None, authorization:
     return FileResponse(p, media_type="video/mp4")
 
 
-@router.get("/{asset_id}/waveform")
-def waveform(workspace_id: str, asset_id: str, t: str | None = None, authorization: str = Header(default=""),
-             db: Session = Depends(get_db)):
-    a = _viewer(db, t, authorization, workspace_id, asset_id)
+def _peaks(a: Asset) -> list[int]:
     if not (a.media_type == "audio" or a.meta.get("has_audio")):
         raise HTTPException(404, "Asset has no audio")
     settings.cache_dir.mkdir(parents=True, exist_ok=True)
     dst = settings.cache_dir / f"{a.storage_key.split('.')[0]}.peaks.json"
     if dst.exists():
-        peaks = json.loads(dst.read_text())
-    else:
-        peaks = mediatools.waveform(storage.path(a.storage_key))
-        if peaks is None:
-            raise HTTPException(503, "Waveform unavailable")
-        dst.write_text(json.dumps(peaks))
-    return {"peaks_per_second": mediatools.PEAKS_PER_SEC, "peaks": peaks}
+        return json.loads(dst.read_text())
+    peaks = mediatools.waveform(storage.path(a.storage_key))
+    if peaks is None:
+        raise HTTPException(503, "Waveform unavailable")
+    dst.write_text(json.dumps(peaks))
+    return peaks
+
+
+@router.get("/{asset_id}/waveform")
+def waveform(workspace_id: str, asset_id: str, t: str | None = None, authorization: str = Header(default=""),
+             db: Session = Depends(get_db)):
+    a = _viewer(db, t, authorization, workspace_id, asset_id)
+    return {"peaks_per_second": mediatools.PEAKS_PER_SEC, "peaks": _peaks(a)}
+
+
+@router.get("/{asset_id}/silences")
+def silences(workspace_id: str, asset_id: str, threshold_db: float = Query(-35, ge=-80, le=0), min_seconds: float = Query(0.6, ge=0.2, le=10),
+             pad_seconds: float = Query(0.12, ge=0, le=1), t: str | None = None, authorization: str = Header(default=""),
+             db: Session = Depends(get_db)):
+    """Quiet stretches of an asset's audio, in source seconds: the input for 'Remove silences' in the editor."""
+    a = _viewer(db, t, authorization, workspace_id, asset_id)
+    ranges = mediatools.find_silences(_peaks(a), mediatools.PEAKS_PER_SEC, threshold_db, min_seconds, pad_seconds)
+    return {"silences": ranges, "removable_seconds": round(sum(b - a_ for a_, b in ranges), 2)}
 
 
 @router.delete("/{asset_id}", status_code=204)

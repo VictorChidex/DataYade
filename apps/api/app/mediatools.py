@@ -120,6 +120,32 @@ def waveform(src) -> list[int] | None:
     return [min(255, max(map(abs, a[i:i + step])) * 255 // 32768) for i in range(0, len(a), step)]
 
 
+def find_silences(peaks: list[int], pps: int, db: float = -35.0, min_len: float = 0.6, pad: float = 0.12) -> list[list[float]]:
+    """Quiet stretches (seconds in the source) from waveform peaks: runs below `db` that last at least `min_len`.
+    `pad` seconds of each silence are kept next to speech so words aren't clipped (not at the file's very start/end)."""
+    if not peaks:
+        return []
+    limit = 255 * 10 ** (min(0.0, max(-80.0, db)) / 20)
+    total = len(peaks) / pps
+    out: list[list[float]] = []
+    i = 0
+    while i < len(peaks):
+        if peaks[i] >= limit:
+            i += 1
+            continue
+        j = i
+        while j < len(peaks) and peaks[j] < limit:
+            j += 1
+        a, b = i / pps, j / pps
+        if b - a >= min_len:
+            a2 = a if i == 0 else a + pad
+            b2 = b if j >= len(peaks) else b - pad
+            if b2 - a2 > 0.05:
+                out.append([round(a2, 3), round(min(b2, total), 3)])
+        i = j
+    return out
+
+
 PROXY_MIN_HEIGHT = 720  # only heavier sources get a proxy
 
 

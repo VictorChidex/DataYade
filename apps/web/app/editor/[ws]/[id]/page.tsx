@@ -1,5 +1,6 @@
 "use client";
 import CaptionsPanel from "@/components/CaptionsPanel";
+import SilencePanel from "@/components/SilencePanel";
 import { addCaptionTrack } from "@/lib/captions";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -300,6 +301,8 @@ export default function Editor() {
                 <input type="range" min={0} max={selInfo.clip.duration} step={0.1} value={selInfo.clip.fade_out ?? 0} className="w-full" onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { fade_out: +e.target.value }))} /></label>
               {selInfo.track.kind === "video" && <button className={btn + " w-full"} title="Overlap the previous clip by 1s and fade this one in" onClick={() => commit(T.crossfadeWithPrevious(h.present, selInfo.clip.id, 1))}>Crossfade with previous</button>}
               <label className="flex items-center gap-2"><input type="checkbox" checked={selInfo.clip.muted} onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { muted: e.target.checked }))} />Mute</label></>}
+              {!selInfo.clip.text && selInfo.track.kind !== "text" && (() => { const a = assetMap.get(selInfo.clip.asset_id); return a && a.media_type !== "image" && a.meta?.has_audio !== false
+                ? <SilencePanel ws={ws} asset={a} clip={selInfo.clip} btn={btn} onCut={r => commit(T.cutRanges(h.present, selInfo.clip.id, r))} /> : null; })()}
               {!selInfo.clip.text && selInfo.track.kind !== "text" && (() => { const a = assetMap.get(selInfo.clip.asset_id); return a && a.media_type !== "image" && a.meta?.has_audio !== false
                 ? <CaptionsPanel ws={ws} asset={a} clip={selInfo.clip} pieces={selInfo.track.clips.filter(c => c.asset_id === a.id && !c.text)} btn={btn} onCut={r => commit(T.cutRanges(h.present, selInfo.clip.id, r))} onAdd={caps => { const r = addCaptionTrack(h.present, caps); commit(r.tl); return r.added; }} /> : null; })()}
               {selInfo.track.kind !== "text" && <ReverseToggle clip={selInfo.clip} onToggle={() => commit(T.toggleReverse(h.present, selInfo.clip.id))} />}

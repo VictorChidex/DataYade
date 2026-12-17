@@ -33,3 +33,4 @@
 - 2FA: no QR code (manual key / setup link only); lose both the phone and recovery codes and the account cannot be recovered; the 2FA lockout counter and rate limits are per user, in the database/in memory (single instance).
 - Auto-captions: off by default; not retroactive; capped at 10 queued per workspace; a bulk upload of long files will keep the CPU busy for a while (one job at a time); no per-file opt-out or progress badge in the media list.
 - Edit by transcript: caption-level only, hard cuts (possible audio click), moves only the selected clip's track; add captions to the timeline after cutting, not before.
+- Remove silences: loudness-based only (background noise defeats it); no per-silence review; hard cuts; same single-track scope as transcript cuts.

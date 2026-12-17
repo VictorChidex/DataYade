@@ -267,3 +267,49 @@ def test_recording_import_triggers_auto_captions(c, monkeypatch):
     c.post(f"{base}/start", json={}, headers=h)
     done = c.post(f"{base}/stop", headers=h).json()
     assert done["status"] == "ready" and calls == [done["asset_id"]]
+
+
+# ------------------------------------------------------------------ silence detection
+def test_find_silences_pure():
+    from app.mediatools import find_silences
+    pps = 50
+    quiet, loud = [0] * 100, [200] * 100  # 2 s each
+    peaks = quiet + loud + quiet + loud + [0] * 10  # silence 0-2, speech 2-4, silence 4-6, speech 6-8, short silence 8-8.2
+    r = find_silences(peaks, pps, -35, 0.6, 0.1)
+    assert r == [[0.0, 1.9], [4.1, 5.9]], r          # file start is not padded; the 0.2 s tail is too short to count
+    assert find_silences(peaks, pps, -35, 3.0, 0.1) == []  # nothing lasts 3 s
+    assert find_silences([], pps) == []
+    assert find_silences(loud, pps) == []
+    assert find_silences(quiet, pps, -35, 0.6, 0.12) == [[0.0, 2.0]]  # all-silent file: whole thing (edges unpadded)
+    # a quieter threshold ignores low-level background noise
+    noise = [3] * 100 + loud
+    assert find_silences(noise, pps, -35, 0.6, 0.1) == [[0.0, 1.9]] and find_silences(noise, pps, -60, 0.6, 0.1) == []
+
+
+def test_silences_endpoint(c):
+    r = c.post("/api/v1/auth/register", json={"email": "sil@x.com", "password": PW, "name": "S"})
+    h = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    w = ws_of(c, h)
+    # 2 s silence + 2 s tone + 2 s silence
+    b = io.BytesIO()
+    with wave.open(b, "wb") as f:
+        f.setnchannels(1); f.setsampwidth(2); f.setframerate(16000)
+        t = np.arange(32000)
+        f.writeframes(np.zeros(32000, "<i2").tobytes() + (np.sin(t * 2 * np.pi * 440 / 16000) * 8000).astype("<i2").tobytes() + np.zeros(32000, "<i2").tobytes())
+    up = c.post(f"/api/v1/workspaces/{w}/assets", files={"file": ("gap.wav", io.BytesIO(b.getvalue()))}, headers=h)
+    assert up.status_code == 201, up.text
+    aid = up.json()["id"]
+    r = c.get(f"/api/v1/workspaces/{w}/assets/{aid}/silences", headers=h).json()
+    assert len(r["silences"]) == 2
+    (a1, b1), (a2, b2) = r["silences"]
+    assert a1 == 0 and 1.8 <= b1 <= 2.0 and 4.0 <= a2 <= 4.3 and 5.9 <= b2 <= 6.0, r
+    assert 3.5 <= r["removable_seconds"] <= 4.0
+    assert c.get(f"/api/v1/workspaces/{w}/assets/{aid}/silences?min_seconds=3", headers=h).json()["silences"] == []
+    assert c.get(f"/api/v1/workspaces/{w}/assets/{aid}/silences?threshold_db=5", headers=h).status_code == 422
+    # a stranger cannot read it, an image has no audio
+    st = {"Authorization": "Bearer " + c.post("/api/v1/auth/register", json={"email": "sil2@x.com", "password": PW, "name": "T"}).json()["access_token"]}
+    assert c.get(f"/api/v1/workspaces/{w}/assets/{aid}/silences", headers=st).status_code in (403, 404)
+    img = c.post(f"/api/v1/workspaces/{w}/assets", files={"file": ("p.png", io.BytesIO(PNG))}, headers=h).json()["id"]
+    assert c.get(f"/api/v1/workspaces/{w}/assets/{img}/silences", headers=h).status_code == 404
+    # the waveform route still works after the refactor
+    assert c.get(f"/api/v1/workspaces/{w}/assets/{aid}/waveform", headers=h).json()["peaks"]
