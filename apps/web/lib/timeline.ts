@@ -557,3 +557,40 @@ export function deleteClips(tl: Timeline, ids: string[]): Timeline {
   const set = new Set(ids);
   return { ...tl, tracks: tl.tracks.map(t => (t.locked ? t : { ...t, clips: t.clips.filter(c => !set.has(c.id)) })) };
 }
+
+
+// ---- marked range (In/Out) ----
+/** Normalise two marks: both set and at least 0.05 s apart, in order; otherwise null. */
+export function markRange(a: number | null, b: number | null): [number, number] | null {
+  if (a === null || b === null) return null;
+  const lo = Math.min(a, b), hi = Math.max(a, b);
+  return hi - lo >= 0.05 ? [lo, hi] : null;
+}
+
+/**
+ * Remove everything between a and b on every unlocked track and close the gap: clips are split at both marks, the pieces inside
+ * are dropped, and everything after moves earlier by the length of the range. Locked tracks are left exactly as they are.
+ */
+export function cutRange(tl: Timeline, a: number, b: number): Timeline {
+  if (!(b - a >= 0.05)) return tl;
+  const gap = b - a;
+  let cur = tl;
+  for (const at of [a, b]) {
+    for (let guard = 0; guard < 500; guard++) {
+      const hit = cur.tracks.filter(t => !t.locked).flatMap(t => t.clips).find(c => c.start < at - 0.01 && c.start + c.duration > at + 0.01);
+      if (!hit) break;
+      const next = splitAt(cur, hit.id, at);
+      if (next === cur) break;
+      cur = next;
+    }
+  }
+  return { ...cur, tracks: cur.tracks.map(t => (t.locked ? t : { ...t, clips: t.clips
+    .filter(c => !(c.start >= a - 0.01 && c.start + c.duration <= b + 0.01))
+    .map(c => (c.start >= b - 0.01 ? { ...c, start: Math.max(0, Math.round((c.start - gap) * 1000) / 1000) } : c)) })) };
+}
+
+/** Shuttle speed after pressing J (dir -1) or L (dir +1): starts at 1x, each further press in the same direction doubles up to 8x. */
+export function shuttleRate(rate: number, playing: boolean, dir: 1 | -1): number {
+  if (!playing || Math.sign(rate) !== dir) return dir;
+  return Math.max(-8, Math.min(8, rate * 2));
+}

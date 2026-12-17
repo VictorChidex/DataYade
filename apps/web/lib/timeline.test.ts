@@ -502,3 +502,37 @@ test("moveClips refuses locked tracks and audio collisions; deleteClips respects
   assert.equal(T.deleteClips(tl, [a, b]).tracks.find(t => t.id === "A1")!.clips.length, 0);
   assert.equal(T.deleteClips(tl, [a]).tracks.find(t => t.id === "A1")!.clips.length, 1);
 });
+
+test("markRange orders marks and ignores empty ranges", () => {
+  assert.deepEqual(T.markRange(2, 5), [2, 5]);
+  assert.deepEqual(T.markRange(5, 2), [2, 5]);
+  assert.equal(T.markRange(null, 5), null);
+  assert.equal(T.markRange(3, 3.01), null);
+});
+
+test("cutRange removes the span from every track and closes the gap", () => {
+  let tl = T.emptyTimeline();
+  tl = T.addClip(tl, "V1", { asset_id: "x", start: 0, duration: 10, in_point: 0, speed: 1, volume: 1, muted: false });
+  tl = T.addClip(tl, "V1", { asset_id: "y", start: 12, duration: 3, in_point: 0, speed: 1, volume: 1, muted: false });
+  tl = T.addClip(tl, "A1", { asset_id: "x", start: 4, duration: 2, in_point: 0, speed: 1, volume: 1, muted: false });
+  const out = T.cutRange(tl, 3, 7);
+  const v = out.tracks.find(t => t.id === "V1")!.clips.sort((p, q) => p.start - q.start);
+  assert.deepEqual(v.map(c => [c.asset_id, c.start, c.duration, c.in_point]), [["x", 0, 3, 0], ["x", 3, 3, 7], ["y", 8, 3, 0]], "first clip loses its middle; the tail now starts at 3 and keeps its source position");
+  assert.equal(out.tracks.find(t => t.id === "A1")!.clips.length, 0, "a clip entirely inside the range is gone");
+  assert.equal(T.cutRange(tl, 3, 3.01), tl);
+  const locked = { ...tl, tracks: tl.tracks.map(t => (t.id === "A1" ? { ...t, locked: true } : t)) };
+  assert.deepEqual(T.cutRange(locked, 3, 7).tracks.find(t => t.id === "A1")!.clips.map(c => c.start), [4], "locked tracks stay as they are");
+  const speedy = T.addClip(T.emptyTimeline(), "V1", { asset_id: "x", start: 0, duration: 10, in_point: 0, speed: 2, volume: 1, muted: false });
+  const sp = T.cutRange(speedy, 2, 4).tracks[0].clips.sort((p, q) => p.start - q.start);
+  assert.deepEqual(sp.map(c => [c.start, c.duration, c.in_point]), [[0, 2, 0], [2, 6, 8]], "at 2x the source jumps 4 s of picture = 8 s of source");
+});
+
+test("shuttle: L/J start at 1x and double on repeat; switching direction restarts", () => {
+  assert.equal(T.shuttleRate(1, false, 1), 1);
+  assert.equal(T.shuttleRate(1, true, 1), 2);
+  assert.equal(T.shuttleRate(2, true, 1), 4);
+  assert.equal(T.shuttleRate(8, true, 1), 8);
+  assert.equal(T.shuttleRate(4, true, -1), -1, "J while going forward starts reverse at 1x");
+  assert.equal(T.shuttleRate(-1, true, -1), -2);
+  assert.equal(T.shuttleRate(-2, false, -1), -1);
+});

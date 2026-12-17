@@ -1,4 +1,5 @@
 # Changelog
+## 1.23.0 — In/Out marks, play/loop/export/cut a range, J/K/L shuttle; fix: late-starting audio no longer cut short
 ## 1.22.0 — Multi-select: Shift/Ctrl+click, Ctrl+A, group move and delete
 ## 1.21.0 — Smooth audio joins: a 12 ms de-click fade at every audio cut
 ## 1.20.0 — Caption style presets and 'apply this look to the whole track'

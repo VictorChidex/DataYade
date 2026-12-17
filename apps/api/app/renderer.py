@@ -55,8 +55,9 @@ def _atempo(speed: float) -> str:
         parts.append("atempo=2.0"); speed /= 2.0
     while speed < 0.5:
         parts.append("atempo=0.5"); speed /= 0.5
-    parts.append(f"atempo={speed:.5f}")
-    return ",".join(parts)
+    if abs(speed - 1.0) > 1e-6 or parts:
+        parts.append(f"atempo={speed:.5f}")
+    return ",".join(parts)  # empty at normal speed: atempo=1 is a no-op that also cut delayed audio short on FFmpeg 9
 
 
 def _fpath(p: str) -> str:
@@ -77,22 +78,32 @@ def _join_edges(t, c) -> tuple[bool, bool]:
         gap = (c.start - (o.start + o.duration)) if before else (o.start - (c.start + c.duration))
         if abs(gap) > 0.002:
             return False
-        if o.asset_id == c.asset_id and (o.speed or 1) == sp and not o.reverse and not c.reverse:
+        if o.asset_id == c.asset_id and not o.reverse and not c.reverse:
             first, second = (o, c) if before else (c, o)
-            if abs(first.in_point + first.duration * sp - second.in_point) < 0.005:
-                return False  # same source carrying straight on
+            if abs(first.in_point + first.duration * (first.speed or 1) - second.in_point) < 0.005:
+                return False  # same source carrying straight on (even if the speed changes here, as in a speed ramp)
         return True
     return any(touches(o, True) for o in t.clips), any(touches(o, False) for o in t.clips)
 
 
 def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, encoder: str,
                   enc_args: list[str], ffmpeg: str = "ffmpeg", font: str | None = None,
-                  workdir: str | None = None, graph_flag: str | None = None, audio_only: str = "") -> tuple[list[str], float]:
-    """audio_only: \"\" for a video file, or \"mp3\" / \"wav\" for a sound-only file (no picture is built at all)."""
+                  workdir: str | None = None, graph_flag: str | None = None, audio_only: str = "",
+                  window: tuple[float, float] | None = None) -> tuple[list[str], float]:
+    """audio_only: \"\" for a video file, or \"mp3\" / \"wav\" for a sound-only file (no picture is built at all).
+    window: (start, end) seconds of the timeline to keep. The whole timeline is composed as usual and the output is cut to the window,
+    so reverse, animation and ducking inside the range are exactly as in a full export. Returns the length of what is written."""
     W, H, FPS = tl.width, tl.height, tl.fps
     dur = tl.total_duration()
     if dur <= 0:
         raise ValueError("Timeline is empty")
+    full = out_dur = dur
+    seek = ""
+    if window:
+        a0, b0 = max(0.0, window[0]), min(window[1], full)
+        if b0 - a0 < 0.05:
+            raise ValueError("The chosen range is empty or outside the timeline")
+        seek, out_dur = f"{a0:.3f}", b0 - a0
     cmd = [ffmpeg, "-y", "-hide_banner", "-nostdin", "-progress", "pipe:1", "-nostats"]
     inputs: list[tuple] = []  # (clip, asset)
     for t in tl.tracks:
@@ -196,7 +207,7 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
             lbl = f"a{len(audio_labels)}"
             delay = int(round(c.start * 1000))
             f.append(f"[{i}:a]atrim=start={c.in_point:.3f}:duration={src:.3f},asetpts=PTS-STARTPTS,{'areverse,asetpts=PTS-STARTPTS,' if c.reverse else ''}"
-                     f"{_atempo(c.speed)},{ENHANCE_CHAIN + ',' if c.enhance else ''}volume={c.volume}{_envelope(c)}{afade},aresample=48000,"
+                     f"{_atempo(c.speed) + "," if _atempo(c.speed) else ""}{ENHANCE_CHAIN + ',' if c.enhance else ''}volume={c.volume}{_envelope(c)}{afade},aresample=48000,"
                      f"aformat=channel_layouts=stereo,adelay={delay}|{delay}[{lbl}]")
             (duck_labels if c.duck and t.kind == "audio" else audio_labels).append(lbl)
     # Burned-in text: content goes through a file (no filtergraph escaping of user text).
@@ -230,7 +241,15 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
         mix_labels += duck_labels  # nothing to duck under: the clip just plays normally
     mix_in = "".join(f"[{l}]" for l in mix_labels) + "[bed]"
     f.append(f"{mix_in}amix=inputs={len(mix_labels) + 1}:normalize=0:duration=longest,"
-             f"atrim=duration={dur:.3f},alimiter=limit=0.97[aout]")
+             f"atrim=duration={full:.3f},alimiter=limit=0.97[aout]")
+    amap, vmap = "[aout]", f"[{last}]"
+    if seek:  # keep only the window: cut inside the graph so picture and sound stay in step, then restart the clock at 0
+        end = float(seek) + out_dur
+        f.append(f"[aout]atrim=start={seek}:end={end:.3f},asetpts=PTS-STARTPTS[awin]")
+        amap = "[awin]"
+        if not audio_only:
+            f.append(f"[{last}]trim=start={seek}:end={end:.3f},setpts=PTS-STARTPTS[vwin]")
+            vmap = "[vwin]"
     graph = ";".join(f)
     if workdir and graph_flag:  # long graphs go via a file: command lines are length-limited on Windows
         gp = os.path.join(workdir, "graph.txt")
@@ -241,9 +260,9 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
         cmd += ["-filter_complex", graph]
     if audio_only:
         codec = ["-c:a", "libmp3lame", "-b:a", "192k"] if audio_only == "mp3" else ["-c:a", "pcm_s16le"]
-        cmd += ["-map", "[aout]", "-vn", *codec, "-t", f"{dur:.3f}", out_path]
-        return cmd, dur
-    cmd += ["-map", f"[{last}]", "-map", "[aout]",
+        cmd += ["-map", amap, "-vn", *codec, "-t", f"{out_dur:.3f}", out_path]
+        return cmd, out_dur
+    cmd += ["-map", vmap, "-map", amap,
             "-c:v", encoder, *enc_args, "-pix_fmt", "yuv420p", "-r", str(FPS),
-            "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-t", f"{dur:.3f}", out_path]
-    return cmd, dur
+            "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-t", f"{out_dur:.3f}", out_path]
+    return cmd, out_dur

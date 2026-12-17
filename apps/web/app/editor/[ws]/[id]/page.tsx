@@ -26,6 +26,14 @@ export default function Editor() {
   const [mtoken, setMtoken] = useState("");
   const [t, setT] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [rate, setRate] = useState(1);                       // shuttle speed (J/K/L): negative = backwards
+  const [marks, setMarks] = useState<{ a: number | null; b: number | null }>({ a: null, b: null }); // In / Out marks (not saved with the project)
+  const [loop, setLoop] = useState(false);
+  const rateRef = useRef(1); rateRef.current = rate;
+  const range = T.markRange(marks.a, marks.b);
+  const rangeRef = useRef(range); rangeRef.current = range;
+  const loopRef = useRef(loop); loopRef.current = loop;
+  const stopAt = useRef<number | null>(null);               // "Play range" stops here
   const [sel, setSel] = useState<string | null>(null);
   const [more, setMore] = useState<string[]>([]); // extra clips in a multi-selection (Shift/Ctrl+click, Ctrl+A)
   const [pps, setPps] = useState(60);
@@ -114,11 +122,11 @@ export default function Editor() {
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
-  async function render() {
+  async function render(range?: [number, number]) {
     setMsg(""); setJob(null);
     if (dirty && !(await save())) return;
     try {
-      const j = await api<Job>(`/workspaces/${ws}/projects/${id}/render`, { method: "POST", body: JSON.stringify({ format: exportFmt }), headers: { "Idempotency-Key": crypto.randomUUID() } });
+      const j = await api<Job>(`/workspaces/${ws}/projects/${id}/render`, { method: "POST", body: JSON.stringify({ format: exportFmt, ...(range ? { start: range[0], end: range[1] } : {}) }), headers: { "Idempotency-Key": crypto.randomUUID() } });
       setJob(j);
     } catch (e) { setMsg((e as Error).message); }
   }
@@ -137,7 +145,15 @@ export default function Editor() {
     let last = performance.now(), raf = 0;
     const tick = (now: number) => {
       const dt = (now - last) / 1000; last = now;
-      setT(prev => { const n = prev + dt; if (n >= total) { setPlaying(false); return total; } return n; });
+      const r = rateRef.current;
+      setT(prev => {
+        const n = prev + dt * r, m = rangeRef.current;
+        if (r > 0 && m && loopRef.current && prev < m[1] && n >= m[1]) return m[0];       // loop the marked range
+        if (r > 0 && stopAt.current !== null && prev < stopAt.current && n >= stopAt.current) { const e = stopAt.current; stopAt.current = null; setPlaying(false); return e; }
+        if (n >= total) { setPlaying(false); return total; }
+        if (n <= 0) { setPlaying(false); return 0; }
+        return n;
+      });
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -193,7 +209,17 @@ export default function Editor() {
         const c = selInfo?.clip ?? T.activeVideoClip(h.present, t) ?? T.activeAudioClip(h.present, t);
         if (c) { e.preventDefault(); commit(T.trimToPlayhead(h.present, c.id, t, e.key === "[" ? "start" : "end")); }
       }
-      else if (e.key === " ") { e.preventDefault(); setPlaying(p => !p); }
+      else if (!mod && (e.key === "l" || e.key === "L" || e.key === "j" || e.key === "J")) {
+        e.preventDefault(); const dir = e.key.toLowerCase() === "l" ? 1 : -1;
+        if (dir === -1 && t <= 0) return;
+        if (dir === 1 && t >= total) setT(0);
+        stopAt.current = null; setRate(T.shuttleRate(rate, playing, dir)); setPlaying(true);
+      }
+      else if (!mod && (e.key === "k" || e.key === "K")) { e.preventDefault(); setPlaying(false); setRate(1); stopAt.current = null; }
+      else if (!mod && (e.key === "i" || e.key === "I")) { e.preventDefault(); setMarks(m => ({ a: t, b: m.b !== null && m.b <= t ? null : m.b })); setMsg(`In mark at ${T.fmt(t)}`); }
+      else if (!mod && (e.key === "o" || e.key === "O")) { e.preventDefault(); setMarks(m => ({ a: m.a !== null && m.a >= t ? null : m.a, b: t })); setMsg(`Out mark at ${T.fmt(t)}`); }
+      else if (!mod && (e.key === "x" || e.key === "X")) { e.preventDefault(); setMarks({ a: null, b: null }); }
+      else if (e.key === " ") { e.preventDefault(); setRate(1); stopAt.current = null; setPlaying(p => !p); }
       else if (e.key === "s" || e.key === "S") act.split();
       else if (e.key === "Delete" || e.key === "Backspace") (e.shiftKey ? act.ripple : act.del)();
     };
@@ -289,7 +315,7 @@ export default function Editor() {
         <select aria-label="Export format" className={btn} value={exportFmt} onChange={e => setExportFmt(e.target.value as "mp4" | "mp3" | "wav")} title="MP3 and WAV export only the sound">
           <option value="mp4">MP4 video</option><option value="mp3">MP3 audio</option><option value="wav">WAV audio</option>
         </select>
-        <button className="rounded bg-accent px-3 py-1 text-xs font-medium text-black disabled:opacity-40" onClick={render} disabled={total <= 0 || (!!job && ["queued", "running"].includes(job.status))}>Export {exportFmt.toUpperCase()}</button>
+        <button className="rounded bg-accent px-3 py-1 text-xs font-medium text-black disabled:opacity-40" onClick={() => render()} disabled={total <= 0 || (!!job && ["queued", "running"].includes(job.status))}>Export {exportFmt.toUpperCase()}</button>
       </header>
 
       {job && (
@@ -320,7 +346,7 @@ export default function Editor() {
 
         <section className="flex min-w-0 flex-1 flex-col items-center justify-center bg-black p-3">
           <div className="relative max-h-full max-w-full overflow-hidden bg-black ring-1 ring-line" style={{ aspectRatio: `${cw}/${ch}`, height: "min(100%, 46vh)", containerType: "size" }}>
-            <Player tl={tl} t={t} playing={playing} url={mediaUrl} assets={assetMap} ready={!!mtoken} />
+            <Player tl={tl} t={t} playing={playing && rate === 1} url={mediaUrl} assets={assetMap} ready={!!mtoken} />
             <div className="pointer-events-none absolute inset-0">
               {T.activeTexts(tl, t).map(c => c.text && (
                 <div key={c.id} className="absolute left-0 right-0 whitespace-pre-wrap text-center leading-tight" style={{ top: { top: "12%", center: "50%", bottom: "88%" }[c.text.position], transform: "translateY(-50%)", fontSize: `${(c.text.size / ch) * 100}cqh`, color: c.text.color, fontFamily: "Arial, sans-serif" }}>
@@ -329,9 +355,21 @@ export default function Editor() {
           </div>
           <div className="mt-2 flex items-center gap-3 text-xs">
             <button className={btn} onClick={() => setT(0)}>⏮</button>
-            <button className={btn + " w-16"} onClick={() => { if (t >= total) setT(0); setPlaying(p => !p); }}>{playing ? "Pause" : "Play"}</button>
+            <button className={btn + " w-16"} onClick={() => { if (t >= total) setT(0); setRate(1); stopAt.current = null; setPlaying(p => !p); }}>{playing ? "Pause" : "Play"}</button>
             <span className="font-mono">{T.fmt(t)} / {T.fmt(total)}</span>
+            {playing && rate !== 1 && <span className="rounded bg-raised px-1 font-mono" data-testid="shuttle">{rate}×</span>}
             <span className="text-mute">Preview plays the top video clip + top audio clip; export mixes all tracks.</span>
+          </div>
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs" data-testid="range-bar">
+            <span className="text-mute">Range (I / O / X):</span>
+            {range ? <>
+              <span className="font-mono" data-testid="range-label">{T.fmt(range[0])} → {T.fmt(range[1])} ({(range[1] - range[0]).toFixed(1)}s)</span>
+              <button className={btn + " whitespace-nowrap"} onClick={() => { setT(range[0]); setRate(1); stopAt.current = loop ? null : range[1]; setPlaying(true); }}>Play range</button>
+              <label className="flex items-center gap-1"><input type="checkbox" checked={loop} onChange={e => setLoop(e.target.checked)} />Loop</label>
+              <button className={btn + " whitespace-nowrap"} title="Exports only this part of the timeline" onClick={() => render(range)} disabled={!!job && job.status !== "done" && job.status !== "failed" && job.status !== "cancelled"}>Export range</button>
+              <button className={btn + " whitespace-nowrap"} title="Deletes this part from every unlocked track and closes the gap. Undo brings it back." onClick={() => { commit(T.cutRange(h.present, range[0], range[1])); setMarks({ a: null, b: null }); setT(range[0]); setMsg(`Cut ${(range[1] - range[0]).toFixed(1)}s from the timeline`); }}>Cut range</button>
+              <button className={btn + " whitespace-nowrap"} onClick={() => setMarks({ a: null, b: null })}>Clear</button>
+            </> : <span className="text-mute">{marks.a !== null ? `In at ${T.fmt(marks.a)}: press O at the end` : marks.b !== null ? `Out at ${T.fmt(marks.b)}: press I at the start` : "press I at the start and O at the end of the part you want"}</span>}
           </div>
         </section>
 
@@ -395,7 +433,7 @@ export default function Editor() {
                 onKeyEdit={(i, p) => commit(T.updateKeyframe(h.present, selInfo.clip.id, i, p))} onKeyDel={i => commit(T.deleteKeyframe(h.present, selInfo.clip.id, i))}
                 onPreset={p => commit(T.applyPreset(h.present, selInfo.clip.id, p))}
                 onFreeze={() => commit(T.freezeAt(h.present, selInfo.clip.id, t))} />}
-            </div>) : <p className="text-mute">Select a clip.<br /><br />Keys: Space play · Shift+click or Ctrl+A multi-select · S split · Del delete · Ctrl+Z/Y undo/redo · Ctrl+S save · Ctrl+C/V copy/paste clip · ←/→ one frame (Shift: 1 s) · Home/End · [ ] trim start/end to playhead</p>}
+            </div>) : <p className="text-mute">Select a clip.<br /><br />Keys: Space play · J K L shuttle · I O X range · Shift+click or Ctrl+A multi-select · S split · Del delete · Ctrl+Z/Y undo/redo · Ctrl+S save · Ctrl+C/V copy/paste clip · ←/→ one frame (Shift: 1 s) · Home/End · [ ] trim start/end to playhead</p>}
         </aside>
       </div>
 
@@ -416,6 +454,9 @@ export default function Editor() {
                   <div key={s} className="absolute top-0 h-full border-l border-line pl-1 text-[10px] text-mute" style={{ left: s * pps }}>{T.fmt(s).slice(0, -3)}</div>))}
               </div>
             </div>
+            {range && <div className="pointer-events-none absolute bottom-0 top-6 z-[5] border-x border-accent bg-accent/15" data-testid="range-overlay" style={{ left: LABEL_W + range[0] * pps, width: (range[1] - range[0]) * pps }} />}
+            {!range && marks.a !== null && <div className="pointer-events-none absolute bottom-0 top-6 z-[5] border-l-2 border-accent" style={{ left: LABEL_W + marks.a * pps }} />}
+            {!range && marks.b !== null && <div className="pointer-events-none absolute bottom-0 top-6 z-[5] border-r-2 border-accent" style={{ left: LABEL_W + marks.b * pps }} />}
             {tl.tracks.map(tr => (
               <div key={tr.id} className="flex h-14 border-b border-line">
                 <div style={{ width: LABEL_W }} className="sticky left-0 z-10 shrink-0 border-r border-line bg-panel px-2 py-1 text-[11px] text-mute">

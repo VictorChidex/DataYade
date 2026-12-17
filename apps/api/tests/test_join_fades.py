@@ -31,6 +31,8 @@ def test_edges_cut_vs_continuous_vs_gap():
     assert _join_edges(gap, gap.clips[0]) == (False, False), "a real gap already has silence"
     fast = Track(id="A1", kind="audio", clips=[C("a", 0, 2, 0, speed=2), C("b", 2, 2, 4, speed=2)])
     assert _join_edges(fast, fast.clips[0]) == (False, False), "continuity accounts for speed"
+    ramp = Track(id="A1", kind="audio", clips=[C("a", 0, 2, 0, speed=1), C("b", 2, 1, 2, speed=2)])
+    assert _join_edges(ramp, ramp.clips[0]) == (False, False), "a speed change on continuous source (speed ramp) is not a cut"
     lone = Track(id="A1", kind="audio", clips=[C("a", 0, 2, 0)])
     assert _join_edges(lone, lone.clips[0]) == (False, False)
 

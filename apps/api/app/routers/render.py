@@ -21,6 +21,8 @@ class RenderIn(BaseModel):
     preset: str | None = Field(default=None, description="Overrides timeline size, e.g. 720p, vertical-1080")
     hardware: bool = True
     format: Literal["mp4", "mp3", "wav"] = Field(default="mp4", description="mp4 = video; mp3 / wav = sound only (the timeline's mixed audio)")
+    start: float | None = Field(default=None, ge=0, le=3600, description="Export only from this second of the timeline (needs end)")
+    end: float | None = Field(default=None, ge=0, le=3600, description="... up to this second")
 
 
 class JobOut(BaseModel):
@@ -63,6 +65,10 @@ def render(workspace_id: str, project_id: str, body: RenderIn, user: User = Depe
         tl = tl.model_copy(update=PRESETS[body.preset])
     if tl.total_duration() <= 0:
         raise HTTPException(422, "Timeline is empty")
+    if (body.start is None) != (body.end is None):
+        raise HTTPException(422, "Give both start and end to export a range")
+    if body.start is not None and (body.end - body.start < 0.05 or body.start >= tl.total_duration()):
+        raise HTTPException(422, "The chosen range is empty or outside the timeline")
 
     ids = {c.asset_id for t in tl.tracks if t.kind != "text" and not t.hidden for c in t.clips}
     if body.format == "mp4" and any(t.kind == "text" and not t.hidden for t in tl.tracks) and not mediatools.find_font():
@@ -85,7 +91,8 @@ def render(workspace_id: str, project_id: str, body: RenderIn, user: User = Depe
 
     job = Job(workspace_id=workspace_id, user_id=user.id, project_id=p.id, kind="render",
               idempotency_key=idempotency_key,
-              params={"timeline": tl.model_dump(), "hardware": body.hardware, "format": body.format})
+              params={"timeline": tl.model_dump(), "hardware": body.hardware, "format": body.format,
+                              **({"start": body.start, "end": body.end} if body.start is not None else {})})
     db.add(job)
     db.commit()
     jobs.submit(job.id)
