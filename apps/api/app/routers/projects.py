@@ -1,4 +1,7 @@
+import copy
+
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
@@ -64,6 +67,22 @@ def update_project(workspace_id: str, project_id: str, body: ProjectUpdate,
         raise HTTPException(409, "Project was modified elsewhere; reload and retry")
     db.refresh(p)
     return p
+
+
+class DuplicateIn(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=160)
+
+
+@router.post("/{project_id}/duplicate", response_model=ProjectOut, status_code=201)
+def duplicate_project(workspace_id: str, project_id: str, body: DuplicateIn | None = None,
+                      user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """A separate copy of the project (same timeline, same media in the library) that can be edited without touching the original."""
+    p = _get(db, user, workspace_id, project_id, "editor")
+    name = (body.name if body and body.name else f"{p.name[:150]} (copy)")
+    q = Project(workspace_id=workspace_id, name=name, kind=p.kind, document=copy.deepcopy(p.document or {}))
+    db.add(q)
+    db.commit()
+    return q
 
 
 @router.delete("/{project_id}", status_code=204)

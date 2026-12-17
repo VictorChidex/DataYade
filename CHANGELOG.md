@@ -1,4 +1,5 @@
 # Changelog
+## 1.16.0 — Dashboard project management: rename, duplicate, delete
 ## 1.15.0 — Audio-only export (MP3 / WAV) from the timeline mix
 ## 1.14.0 — Volume keyframes: per-clip volume envelope (rises, dips, fades) in preview and export
 ## 1.13.0 — Chroma key (green screen) effect with strength and edge softness

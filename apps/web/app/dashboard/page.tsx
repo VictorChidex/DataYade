@@ -17,6 +17,8 @@ export default function Dashboard() {
   const [studios, setStudios] = useState<{ id: string; name: string }[]>([]);
   const [sname, setSname] = useState("");
   const [err, setErr] = useState("");
+  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
+  const [confirmDel, setConfirmDel] = useState<string | null>(null);
   const [me, setMe] = useState<{ id: string; email: string; email_verified: boolean } | null>(null);
   const [resent, setResent] = useState("");
   const loadWs = useCallback(() => api<Workspace[]>("/workspaces").then(w => { setWs(w); return w; }), []);
@@ -45,6 +47,20 @@ export default function Dashboard() {
     e.preventDefault(); setErr("");
     try { await api(`/workspaces/${cur}/projects`, { method: "POST", body: JSON.stringify({ name }) }); setName(""); load(cur); }
     catch (x) { setErr((x as Error).message); }
+  }
+  async function renameProject(e: React.FormEvent) {
+    e.preventDefault(); if (!renaming || !renaming.name.trim()) return; setErr("");
+    const p = projects.find(x => x.id === renaming.id); if (!p) return;
+    try { await api(`/workspaces/${cur}/projects/${p.id}`, { method: "PATCH", body: JSON.stringify({ name: renaming.name.trim(), base_revision: p.revision }) }); setRenaming(null); load(cur); }
+    catch (x) { setErr((x as Error).message); load(cur); }
+  }
+  async function duplicateProject(id: string) {
+    setErr("");
+    try { await api(`/workspaces/${cur}/projects/${id}/duplicate`, { method: "POST" }); load(cur); } catch (x) { setErr((x as Error).message); }
+  }
+  async function deleteProject(id: string) {
+    setErr("");
+    try { await api(`/workspaces/${cur}/projects/${id}`, { method: "DELETE" }); setConfirmDel(null); load(cur); } catch (x) { setErr((x as Error).message); setConfirmDel(null); }
   }
   async function createStudio(e: React.FormEvent) {
     e.preventDefault(); setErr("");
@@ -94,7 +110,29 @@ export default function Dashboard() {
             <button className="rounded-md bg-accent px-4 text-sm font-medium text-black">Create</button>
           </form>
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {projects.map(p => <li key={p.id}><Link href={`/editor/${cur}/${p.id}`} className="block rounded-lg border border-line bg-panel p-4 hover:border-accent"><div className="font-medium">{p.name}</div><div className="text-xs text-mute">{p.kind} · rev {p.revision} · open editor →</div></Link></li>)}
+            {projects.map(p => (
+              <li key={p.id} className="rounded-lg border border-line bg-panel hover:border-accent" data-testid="project-card">
+                {renaming?.id === p.id ? (
+                  <form onSubmit={renameProject} className="flex gap-2 p-4">
+                    <input aria-label="Project name" autoFocus maxLength={160} className="min-w-0 flex-1 rounded border border-line bg-raised px-2 py-1 text-sm" value={renaming.name} onChange={e => setRenaming({ id: p.id, name: e.target.value })} onKeyDown={e => { if (e.key === "Escape") setRenaming(null); }} />
+                    <button className="rounded bg-accent px-3 text-xs font-medium text-black">Save</button>
+                    <button type="button" className="text-xs text-mute underline" onClick={() => setRenaming(null)}>Cancel</button>
+                  </form>
+                ) : (
+                  <Link href={`/editor/${cur}/${p.id}`} className="block p-4 pb-2"><div className="font-medium">{p.name}</div><div className="text-xs text-mute">{p.kind} · rev {p.revision} · open editor →</div></Link>
+                )}
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-3 text-xs text-mute [&_button]:whitespace-nowrap">
+                  {confirmDel === p.id ? <>
+                    <span className="text-accent">Delete this project? Its media stays in the library.</span>
+                    <button className="text-accent underline" onClick={() => deleteProject(p.id)}>Yes, delete</button>
+                    <button className="underline" onClick={() => setConfirmDel(null)}>Keep</button>
+                  </> : <>
+                    <button className="hover:text-ink" onClick={() => setRenaming({ id: p.id, name: p.name })}>Rename</button>
+                    <button className="hover:text-ink" onClick={() => duplicateProject(p.id)}>Duplicate</button>
+                    <button className="hover:text-accent" onClick={() => setConfirmDel(p.id)}>Delete</button>
+                  </>}
+                </div>
+              </li>))}
             {!projects.length && <li className="text-sm text-mute">No projects yet.</li>}
           </ul>
         </section>
