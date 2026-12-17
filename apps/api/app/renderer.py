@@ -64,6 +64,27 @@ def _fpath(p: str) -> str:
     return p.replace("\\", "/").replace(":", "\\:").replace("'", "")
 
 
+JOIN_FADE = 0.012  # seconds: tiny fade either side of a cut so the waveform jump does not click
+
+
+def _join_edges(t, c) -> tuple[bool, bool]:
+    """(start_is_cut, end_is_cut): another clip on this track touches this one's start/end and the sound does not simply
+    continue across (different file, speed, or a jump in the source). Continuous joins are left untouched."""
+    sp = c.speed or 1
+    def touches(o, before: bool) -> bool:
+        if o is c or o.text or o.muted or o.freeze or c.freeze:
+            return False
+        gap = (c.start - (o.start + o.duration)) if before else (o.start - (c.start + c.duration))
+        if abs(gap) > 0.002:
+            return False
+        if o.asset_id == c.asset_id and (o.speed or 1) == sp and not o.reverse and not c.reverse:
+            first, second = (o, c) if before else (c, o)
+            if abs(first.in_point + first.duration * sp - second.in_point) < 0.005:
+                return False  # same source carrying straight on
+        return True
+    return any(touches(o, True) for o in t.clips), any(touches(o, False) for o in t.clips)
+
+
 def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, encoder: str,
                   enc_args: list[str], ffmpeg: str = "ffmpeg", font: str | None = None,
                   workdir: str | None = None, graph_flag: str | None = None, audio_only: str = "") -> tuple[list[str], float]:
@@ -167,8 +188,11 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
         has_audio = a.has_audio if a.media_type == "video" else a.media_type == "audio"
         if has_audio and not c.muted and not c.freeze:
             src = c.duration * c.speed
-            afade = (f",afade=t=in:st=0:d={c.fade_in:.3f}" if c.fade_in > 0 else "") + \
-                (f",afade=t=out:st={max(0.0, c.duration - c.fade_out):.3f}:d={c.fade_out:.3f}" if c.fade_out > 0 else "")
+            cut_in, cut_out = _join_edges(t, c)
+            fin = c.fade_in if c.fade_in > 0 else (min(JOIN_FADE, c.duration / 4) if cut_in else 0)
+            fout = c.fade_out if c.fade_out > 0 else (min(JOIN_FADE, c.duration / 4) if cut_out else 0)
+            afade = (f",afade=t=in:st=0:d={fin:.3f}" if fin > 0 else "") + \
+                (f",afade=t=out:st={max(0.0, c.duration - fout):.3f}:d={fout:.3f}" if fout > 0 else "")
             lbl = f"a{len(audio_labels)}"
             delay = int(round(c.start * 1000))
             f.append(f"[{i}:a]atrim=start={c.in_point:.3f}:duration={src:.3f},asetpts=PTS-STARTPTS,{'areverse,asetpts=PTS-STARTPTS,' if c.reverse else ''}"
