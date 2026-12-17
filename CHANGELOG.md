@@ -1,4 +1,5 @@
 # Changelog
+## 1.10.0 — Auto-ducking: music dips under speech on export
 ## 1.9.0 — Enhance audio: per-clip rumble filter, noise reduction and loudness normalisation on export
 ## 1.8.0 — Word-level timings and one-click filler-word removal (um, uh)
 ## 1.7.0 — Remove silences: find and cut dead air from a clip in one click

@@ -332,3 +332,23 @@ def test_enhance_audio_only_when_asked():
     assert "afftdn" not in off and "loudnorm" not in off
     assert on.index("loudnorm") < on.index("volume=0.5"), "clean-up first, then the user's own volume"
     assert Clip(id="z", asset_id="x", start=0, duration=1).enhance is False  # old documents keep working
+
+
+def test_ducking_graph():
+    def graph(duck_music=True, with_voice=True):
+        tracks = [Track(id="m", kind="audio", clips=[Clip(id="m1", asset_id="mu", start=0, duration=5, duck=duck_music)])]
+        if with_voice:
+            tracks.insert(0, Track(id="v", kind="video", clips=[Clip(id="v1", asset_id="x", start=0, duration=5)]))
+        cmd = build_command(Timeline(tracks=tracks), {"x": AssetRef("/m.mp4", "video", True), "mu": AssetRef("/m.wav", "audio", True)}, "o.mp4", "libx264", [])[0]
+        return " ".join(cmd)
+    g = graph()
+    assert "sidechaincompress" in g and "asplit=2" in g
+    assert g.count("sidechaincompress") == 1
+    assert "sidechaincompress" not in graph(duck_music=False)          # off by default
+    assert "sidechaincompress" not in graph(with_voice=False)           # nothing to duck under: plays normally, no broken graph
+    assert Clip(id="z", asset_id="x", start=0, duration=1).duck is False
+    # two music clips, each gets its own compressor from the shared voice mix
+    tl = Timeline(tracks=[Track(id="v", kind="video", clips=[Clip(id="v1", asset_id="x", start=0, duration=9)]),
+                          Track(id="m", kind="audio", clips=[Clip(id="m1", asset_id="mu", start=0, duration=4, duck=True), Clip(id="m2", asset_id="mu", start=5, duration=4, duck=True)])])
+    g2 = " ".join(build_command(tl, {"x": AssetRef("/m.mp4", "video", True), "mu": AssetRef("/m.wav", "audio", True)}, "o.mp4", "libx264", [])[0])
+    assert g2.count("sidechaincompress") == 2 and "asplit=3" in g2

@@ -54,6 +54,7 @@ class Clip(BaseModel):
     speed: float = Field(default=1.0, ge=0.25, le=4.0)
     volume: float = Field(default=1.0, ge=0, le=4.0)
     muted: bool = False
+    duck: bool = Field(default=False, description="Audio-track clips only: lower this clip while the other (non-ducked) audio is loud, e.g. music under a voice")
     enhance: bool = Field(default=False, description="Export-time audio clean-up: rumble filter, noise reduction, loudness normalisation")
     fx: Fx | None = None
     keys: list[Keyframe] = Field(default_factory=list, max_length=50)

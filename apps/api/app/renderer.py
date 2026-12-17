@@ -35,6 +35,10 @@ def _interp(points: list[tuple[float, float]], var: str) -> str:
 ENHANCE_CHAIN = "highpass=f=80,afftdn=nr=14:nf=-45:tn=1,loudnorm=I=-16:TP=-1.5:LRA=11"
 
 
+# "Duck": dip a clip (music) by roughly 12-14 dB while the voice is above about -34 dB; quick attack, 0.3 s release so it is back up within a short pause.
+DUCK_FILTER = "sidechaincompress=threshold=0.02:ratio=6:attack=20:release=300:makeup=1"
+
+
 def _atempo(speed: float) -> str:
     parts = []
     while speed > 2.0:
@@ -78,6 +82,7 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
     f = [f"color=c=black:s={W}x{H}:r={FPS}:d={dur:.3f},format=yuv420p[v0]"]
     last, n = "v0", 0
     audio_labels = []
+    duck_labels = []  # music-like clips that dip under the rest of the audio
     for t, c, a, i in inputs:
         if t.kind == "video" and a.media_type in ("video", "image"):
             n += 1
@@ -143,7 +148,7 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
             f.append(f"[{i}:a]atrim=start={c.in_point:.3f}:duration={src:.3f},asetpts=PTS-STARTPTS,{'areverse,asetpts=PTS-STARTPTS,' if c.reverse else ''}"
                      f"{_atempo(c.speed)},{ENHANCE_CHAIN + ',' if c.enhance else ''}volume={c.volume}{afade},aresample=48000,"
                      f"aformat=channel_layouts=stereo,adelay={delay}|{delay}[{lbl}]")
-            audio_labels.append(lbl)
+            (duck_labels if c.duck and t.kind == "audio" else audio_labels).append(lbl)
     # Burned-in text: content goes through a file (no filtergraph escaping of user text).
     texts = [c for t in tl.tracks if t.kind == "text" and not t.hidden for c in t.clips]
     if texts:
@@ -162,8 +167,19 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
             last = f"t{k}"
     # A silent bed guarantees the audio stream spans the full duration.
     f.append(f"anullsrc=r=48000:cl=stereo,atrim=duration={dur:.3f}[bed]")
-    mix_in = "".join(f"[{l}]" for l in audio_labels) + "[bed]"
-    f.append(f"{mix_in}amix=inputs={len(audio_labels) + 1}:normalize=0:duration=longest,"
+    mix_labels = list(audio_labels)
+    if duck_labels and audio_labels:
+        # voice = everything that is not ducked; it both plays and drives the compressors that lower the ducked clips
+        n = len(duck_labels)
+        outs = "[vm]" + "".join(f"[vs{k}]" for k in range(n))
+        f.append("".join(f"[{l}]" for l in audio_labels) + f"amix=inputs={len(audio_labels)}:normalize=0,asplit={n + 1}{outs}")
+        for k, l in enumerate(duck_labels):
+            f.append(f"[{l}][vs{k}]{DUCK_FILTER}[{l}d]")
+        mix_labels = ["vm"] + [f"{l}d" for l in duck_labels]
+    else:
+        mix_labels += duck_labels  # nothing to duck under: the clip just plays normally
+    mix_in = "".join(f"[{l}]" for l in mix_labels) + "[bed]"
+    f.append(f"{mix_in}amix=inputs={len(mix_labels) + 1}:normalize=0:duration=longest,"
              f"atrim=duration={dur:.3f},alimiter=limit=0.97[aout]")
     graph = ";".join(f)
     if workdir and graph_flag:  # long graphs go via a file: command lines are length-limited on Windows

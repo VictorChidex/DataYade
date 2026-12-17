@@ -36,3 +36,4 @@
 - Remove silences: loudness-based only (background noise defeats it); no per-silence review; hard cuts; same single-track scope as transcript cuts.
 - Filler removal: hesitation sounds only, English only, tested on synthetic speech; existing transcripts need a Redo to get word timings; hard cuts; single-track scope.
 - Enhance audio: export-only (preview is the original); modest noise reduction (~4 dB in testing); one-pass loudness lands near -16 LUFS; tested on synthetic audio only.
+- Auto-ducking: fixed sensitivity and depth (about -13 dB under steady speech); any other audio counts as the voice; export-only; tested on synthetic audio.
