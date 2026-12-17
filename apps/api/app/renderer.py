@@ -136,7 +136,15 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
             keyed = bool(fx and fx.key_color)
             pix = "yuva420p" if (fade or anim_opacity or keyed) else "yuv420p"  # alpha lets a clip blend with what is beneath
             chain = trim + "".join("," + p for p in pre)
-            if fx and fx.fit == "cover":  # fill the canvas: scale up until both sides are covered, then keep the chosen part
+            inlabel = f"[{i}:v]"
+            if fx and fx.fit == "blur":  # whole picture centred over a blurred copy that fills the canvas (the usual look for landscape clips on a vertical canvas)
+                sw, sh = max(2, W // 8 // 2 * 2), max(2, H // 8 // 2 * 2)  # blur a small copy (fast), then enlarge it smoothly
+                f.append(f"{inlabel}{chain},split=2[bgs{n}][fgs{n}]")
+                f.append(f"[bgs{n}]scale={sw}:{sh}:force_original_aspect_ratio=increase,crop={sw}:{sh},gblur=sigma=5,scale={W}:{H}:flags=bilinear[bgb{n}]")
+                f.append(f"[fgs{n}]scale={W}:{H}:force_original_aspect_ratio=decrease[fgb{n}]")
+                f.append(f"[bgb{n}][fgb{n}]overlay=(W-w)/2:(H-h)/2[bl{n}]")
+                inlabel, chain = f"[bl{n}]", f"null,setsar=1,fps={FPS},format={pix}{fade}"
+            elif fx and fx.fit == "cover":  # fill the canvas: scale up until both sides are covered, then keep the chosen part
                 chain += (f",scale={W}:{H}:force_original_aspect_ratio=increase,"
                           f"crop={W}:{H}:(in_w-out_w)*{fx.focus_x:.4f}:(in_h-out_h)*{fx.focus_y:.4f},setsar=1,fps={FPS},format={pix}{fade}")
             else:
@@ -153,7 +161,7 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                 ox += f"+({_interp([(k.t, k.x) for k in ks], lt)})*main_w"
                 oy += f"+({_interp([(k.t, k.y) for k in ks], lt)})*main_h"
             chain += f",setpts=PTS+{c.start:.3f}/TB"
-            f.append(f"[{i}:v]{chain}[c{n}]")
+            f.append(f"{inlabel}{chain}[c{n}]")
             f.append(f"[{last}][c{n}]overlay=x='{ox}':y='{oy}':eof_action=pass:repeatlast=0[v{n}]")
             last = f"v{n}"
         has_audio = a.has_audio if a.media_type == "video" else a.media_type == "audio"

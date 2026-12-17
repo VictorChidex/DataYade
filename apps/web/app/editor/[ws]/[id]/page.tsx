@@ -557,13 +557,14 @@ function FxPanel(p: { clip: T.Clip; playheadLocal: number; btn: string; onFx: (x
       <div className="text-mute">Picture fit</div>
       <div className="flex items-center gap-2">
         <select aria-label="Picture fit" className="rounded border border-line bg-raised p-1" value={fx.fit} onChange={e => p.onFx({ fit: e.target.value as T.Fx["fit"] })}>
-          <option value="contain">Fit whole picture (bars if the shape differs)</option><option value="cover">Fill frame (crop the overflow)</option></select>
+          <option value="contain">Fit whole picture (bars if the shape differs)</option><option value="cover">Fill frame (crop the overflow)</option><option value="blur">Whole picture over a blurred copy</option></select>
       </div>
       {fx.fit === "cover" && <>
         {slider("Focus left ↔ right", fx.focus_x, 0, 1, 0.01, n => p.onFx({ focus_x: n }))}
         {slider("Focus top ↔ bottom", fx.focus_y, 0, 1, 0.01, n => p.onFx({ focus_y: n }))}
         <div className="text-mute">Choose which part of the picture stays in view. Only has an effect when the clip's shape differs from the canvas.</div>
       </>}
+      {fx.fit === "blur" && <div className="text-mute">The preview shows the plain fit. Export applies the blurred background; use Thumbnail to see it exactly.</div>}
       <div className="text-mute">Green screen (chroma key)</div>
       <div className="flex items-center gap-2">
         <label className="flex items-center gap-1"><input type="checkbox" aria-label="Remove a colour" checked={!!fx.key_color} onChange={e => p.onFx({ key_color: e.target.checked ? "#00ff00" : "" })} />Remove colour</label>

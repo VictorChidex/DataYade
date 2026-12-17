@@ -457,3 +457,11 @@ test("fill frame: set per clip or for all video clips, and going back to fit rem
   const lockedTl = { ...tl, tracks: tl.tracks.map(t => (t.id === "V1" ? { ...t, locked: true } : t)) };
   assert.ok(T.setFitAll(lockedTl, "cover").tracks[0].clips.every(c => c.fx === undefined), "locked tracks are left alone");
 });
+
+test("blurred-background fit is stored per clip and clears back to the default", () => {
+  let tl = base(); const id = id0(tl);
+  tl = T.setFx(tl, id, { fit: "blur" });
+  assert.equal(tl.tracks[0].clips[0].fx?.fit, "blur");
+  tl = T.setFx(tl, id, { fit: "contain" });
+  assert.equal(tl.tracks[0].clips[0].fx, undefined);
+});

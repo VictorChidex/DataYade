@@ -96,3 +96,38 @@ def test_validation_and_defaults():
         Fx(fit="stretch")
     with pytest.raises(ValidationError):
         Fx(fit="cover", focus_x=1.5)
+
+
+def test_blur_keeps_the_whole_picture_over_a_blurred_copy(c, ctx):
+    f, info = still(c, ctx, Fx(fit="blur"), name="blur")
+    assert (info["width"], info["height"]) == (1080, 1920)
+    # the bars above and below are filled (not black) with the enlarged, blurred picture: the middle third of the source is green
+    top, bottom = pixel(f, 540, 100), pixel(f, 540, 1820)
+    for px in (top, bottom):
+        assert px[1] > 120 and px[1] > px[0] and px[1] > px[2], f"bars are filled with the blurred picture's colours (green in the middle): {px}"
+    # the sharp picture sits in the middle and is complete: red left, green middle, blue right (nothing cropped, unlike fill)
+    row = 960
+    assert pixel(f, 60, row)[0] > 200 and pixel(f, 60, row)[2] < 60
+    assert pixel(f, 540, row)[1] > 200 and pixel(f, 540, row)[0] < 60
+    assert pixel(f, 1020, row)[2] > 200 and pixel(f, 1020, row)[0] < 60
+    # the blur is a soft copy: far fewer sharp transitions than the real picture would have
+    plain, _ = still(c, ctx, None, name="plain-for-blur")
+    assert sum(pixel(plain, 540, 100)) < 40 and sum(top) > 150, "same place was black without the blur option"
+
+
+def test_blur_on_a_matching_shape_changes_nothing_visible(c, ctx):
+    f, _ = still(c, ctx, Fx(fit="blur"), size=(1920, 1080), name="blur-same")
+    assert pixel(f, 100, 540)[0] > 200 and pixel(f, 960, 540)[1] > 200 and pixel(f, 1800, 540)[2] > 200
+    assert pixel(f, 960, 5)[1] > 200, "the picture reaches the top edge: the blurred copy is fully hidden behind it"
+
+
+def test_blur_with_animation_and_fades_still_renders(c, ctx):
+    from app.timeline import Keyframe
+    h, w, aid, d = ctx
+    clip = Clip(id="a", asset_id=aid, start=0, duration=2, fx=Fx(fit="blur"), fade_in=0.5,
+                keys=[Keyframe(t=0, scale=1.0), Keyframe(t=2, scale=1.3)])
+    tl = Timeline(width=1080, height=1920, tracks=[Track(id="V1", kind="video", clips=[clip])])
+    pr = c.post(f"/api/v1/workspaces/{w}/projects", json={"name": "blur-anim"}, headers=h).json()
+    c.patch(f"/api/v1/workspaces/{w}/projects/{pr['id']}", json={"document": tl.model_dump(), "base_revision": pr["revision"]}, headers=h)
+    r = c.post(f"/api/v1/workspaces/{w}/projects/{pr['id']}/thumbnail", json={"at": 1.5}, headers=h)
+    assert r.status_code == 201, r.text

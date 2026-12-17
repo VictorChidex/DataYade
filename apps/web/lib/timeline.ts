@@ -1,7 +1,7 @@
 // Pure timeline-editing logic (no React, no imports) so it is unit-testable with `node --test`.
 export type TextSpec = { content: string; size: number; color: string; position: "top" | "center" | "bottom"; box: boolean };
 export type Keyframe = { t: number; opacity: number; scale: number; x: number; y: number };
-export type Fx = { brightness: number; contrast: number; saturation: number; blur: number; rotate: 0 | 90 | 180 | 270; flip_h: boolean; flip_v: boolean; crop_x: number; crop_y: number; crop_w: number; crop_h: number; key_color: string; key_similarity: number; key_blend: number; fit: "contain" | "cover"; focus_x: number; focus_y: number };
+export type Fx = { brightness: number; contrast: number; saturation: number; blur: number; rotate: 0 | 90 | 180 | 270; flip_h: boolean; flip_v: boolean; crop_x: number; crop_y: number; crop_w: number; crop_h: number; key_color: string; key_similarity: number; key_blend: number; fit: "contain" | "cover" | "blur"; focus_x: number; focus_y: number };
 export const DEFAULT_FX: Fx = { brightness: 0, contrast: 1, saturation: 1, blur: 0, rotate: 0, flip_h: false, flip_v: false, crop_x: 0, crop_y: 0, crop_w: 1, crop_h: 1, key_color: "", key_similarity: 0.15, key_blend: 0.05, fit: "contain", focus_x: 0.5, focus_y: 0.5 };
 export const MAX_REVERSE_SECONDS = 10;
 export type VolKey = { t: number; gain: number };
