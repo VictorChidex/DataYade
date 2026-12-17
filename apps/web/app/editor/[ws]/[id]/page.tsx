@@ -518,6 +518,18 @@ function FxPanel(p: { clip: T.Clip; playheadLocal: number; btn: string; onFx: (x
           <label key={side} className="block capitalize">{side}
             <input aria-label={`Crop ${side}`} type="range" min={0} max={0.8} step={0.01} value={ins[side]} className="w-full" onChange={e => p.onCrop({ ...ins, [side]: +e.target.value })} /></label>))}
       </div>
+      <div className="text-mute">Green screen (chroma key)</div>
+      <div className="flex items-center gap-2">
+        <label className="flex items-center gap-1"><input type="checkbox" aria-label="Remove a colour" checked={!!fx.key_color} onChange={e => p.onFx({ key_color: e.target.checked ? "#00ff00" : "" })} />Remove colour</label>
+        {fx.key_color && <input type="color" aria-label="Key colour" value={fx.key_color} onChange={e => p.onFx({ key_color: e.target.value })} className="h-6 w-8 cursor-pointer border border-line bg-raised" />}
+        {fx.key_color && <button className={p.btn} onClick={() => p.onFx({ key_color: "#00ff00" })}>Green</button>}
+        {fx.key_color && <button className={p.btn} onClick={() => p.onFx({ key_color: "#0000ff" })}>Blue</button>}
+      </div>
+      {fx.key_color && <>
+        {slider("Key strength", fx.key_similarity, 0.01, 0.6, 0.01, n => p.onFx({ key_similarity: n }))}
+        {slider("Edge softness", fx.key_blend, 0, 0.5, 0.01, n => p.onFx({ key_blend: n }))}
+        <div className="text-mute">The preview shows the clip unkeyed. Export applies the key; use Thumbnail to see the exact result. Put this clip on a track above the background.</div>
+      </>}
       <button className={p.btn + " w-full"} onClick={p.onFreeze} disabled={!inside} title="Splits here and holds this frame for 2 seconds">Freeze frame at playhead</button>
       <div className="uppercase tracking-wide text-mute pt-2">Animation</div>
       <div className="flex flex-wrap gap-1">

@@ -112,6 +112,8 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                     pre.append(f"eq=brightness={fx.brightness:.3f}:contrast={fx.contrast:.3f}:saturation={fx.saturation:.3f}")
                 if fx.blur > 0:
                     pre.append(f"gblur=sigma={fx.blur:.2f}")
+                if fx.key_color:  # green screen: the key colour becomes transparent, so what is on the tracks below shows through
+                    pre.append(f"chromakey=color=0x{fx.key_color[1:]}:similarity={fx.key_similarity:.3f}:blend={fx.key_blend:.3f}")
             fade = ""
             if c.fade_in > 0:
                 fade += f",fade=t=in:st=0:d={c.fade_in:.3f}:alpha=1"
@@ -120,10 +122,11 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
             ks = sorted(c.keys, key=lambda k: k.t)
             animated = len(ks) > 0
             anim_opacity = animated and any(k.opacity != 1 for k in ks)
-            pix = "yuva420p" if (fade or anim_opacity) else "yuv420p"  # alpha lets a clip blend with what is beneath
+            keyed = bool(fx and fx.key_color)
+            pix = "yuva420p" if (fade or anim_opacity or keyed) else "yuv420p"  # alpha lets a clip blend with what is beneath
             chain = trim + "".join("," + p for p in pre)
             chain += (f",scale={W}:{H}:force_original_aspect_ratio=decrease,"
-                      f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,fps={FPS},format={pix}{fade}")
+                      f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:{'black@0' if keyed else 'black'},setsar=1,fps={FPS},format={pix}{fade}")
             ox, oy = "(main_w-overlay_w)/2", "(main_h-overlay_h)/2"
             if animated:
                 sc = _interp([(k.t, k.scale) for k in ks], "t")

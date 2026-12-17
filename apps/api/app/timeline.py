@@ -33,6 +33,9 @@ class Fx(BaseModel):
     crop_y: float = Field(default=0.0, ge=0, le=0.9)
     crop_w: float = Field(default=1.0, ge=0.1, le=1)
     crop_h: float = Field(default=1.0, ge=0.1, le=1)
+    key_color: str = Field(default="", pattern=r"^(#[0-9a-fA-F]{6})?$", description="Chroma key (green screen): this colour becomes transparent. Empty = off")  # validated: goes into a filtergraph
+    key_similarity: float = Field(default=0.15, ge=0.01, le=0.6, description="How far from key_color still counts as background")
+    key_blend: float = Field(default=0.05, ge=0, le=0.5, description="Soft edge between kept and removed pixels")
 
     @model_validator(mode="after")
     def _crop(self):

@@ -1,4 +1,5 @@
 # Changelog
+## 1.13.0 — Chroma key (green screen) effect with strength and edge softness
 ## 1.12.0 — Thumbnail maker: a still of the composed timeline at the playhead, optional title, saved to the library
 ## 1.11.0 — Resumable chunked uploads for large files, with progress and automatic retry
 ## 1.10.0 — Auto-ducking: music dips under speech on export

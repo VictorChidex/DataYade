@@ -333,3 +333,15 @@ test("addCaptionTrack adds one new text track, never touches existing clips", ()
     assert.equal(T.cutRanges(T.toggleReverse(tl, id), id, [[1, 2]]).tracks.find(t => t.id === v)!.clips.length, 2);
   });
 }
+
+test("chroma key: turning it on stores the key, turning it off drops the effect again", () => {
+  let tl = base(); const id = id0(tl);
+  tl = T.setFx(tl, id, { key_color: "#00ff00" });
+  assert.equal(tl.tracks[0].clips[0].fx?.key_color, "#00ff00");
+  assert.equal(tl.tracks[0].clips[0].fx?.key_similarity, 0.15, "defaults filled in");
+  tl = T.setFx(tl, id, { key_similarity: 0.3 });
+  assert.equal(tl.tracks[0].clips[0].fx?.key_similarity, 0.3);
+  assert.equal(tl.tracks[0].clips[0].fx?.key_color, "#00ff00", "changing a slider keeps the colour");
+  tl = T.setFx(tl, id, { key_color: "", key_similarity: 0.15 });
+  assert.equal(tl.tracks[0].clips[0].fx, undefined, "all default again, so no effect is stored");
+});
