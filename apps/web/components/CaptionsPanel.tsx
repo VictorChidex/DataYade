@@ -6,17 +6,18 @@ import type { Clip } from "@/lib/timeline";
 
 type Tr = { status: "queued" | "running" | "ready" | "failed"; progress: number; segments: (Seg & { id: number })[]; error: string; edited: boolean; language: string };
 
-export default function CaptionsPanel({ ws, asset, clip, btn, onAdd }: { ws: string; asset: Asset; clip: Clip; btn: string; onAdd: (caps: CaptionClip[]) => number }) {
+export default function CaptionsPanel({ ws, asset, clip, pieces, btn, onAdd, onCut }: { ws: string; asset: Asset; clip: Clip; pieces: Clip[]; btn: string; onAdd: (caps: CaptionClip[]) => number; onCut: (ranges: [number, number][]) => void }) {
   const url = `/workspaces/${ws}/assets/${asset.id}/transcript`;
   const [tr, setTr] = useState<Tr | null>(null);
   const [draft, setDraft] = useState<Seg[] | null>(null);
+  const [pick, setPick] = useState<Set<number>>(new Set());
   const [msg, setMsg] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false); const [open, setOpen] = useState(false);
 
   const load = useCallback(async () => {
     try { const t = await api<Tr>(url); setTr(t); setDraft(d => (d && t.status === "ready" ? d : t.status === "ready" ? t.segments : null)); }
     catch { setTr(null); setDraft(null); }
   }, [url]);
-  useEffect(() => { setTr(null); setDraft(null); setMsg(""); setErr(""); load(); }, [load]);
+  useEffect(() => { setTr(null); setDraft(null); setPick(new Set()); setMsg(""); setErr(""); load(); }, [load]);
   const running = tr?.status === "queued" || tr?.status === "running";
   useEffect(() => { if (!running) return; const t = setInterval(load, 1500); return () => clearInterval(t); }, [running, load]);
 
@@ -38,7 +39,7 @@ export default function CaptionsPanel({ ws, asset, clip, btn, onAdd }: { ws: str
         <p className="text-mute">{tr.segments.length} captions{tr.edited ? " · edited" : ""}. Check names and spelling before using them.</p>
         <button className={btn + " w-full !bg-accent !text-black"} disabled={busy} onClick={() => run(async () => {
           if (dirty) await save();
-          const caps = captionsForClip(draft ?? tr.segments, clip);
+          const segs = draft ?? tr.segments; const caps = (pieces.length ? pieces : [clip]).flatMap(p => captionsForClip(segs, p)).sort((a, b) => a.start - b.start);
           if (!caps.length) { setMsg(clip.reverse || clip.freeze ? "Reversed or frozen clips have no matching speech." : "No speech in the part of the clip you kept."); return; }
           setMsg(`Added ${onAdd(caps)} captions on a new text track.`);
         })}>Add captions to timeline</button>
@@ -47,15 +48,19 @@ export default function CaptionsPanel({ ws, asset, clip, btn, onAdd }: { ws: str
           <button className={btn + " flex-1"} onClick={() => run(() => download(`${url}/vtt`, `${asset.filename.replace(/\.[^.]+$/, "")}.vtt`))}>VTT</button>
           <button className={btn + " flex-1"} disabled={busy} onClick={() => confirm(tr.edited ? "Transcribe again? Your edits will be replaced." : "Transcribe again?") && run(async () => { await api(url, { method: "POST" }); await load(); })}>Redo</button>
         </div>
-        <button className="text-mute underline" onClick={() => setOpen(o => !o)}>{open ? "Hide" : "Show / edit"} text</button>
+        <button className="text-mute underline" onClick={() => setOpen(o => !o)}>{open ? "Hide" : "Show / edit / cut"} text</button>
         {open && draft && <div className="max-h-64 space-y-1 overflow-y-auto">
           {draft.map((s, i) => (
             <div key={i} className="rounded border border-line p-1">
-              <div className="font-mono text-[10px] text-mute">{s.start.toFixed(1)}s – {s.end.toFixed(1)}s</div>
+              <label className="flex items-center gap-1 font-mono text-[10px] text-mute">
+                <input type="checkbox" aria-label={`Select caption ${i + 1} to cut`} checked={pick.has(i)} onChange={e => setPick(p => { const n = new Set(p); e.target.checked ? n.add(i) : n.delete(i); return n; })} />
+                {s.start.toFixed(1)}s – {s.end.toFixed(1)}s</label>
               <textarea aria-label={`Caption ${i + 1}`} className="w-full rounded border border-line bg-raised p-1" rows={2} maxLength={500} value={s.text}
                 onChange={e => setDraft(draft.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} />
             </div>))}
           {dirty && <button className={btn + " w-full"} disabled={busy} onClick={() => run(async () => { await save(); setMsg("Saved."); })}>Save edits</button>}
+          {pick.size > 0 && <button className={btn + " w-full !bg-accent !text-black"} disabled={busy} title="Removes these moments from the clip and closes the gaps. Undo brings them back."
+            onClick={() => { onCut([...pick].sort((a, b) => a - b).map(i => [draft[i].start, draft[i].end] as [number, number])); setMsg(`Cut ${pick.size} caption${pick.size > 1 ? "s" : ""} from the clip. Undo brings them back.`); setPick(new Set()); }}>Cut {pick.size} selected from clip</button>}
         </div>}
       </>}
       {msg && <p role="status">{msg}</p>}

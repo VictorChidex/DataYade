@@ -301,7 +301,7 @@ export default function Editor() {
               {selInfo.track.kind === "video" && <button className={btn + " w-full"} title="Overlap the previous clip by 1s and fade this one in" onClick={() => commit(T.crossfadeWithPrevious(h.present, selInfo.clip.id, 1))}>Crossfade with previous</button>}
               <label className="flex items-center gap-2"><input type="checkbox" checked={selInfo.clip.muted} onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { muted: e.target.checked }))} />Mute</label></>}
               {!selInfo.clip.text && selInfo.track.kind !== "text" && (() => { const a = assetMap.get(selInfo.clip.asset_id); return a && a.media_type !== "image" && a.meta?.has_audio !== false
-                ? <CaptionsPanel ws={ws} asset={a} clip={selInfo.clip} btn={btn} onAdd={caps => { const r = addCaptionTrack(h.present, caps); commit(r.tl); return r.added; }} /> : null; })()}
+                ? <CaptionsPanel ws={ws} asset={a} clip={selInfo.clip} pieces={selInfo.track.clips.filter(c => c.asset_id === a.id && !c.text)} btn={btn} onCut={r => commit(T.cutRanges(h.present, selInfo.clip.id, r))} onAdd={caps => { const r = addCaptionTrack(h.present, caps); commit(r.tl); return r.added; }} /> : null; })()}
               {selInfo.track.kind !== "text" && <ReverseToggle clip={selInfo.clip} onToggle={() => commit(T.toggleReverse(h.present, selInfo.clip.id))} />}
               {selInfo.track.kind === "video" && !selInfo.clip.text && <FxPanel clip={selInfo.clip} playheadLocal={t - selInfo.clip.start} btn={btn}
                 onFx={p => commit(T.setFx(h.present, selInfo.clip.id, p))} onCrop={i => commit(T.setCrop(h.present, selInfo.clip.id, i))}

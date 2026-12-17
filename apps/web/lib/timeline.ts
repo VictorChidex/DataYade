@@ -151,6 +151,34 @@ export function rippleDelete(tl: Timeline, id: string): Timeline {
     clips: t.clips.filter(c => c.id !== id).map(c => (c.start >= start + duration - EPS ? { ...c, start: Math.max(0, c.start - duration) } : c)) }) };
 }
 
+/**
+ * Cut ranges of SOURCE time (seconds into the media file) out of one clip and close the gaps, like deleting text in a transcript.
+ * The clip becomes several consecutive pieces (the first keeps the id); clips after it on the same track shift left.
+ * Reversed/frozen/locked clips are left alone. Slivers shorter than MIN_CLIP are dropped with the cut.
+ */
+export function cutRanges(tl: Timeline, id: string, ranges: [number, number][]): Timeline {
+  const f = findClip(tl, id);
+  if (!f || f.track.locked || f.clip.reverse || f.clip.freeze || f.clip.text) return tl;
+  const c = f.clip, sp = c.speed || 1, w0 = c.in_point, w1 = c.in_point + c.duration * sp;
+  const cuts = ranges.map(([a, b]) => [Math.max(a, w0), Math.min(b, w1)] as [number, number]).filter(([a, b]) => b - a > EPS).sort((x, y) => x[0] - y[0]);
+  if (!cuts.length) return tl;
+  const keeps: [number, number][] = []; let at = w0;
+  for (const [a, b] of cuts) { if (a > at) keeps.push([at, a]); at = Math.max(at, b); }
+  if (at < w1) keeps.push([at, w1]);
+  const good = keeps.filter(([a, b]) => (b - a) / sp >= MIN_CLIP - EPS);
+  if (!good.length) return rippleDelete(tl, id);
+  let pos = c.start;
+  const pieces = good.map(([a, b], i) => {
+    const d = (b - a) / sp, off = (a - w0) / sp;
+    const p = fit({ ...c, id: i === 0 ? c.id : newId(), start: pos, duration: d, in_point: a,
+      fade_in: i === 0 ? c.fade_in : 0, fade_out: i === good.length - 1 ? c.fade_out : 0, keys: c.keys?.map(k => ({ ...k, t: k.t - off })) });
+    pos += d; return p;
+  });
+  const removed = c.duration - pieces.reduce((n, p) => n + p.duration, 0), end = c.start + c.duration;
+  return { ...tl, tracks: tl.tracks.map(t => t.id !== f.track.id ? t : { ...t,
+    clips: t.clips.flatMap(x => x.id === id ? pieces : [x.start >= end - EPS ? { ...x, start: Math.max(0, x.start - removed) } : x]) }) };
+}
+
 /** Overlap this clip onto the end of the previous clip on its track and fade it in: a crossfade. */
 export function crossfadeWithPrevious(tl: Timeline, id: string, d = 1): Timeline {
   const f = findClip(tl, id);

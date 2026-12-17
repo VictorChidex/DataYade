@@ -279,3 +279,57 @@ test("addCaptionTrack adds one new text track, never touches existing clips", ()
   assert.equal(C.addCaptionTrack(r.tl, caps).tl.tracks.filter(t => t.kind === "text").length, 2, "second run gets its own track");
   assert.equal(C.addCaptionTrack(tl, []).added, 0);
 });
+
+
+// ---------------------------------------------------------------- cutRanges (edit by transcript)
+{
+  const base = () => {
+    let tl = T.emptyTimeline();
+    const v = tl.tracks.find(t => t.kind === "video")!.id;
+    tl = T.addClip(tl, v, { asset_id: "a", start: 0, duration: 10, in_point: 0, speed: 1, volume: 1, muted: false });
+    tl = T.addClip(tl, v, { asset_id: "b", start: 10, duration: 5, in_point: 0, speed: 1, volume: 1, muted: false });
+    return { tl, v, id: tl.tracks.find(t => t.id === v)!.clips[0].id };
+  };
+  const clips = (tl: T.Timeline, v: string) => tl.tracks.find(t => t.id === v)!.clips.map(c => [c.asset_id, +c.start.toFixed(3), +c.duration.toFixed(3), +c.in_point.toFixed(3)]);
+
+  test("cutRanges removes the middle, closes the gap and shifts later clips", () => {
+    const { tl, v, id } = base();
+    const r = T.cutRanges(tl, id, [[3, 5]]);
+    assert.deepEqual(clips(r, v), [["a", 0, 3, 0], ["a", 3, 5, 5], ["b", 8, 5, 0]]);
+    assert.equal(T.totalDuration(r), 13);
+  });
+  test("cutRanges handles edges, overlaps and unsorted ranges", () => {
+    const { tl, v, id } = base();
+    assert.deepEqual(clips(T.cutRanges(tl, id, [[0, 2]]), v), [["a", 0, 8, 2], ["b", 8, 5, 0]]);
+    assert.deepEqual(clips(T.cutRanges(tl, id, [[8, 12]]), v), [["a", 0, 8, 0], ["b", 8, 5, 0]]);
+    assert.deepEqual(clips(T.cutRanges(tl, id, [[6, 8], [1, 3], [2, 4]]), v), [["a", 0, 1, 0], ["a", 1, 2, 4], ["a", 3, 2, 8], ["b", 5, 5, 0]]);
+  });
+  test("cutRanges: nothing to cut, whole clip cut, tiny leftovers dropped", () => {
+    const { tl, v, id } = base();
+    assert.equal(T.cutRanges(tl, id, []), tl);
+    assert.equal(T.cutRanges(tl, id, [[20, 30]]), tl);
+    assert.deepEqual(clips(T.cutRanges(tl, id, [[0, 10]]), v), [["b", 0, 5, 0]]);
+    assert.deepEqual(clips(T.cutRanges(tl, id, [[0.02, 9.99]]), v), [["b", 0, 5, 0]]); // both slivers are < MIN_CLIP
+  });
+  test("cutRanges respects speed, trims, fades and keyframes", () => {
+    let { tl, v, id } = base();
+    tl = T.setClip(tl, id, { speed: 2, fade_in: 1, fade_out: 1 });
+    tl = T.trimLeft(tl, id, 1); // clip now starts at 1s on the timeline, reads source from 2s
+    const c0 = T.findClip(tl, id)!.clip;
+    assert.equal(c0.in_point, 2);
+    const r = T.cutRanges(tl, id, [[4, 6]]); // 2 source seconds = 1 timeline second at 2x
+    const pc = r.tracks.find(t => t.id === v)!.clips.filter(c => c.asset_id === "a");
+    assert.equal(pc.length, 2);
+    assert.equal(pc[0].fade_out, 0); assert.equal(pc[1].fade_in, 0);
+    assert.equal(pc[0].fade_in, c0.fade_in); assert.equal(pc[1].fade_out, c0.fade_out);
+    assert.ok(Math.abs(pc[0].duration - 1) < 1e-9);
+    assert.ok(Math.abs(pc[1].start - (pc[0].start + pc[0].duration)) < 1e-9);
+    assert.equal(pc[1].in_point, 6);
+    assert.ok(Math.abs(pc[0].duration + pc[1].duration - (c0.duration - 1)) < 1e-9);
+  });
+  test("cutRanges leaves locked, reversed, frozen and text clips alone", () => {
+    const { tl, v, id } = base();
+    assert.equal(T.cutRanges(T.toggleTrack(tl, v, "locked"), id, [[1, 2]]).tracks.find(t => t.id === v)!.clips.length, 2);
+    assert.equal(T.cutRanges(T.toggleReverse(tl, id), id, [[1, 2]]).tracks.find(t => t.id === v)!.clips.length, 2);
+  });
+}

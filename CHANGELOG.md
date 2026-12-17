@@ -1,4 +1,5 @@
 # Changelog
+## 1.6.0 — Edit by transcript: select captions and cut those moments from the clip
 ## 1.5.1 — Account page: change password (with 2FA code when enabled)
 ## 1.5.0 — Auto-captions: opt-in workspace setting that transcribes new uploads and recordings in the background
 ## 1.4.0 — Two-step sign-in (TOTP + recovery codes) and verified email change; 2FA required for destructive account actions
