@@ -187,6 +187,23 @@ class Broadcast(Base):
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class UploadSession(Base):
+    """A resumable upload in progress: bytes arrive in chunks into a .part file and become an asset on complete."""
+    __tablename__ = "upload_sessions"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    workspace_id: Mapped[str] = mapped_column(String(32), index=True)
+    user_id: Mapped[str] = mapped_column(String(32), index=True)
+    filename: Mapped[str] = mapped_column(String(255))
+    size: Mapped[int] = mapped_column(BigInteger)
+    received: Mapped[int] = mapped_column(BigInteger, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+    @property
+    def part_key(self) -> str:  # the session id is 32 hex chars, so it is also a valid storage key stem
+        return f"{self.id}.part"
+
+
 class Transcript(Base):
     """Speech-to-text for one asset. Segments are user-editable: [{id, start, end, text}] (seconds into the source)."""
     __tablename__ = "transcripts"

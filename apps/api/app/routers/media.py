@@ -67,16 +67,21 @@ async def upload(workspace_id: str, file: UploadFile, user: User = Depends(curre
         storage.delete(key)
         raise HTTPException(402, "Storage quota exceeded")
 
-    digest = h.hexdigest()
+    return register_asset(db, workspace_id, user, key, file.filename or "upload", media_type, mime, size, h.hexdigest())
+
+
+def register_asset(db: Session, workspace_id: str, user: User, key: str, filename: str, media_type: str, mime: str,
+                   size: int, digest: str) -> Asset:
+    """The file is already stored under `key`: de-duplicate, probe, record, and kick off proxies / auto-captions."""
     existing = db.scalar(select(Asset).where(Asset.workspace_id == workspace_id, Asset.sha256 == digest))
     if existing:  # duplicate detection
         storage.delete(key)
         return existing
 
+    path = storage.path(key)
     asset = Asset(workspace_id=workspace_id, uploader_id=user.id,
-                  filename=(file.filename or "upload")[:255], media_type=media_type,
-                  mime=mime, size=size, sha256=digest, storage_key=key,
-                  meta=await run_in_threadpool(probe, path))
+                  filename=filename[:255], media_type=media_type,
+                  mime=mime, size=size, sha256=digest, storage_key=key, meta=probe(path))
     db.add(asset)
     db.add(UsageEvent(workspace_id=workspace_id, user_id=user.id, kind="storage.upload", quantity=size))
     db.commit()

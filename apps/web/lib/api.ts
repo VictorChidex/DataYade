@@ -33,7 +33,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const send = () => {
     const headers = new Headers(init.headers);
     if (access) headers.set("Authorization", `Bearer ${access}`);
-    if (init.body && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
+    if (typeof init.body === "string") headers.set("Content-Type", "application/json");
     return fetch(BASE + path, { ...init, headers, credentials: "include" });
   };
   if (access === null && !NO_RETRY.test(path)) await refreshSession(); // fresh page load: restore the session before the first call

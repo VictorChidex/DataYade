@@ -8,7 +8,7 @@ from .config import settings
 from .db import Base, SessionLocal, engine
 from .models import Plan
 from .plans import DEFAULT_PLANS
-from .routers import account, mfa as mfa_router, transcripts, recordings, auth, broadcast, media, members, stage, projects, render, studio, workspaces
+from .routers import account, uploads, mfa as mfa_router, transcripts, recordings, auth, broadcast, media, members, stage, projects, render, studio, workspaces
 from . import jobs, privacy, recorder, transcribe
 
 
@@ -67,7 +67,7 @@ async def security_headers(request, call_next):
         resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     return resp
 
-for r in (account.router, mfa_router.router, transcripts.router, recordings.router, auth.router, workspaces.router, projects.router, media.router, render.router, studio.router, studio.public, broadcast.router, members.router, members.public, stage.router, stage.public):
+for r in (account.router, mfa_router.router, transcripts.router, recordings.router, auth.router, workspaces.router, projects.router, media.router, uploads.router, render.router, studio.router, studio.public, broadcast.router, members.router, members.public, stage.router, stage.public):
     app.include_router(r, prefix="/api/v1")
 
 

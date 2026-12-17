@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from . import livekit
 from .config import settings
-from .models import (Asset, AuditLog, Broadcast, EmailToken, Job, Membership, Project, Recording, Transcript, RefreshToken, Studio,
+from .models import (UploadSession, Asset, AuditLog, Broadcast, EmailToken, Job, Membership, Project, Recording, Transcript, RefreshToken, Studio,
                      StreamDestination, StudioInvite, UsageEvent, User, Workspace, WorkspaceInvite, LoginThrottle)
 from .storage import storage
 
@@ -73,6 +73,7 @@ def delete_workspace_data(db: Session, ws_id: str) -> dict:
         db.delete(s)
         counts["studios"] += 1
     db.execute(delete(Transcript).where(Transcript.workspace_id == ws_id))
+    _drop_uploads(db, UploadSession.workspace_id == ws_id)
     for a in db.scalars(select(Asset).where(Asset.workspace_id == ws_id)):
         delete_asset_files(a)
         db.delete(a)
@@ -123,6 +124,7 @@ def delete_user_data(db: Session, user: User) -> dict:
                        (Broadcast, Broadcast.started_by), (Recording, Recording.started_by), (WorkspaceInvite, WorkspaceInvite.invited_by)):
         db.execute(update(model).where(col == user.id).values({col.key: "deleted"}))
     db.execute(delete(WorkspaceInvite).where(WorkspaceInvite.email == user.email.lower()))
+    _drop_uploads(db, UploadSession.user_id == user.id)
     db.execute(delete(RefreshToken).where(RefreshToken.user_id == user.id))
     db.execute(delete(EmailToken).where(EmailToken.user_id == user.id))
     db.execute(delete(AuditLog).where(AuditLog.actor_id == user.id))
@@ -198,6 +200,14 @@ def _tmpdir() -> str:
 
 
 # ---------------------------------------------------------------- retention
+def _drop_uploads(db: Session, *conds) -> int:
+    rows = db.scalars(select(UploadSession).where(*conds)).all()
+    for u in rows:
+        storage.delete(u.part_key)
+        db.delete(u)
+    return len(rows)
+
+
 def purge(db: Session, now: datetime | None = None) -> dict:
     """Delete operational records past their retention. User content (media, projects) is never touched here."""
     now = now or _now()
@@ -217,6 +227,7 @@ def purge(db: Session, now: datetime | None = None) -> dict:
         _delete_job_files(j.id)
         db.delete(j)
     r["jobs"] = len(old_jobs)
+    r["upload_sessions"] = _drop_uploads(db, UploadSession.updated_at < now - day)
     db.commit()
     # stale export files that a crashed request left behind
     for f in (settings.cache_dir / "exports").glob("dy-export-*.zip") if (settings.cache_dir / "exports").exists() else []:

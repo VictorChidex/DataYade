@@ -1,4 +1,5 @@
 # Changelog
+## 1.11.0 — Resumable chunked uploads for large files, with progress and automatic retry
 ## 1.10.0 — Auto-ducking: music dips under speech on export
 ## 1.9.0 — Enhance audio: per-clip rumble filter, noise reduction and loudness normalisation on export
 ## 1.8.0 — Word-level timings and one-click filler-word removal (um, uh)

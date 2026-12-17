@@ -1,6 +1,7 @@
 "use client";
 import CaptionsPanel from "@/components/CaptionsPanel";
 import SilencePanel from "@/components/SilencePanel";
+import { uploadFile } from "@/lib/upload";
 import { addCaptionTrack } from "@/lib/captions";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -144,8 +145,8 @@ export default function Editor() {
   };
   async function upload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]; if (!file) return;
-    const fd = new FormData(); fd.append("file", file); setMsg("Uploading…");
-    try { await api(`/workspaces/${ws}/assets`, { method: "POST", body: fd }); await loadAssets(); setMsg("Uploaded"); } catch (x) { setMsg((x as Error).message); }
+    setMsg("Uploading…");
+    try { await uploadFile(ws, file, p => setMsg(`Uploading… ${Math.round(p * 100)}%`)); await loadAssets(); setMsg("Uploaded"); } catch (x) { setMsg((x as Error).message); }
     e.target.value = "";
   }
 

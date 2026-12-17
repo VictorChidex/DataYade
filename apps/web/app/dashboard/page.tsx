@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import TeamPanel from "@/components/TeamPanel";
+import { uploadFile } from "@/lib/upload";
 import { api, Asset, ensureSession, Project, signOut, Usage, Workspace } from "@/lib/api";
 
 export default function Dashboard() {
@@ -53,8 +54,7 @@ export default function Dashboard() {
   async function upload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]; if (!file) return;
     setErr("");
-    const fd = new FormData(); fd.append("file", file);
-    try { await api(`/workspaces/${cur}/assets`, { method: "POST", body: fd }); load(cur); }
+    try { await uploadFile(cur, file, p => setErr(p < 1 ? `Uploading… ${Math.round(p * 100)}%` : "")); load(cur); }
     catch (x) { setErr((x as Error).message); }
     e.target.value = "";
   }
