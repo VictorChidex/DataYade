@@ -34,22 +34,43 @@ def window_timeline(tl: Timeline, t: float, span: float = SPAN) -> Timeline | No
     return tl.model_copy(update={"tracks": tracks})
 
 
-def with_title(tl: Timeline, title: str, dur: float) -> Timeline:
-    """Add a bold title across the lower third, on its own text track on top of everything."""
-    spec = TextSpec(content=title, size=120, color="#ffffff", position="bottom", box=True)
-    track = Track(id="thumb-title", kind="text", clips=[Clip(id="thumb-title-1", start=0, duration=max(dur, 0.1), text=spec)])
-    return tl.model_copy(update={"tracks": [*tl.tracks, track]})
+TITLE_SIZE, SUBTITLE_SIZE = 120, 64
+# With a subtitle, the title moves up and the subtitle sits just below it (fractions of the picture height,
+# relative to the usual top / middle / bottom text lines at 12%, 50% and 88%).
+STACK = {"top": (0.0, 0.14), "center": (-0.05, 0.08), "bottom": (-0.10, 0.03)}
+
+
+def title_specs(title: str, subtitle: str = "", position: str = "bottom", color: str = "#ffffff") -> list[TextSpec]:
+    """The thumbnail's text: a bold title and, if given, a smaller subtitle below it, both on a dark box."""
+    title, subtitle = title.strip(), subtitle.strip()
+    if not title and not subtitle:
+        return []
+    if not (title and subtitle):  # one line: it sits on the usual line, at title size
+        return [TextSpec(content=title or subtitle, size=TITLE_SIZE, color=color, position=position, box=True)]
+    up, down = STACK[position]
+    return [TextSpec(content=title, size=TITLE_SIZE, color=color, position=position, box=True, offset_y=up),
+            TextSpec(content=subtitle, size=SUBTITLE_SIZE, color=color, position=position, box=True, offset_y=down)]
+
+
+def with_title(tl: Timeline, title: str, dur: float, subtitle: str = "", position: str = "bottom", color: str = "#ffffff") -> Timeline:
+    """Add the title (and subtitle) on their own text track on top of everything."""
+    specs = title_specs(title, subtitle, position, color)
+    if not specs:
+        return tl
+    clips = [Clip(id=f"thumb-title-{i + 1}", start=0, duration=max(dur, 0.1), text=s) for i, s in enumerate(specs)]
+    return tl.model_copy(update={"tracks": [*tl.tracks, Track(id="thumb-title", kind="text", clips=clips)]})
 
 
 def make_still(tl: Timeline, refs: dict[str, AssetRef], at: float, out_jpg: Path, workdir: Path, ffmpeg: str, font: str | None,
-               encoder: str, enc_args: list[str], title: str = "", quality: int = 3) -> None:
+               encoder: str, enc_args: list[str], title: str = "", quality: int = 3, subtitle: str = "", position: str = "bottom",
+               color: str = "#ffffff") -> None:
     """Write the frame at `at` seconds to out_jpg. Raises RuntimeError with FFmpeg's message on failure."""
     work = window_timeline(tl, at)
     seek = 0.0
     if work is None:                                # fallback: render from the start up to the moment and seek
         work, seek = tl, at
-    if title.strip():
-        work = with_title(work, title.strip(), max(work.total_duration(), SPAN))
+    if title.strip() or subtitle.strip():
+        work = with_title(work, title, max(work.total_duration(), SPAN), subtitle, position, color)
     if work.total_duration() <= 0:
         # nothing on screen at that moment and no title: a plain black frame at the project's size
         r = subprocess.run([ffmpeg, "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c=black:s={tl.width}x{tl.height}", "-frames:v", "1",

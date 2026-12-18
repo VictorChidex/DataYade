@@ -122,6 +122,9 @@ def cancel(workspace_id: str, job_id: str, user: User = Depends(current_user), d
 class ThumbIn(BaseModel):
     at: float = Field(ge=0, le=3600, description="Seconds into the timeline")
     title: str = Field(default="", max_length=120)
+    subtitle: str = Field(default="", max_length=160)
+    position: Literal["top", "center", "bottom"] = "bottom"
+    color: str = Field(default="#ffffff", pattern=r"^#[0-9a-fA-F]{6}$")  # validated: goes into a filtergraph
     preset: str | None = Field(default=None, description="Picture size, e.g. 720p or vertical-1080. Default: the project's own shape, scaled so the short side is at most 720 px")
 
 
@@ -155,7 +158,7 @@ async def make_thumbnail(workspace_id: str, project_id: str, body: ThumbIn, user
     if min(tl.width, tl.height) > db.get(Plan, db.get(Workspace, workspace_id).plan_key).limits.get("max_export_height", 1080):
         raise HTTPException(402, "Resolution exceeds your plan's limit")
     font = find_font()
-    needs_font = body.title.strip() or any(t.kind == "text" and not t.hidden for t in tl.tracks)
+    needs_font = body.title.strip() or body.subtitle.strip() or any(t.kind == "text" and not t.hidden for t in tl.tracks)
     if needs_font and not font:
         raise HTTPException(503, "No font available on the server for text (set DY_FONT_FILE)")
     ids = {c.asset_id for t in tl.tracks if t.kind != "text" and not t.hidden for c in t.clips}
@@ -174,7 +177,8 @@ async def make_thumbnail(workspace_id: str, project_id: str, body: ThumbIn, user
     try:
         enc, enc_args = pick_encoder(False)  # software encoder: this is a quarter of a second of video
         try:
-            await run_in_threadpool(thumbnail.make_still, tl, refs, body.at, out, workdir, find_bin("ffmpeg"), font, enc, enc_args, body.title)
+            await run_in_threadpool(thumbnail.make_still, tl, refs, body.at, out, workdir, find_bin("ffmpeg"), font, enc, enc_args, body.title,
+                                    subtitle=body.subtitle, position=body.position, color=body.color)
         except RuntimeError as e:
             raise HTTPException(500, str(e)[:300])
         digest = hashlib.sha256(out.read_bytes()).hexdigest()

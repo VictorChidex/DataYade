@@ -1,5 +1,5 @@
 // Pure timeline-editing logic (no React, no imports) so it is unit-testable with `node --test`.
-export type TextSpec = { content: string; size: number; color: string; position: "top" | "center" | "bottom"; box: boolean; outline?: number; outline_color?: string; shadow?: number };
+export type TextSpec = { content: string; size: number; color: string; position: "top" | "center" | "bottom"; box: boolean; outline?: number; outline_color?: string; shadow?: number; offset_y?: number };
 
 /** CSS text-shadow for the editor preview: an outline (ring of shadows around the letters) and/or a drop shadow, sizes in px on a 1080-high canvas converted with `unit(px)`. */
 export function textShadowCss(tx: Pick<TextSpec, "outline" | "outline_color" | "shadow">, unit: (px: number) => string): string | undefined {

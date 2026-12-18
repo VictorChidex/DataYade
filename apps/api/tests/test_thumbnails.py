@@ -169,3 +169,53 @@ def test_default_size_follows_the_project_shape(c, ctx, tmp_path):
         r = c.post(f"/api/v1/workspaces/{w}/projects/{pr}/thumbnail", json={"at": 1.0}, headers=h)
         assert r.status_code == 201, r.text
         assert (r.json()["width"], r.json()["height"]) == want, (cw, ch, r.json())
+
+
+def test_title_and_subtitle_stack_without_overlapping():
+    specs = thumbnail.title_specs("Big news", "Episode 12 out now", "bottom", "#ffcc00")
+    assert [(s.content, s.size, s.color, s.position) for s in specs] == [("Big news", 120, "#ffcc00", "bottom"), ("Episode 12 out now", 64, "#ffcc00", "bottom")]
+    for pos, base in (("top", 0.12), ("center", 0.5), ("bottom", 0.88)):
+        t, s = thumbnail.title_specs("A", "B", pos)
+        ty, sy = base + t.offset_y, base + s.offset_y
+        # each line's box reaches about (size/1080) * 0.75 from its centre; they must not touch, and must stay on the picture
+        assert ty + 120 / 1080 * 0.75 < sy - 64 / 1080 * 0.75, pos
+        assert ty - 120 / 1080 * 0.75 > 0 and sy + 64 / 1080 * 0.75 < 1, pos
+    one = thumbnail.title_specs("", "Only a subtitle", "center")
+    assert len(one) == 1 and one[0].size == 120 and one[0].offset_y == 0, "a single line keeps the usual place and size"
+    assert thumbnail.title_specs("  ", "") == []
+
+
+def test_subtitle_and_position_are_drawn(c, ctx, tmp_path, monkeypatch):
+    if not mediatools.find_font():
+        pytest.skip("no font")
+    from app import ratelimit
+    monkeypatch.setattr(ratelimit, "hit", lambda *a, **k: None)  # this module makes more than 20 thumbnails a minute
+    _, plain = thumb(c, ctx, tmp_path, at=1.0)
+    r, f = thumb(c, ctx, tmp_path, at=1.0, title="BIG NEWS", subtitle="Episode twelve is out now")
+    assert r.status_code == 201, r.text
+    assert pixel(f, 0.5, 0.78) != pixel(plain, 0.5, 0.78), "title moved up"
+    assert pixel(f, 0.5, 0.91) != pixel(plain, 0.5, 0.91), "subtitle below it"
+    assert pixel(f, 0.5, 0.05)[0] > 200 and pixel(f, 0.5, 0.5)[0] > 200, "the rest of the picture is untouched"
+    r, top = thumb(c, ctx, tmp_path, at=1.0, title="BIG NEWS", subtitle="Episode twelve", position="top", color="#ffff00")
+    assert r.status_code == 201, r.text
+    assert pixel(top, 0.5, 0.12) != pixel(plain, 0.5, 0.12) and pixel(top, 0.5, 0.26) != pixel(plain, 0.5, 0.26)
+    assert pixel(top, 0.5, 0.88)[0] > 200, "nothing at the bottom"
+    h, w, pid, _ = ctx
+    url = f"/api/v1/workspaces/{w}/projects/{pid}/thumbnail"
+    assert c.post(url, json={"at": 1, "position": "left"}, headers=h).status_code == 422
+    assert c.post(url, json={"at": 1, "color": "red;drawbox"}, headers=h).status_code == 422
+    assert c.post(url, json={"at": 1, "subtitle": "x" * 200}, headers=h).status_code == 422
+
+
+def test_text_offset_moves_editor_text_too():
+    from app.renderer import build_command
+    from app.timeline import TextSpec
+    tl = Timeline(tracks=[Track(id="T", kind="text", clips=[Clip(id="t", start=0, duration=1, text=TextSpec(content="hi", offset_y=-0.1))])])
+    cmd, _ = build_command(tl, {}, "out.mp4", "libx264", [], "ffmpeg", "font.ttf", tempfile.mkdtemp(), None)
+    graph = " ".join(cmd)
+    for i, part in enumerate(cmd):  # long graphs are passed in a file
+        if part in ("-/filter_complex", "-filter_complex_script"):
+            graph += open(cmd[i + 1], encoding="utf-8").read()
+    assert "y=(h*0.88+h*-0.1000)-text_h/2" in graph
+    tl0 = Timeline(tracks=[Track(id="T", kind="text", clips=[Clip(id="t", start=0, duration=1, text=TextSpec(content="hi"))])])
+    assert "y=h*0.88-text_h/2" in " ".join(build_command(tl0, {}, "out.mp4", "libx264", [], "ffmpeg", "font.ttf", tempfile.mkdtemp(), None)[0]), "no offset: unchanged"

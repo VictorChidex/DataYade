@@ -261,6 +261,8 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
             with open(tf, "w", encoding="utf-8") as fh:
                 fh.write(sp.content)
             y = {"top": "h*0.12", "center": "h*0.5", "bottom": "h*0.88"}[sp.position]
+            if sp.offset_y:
+                y = f"({y}+h*{sp.offset_y:.4f})"
             box = f":box=1:boxcolor=black@0.55:boxborderw={max(4, int(sp.size * H / 1080 * 0.25))}" if sp.box else ""
             deco = ""
             if sp.outline:

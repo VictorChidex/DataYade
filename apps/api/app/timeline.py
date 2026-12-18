@@ -14,6 +14,7 @@ class TextSpec(BaseModel):
     outline: int = Field(default=0, ge=0, le=12, description="Outline thickness in px on a 1080-high canvas (0 = none)")
     outline_color: str = Field(default="#000000", pattern=r"^#[0-9a-fA-F]{6}$")
     shadow: int = Field(default=0, ge=0, le=12, description="Drop-shadow offset in px on a 1080-high canvas (0 = none)")
+    offset_y: float = Field(default=0.0, ge=-0.5, le=0.5, description="Moves the text down (+) or up (-) from its position, as a fraction of the canvas height")
 
 
 class Keyframe(BaseModel):

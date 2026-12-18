@@ -1,4 +1,5 @@
 # Changelog
+## 1.64.0 — Thumbnail subtitle line, text position and colour
 ## 1.63.0 — Waveforms built in the background (202 while pending), faster peak maths
 ## 1.62.0 — Preview copies: visible state, retry, startup recovery, recordings included
 ## 1.61.0 — Usage history (six months) and this month by member

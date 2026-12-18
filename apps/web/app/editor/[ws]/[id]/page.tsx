@@ -53,6 +53,9 @@ export default function Editor() {
   const [exportFmt, setExportFmt] = useState<"mp4" | "mp3" | "wav">("mp4");
   const [thumbOpen, setThumbOpen] = useState(false);
   const [thumbTitle, setThumbTitle] = useState("");
+  const [thumbSub, setThumbSub] = useState("");
+  const [thumbPos, setThumbPos] = useState<"top" | "center" | "bottom">("bottom");
+  const [thumbColor, setThumbColor] = useState("#ffffff");
   const [thumbBusy, setThumbBusy] = useState(false);
   const [thumb, setThumb] = useState<{ id: string; at: number; error?: string } | null>(null);
   const [peaks, setPeaks] = useState<Record<string, number[]>>({});
@@ -124,7 +127,7 @@ export default function Editor() {
     setThumbBusy(true); setThumb(null);
     try {
       if (dirty && !(await save())) throw new Error("Could not save the project first");
-      const r = await api<{ id: string }>(`/workspaces/${ws}/projects/${id}/thumbnail`, { method: "POST", body: JSON.stringify({ at: Math.round(t * 100) / 100, title: thumbTitle.trim() }) });
+      const r = await api<{ id: string }>(`/workspaces/${ws}/projects/${id}/thumbnail`, { method: "POST", body: JSON.stringify({ at: Math.round(t * 100) / 100, title: thumbTitle.trim(), subtitle: thumbSub.trim(), position: thumbPos, color: thumbColor }) });
       setThumb({ id: r.id, at: t }); loadAssets();
     } catch (e) { setThumb({ id: "", at: t, error: (e as Error).message }); }
     finally { setThumbBusy(false); }
@@ -415,7 +418,13 @@ export default function Editor() {
           {thumbOpen && (
             <div className="absolute left-0 top-full z-20 mt-1 w-72 rounded border border-line bg-panel p-3 text-xs shadow-lg" role="dialog" aria-label="Thumbnail">
               <div className="mb-2 text-mute">Frame at {T.fmt(t)}, exactly as the video will look (all tracks, effects, titles).</div>
-              <input className="mb-2 w-full rounded border border-line bg-raised px-2 py-1" placeholder="Optional title on the image" maxLength={120} value={thumbTitle} onChange={e => setThumbTitle(e.target.value)} />
+              <input aria-label="Thumbnail title" className="mb-2 w-full rounded border border-line bg-raised px-2 py-1" placeholder="Optional title on the image" maxLength={120} value={thumbTitle} onChange={e => setThumbTitle(e.target.value)} />
+              <input aria-label="Thumbnail subtitle" className="mb-2 w-full rounded border border-line bg-raised px-2 py-1" placeholder="Optional smaller line below it" maxLength={160} value={thumbSub} onChange={e => setThumbSub(e.target.value)} />
+              {(thumbTitle.trim() || thumbSub.trim()) && <div className="mb-2 flex items-center gap-2">
+                <select aria-label="Text position" className="rounded border border-line bg-raised px-1 py-0.5" value={thumbPos} onChange={e => setThumbPos(e.target.value as typeof thumbPos)}>
+                  <option value="top">Text at top</option><option value="center">Text in middle</option><option value="bottom">Text at bottom</option></select>
+                <label className="flex items-center gap-1 text-mute">Colour <input aria-label="Text colour" type="color" className="h-6 w-8 cursor-pointer rounded border border-line bg-raised" value={thumbColor} onChange={e => setThumbColor(e.target.value)} /></label>
+              </div>}
               <button className="rounded bg-accent px-3 py-1 font-medium text-black disabled:opacity-40" onClick={makeThumb} disabled={thumbBusy}>{thumbBusy ? "Creating…" : "Create thumbnail"}</button>
               {thumb?.error && <div className="mt-2 text-accent" role="alert">{thumb.error}</div>}
               {thumb?.id && (
