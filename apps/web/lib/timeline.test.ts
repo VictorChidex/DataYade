@@ -970,3 +970,17 @@ test("centred follow keeps the playhead in the middle of the lanes", () => {
   assert.equal(T.centreScroll(800, 1100, 100, 300), 0, "near the start it cannot centre: scrolls to 0");
   assert.equal(T.centreScroll(0, 1100, 100, 9000, 6000), 6000, "near the end it stops at the last scroll position");
 });
+
+test("thumbnail sizes match the server's presets", async () => {
+  const { readFileSync } = await import("node:fs");
+  const py = readFileSync(new URL("../../api/app/renderer.py", import.meta.url), "utf8");
+  const block = py.slice(py.indexOf("PRESETS = {"), py.indexOf("}\n", py.indexOf("PRESETS = {")) + 1);
+  for (const s of T.THUMB_SIZES.filter(s => s.key)) {
+    assert.match(block, new RegExp(`"${s.key}":\\s*\\{"width": ${s.w}, "height": ${s.h}`), `${s.key} is a server preset of the same size`);
+  }
+  assert.deepEqual(T.thumbSize("", 1920, 1080), { w: 1280, h: 720 }, "project shape, short side 720");
+  assert.deepEqual(T.thumbSize("", 1080, 1920), { w: 720, h: 1280 });
+  assert.deepEqual(T.thumbSize("", 640, 360), { w: 640, h: 360 }, "small projects are not enlarged");
+  assert.deepEqual(T.thumbSize("vertical-1080", 1920, 1080), { w: 1080, h: 1920 });
+  assert.deepEqual(T.thumbSize("nope", 1920, 1080), { w: 1280, h: 720 });
+});

@@ -1011,3 +1011,21 @@ export function importChapters(tl: Timeline, points: { t: number; label: string 
   list = [...list].sort((a, b) => a.t - b.t);
   return { tl: added || renamed ? { ...tl, markers: list } : tl, added, renamed, ignored };
 }
+
+/** Picture sizes the thumbnail maker offers ("" = the project's own shape, short side at most 720 px). The keys are the
+ * server's render presets (apps/api/app/renderer.py PRESETS; a test checks they match). */
+export const THUMB_SIZES: { key: string; label: string; w: number; h: number }[] = [
+  { key: "", label: "Same shape as the project", w: 0, h: 0 },
+  { key: "720p", label: "YouTube 1280×720", w: 1280, h: 720 },
+  { key: "1080p", label: "Full HD 1920×1080", w: 1920, h: 1080 },
+  { key: "vertical-1080", label: "Vertical 1080×1920 (Shorts, Reels)", w: 1080, h: 1920 },
+  { key: "square-1080", label: "Square 1080×1080", w: 1080, h: 1080 },
+  { key: "portrait-4x5", label: "Portrait 1080×1350", w: 1080, h: 1350 },
+];
+/** The size a thumbnail will come out at: the chosen preset, or the project's shape scaled so its short side is at most 720 (even numbers). */
+export function thumbSize(key: string, projectW: number, projectH: number): { w: number; h: number } {
+  const p = THUMB_SIZES.find(s => s.key === key && s.key);
+  if (p) return { w: p.w, h: p.h };
+  const k = Math.min(1, 720 / Math.min(projectW, projectH));
+  return { w: Math.round(projectW * k / 2) * 2, h: Math.round(projectH * k / 2) * 2 };
+}

@@ -58,6 +58,7 @@ export default function Editor() {
   const [thumbTitle, setThumbTitle] = useState("");
   const [thumbSub, setThumbSub] = useState("");
   const [thumbPos, setThumbPos] = useState<"top" | "center" | "bottom">("bottom");
+  const [thumbSizeKey, setThumbSizeKey] = useState("");   // "" = the project's own shape
   const [thumbColor, setThumbColor] = useState("#ffffff");
   const [thumbBusy, setThumbBusy] = useState(false);
   const [thumb, setThumb] = useState<{ id: string; at: number; error?: string } | null>(null);
@@ -130,7 +131,7 @@ export default function Editor() {
     setThumbBusy(true); setThumb(null);
     try {
       if (dirty && !(await save())) throw new Error("Could not save the project first");
-      const r = await api<{ id: string }>(`/workspaces/${ws}/projects/${id}/thumbnail`, { method: "POST", body: JSON.stringify({ at: Math.round(t * 100) / 100, title: thumbTitle.trim(), subtitle: thumbSub.trim(), position: thumbPos, color: thumbColor }) });
+      const r = await api<{ id: string }>(`/workspaces/${ws}/projects/${id}/thumbnail`, { method: "POST", body: JSON.stringify({ at: Math.round(t * 100) / 100, title: thumbTitle.trim(), subtitle: thumbSub.trim(), position: thumbPos, color: thumbColor, ...(thumbSizeKey ? { preset: thumbSizeKey } : {}) }) });
       setThumb({ id: r.id, at: t }); loadAssets();
     } catch (e) { setThumb({ id: "", at: t, error: (e as Error).message }); }
     finally { setThumbBusy(false); }
@@ -505,6 +506,9 @@ export default function Editor() {
           {thumbOpen && (
             <div className="absolute left-0 top-full z-20 mt-1 w-72 rounded border border-line bg-panel p-3 text-xs shadow-lg" role="dialog" aria-label="Thumbnail">
               <div className="mb-2 text-mute">Frame at {T.fmt(t)}, exactly as the video will look (all tracks, effects, titles).</div>
+              <select aria-label="Thumbnail size" className="mb-2 w-full rounded border border-line bg-raised px-1 py-1" value={thumbSizeKey} onChange={e => setThumbSizeKey(e.target.value)}
+                title="Picture size. A different shape from the project fits the frame in with each clip's Fit setting.">
+                {T.THUMB_SIZES.map(s => { const z = T.thumbSize(s.key, cw, ch); return <option key={s.key} value={s.key}>{s.key ? s.label : `${s.label} (${z.w}×${z.h})`}</option>; })}</select>
               <input aria-label="Thumbnail title" className="mb-2 w-full rounded border border-line bg-raised px-2 py-1" placeholder="Optional title on the image" maxLength={120} value={thumbTitle} onChange={e => setThumbTitle(e.target.value)} />
               <input aria-label="Thumbnail subtitle" className="mb-2 w-full rounded border border-line bg-raised px-2 py-1" placeholder="Optional smaller line below it" maxLength={160} value={thumbSub} onChange={e => setThumbSub(e.target.value)} />
               {(thumbTitle.trim() || thumbSub.trim()) && <div className="mb-2 flex items-center gap-2">
@@ -516,7 +520,7 @@ export default function Editor() {
               {thumb?.error && <div className="mt-2 text-accent" role="alert">{thumb.error}</div>}
               {thumb?.id && (
                 <div className="mt-2">
-                  <img src={downloadUrl(thumb.id)} alt={`Thumbnail at ${T.fmt(thumb.at)}`} className="w-full rounded border border-line" />
+                  <img src={downloadUrl(thumb.id)} alt={`Thumbnail at ${T.fmt(thumb.at)}`} className="mx-auto max-h-64 max-w-full rounded border border-line object-contain" />
                   <div className="mt-1 flex items-center gap-3"><span className="text-ok">Saved to Media</span><a className="underline" href={downloadUrl(thumb.id)} download target="_blank">Download JPG</a></div>
                 </div>
               )}
