@@ -47,7 +47,10 @@ def init_db():
 async def lifespan(_: FastAPI):
     init_db()
     privacy.start_purge_loop()
+    watch = broadcast.start_watch()
     yield
+    if watch:
+        watch.set()
 
 
 app = FastAPI(title="DataYade API", version="0.1.0", lifespan=lifespan)

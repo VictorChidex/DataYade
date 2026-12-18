@@ -1,4 +1,5 @@
 # Changelog
+## 1.60.0 — Server checks live streams every 30 s (ends over-limit streams with no one watching)
 ## 1.59.0 — Live broadcast minutes metered and limited
 ## 1.58.0 — Monthly usage: transcription minutes metered and limited, usage bars on the dashboard
 ## 1.57.0 — Timeline auto-scrolls while dragging near its edge

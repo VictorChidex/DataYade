@@ -1,5 +1,7 @@
 import ipaddress
+import logging
 import socket
+import threading
 from datetime import datetime, timezone
 from urllib.parse import urlparse
 
@@ -15,6 +17,7 @@ from ..db import get_db
 from ..deps import current_user, require_role, verified_user
 from ..models import AuditLog, Broadcast, Studio, StreamDestination, User
 
+log = logging.getLogger("datayade.broadcast")
 router = APIRouter(prefix="/workspaces/{workspace_id}", tags=["broadcast"])
 
 PLATFORM_URLS = {"youtube": "rtmp://a.rtmp.youtube.com/live2", "twitch": "rtmp://live.twitch.tv/app",
@@ -213,3 +216,41 @@ def stop(workspace_id: str, studio_id: str, user: User = Depends(current_user), 
     db.add(AuditLog(actor_id=user.id, action="broadcast.stop", detail={"studio": s.id, "broadcast": b.id}))
     db.commit()
     return b
+
+
+def check_all(db: Session) -> dict:
+    """Check every stream that is on air: end the ones whose workspace has used up its broadcast minutes and
+    record the ones that stopped by themselves. Returns how many were checked and how many are no longer on air."""
+    active = db.scalars(select(Broadcast).where(Broadcast.status.in_(("starting", "live")), Broadcast.egress_id != "")).all()
+    ended = 0
+    for b in active:
+        s = db.get(Studio, b.studio_id)
+        if not s:
+            continue
+        try:
+            if _sync(db, s, b).status not in ("starting", "live"):
+                ended += 1
+        except Exception:  # noqa: BLE001  one bad row must not stop the others being checked
+            db.rollback()
+            log.exception("broadcast check failed for %s", b.id)
+    return {"checked": len(active), "ended": ended}
+
+
+def start_watch() -> threading.Event | None:
+    """Run check_all every few seconds in a daemon thread (single-process deployment, like the retention purge)."""
+    from ..db import SessionLocal
+    if settings.broadcast_check_seconds <= 0:
+        return None
+    stop = threading.Event()
+
+    def run():
+        while not stop.wait(settings.broadcast_check_seconds):
+            try:
+                with SessionLocal() as db:
+                    r = check_all(db)
+                    if r["ended"]:
+                        log.info("broadcast check: %s", r)
+            except Exception:  # noqa: BLE001
+                log.exception("broadcast check failed")
+    threading.Thread(target=run, name="broadcast-watch", daemon=True).start()
+    return stop

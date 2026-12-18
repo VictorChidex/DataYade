@@ -54,6 +54,9 @@ class Settings(BaseSettings):
     retention_token_days: int = 30
     retention_trash_days: int = 30  # a deleted project stays restorable this long, then is removed for good
     retention_purge_hours: int = 24
+    # How often the server checks streams that are on air (ends them when the month's broadcast minutes run out,
+    # and notices streams that stopped on their own), even when nobody has the studio open. 0 turns it off.
+    broadcast_check_seconds: float = 30
     # Disk sweep (runs with the purge): files no record points at are removed once older than this, and the
     # rebuildable cache (thumbnails, waveforms) is trimmed oldest-first above this size. Proxies are never trimmed.
     sweep_min_age_minutes: int = 60

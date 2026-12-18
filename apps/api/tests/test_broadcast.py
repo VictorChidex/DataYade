@@ -263,3 +263,47 @@ def test_a_stream_is_ended_when_the_minutes_run_out_on_air(c, fake):
     with SessionLocal() as db:
         assert db.scalar(select(AuditLog).where(AuditLog.action == "broadcast.limit"))
     assert c.post(base + "/start", json={"destination_ids": [d["id"]]}, headers=h).status_code == 402
+
+
+def test_server_check_ends_streams_with_nobody_watching(c, fake):
+    """The studio page does not need to be open: the server's periodic check ends a stream that ran out of minutes,
+    records one that stopped on its own, and leaves the rest on air."""
+    from app.models import Broadcast
+    h1, w1, s1 = setup(c, "bw1@x.com")
+    small_plan(w1, 5)
+    h2, w2, s2 = setup(c, "bw2@x.com")
+    h3, w3, s3 = setup(c, "bw3@x.com")
+    ids = []
+    for h, w, s in ((h1, w1, s1), (h2, w2, s2), (h3, w3, s3)):
+        d = dest(c, h, w).json()
+        ids.append(c.post(f"/api/v1/workspaces/{w}/studios/{s['id']}/broadcast/start", json={"destination_ids": [d["id"]]}, headers=h).json()["id"])
+    backdate(ids[0], 6)  # over its 5 minutes
+    statuses = {f"EG_{len(fake.started) - 1}": "EGRESS_COMPLETE"}  # the second stream ended by itself
+    import app.livekit as lk
+    lk.list_egress = lambda room, eid: [{"egress_id": eid, "status": statuses.get(eid, "EGRESS_ACTIVE")}]
+    stopped_before = list(fake.stopped)
+    with SessionLocal() as db:
+        r = bc.check_all(db)
+    assert r["checked"] >= 3 and r["ended"] >= 2
+    with SessionLocal() as db:
+        b1, b2, b3 = (db.get(Broadcast, i) for i in ids)
+        assert b1.status == "ended" and "minutes are used up" in b1.error
+        assert b2.status == "ended" and b2.error == ""
+        assert b3.status in ("starting", "live"), "a stream with minutes left keeps going"
+    assert fake.stopped[len(stopped_before):] == [f"EG_{len(fake.started) - 2}"], "only the over-limit stream was told to stop"
+
+
+def test_server_check_runs_on_a_timer(c, fake, monkeypatch):
+    import time
+    calls = []
+    monkeypatch.setattr(settings, "broadcast_check_seconds", 0)
+    assert bc.start_watch() is None, "0 turns the check off"
+    monkeypatch.setattr(settings, "broadcast_check_seconds", 0.05)
+    monkeypatch.setattr(bc, "check_all", lambda db: calls.append(1) or {"checked": 0, "ended": 0})
+    stop = bc.start_watch()
+    time.sleep(0.4)
+    stop.set()
+    n = len(calls)
+    assert n >= 2
+    time.sleep(0.2)
+    assert len(calls) <= n + 1, "stops when asked"

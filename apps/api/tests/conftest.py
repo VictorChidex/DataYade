@@ -9,6 +9,7 @@ os.environ.setdefault("DY_MEDIA_DIR", f"{_root}/media")
 os.environ.setdefault("DY_DATABASE_URL", f"sqlite:///{_root}/test.db")
 os.environ.setdefault("DY_LIVEKIT_KEY", "testkey")
 os.environ.setdefault("DY_LIVEKIT_SECRET", "test-secret-test-secret-test-secret-0123")
+os.environ.setdefault("DY_BROADCAST_CHECK_SECONDS", "0")  # tests call check_all directly; no background timer racing them
 # Existing suites create many throwaway accounts from one address and don't verify email;
 # the hardening tests switch the real limits/gates back on explicitly.
 os.environ.setdefault("DY_REQUIRE_VERIFIED_EMAIL", "false")
