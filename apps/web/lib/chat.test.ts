@@ -1,7 +1,29 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addChat, chatTime, cleanChat, KEEP_CHAT, MAX_CHAT, sameSender } from "./chat.ts";
+import { addChat, chatTime, cleanChat, KEEP_CHAT, MAX_CHAT, readMod, removeChat, sameSender, showFrom } from "./chat.ts";
 import type { ChatMsg } from "./chat.ts";
+
+test("only the host can moderate, and bad messages are dropped", () => {
+  assert.deepEqual(readMod(JSON.stringify({ type: "delete", id: "m1" }), "host-abc"), { type: "delete", id: "m1" });
+  assert.equal(readMod(JSON.stringify({ type: "delete", id: "m1" }), "guest-1"), null, "a guest cannot delete messages");
+  assert.equal(readMod(JSON.stringify({ type: "muted", identities: ["host-abc"] }), "guest-1"), null, "or mute anyone");
+  assert.deepEqual(readMod(JSON.stringify({ type: "muted", identities: ["guest-1", 5, "host-x", "guest-2"] }), "host-abc"),
+    { type: "muted", identities: ["guest-1", "guest-2"] }, "hosts can't be muted; junk is dropped");
+  assert.equal(readMod("{", "host-abc"), null);
+  assert.equal(readMod(JSON.stringify({ type: "delete", id: "" }), "host-abc"), null);
+  assert.equal(readMod(JSON.stringify({ type: "ban" }), "host-abc"), null);
+});
+
+test("deleting and muting", () => {
+  const msg = (id: string, from: string): ChatMsg => ({ id, from, name: from, text: "x", at: 1, mine: false, host: false });
+  const l = [msg("a", "guest-1"), msg("b", "guest-2")];
+  assert.deepEqual(removeChat(l, "a").map(m => m.id), ["b"]);
+  assert.equal(removeChat(l, "zzz"), l, "nothing to delete: same list");
+  const muted = new Set(["guest-1"]);
+  assert.equal(showFrom("guest-1", muted), false);
+  assert.equal(showFrom("guest-2", muted), true);
+  assert.equal(showFrom("host-1", new Set(["host-1"])), true, "the host is never hidden");
+});
 
 const m = (id: string, at: number, from = "guest-1", text = "hi"): ChatMsg => ({ id, from, name: from, text, at, mine: false, host: false });
 

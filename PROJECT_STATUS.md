@@ -51,6 +51,22 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Studio chat moderation (v1.93.0)
+- **What it does:** the host can moderate the studio chat.
+  - **Delete** (shown on hover next to each message) removes a message for everyone in the room.
+  - **Mute** (next to a guest's name) turns that guest's chat off. Their send box is replaced by "The host has turned off your chat…", while they can still read the chat and vote in polls. What they already said is hidden.
+  - The host sees "Chat off for …" with a button per person to turn their chat back on.
+  - A muted guest who leaves and rejoins stays muted: the host's browser sends the list to anyone who joins.
+  - Hosts can't be muted, and guests see no moderation controls.
+- **How it works:** moderation messages go over the room's data channel (topic `dy.chatmod`) and are obeyed only when they come from a host identity (`host-…`, set by the server in the room token), so a guest can't delete messages or mute anyone. Every browser also drops new chat from muted people, so the mute holds even against a modified client. Nothing is stored.
+- **Verified:** 2 new editor tests (only the host can moderate, malformed and host-muting messages are dropped; delete and mute filtering). 144 editor tests, tsc/build clean; no API change. In the browser, with a host tab and a guest tab through the local LiveKit server:
+  - The guest sent "hello everyone" and a spam line; the guest had no Delete buttons.
+  - The host deleted the spam line, and it disappeared on the guest's side too.
+  - The host muted the guest: the guest's send box became the notice, their message was hidden on both sides, and the host saw "Chat off for Guest Ada".
+  - The guest left and rejoined and was muted again within a second.
+  - The host turned their chat back on, and the guest's next message reached the host.
+- **Not built / limits:** a mute lasts only while the host is in the room and isn't saved for the next session; deleting is room-wide only for people present (nothing is stored anyway); a muted guest's own earlier messages are hidden on their screen too; no word filter, slow mode or Q&A yet.
+
 ## Live studio polls (v1.92.0)
 - **What it does:** a **Poll** panel under the studio chat.
   - The host clicks "Ask a question" and writes a question with 2–6 answers. Blank answers are dropped, and duplicates or a missing question are explained.
@@ -68,7 +84,7 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
   - The guest voted Lighting and then changed to Audio, which counted as one vote.
   - The host's vote made it Audio 2 (100%).
   - "End poll" showed "2 votes · poll ended" on both sides and disabled the guest's buttons.
-- **Not built / limits:** results aren't saved, and they aren't shown in recordings or streams; a poll needs the host in the room to count votes; one poll at a time; no Q&A or chat moderation yet.
+- **Not built / limits:** results aren't saved, and they aren't shown in recordings or streams; a poll needs the host in the room to count votes; one poll at a time; no Q&A yet (chat moderation came in v1.93.0).
 
 ## Preview mixes every audio track (v1.91.0)
 - **What it does:** the editor preview plays the clip on **every** visible audio track at once (voice, music, sound effects), as the export does. Before, it played only the top audio track. Each track has its own player, so tracks don't cut each other off, and volume, fades, the volume envelope and mute all apply per clip as before. Clips set to **Duck** dip to 35% while anything else is audible (another audio clip that isn't ducked, or a video clip with sound), then come back up. That is a fixed stand-in for the export's compressor, which lowers music by about that much under ordinary speech. The hint under the player now says what the preview does.
@@ -675,7 +691,7 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - Known cost note: Egress is CPU-heavy (software x264 + headless Chrome; ~1.5 GB RAM, ~1 CPU per 720p stream on this machine). A public deployment will need a larger server than the $20 beta budget if several streams run at once.
 
 ## Not built yet (summary; see docs/FEATURE_REGISTER.md for the full list with evidence)
-Social sign-in, billing, cloud storage adapter, live compositing in the editor preview, Q&A and chat moderation in the live studio, text to speech, AI video generation (blocked: no GPU), publishing to platforms, platform-wide spend caps, desktop (blocked: no Rust) and mobile apps.
+Social sign-in, billing, cloud storage adapter, live compositing in the editor preview, Q&A in the live studio, text to speech, AI video generation (blocked: no GPU), publishing to platforms, platform-wide spend caps, desktop (blocked: no Rust) and mobile apps.
 
 ## Environment blockers found
 | Item | State | Needed for |

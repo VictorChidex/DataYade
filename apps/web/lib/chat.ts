@@ -25,6 +25,31 @@ export function chatTime(at: number): string {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
+// ---------------- moderation (host only) ----------------
+/** The host can delete a message for everyone and turn a guest's chat off. Moderation messages count only when they
+ * come from a host identity ("host-…", set by the server in the room token); every browser in the room drops chat
+ * from people the host has muted, and a muted guest's own send box is turned off. */
+export const MOD_TOPIC = "dy.chatmod";
+export type ModMsg = { type: "delete"; id: string } | { type: "muted"; identities: string[] };
+
+export function readMod(text: string, from: string): ModMsg | null {
+  if (!from.startsWith("host-")) return null;
+  let m: unknown;
+  try { m = JSON.parse(text); } catch { return null; }
+  if (!m || typeof m !== "object") return null;
+  const o = m as Record<string, unknown>;
+  if (o.type === "delete" && typeof o.id === "string" && o.id) return { type: "delete", id: o.id.slice(0, 128) };
+  if (o.type === "muted" && Array.isArray(o.identities))
+    return { type: "muted", identities: o.identities.filter((x): x is string => typeof x === "string" && !x.startsWith("host-")).slice(0, 500).map(x => x.slice(0, 128)) };
+  return null;
+}
+
+/** The chat list after a host deletes a message. */
+export const removeChat = (list: ChatMsg[], id: string): ChatMsg[] => (list.some(m => m.id === id) ? list.filter(m => m.id !== id) : list);
+
+/** Whether a received chat message should be shown: not from someone the host has muted (hosts can't be muted). */
+export const showFrom = (identity: string, muted: ReadonlySet<string>) => identity.startsWith("host-") || !muted.has(identity);
+
 /** Messages in a row from the same person within 2 minutes share one name line. */
 export function sameSender(prev: ChatMsg | undefined, m: ChatMsg): boolean {
   return !!prev && prev.from === m.from && m.at - prev.at < 120_000;

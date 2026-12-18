@@ -122,7 +122,7 @@ export default function StudioRoom({ info, role, onRemove, onInvite, inviteLink,
             ])}
           </main>
           <aside className="w-80 space-y-3 overflow-y-auto border-l border-line bg-panel p-3 text-xs">
-            {room && <StudioChat room={room} />}
+            {room && <StudioChat room={room} role={role} />}
             {room && <StudioPoll room={room} role={role} />}
             {typeof panel === "function" ? panel({ room, tick }) : panel}
             {err && <p role="alert" className="text-accent">{err}</p>}

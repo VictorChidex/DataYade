@@ -1,40 +1,76 @@
 "use client";
-import { Room } from "livekit-client";
-import { useEffect, useRef, useState } from "react";
-import { addChat, CHAT_TOPIC, ChatMsg, chatTime, cleanChat, MAX_CHAT, sameSender } from "@/lib/chat";
+import { Participant, Room, RoomEvent } from "livekit-client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { addChat, CHAT_TOPIC, ChatMsg, chatTime, cleanChat, MAX_CHAT, MOD_TOPIC, readMod, removeChat, sameSender, showFrom } from "@/lib/chat";
 
 /** Text chat for everyone in the live room. Messages go over the room's data channel; nothing is stored, so people
- * see only what is sent while they are in the room. */
-export default function StudioChat({ room }: { room: Room }) {
+ * see only what is sent while they are in the room. The host can delete any message and turn a guest's chat off. */
+export default function StudioChat({ room, role = "guest" }: { room: Room; role?: "host" | "guest" }) {
   const [msgs, setMsgs] = useState<ChatMsg[]>([]);
   const [draft, setDraft] = useState("");
   const [err, setErr] = useState("");
+  const [muted, setMuted] = useState<ReadonlySet<string>>(new Set());
+  const mutedRef = useRef<ReadonlySet<string>>(muted);
   const listRef = useRef<HTMLOListElement>(null);
+  const host = role === "host";
+  const me = room.localParticipant.identity;
+  const iAmMuted = !host && muted.has(me);
+
+  const sendMod = useCallback(async (msg: object, to?: string[]) => {
+    try { await room.localParticipant.sendText(JSON.stringify(msg), { topic: MOD_TOPIC, ...(to ? { destinationIdentities: to } : {}) }); }
+    catch (x) { setErr(`Not sent: ${(x as Error).message}`); }
+  }, [room]);
+
+  const applyMuted = useCallback((s: ReadonlySet<string>) => {
+    mutedRef.current = s; setMuted(s);
+    setMsgs(l => (l.some(m => !showFrom(m.from, s)) ? l.filter(m => showFrom(m.from, s)) : l));   // hide what they already said
+  }, []);
 
   useEffect(() => {
     room.registerTextStreamHandler(CHAT_TOPIC, async (reader, { identity }) => {
       try {
         const text = cleanChat(await reader.readAll());
+        if (!showFrom(identity, mutedRef.current)) return;            // the host turned this person's chat off
         const p = room.remoteParticipants.get(identity);
         setMsgs(l => addChat(l, { id: reader.info.id, from: identity, name: p?.name || identity, text, at: reader.info.timestamp || Date.now(), mine: false, host: identity.startsWith("host-") }));
       } catch { /* a message cut off by a dropped connection is skipped */ }
     });
-    return () => room.unregisterTextStreamHandler(CHAT_TOPIC);
-  }, [room]);
+    room.registerTextStreamHandler(MOD_TOPIC, async (reader, { identity }) => {
+      let text = "";
+      try { text = await reader.readAll(); } catch { return; }
+      const m = readMod(text, identity);
+      if (!m) return;
+      if (m.type === "delete") setMsgs(l => removeChat(l, m.id));
+      else applyMuted(new Set(m.identities));
+    });
+    // someone joining gets the host's mute list, so a muted guest who rejoins is still muted
+    const joined = (p: Participant) => { if (host && mutedRef.current.size) sendMod({ type: "muted", identities: [...mutedRef.current] }, [p.identity]); };
+    room.on(RoomEvent.ParticipantConnected, joined);
+    return () => { room.unregisterTextStreamHandler(CHAT_TOPIC); room.unregisterTextStreamHandler(MOD_TOPIC); room.off(RoomEvent.ParticipantConnected, joined); };
+  }, [room, host, sendMod, applyMuted]);
 
   useEffect(() => { const el = listRef.current; if (el) el.scrollTop = el.scrollHeight; }, [msgs]);
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
-    const text = cleanChat(draft); if (!text) return;
+    const text = cleanChat(draft); if (!text || iAmMuted) return;
     setErr("");
     try {
       const info = await room.localParticipant.sendText(text, { topic: CHAT_TOPIC });
-      const me = room.localParticipant;
-      setMsgs(l => addChat(l, { id: info.id, from: me.identity, name: me.name || me.identity, text, at: info.timestamp || Date.now(), mine: true, host: me.identity.startsWith("host-") }));
+      const lp = room.localParticipant;
+      setMsgs(l => addChat(l, { id: info.id, from: lp.identity, name: lp.name || lp.identity, text, at: info.timestamp || Date.now(), mine: true, host: lp.identity.startsWith("host-") }));
       setDraft("");
     } catch (x) { setErr(`Not sent: ${(x as Error).message}`); }
   }
+
+  async function del(m: ChatMsg) { setMsgs(l => removeChat(l, m.id)); await sendMod({ type: "delete", id: m.id }); }
+  async function toggleMute(identity: string) {
+    const next = new Set(mutedRef.current);
+    if (next.has(identity)) next.delete(identity); else next.add(identity);
+    applyMuted(next); await sendMod({ type: "muted", identities: [...next] });
+  }
+
+  const nameOf = (id: string) => room.remoteParticipants.get(id)?.name || msgs.find(m => m.from === id)?.name || id;
 
   return (
     <section className="flex flex-col gap-2" data-testid="studio-chat" aria-label="Chat">
@@ -42,21 +78,29 @@ export default function StudioChat({ room }: { room: Room }) {
       <ol ref={listRef} className="max-h-72 min-h-16 space-y-1 overflow-y-auto rounded border border-line bg-raised p-2" aria-live="polite" data-testid="chat-list">
         {!msgs.length && <li className="text-mute">No messages yet. Everyone in the room sees what you send here; messages are not saved.</li>}
         {msgs.map((m, i) => (
-          <li key={m.id} data-testid="chat-msg" data-mine={m.mine}>
+          <li key={m.id} data-testid="chat-msg" data-mine={m.mine} className="group">
             {!sameSender(msgs[i - 1], m) && <div className="mt-1 flex items-baseline gap-1.5">
               <b className={m.mine ? "text-accent" : ""}>{m.mine ? "You" : m.name}</b>
               {m.host && <span className="rounded bg-panel px-1 text-[10px] uppercase text-mute">host</span>}
-              <span className="text-[10px] text-mute">{chatTime(m.at)}</span></div>}
-            <p className="whitespace-pre-wrap break-words">{m.text}</p>
+              <span className="text-[10px] text-mute">{chatTime(m.at)}</span>
+              {host && !m.host && <button className="ml-auto text-[10px] text-mute underline opacity-0 hover:text-accent focus:opacity-100 group-hover:opacity-100" onClick={() => toggleMute(m.from)}
+                aria-label={`Turn off chat for ${m.name}`}>Mute</button>}</div>}
+            <div className="flex items-start gap-1">
+              <p className="min-w-0 flex-1 whitespace-pre-wrap break-words">{m.text}</p>
+              {host && <button className="text-[10px] text-mute underline opacity-0 hover:text-accent focus:opacity-100 group-hover:opacity-100" onClick={() => del(m)}
+                aria-label={`Delete message: ${m.text.slice(0, 40)}`}>Delete</button>}</div>
           </li>))}
       </ol>
-      <form onSubmit={send} className="flex gap-1">
-        <textarea aria-label="Chat message" rows={2} maxLength={MAX_CHAT} value={draft} placeholder="Message everyone (Enter to send)"
-          onChange={e => setDraft(e.target.value)}
-          onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
-          className="min-w-0 flex-1 resize-none rounded border border-line bg-raised p-1.5" />
-        <button className="rounded bg-accent px-3 font-medium text-black disabled:opacity-40" disabled={!cleanChat(draft)}>Send</button>
-      </form>
+      {host && muted.size > 0 && <p className="text-mute" data-testid="muted-list">Chat off for {[...muted].map(id => (
+        <button key={id} className="mr-1 underline hover:text-ink" onClick={() => toggleMute(id)} title="Turn their chat back on">{nameOf(id)} ✕</button>))}</p>}
+      {iAmMuted ? <p className="rounded border border-line bg-raised p-2 text-mute" data-testid="chat-muted">The host has turned off your chat. You can still see messages, and vote in polls.</p>
+        : <form onSubmit={send} className="flex gap-1">
+          <textarea aria-label="Chat message" rows={2} maxLength={MAX_CHAT} value={draft} placeholder="Message everyone (Enter to send)"
+            onChange={e => setDraft(e.target.value)}
+            onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
+            className="min-w-0 flex-1 resize-none rounded border border-line bg-raised p-1.5" />
+          <button className="rounded bg-accent px-3 font-medium text-black disabled:opacity-40" disabled={!cleanChat(draft)}>Send</button>
+        </form>}
       {err && <p role="alert" className="text-accent">{err}</p>}
     </section>
   );
