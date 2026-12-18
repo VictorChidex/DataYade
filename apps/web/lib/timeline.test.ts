@@ -801,3 +801,17 @@ test("group ducking reaches only clips on audio tracks", () => {
   assert.ok(d.tracks.find(t => t.kind === "video")!.clips.every(c => !c.duck), "the video clip is untouched");
   assert.deepEqual(T.audioClipIds(tl, ["nope"]), []);
 });
+
+test("volume envelope drawing: dB scale and points across the clip", () => {
+  assert.equal(T.gainHeight(0), 0);
+  assert.equal(T.gainHeight(4), 1, "+12 dB is the top");
+  assert.ok(Math.abs(T.gainHeight(1) - 30 / 42) < 1e-9, "0 dB sits at about 71%");
+  assert.equal(T.gainHeight(0.01), 0, "-40 dB clamps to the bottom");
+  assert.ok(T.gainHeight(0.5) < T.gainHeight(1) && T.gainHeight(1) < T.gainHeight(2));
+  assert.equal(T.volEnvelopePoints(undefined, 4, 400, 42), null);
+  assert.equal(T.volEnvelopePoints([], 4, 400, 42), null);
+  // points at 1 s (gain 1) and 3 s (gain 0): held flat to both ends, drawn on a 400 x 42 box
+  assert.equal(T.volEnvelopePoints([{ t: 3, gain: 0 }, { t: 1, gain: 1 }], 4, 400, 42), "0,12 100,12 300,42 400,42");
+  // a point past the end is pulled in (same as the exporter)
+  assert.equal(T.volEnvelopePoints([{ t: 9, gain: 4 }], 4, 100, 10), "0,0 100,0 100,0");
+});

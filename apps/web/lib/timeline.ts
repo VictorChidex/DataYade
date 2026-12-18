@@ -830,3 +830,19 @@ export function jumpMarker(tl: Timeline, t: number, dir: 1 | -1): number | null 
 
 /** The ids (from `ids`) of clips on audio tracks: the ones ducking applies to. */
 export const audioClipIds = (tl: Timeline, ids: string[]): string[] => ids.filter(i => findClip(tl, i)?.track.kind === "audio");
+
+/** Height (0 = bottom, 1 = top) at which the timeline draws a gain: a decibel scale from -30 dB (and silence) at the bottom to +12 dB (gain 4) at the top; 0 dB sits at about 0.71. */
+export function gainHeight(gain: number): number {
+  if (!(gain > 0)) return 0;
+  const db = 20 * Math.log10(gain);
+  return Math.max(0, Math.min(1, (db + 30) / 42));
+}
+
+/** SVG polyline points for a clip's volume points, drawn across `width` x `height` pixels (ends held flat, like the exporter). Null when the clip has none. */
+export function volEnvelopePoints(keys: VolKey[] | undefined, duration: number, width: number, height: number): string | null {
+  if (!keys?.length || duration <= 0) return null;
+  const ks = normVol(keys, duration)!;
+  const pts: [number, number][] = [[0, evalVol(ks, 0)], ...ks.map(k => [k.t, k.gain] as [number, number]), [duration, evalVol(ks, duration)]];
+  const f = (n: number) => Math.round(n * 10) / 10;
+  return pts.map(([t, g]) => `${f((t / duration) * width)},${f((1 - gainHeight(g)) * height)}`).join(" ");
+}

@@ -640,6 +640,11 @@ export default function Editor() {
                         {!!c.fade_out && <div className="pointer-events-none absolute right-0 top-0 h-full bg-gradient-to-l from-black/70 to-transparent" style={{ width: c.fade_out * pps }} />}
                         <div className="absolute left-0 top-0 h-full w-1.5 cursor-ew-resize bg-black/40" onMouseDown={e => !tr.locked && onClipDown(e, c, "left")} />
                         <div className="relative truncate px-2 py-0.5 font-medium drop-shadow">{c.text ? `T  ${c.text.content}` : a?.filename ?? c.asset_id}{c.speed !== 1 ? ` · ${c.speed}×` : ""}{c.fx ? " · FX" : ""}{c.reverse ? " · ⇄" : ""}{c.freeze ? " · ❄" : ""}</div>
+                        {!c.text && (() => { const w = Math.max(4, c.duration * pps), pts = T.volEnvelopePoints(c.vol_keys, c.duration, w, 40); if (!pts) return null;
+                          return <svg data-testid="vol-envelope" className="pointer-events-none absolute left-0 top-1 h-[calc(100%-8px)] w-full" viewBox={`0 0 ${w} 40`} preserveAspectRatio="none" aria-hidden>
+                            <polyline points={pts} fill="none" stroke="#fde047" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+                            {T.normVol(c.vol_keys, c.duration)!.map((k, ki) => <circle key={ki} cx={(k.t / c.duration) * w} cy={(1 - T.gainHeight(k.gain)) * 40} r={2.5} fill="#fde047" stroke="#000" strokeWidth={0.75} vectorEffect="non-scaling-stroke" />)}
+                          </svg>; })()}
                         {c.keys?.map((k, ki) => <div key={ki} title={`Keyframe @ ${k.t.toFixed(2)}s`} className="pointer-events-none absolute bottom-0.5 h-2 w-2 rotate-45 bg-yellow-300 ring-1 ring-black" style={{ left: Math.max(0, k.t * pps - 4) }} />)}
                         <div className="absolute right-0 top-0 h-full w-1.5 cursor-ew-resize bg-black/40" onMouseDown={e => !tr.locked && onClipDown(e, c, "right")} />
                       </div>);
