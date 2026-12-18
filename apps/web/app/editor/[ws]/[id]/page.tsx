@@ -42,7 +42,7 @@ export default function Editor() {
   const [pps, setPps] = useState(60);
   const [msg, setMsg] = useState("");
   const [job, setJob] = useState<Job | null>(null);
-  const clipboard = useRef<T.ClipboardItem | null>(null);
+  const clipboard = useRef<T.ClipboardItem | T.GroupClipboard | null>(null);
   const [exportFmt, setExportFmt] = useState<"mp4" | "mp3" | "wav">("mp4");
   const [thumbOpen, setThumbOpen] = useState(false);
   const [thumbTitle, setThumbTitle] = useState("");
@@ -173,7 +173,10 @@ export default function Editor() {
   const act = {
     split: () => { const c = selInfo?.clip ?? T.activeVideoClip(tl, t) ?? T.activeAudioClip(tl, t); if (c) { const n = T.splitAt(h.present, c.id, t); commit(n); } },
     del: () => { if (selIds.length > 1) { commit(T.deleteClips(h.present, selIds)); setSel(null); setMore([]); } else if (sel) { commit(T.deleteClip(h.present, sel)); setSel(null); } },
-    dup: () => sel && commit(T.duplicateClip(h.present, sel)),
+    dup: () => {
+      if (selIds.length > 1) { const r = T.duplicateGroup(h.present, selIds); if (r) { commit(r.tl); setSel(r.ids[0]); setMore(r.ids.slice(1)); setMsg(`Duplicated ${r.ids.length} clips`); } else setMsg("Could not duplicate the group (a track is locked)"); return; }
+      if (sel) commit(T.duplicateClip(h.present, sel));
+    },
     ripple: () => { if (sel) { commit(T.rippleDelete(h.present, sel)); setSel(null); } },
     undo: () => setH(T.undo), redo: () => setH(T.redo),
   };
@@ -202,12 +205,19 @@ export default function Editor() {
       else if (mod && e.key === "s") { e.preventDefault(); save(); }
       else if (mod && (e.key === "a" || e.key === "A")) { const all = T.allClipIds(h.present); if (all.length) { e.preventDefault(); setSel(all[0]); setMore(all.slice(1)); setMsg(`Selected ${all.length} clips`); } }
       else if (e.key === "Escape" && selIds.length) { setSel(null); setMore([]); }
-      else if (mod && (e.key === "c" || e.key === "C")) { const it = T.copyClip(h.present, sel); if (it) { e.preventDefault(); clipboard.current = it; setMsg("Copied"); } }
+      else if (mod && (e.key === "c" || e.key === "C")) { const it = selIds.length > 1 ? T.copyGroup(h.present, selIds) : T.copyClip(h.present, sel); if (it) { e.preventDefault(); clipboard.current = it; setMsg(selIds.length > 1 ? `Copied ${selIds.length} clips` : "Copied"); } }
       else if (mod && (e.key === "v" || e.key === "V")) {
         if (!clipboard.current) return;
         e.preventDefault();
-        const r = T.pasteClip(h.present, clipboard.current, t, selInfo?.track.id);
-        if (r) { commit(r.tl); setSel(r.id); setMsg("Pasted at the playhead"); } else setMsg("No unlocked track of that kind to paste onto");
+        const cb = clipboard.current;
+        if ("items" in cb) {
+          const g = T.pasteGroup(h.present, cb, t);
+          if (g) { commit(g.tl); setSel(g.ids[0]); setMore(g.ids.slice(1)); setMsg(`Pasted ${g.ids.length} clips at the playhead`); }
+          else setMsg("Cannot paste the group here: a track is locked, or an audio clip would land on another (move the playhead)");
+          return;
+        }
+        const r = T.pasteClip(h.present, cb, t, selInfo?.track.id);
+        if (r) { commit(r.tl); setSel(r.id); setMore([]); setMsg("Pasted at the playhead"); } else setMsg("No unlocked track of that kind to paste onto");
       }
       else if (!mod && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); setPlaying(false); setT(T.stepTime(t, e.key === "ArrowLeft" ? -1 : 1, h.present.fps, e.shiftKey, total)); }
       else if (!mod && e.key === "Home") { e.preventDefault(); setPlaying(false); setT(0); }
@@ -385,7 +395,8 @@ export default function Editor() {
           {selIds.length > 1 ? (
             <div className="space-y-3" data-testid="group-panel">
               <div className="text-sm">{selIds.length} clips selected</div>
-              <p className="text-mute">Drag any selected clip to move them all together (each stays on its own track). Del deletes them all. Click one clip, or the ruler, to select less; Esc clears.</p>
+              <p className="text-mute">Drag any selected clip to move them all together (each stays on its own track). Del deletes them all; Ctrl+C / Ctrl+V and Duplicate copy the whole group. Click one clip, or the ruler, to select less; Esc clears.</p>
+              <button className={btn + " w-full"} onClick={act.dup}>Duplicate {selIds.length} clips</button>
               <button className={btn + " w-full"} onClick={act.del}>Delete {selIds.length} clips</button>
             </div>
           ) : selInfo ? (

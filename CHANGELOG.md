@@ -1,4 +1,5 @@
 # Changelog
+## 1.29.0 — Group copy, paste and duplicate for multi-selected clips
 ## 1.28.0 — Speed ramp: ease in/out curve and a 20-step option
 ## 1.27.0 — Sound while shuttling forward; fix: playing from exactly 0:00 could stop at once
 ## 1.26.0 — In/Out marks are saved with the project

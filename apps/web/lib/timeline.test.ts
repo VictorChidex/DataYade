@@ -607,3 +607,39 @@ test("rampSpeed: smooth curve eases in and out, and more steps make more pieces"
   assert.equal(fine.length, 20);
   assert.ok(Math.abs(fine.reduce((n, c) => n + c.duration * c.speed, 0) - 20) < 0.05, "same source whatever the steps");
 });
+
+test("group copy/paste keeps spacing and tracks; refuses when audio would collide", () => {
+  const base = { in_point: 0, speed: 1, volume: 1, muted: false };
+  let tl = T.emptyTimeline();
+  tl = T.addClip(tl, "V1", { asset_id: "x", start: 2, duration: 3, ...base });
+  tl = T.addClip(tl, "V1", { asset_id: "y", start: 6, duration: 2, ...base });
+  tl = T.addClip(tl, "A1", { asset_id: "x", start: 3, duration: 4, ...base });
+  const ids = T.allClipIds(tl);
+  const g = T.copyGroup(tl, ids)!;
+  assert.equal(g.items.length, 3); assert.equal(g.origin, 2);
+  const out = T.pasteGroup(tl, g, 20)!;
+  assert.equal(out.ids.length, 3);
+  const at = (tid: string) => out.tl.tracks.find(t => t.id === tid)!.clips.map(c => c.start).sort((a, b) => a - b);
+  assert.deepEqual(at("V1"), [2, 6, 20, 24], "video: originals stay, copies at 20 and 24 (4 s apart like the originals)");
+  assert.deepEqual(at("A1"), [3, 21], "audio keeps its offset of 1 s from the first clip");
+  assert.equal(JSON.stringify(g.items[0].clip), JSON.stringify(T.copyGroup(tl, ids)!.items[0].clip), "copy is independent of later edits");
+  // pasting onto itself: the audio clip would overlap its original, so nothing is pasted
+  assert.equal(T.pasteGroup(tl, g, 2), null);
+  // a locked destination also refuses
+  const locked = { ...tl, tracks: tl.tracks.map(t => (t.id === "V1" ? { ...t, locked: true } : t)) };
+  assert.equal(T.pasteGroup(locked, g, 20), null, "the only video track is locked: refused");
+  const spare = T.addTrack(locked, "video");
+  assert.equal(T.pasteGroup(spare, g, 20)?.ids.length, 3, "another unlocked video track takes the video clips");
+});
+
+test("duplicateGroup places the copies right after the group", () => {
+  const base = { in_point: 0, speed: 1, volume: 1, muted: false };
+  let tl = T.emptyTimeline();
+  tl = T.addClip(tl, "V1", { asset_id: "x", start: 0, duration: 2, ...base });
+  tl = T.addClip(tl, "A1", { asset_id: "x", start: 1, duration: 3, ...base });
+  const d = T.duplicateGroup(tl, T.allClipIds(tl))!;
+  assert.equal(d.ids.length, 2);
+  const starts = d.tl.tracks.flatMap(t => t.clips.map(c => [t.id, c.start])).sort() as [string, number][];
+  assert.deepEqual(starts, [["A1", 1], ["A1", 5], ["V1", 0], ["V1", 4]], "the group spans 0-4 s, copies start at 4 s keeping the 1 s offset");
+  assert.equal(T.duplicateGroup(tl, ["nope"]), null);
+});

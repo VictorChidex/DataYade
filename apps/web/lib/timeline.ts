@@ -650,3 +650,44 @@ export function marksFromDoc(doc: unknown): { a: number | null; b: number | null
   const ok = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 3600 ? v : null);
   return { a: ok(d.mark_in), b: ok(d.mark_out) };
 }
+
+
+// ---- group copy / paste / duplicate ----
+export type GroupClipboard = { items: { trackId: string; kind: Track["kind"]; clip: Clip }[]; origin: number };
+
+/** A deep copy of several clips with their tracks and where the group starts; null when none of the ids exist. */
+export function copyGroup(tl: Timeline, ids: string[]): GroupClipboard | null {
+  const items = ids.map(id => findClip(tl, id)).filter((f): f is NonNullable<typeof f> => !!f)
+    .map(f => ({ trackId: f.track.id, kind: f.track.kind, clip: JSON.parse(JSON.stringify(f.clip)) as Clip }));
+  if (!items.length) return null;
+  return { items, origin: Math.min(...items.map(i => i.clip.start)) };
+}
+
+/**
+ * Paste a group so its first clip lands at `at` and every other clip keeps its distance from it. Each clip goes back on its own
+ * track (or the first unlocked track of the same kind). If any clip cannot be placed exactly (a locked or missing track, or an
+ * audio clip that would land on another), nothing is pasted.
+ */
+export function pasteGroup(tl: Timeline, g: GroupClipboard, at: number): { tl: Timeline; ids: string[] } | null {
+  let cur = tl; const ids: string[] = [];
+  for (const it of [...g.items].sort((a, b) => a.clip.start - b.clip.start)) {
+    const ok = (t: Track) => t.kind === it.kind && !t.locked;
+    const track = cur.tracks.find(t => t.id === it.trackId && ok(t)) ?? cur.tracks.find(ok);
+    if (!track) return null;
+    const want = Math.max(0, Math.round((at + it.clip.start - g.origin) * 1000) / 1000);
+    const before = new Set(cur.tracks.flatMap(t => t.clips.map(c => c.id)));
+    const { id: _old, ...rest } = JSON.parse(JSON.stringify(it.clip)) as Clip;
+    const next = addClip(cur, track.id, { ...rest, start: want });
+    const added = next.tracks.flatMap(t => t.clips).find(c => !before.has(c.id));
+    if (!added || Math.abs(added.start - want) > 0.0015) return null; // an audio clip got pushed: the group would no longer line up
+    cur = next; ids.push(added.id);
+  }
+  return { tl: cur, ids };
+}
+
+/** Duplicate a group right after its own end. */
+export function duplicateGroup(tl: Timeline, ids: string[]): { tl: Timeline; ids: string[] } | null {
+  const g = copyGroup(tl, ids);
+  if (!g) return null;
+  return pasteGroup(tl, g, Math.max(...g.items.map(i => i.clip.start + i.clip.duration)));
+}
