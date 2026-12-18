@@ -690,6 +690,24 @@ export function cutRange(tl: Timeline, a: number, b: number): Timeline {
     .map(c => (c.start >= b - 0.01 ? { ...c, start: Math.max(0, Math.round((c.start - gap) * 1000) / 1000) } : c)) })) };
 }
 
+/**
+ * Like cutRanges, but the same moments are cut from every unlocked track, so other tracks (the camera picture, music, titles)
+ * stay in sync with the edited clip. Source ranges are turned into timeline ranges through the clip (its start, in point and
+ * speed), clipped to the clip, then cut latest first so earlier positions don't move. Nothing happens if the clip's own
+ * track is locked or the clip is reversed, frozen or a title.
+ */
+export function cutRangesEverywhere(tl: Timeline, id: string, ranges: [number, number][]): Timeline {
+  const f = findClip(tl, id);
+  if (!f || f.track.locked || f.clip.reverse || f.clip.freeze || f.clip.text) return tl;
+  const c = f.clip, sp = c.speed || 1, end = c.start + c.duration;
+  const toTl = (src: number) => c.start + (src - c.in_point) / sp;
+  const spans = ranges.map(([a, b]) => [Math.max(c.start, toTl(a)), Math.min(end, toTl(b))] as [number, number])
+    .filter(([a, b]) => b - a > EPS).sort((x, y) => x[0] - y[0]);
+  const merged: [number, number][] = [];
+  for (const r of spans) { const last = merged[merged.length - 1]; if (last && r[0] <= last[1] + EPS) last[1] = Math.max(last[1], r[1]); else merged.push([...r]); }
+  return merged.reverse().reduce((cur, [a, b]) => cutRange(cur, a, b), tl);
+}
+
 /** Shuttle speed after pressing J (dir -1) or L (dir +1): starts at 1x, each further press in the same direction doubles up to 8x. */
 export function shuttleRate(rate: number, playing: boolean, dir: 1 | -1): number {
   if (!playing || Math.sign(rate) !== dir) return dir;

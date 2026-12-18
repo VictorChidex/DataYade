@@ -1045,3 +1045,24 @@ test("edge scrolling goes up and down too, for drags that can change track", () 
   assert.equal(T.edgeStep(240, 400, box, 140, 24, true)[0], -24, "the left edge is past the track labels");
 });
 
+test("transcript and silence cuts can cut every unlocked track, keeping them in sync", () => {
+  const voice: T.Clip = { ...clip({ duration: 10, in_point: 5 }), id: "voice" };   // timeline 0-10 plays source 5-15
+  const cam: T.Clip = { ...clip({ duration: 10 }), id: "cam" };
+  const song: T.Clip = { ...clip({ duration: 10 }), id: "song" };
+  let tl: T.Timeline = { ...T.emptyTimeline(), tracks: [
+    { id: "V1", kind: "video", clips: [cam] }, { id: "A1", kind: "audio", clips: [voice] }, { id: "A2", kind: "audio", clips: [song], locked: true },
+  ] } as T.Timeline;
+  const out = T.cutRangesEverywhere(tl, "voice", [[7, 8], [11, 13]]);            // source 7-8 and 11-13 = timeline 2-3 and 6-8
+  const trk = (x: T.Timeline, id: string) => x.tracks.find(t => t.id === id)!;
+  const len = (id: string) => trk(out, id).clips.reduce((n, c) => Math.max(n, c.start + c.duration), 0);
+  assert.equal(len("A1"), 7, "the voice loses 3 s");
+  assert.equal(len("V1"), 7, "the camera loses the same 3 s");
+  assert.deepEqual(trk(out, "V1").clips.map(c => [c.start, c.in_point, c.duration]), [[0, 0, 2], [2, 3, 3], [5, 8, 2]], "the same moments are gone");
+  assert.equal(len("A2"), 10, "locked tracks are left alone");
+  const fast = { ...voice, speed: 2, duration: 5 };                            // source 5-15 in 5 s of timeline
+  tl = { ...tl, tracks: tl.tracks.map(t => t.id === "A1" ? { ...t, clips: [fast] } : t) };
+  assert.equal(trk(T.cutRangesEverywhere(tl, "voice", [[7, 9]]), "V1").clips.reduce((n, c) => n + c.duration, 0), 9, "speed is taken into account (2 s of source = 1 s)");
+  assert.equal(T.cutRangesEverywhere(tl, "voice", [[0, 2]]), tl, "outside the clip: nothing");
+  assert.equal(T.cutRangesEverywhere(tl, "voice", [[30, 40]]), tl);
+});
+

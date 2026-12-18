@@ -51,6 +51,24 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Transcript and silence cuts can keep every track in sync (v1.111.0)
+- **What it does:** when the selected clip has sound and other unlocked tracks have clips, the clip panel shows a new option: **"Cuts below also cut the other unlocked tracks (keeps them in sync)"**. With it ticked, removing silences, fillers or transcript text from the clip cuts the same moments from every other unlocked track as well. The camera picture, music and titles then stay lined up with the edited voice instead of drifting.
+  - Locked tracks are left exactly as they are, so a music bed can be kept whole.
+  - The choice is remembered in this browser. It is off by default, so cuts behave as before.
+- **How it works:**
+  - `cutRangesEverywhere` in `lib/timeline.ts` turns the clip's source ranges into timeline ranges through its start, in point and speed, clipped to the clip, and merges overlaps.
+  - It then applies the existing whole-timeline cut (`cutRange`, used by the I/O range delete), latest range first, so earlier ranges don't move.
+- **Verified:** 1 new editor test covering:
+  - an offset voice and a camera both losing the same 3 s, with the camera pieces at the right source points;
+  - a locked track untouched;
+  - a 2× speed clip mapping 2 s of source to 1 s;
+  - ranges outside the clip doing nothing.
+
+  The preference tests cover the new setting too. 170 editor tests, tsc/build clean; no API change. In the browser, on the Feature check project (voice 2–7 s on A1, music 0–10 s, two video clips 0–6 s), Find silences found one 0.6 s pause at 0:03.6:
+  - With the option on, Remove cut 3.64–4.26 s from all four tracks: voice to 6.38, music to 9.38, videos to 5.38.
+  - After undo, with the option off, only the voice changed. Undo put everything back, and the option was left off.
+- **Not built / limits:** a cut lands wherever the voice's pauses are, so a cut on another track can fall mid-word in music or mid-motion in video (no crossfade); locked tracks don't follow, so they drift by design.
+
 ## The timeline scrolls up and down while dragging (v1.110.0)
 - **What it does:** when a project has more tracks than fit, the timeline now scrolls **up or down** while a clip being moved, or a box selection (Shift-drag), is held near its top edge (just under the time ruler) or bottom edge. So a clip can be carried to a track that is out of view, and a box can reach tracks below. Scrolling left and right worked before and still does.
   - Playhead drags and trims scroll only sideways, as before.
