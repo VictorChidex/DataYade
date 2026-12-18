@@ -92,3 +92,15 @@ export function noMatchText(query: string, kind: MediaFilter): string {
 
 /** The drag type a media file carries when it is dragged from a media list (onto the timeline or a folder button). */
 export const MEDIA_DRAG = "application/x-dy-asset";
+
+/** Files dropped from the computer: which can go into the library (video, audio or image, by type or by extension when the
+ * browser gives no type), and the names of those that cannot. At most `max` are taken; the rest are listed as skipped. */
+const MEDIA_EXT = /\.(mp4|mov|m4v|webm|mkv|avi|mp3|wav|m4a|aac|ogg|flac|opus|png|jpe?g|gif|webp)$/i;
+export function pickDropped<F extends { name: string; type: string }>(files: F[], max = 10): { ok: F[]; skipped: string[] } {
+  const ok: F[] = [], skipped: string[] = [];
+  for (const f of files) {
+    const media = /^(video|audio|image)\//.test(f.type) || (!f.type && MEDIA_EXT.test(f.name));
+    if (media && ok.length < max) ok.push(f); else skipped.push(f.name);
+  }
+  return { ok, skipped };
+}

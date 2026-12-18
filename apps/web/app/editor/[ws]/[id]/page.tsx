@@ -10,7 +10,7 @@ import ProxyBadge from "@/components/ProxyBadge";
 import FolderChips from "@/components/FolderChips";
 import { loadClipboard, saveClipboard } from "@/lib/clipboard";
 import { ALL_FOLDERS, inFolder, loadFolder, saveFolder, validFolder } from "@/lib/projects";
-import { noMatchText, captionBadge, captionsPending, proxyWaiting, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagQuery , MEDIA_DRAG } from "@/lib/media";
+import { noMatchText, captionBadge, captionsPending, proxyWaiting, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagQuery , MEDIA_DRAG, pickDropped } from "@/lib/media";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -200,16 +200,38 @@ export default function Editor() {
     undo: () => setH(T.undo), redo: () => setH(T.redo),
   };
   const addTitle = () => { const r = T.addText(h.present, t); commit(r.tl); setSel(r.id); };
-  /** Put a media file on the timeline at `at` (the playhead for the + button, the drop point when dragged) and select it. */
-  const addAsset = (a: Asset, at = t, overTrack: string | null = null) => {
-    const trackId = T.dropTrack(h.present, a.media_type, overTrack);
-    if (!trackId) { setMsg(`No unlocked ${a.media_type === "audio" ? "audio" : "video"} track to put ${a.filename} on`); return; }
+  /** Put a media file on the timeline at `at` (the playhead for the + button, the drop point when dragged) and select it.
+   * Works on the latest timeline, so it is safe to call after an upload finishes. Returns where the clip ends (or null). */
+  const presentRef = useRef(h.present); presentRef.current = h.present;
+  const addAsset = (a: Asset, at = t, overTrack: string | null = null): number | null => {
+    const base = presentRef.current;
+    const trackId = T.dropTrack(base, a.media_type, overTrack);
+    if (!trackId) { setMsg(`No unlocked ${a.media_type === "audio" ? "audio" : "video"} track to put ${a.filename} on`); return null; }
     const dur = a.media_type === "image" ? 5 : a.meta?.duration ?? 5;
-    const before = new Set(h.present.tracks.flatMap(x => x.clips.map(c => c.id)));
-    const next = T.addClip(h.present, trackId, { asset_id: a.id, start: Math.max(0, at), duration: dur, in_point: 0, speed: 1, volume: 1, muted: false });
-    commit(next);
+    const before = new Set(base.tracks.flatMap(x => x.clips.map(c => c.id)));
+    const next = T.addClip(base, trackId, { asset_id: a.id, start: Math.max(0, at), duration: dur, in_point: 0, speed: 1, volume: 1, muted: false });
+    presentRef.current = next; commit(next);
     const added = next.tracks.flatMap(x => x.clips).find(c => !before.has(c.id));
-    if (added) { setSel(added.id); setMore([]); }
+    if (added) { setSel(added.id); setMore([]); return added.start + added.duration; }
+    return null;
+  };
+  /** Upload files dropped from the computer; with `place`, each one is then put on the timeline, one after another from the drop point. */
+  const [dropBusy, setDropBusy] = useState(false);
+  const uploadDropped = async (list: FileList, place?: { at: number; track: string }) => {
+    const { ok, skipped } = pickDropped([...list]);
+    if (!ok.length) { setMsg(skipped.length ? `Not a video, sound or image file: ${skipped.join(", ")}` : "Nothing to upload"); return; }
+    setDropBusy(true); setPlaying(false);
+    let at = place?.at ?? 0, done = 0;
+    try {
+      for (const [i, f] of ok.entries()) {
+        const a = await uploadFile(ws, f, p => setMsg(`Uploading ${i + 1} of ${ok.length}: ${f.name} ${Math.round(p * 100)}%`));
+        done++;
+        if (place) { const end = addAsset(a, at, place.track); if (end !== null) at = end; }
+      }
+      await loadAssets();
+      setMsg(`Uploaded ${done} file${done === 1 ? "" : "s"}${place ? " onto the timeline" : ""}${skipped.length ? ` (skipped ${skipped.join(", ")})` : ""}`);
+    } catch (x) { await loadAssets(); setMsg(`${(x as Error).message}${done ? ` (${done} of ${ok.length} uploaded)` : ""}`); }
+    finally { setDropBusy(false); }
   };
   // a media file dragged from the panel over a track: where it would land (snapped like a clip move), shown as a guide line
   const dropAt = (e: React.DragEvent<HTMLElement>) => {
@@ -217,11 +239,13 @@ export default function Editor() {
     return snapRef.current ? T.snapPoint(h.present, raw, 8 / pps, t).t : raw;
   };
   const onLaneDragOver = (e: React.DragEvent<HTMLElement>) => {
-    if (!e.dataTransfer.types.includes(MEDIA_DRAG)) return;
+    if (!e.dataTransfer.types.includes(MEDIA_DRAG) && !e.dataTransfer.types.includes("Files")) return;
     e.preventDefault(); e.dataTransfer.dropEffect = "copy"; setGuide(dropAt(e));
   };
   const onLaneDrop = (e: React.DragEvent<HTMLElement>, trackId: string) => {
-    const a = assetMap.get(e.dataTransfer.getData(MEDIA_DRAG)); setGuide(null);
+    setGuide(null);
+    if (e.dataTransfer.files.length && !e.dataTransfer.types.includes(MEDIA_DRAG)) { e.preventDefault(); if (!dropBusy) uploadDropped(e.dataTransfer.files, { at: dropAt(e), track: trackId }); return; }
+    const a = assetMap.get(e.dataTransfer.getData(MEDIA_DRAG));
     if (!a) return;
     e.preventDefault(); setPlaying(false); addAsset(a, dropAt(e), trackId);
   };
@@ -523,7 +547,9 @@ export default function Editor() {
       )}
 
       <div className="flex min-h-0 flex-1">
-        <aside className="w-60 shrink-0 overflow-y-auto border-r border-line bg-panel p-3 text-sm">
+        <aside className="w-60 shrink-0 overflow-y-auto border-r border-line bg-panel p-3 text-sm" data-testid="media-panel"
+          onDragOver={e => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } }}
+          onDrop={e => { if (!e.dataTransfer.files.length || e.dataTransfer.types.includes(MEDIA_DRAG)) return; e.preventDefault(); if (!dropBusy) uploadDropped(e.dataTransfer.files); }}>
           <div className="mb-2 text-xs uppercase tracking-wide text-mute">Media</div>
           <input type="file" accept="video/*,audio/*,image/*" onChange={upload} className="mb-3 w-full text-xs" />
           <FolderChips small label="Media folders" items={assets} value={validFolder(assets, mf)} onChange={chooseMf} dragType={MEDIA_DRAG}

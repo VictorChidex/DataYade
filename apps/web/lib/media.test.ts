@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { noMatchText, proxyBadge, proxyWaiting, captionBadge, captionsPending, filterAssets, isMediaFilter, isMediaSort, parseTagInput, sortAssets, tagCounts, tagQuery } from "./media.ts";
+import { noMatchText, proxyBadge, proxyWaiting, captionBadge, captionsPending, filterAssets, isMediaFilter, isMediaSort, parseTagInput, sortAssets, tagCounts, tagQuery, pickDropped } from "./media.ts";
 
 const as = [
   { filename: "Interview Take 1.mp4", media_type: "video" },
@@ -97,4 +97,13 @@ test("preview copy badge", () => {
   assert.equal(proxyBadge({ media_type: "audio", meta: {} }), null);
   assert.equal(proxyWaiting(v(1080, "failed")), false, "a failed copy does not keep the list refreshing");
   assert.equal(proxyWaiting(v(2160)), true);
+});
+
+test("files dropped from the computer", () => {
+  const f = (name: string, type = "") => ({ name, type });
+  const r = pickDropped([f("clip.mp4", "video/mp4"), f("notes.txt", "text/plain"), f("song.FLAC"), f("logo.png", "image/png"), f("setup.exe")]);
+  assert.deepEqual(r.ok.map(x => x.name), ["clip.mp4", "song.FLAC", "logo.png"], "a missing type falls back to the extension");
+  assert.deepEqual(r.skipped, ["notes.txt", "setup.exe"]);
+  const many = pickDropped(Array.from({ length: 12 }, (_, i) => f(`v${i}.mp4`, "video/mp4")));
+  assert.equal(many.ok.length, 10); assert.deepEqual(many.skipped, ["v10.mp4", "v11.mp4"]);
 });

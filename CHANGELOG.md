@@ -1,4 +1,5 @@
 # Changelog
+## 1.75.0 — Drop files from the computer onto the timeline or media panel
 ## 1.74.0 — Drag media from the panel onto the timeline or a folder
 ## 1.73.0 — Exports are named and tagged after the project
 ## 1.72.0 — Copy clips in one project and paste them into another (same workspace)

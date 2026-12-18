@@ -31,6 +31,7 @@ export const SHORTCUT_GROUPS: { title: string; items: Shortcut[] }[] = [
     { keys: "Double-click a volume point", does: "Remove it" },
     { keys: "Drag a title in the preview", does: "Move it up or down (snaps back onto its line)" },
     { keys: "Drag a media file onto a track", does: "Add it there (snaps to the playhead and clip edges); drop on a folder to file it" },
+    { keys: "Drop files from your computer", does: "On a track: upload and add them there, one after another; on the media panel: just upload" },
     { keys: "Ctrl + A", does: "Select every clip" },
     { keys: "Esc", does: "Clear the selection" },
   ] },
