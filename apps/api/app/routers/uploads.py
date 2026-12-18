@@ -12,10 +12,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from .. import quota
 from ..config import settings
 from ..db import get_db
 from ..deps import current_user, require_role
-from ..models import Asset, Plan, UploadSession, User, Workspace
+from ..models import Plan, UploadSession, User, Workspace
 from ..schemas import AssetOut
 from ..sniff import sniff
 from ..storage import storage
@@ -67,16 +68,15 @@ def start(workspace_id: str, body: InitIn, user: User = Depends(current_user), d
     limits = db.get(Plan, db.get(Workspace, workspace_id).plan_key).limits
     if body.size > min(limits.get("max_upload_mb", 500), settings.max_upload_mb) * 1048576:
         raise HTTPException(413, "File exceeds the per-upload size limit")
-    used = db.scalar(select(func.coalesce(func.sum(Asset.size), 0)).where(Asset.workspace_id == workspace_id))
-    if used + body.size > limits["storage_mb"] * 1048576:
-        raise HTTPException(402, "Storage quota exceeded")
     drop_stale(db, user_id=user.id)
     if db.scalar(select(func.count()).select_from(UploadSession).where(UploadSession.user_id == user.id)) >= MAX_OPEN:
         raise HTTPException(429, "Too many unfinished uploads: finish or cancel one first")
-    u = UploadSession(id=uuid.uuid4().hex, workspace_id=workspace_id, user_id=user.id, filename=body.filename, size=body.size)
-    storage.path(u.part_key).write_bytes(b"")
-    db.add(u)
-    db.commit()
+    with quota.lock(workspace_id):  # the whole size is reserved now, so uploads running side by side cannot overbook the quota
+        quota.check(db, workspace_id, body.size)
+        u = UploadSession(id=uuid.uuid4().hex, workspace_id=workspace_id, user_id=user.id, filename=body.filename, size=body.size)
+        storage.path(u.part_key).write_bytes(b"")
+        db.add(u)
+        db.commit()
     return out(u)
 
 
@@ -142,9 +142,8 @@ async def complete(workspace_id: str, upload_id: str, user: User = Depends(curre
     key = f"{uuid.uuid4().hex}.{ext}"
     path.rename(storage.path(key))
     name, size = u.filename, u.size
-    db.delete(u)
-    db.commit()
-    return await run_in_threadpool(register_asset, db, workspace_id, user, key, name, media_type, mime, size, digest)
+    # the session (and its reserved space) goes away in the same commit that records the file
+    return await run_in_threadpool(register_asset, db, workspace_id, user, key, name, media_type, mime, size, digest, u)
 
 
 @router.delete("/{upload_id}", status_code=204)

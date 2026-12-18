@@ -1,7 +1,7 @@
 # Known Issues
 - Rate limits are in-process (one API process); access tokens are short-lived and refresh tokens rotate, but an access token stays valid until it expires.
 - `scripts/dev.ps1` was written but not executed end-to-end (servers were started manually for testing).
-- Upload quota check races under concurrent uploads (soft limit).
+- Storage quota: uploads are checked atomically per workspace with an in-process lock (one API process; several processes would need a database-level lock); a refused simple upload can write up to the per-upload size limit to disk before it is deleted; recordings, renders and thumbnails are checked before they start, so they can still take a workspace slightly over its quota.
 - Usage limits: transcription minutes are counted when a transcript finishes, so several started at once can together pass the monthly allowance (soft limit); broadcast minutes are checked every 30 s on the server (DY_BROADCAST_CHECK_SECONDS), so a stream can run up to about that long past the allowance; if the live output service is unreachable the stream is left running until a later check succeeds; AI generations are not metered yet; months are calendar months in UTC. Usage history covers up to 12 months; the per-member view is this month only and owners/admins only; storage use is not tracked month by month (only what was added).
 - Media type sniffing is minimal (no deep validation / malware scan).
 - Next.js shows a workspace-root lockfile warning if a second lockfile exists; harmless.
@@ -34,7 +34,7 @@
 - Filler removal: hesitation sounds only, English only, tested on synthetic speech; existing transcripts need a Redo to get word timings; hard cuts; single-track scope.
 - Enhance audio: export-only (preview is the original); modest noise reduction (~4 dB in testing); one-pass loudness lands near -16 LUFS; tested on synthetic audio only.
 - Auto-ducking: fixed sensitivity and depth (about -13 dB under steady speech); any other audio counts as the voice; export-only; tested on synthetic audio.
-- Chunked uploads: resume memory is per browser; per-chunk progress only; the quota is checked at start and complete but not for bytes in flight; tested with synthetic large files.
+- Chunked uploads: resume memory is per browser; per-chunk progress only; the whole file size is reserved against the quota when the upload starts (freed on cancel or when stale); tested with synthetic large files.
 - Thumbnail maker: a title and an optional subtitle (fixed sizes and font, one colour for both, top / middle / bottom), long lines are not wrapped; JPEG at 1280x720 from the UI; no templates, stickers, crop or background removal.
 - Chroma key: preview shows the clip unkeyed (export and Thumbnail are exact); no spill suppression, eyedropper or garbage mask; only tested on clean synthetic green.
 - Volume points: edited on the timeline (selected clip only) or in the clip panel; no multi-point selection; per clip; preview caps at 100%.

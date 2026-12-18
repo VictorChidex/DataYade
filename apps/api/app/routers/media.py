@@ -6,7 +6,7 @@ import re
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from ..config import settings
@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from ..schemas import AssetOut
 from .. import mediatools, privacy, proxies, transcribe
 from .. import peaks as peaks_mod
+from .. import quota as quota_mod
 from ..mediatools import probe
 from ..security import read_token
 from ..sniff import sniff
@@ -44,8 +45,6 @@ async def upload(workspace_id: str, file: UploadFile, user: User = Depends(curre
     ws = db.get(Workspace, workspace_id)
     limits = db.get(Plan, ws.plan_key).limits
     max_bytes = min(limits.get("max_upload_mb", 500), settings.max_upload_mb) * 1048576
-    used = db.scalar(select(func.coalesce(func.sum(Asset.size), 0)).where(Asset.workspace_id == workspace_id))
-    quota = limits["storage_mb"] * 1048576
 
     head = await file.read(32)
     kind = sniff(head)
@@ -61,37 +60,46 @@ async def upload(workspace_id: str, file: UploadFile, user: User = Depends(curre
             out.write(head)
             while chunk := await file.read(CHUNK):
                 size += len(chunk)
-                if size > max_bytes:
+                if size > max_bytes:  # bounds what a refused upload can write; the quota itself is checked after de-duplication
                     raise HTTPException(413, "File exceeds the per-upload size limit")
-                if used + size > quota:
-                    raise HTTPException(402, "Storage quota exceeded")
                 h.update(chunk)
                 out.write(chunk)
     except BaseException:
         storage.delete(key)
         raise
-    if used + size > quota:  # small files that never entered the loop
-        storage.delete(key)
-        raise HTTPException(402, "Storage quota exceeded")
-
     return register_asset(db, workspace_id, user, key, file.filename or "upload", media_type, mime, size, h.hexdigest())
 
 
 def register_asset(db: Session, workspace_id: str, user: User, key: str, filename: str, media_type: str, mime: str,
-                   size: int, digest: str) -> Asset:
-    """The file is already stored under `key`: de-duplicate, probe, record, and kick off proxies / auto-captions."""
-    existing = db.scalar(select(Asset).where(Asset.workspace_id == workspace_id, Asset.sha256 == digest))
-    if existing:  # duplicate detection
-        storage.delete(key)
-        return existing
-
-    path = storage.path(key)
-    asset = Asset(workspace_id=workspace_id, uploader_id=user.id,
-                  filename=filename[:255], media_type=media_type,
-                  mime=mime, size=size, sha256=digest, storage_key=key, meta=probe(path))
-    db.add(asset)
-    db.add(UsageEvent(workspace_id=workspace_id, user_id=user.id, kind="storage.upload", quantity=size))
-    db.commit()
+                   size: int, digest: str, upload=None) -> Asset:
+    """The file is already stored under `key`: de-duplicate, check the quota, record, and kick off proxies / waveform /
+    auto-captions. The duplicate check, quota check and save happen together under the workspace's quota lock.
+    `upload` is the finished chunked-upload session: its reserved space is handed over to the new file in the same commit."""
+    meta = probe(storage.path(key))  # slow-ish: done before taking the lock
+    with quota_mod.lock(workspace_id):
+        existing = db.scalar(select(Asset).where(Asset.workspace_id == workspace_id, Asset.sha256 == digest))
+        if existing:  # duplicate detection
+            storage.delete(key)
+            if upload is not None:
+                db.delete(upload)
+                db.commit()
+            return existing
+        try:
+            quota_mod.check(db, workspace_id, size, exclude_upload=upload.id if upload is not None else None)
+        except HTTPException:
+            storage.delete(key)
+            if upload is not None:
+                db.delete(upload)
+                db.commit()
+            raise
+        if upload is not None:
+            db.delete(upload)
+        asset = Asset(workspace_id=workspace_id, uploader_id=user.id,
+                      filename=filename[:255], media_type=media_type,
+                      mime=mime, size=size, sha256=digest, storage_key=key, meta=meta)
+        db.add(asset)
+        db.add(UsageEvent(workspace_id=workspace_id, user_id=user.id, kind="storage.upload", quantity=size))
+        db.commit()
     proxies.request(db, asset)
     peaks_mod.schedule(asset)
     transcribe.auto_enqueue(asset.id)
