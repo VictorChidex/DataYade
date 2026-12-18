@@ -51,6 +51,20 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Change a caption's highlight after adding it (v1.121.0)
+- **What it does:**
+  - A caption that has word timings shows "Highlight spoken word" in the title panel: Off, Yellow, Green, Cyan, Pink, or Other… with a colour picker.
+  - "Apply this look to all N titles" now also copies the highlight colour (or Off) to every caption on the track. Each caption's word timings stay its own.
+  - If a caption's text is edited to a different number of words, the panel explains why the highlight stopped, and that Undo restores it.
+- **Verified:**
+  - 1 new editor test: the explanation, restyling a track carries the colour and keeps the timings, a typed title stays plain, and Off spreads to the whole track. Editor tests: 181 pass.
+  - **In the browser:**
+    - The first caption showed Yellow; switching it to Cyan and applying to all made all 3 captions cyan.
+    - Typing an extra word showed "The text has 4 words but the speech timing has 3…", and Undo brought back the words and cleared the note.
+    - Playback lit every word in cyan.
+    - A new MP4 export showed the cyan word moving through "Today we are talking about".
+- **Not changed:** the API (it already accepted any `#rrggbb` highlight or none).
+
 ## Captions highlight the word being spoken (v1.120.0)
 - **What it does:** word-by-word captions (now 1, 2, 3 or 5 words at a time) can colour the word being said, as it is said. In the Captions panel, "Highlight spoken word" offers Off / Yellow / Green / Cyan / Pink and is remembered. It works in the editor preview and in the exported video.
 - **How it works:**
@@ -68,7 +82,7 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Not built / limits:**
   - No highlight for full-line captions.
   - No "already said" colour, scaling or bounce animation.
-  - One highlight colour per caption track as added (not editable per caption in the clip panel yet).
+  - One highlight colour per caption track as added (made editable in v1.121.0).
 
 ## Investigated, not shipped: reconnecting just the failed destination
 - **The idea:** when one of several destinations drops, remove and re-add only that output in the running Egress (LiveKit's UpdateStream), so the other platforms are not interrupted.

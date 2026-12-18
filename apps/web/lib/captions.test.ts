@@ -197,3 +197,23 @@ test("highlightPieces colours the word being spoken, and follows trims", () => {
   assert.deepEqual(T.highlightPieces({ ...c, text: { ...c.text, content: "Local first" } }, 10.1), [["Local first", false]], "edited to fewer words: plain");
   assert.deepEqual(T.highlightPieces({ ...c, text: { ...c.text, highlight: "" } }, 10.1), [["Local  first\nsoftware", false]]);
 });
+
+test("the clip panel explains a highlight that an edit switched off; restyling a track carries the colour", () => {
+  const tx = { content: "one two", size: 44, color: "#fff", position: "bottom" as const, box: true, highlight: "#ffe600", words: [[0, 0.5], [0.6, 1]] as [number, number][] };
+  assert.equal(T.highlightProblem(tx), "");
+  assert.match(T.highlightProblem({ ...tx, content: "one two three" }), /3 words but the speech timing has 2/);
+  assert.equal(T.highlightProblem({ ...tx, highlight: "" , content: "x" }), "", "no highlight asked for: nothing to explain");
+  const caps = [{ start: 1, duration: 1, text: "one two", words: tx.words }, { start: 3, duration: 1, text: "three four", words: tx.words }, { start: 5, duration: 1, text: "typed" }];
+  let tl = addCaptionTrack(T.emptyTimeline(), caps, { highlight: "#ffe600" }).tl;
+  const track = tl.tracks[tl.tracks.length - 1], [a, b, c] = track.clips;
+  tl = T.setText(tl, a.id, { highlight: "#00e5ff", size: 60 });
+  tl = T.restyleTrack(tl, a.id);
+  const after = tl.tracks[tl.tracks.length - 1].clips;
+  assert.equal(after.find(x => x.id === b.id)!.text!.highlight, "#00e5ff");
+  assert.deepEqual(after.find(x => x.id === b.id)!.text!.words, tx.words, "timings untouched");
+  assert.equal(after.find(x => x.id === c.id)!.text!.size, 60);
+  assert.deepEqual(T.highlightPieces(after.find(x => x.id === c.id)!, 5.2), [["typed", false]], "no timings: still plain");
+  tl = T.restyleTrack(T.setText(tl, a.id, { highlight: "" }), a.id);
+  assert.ok(tl.tracks[tl.tracks.length - 1].clips.every(x => !x.text!.highlight), "Off turns it off for the whole track");
+});
+

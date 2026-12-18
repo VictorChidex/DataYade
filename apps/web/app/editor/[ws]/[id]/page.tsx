@@ -2,7 +2,7 @@
 import CaptionsPanel from "@/components/CaptionsPanel";
 import SilencePanel from "@/components/SilencePanel";
 import { uploadFile } from "@/lib/upload";
-import { addCaptionTrack, CAPTION_STYLES } from "@/lib/captions";
+import { addCaptionTrack, CAPTION_STYLES, HIGHLIGHTS } from "@/lib/captions";
 import { DEFAULT_PREFS, loadPrefs, savePrefs, SNAP_DISTANCES } from "@/lib/prefs";
 import { SHORTCUT_GROUPS } from "@/lib/shortcuts";
 import { TagEditor } from "@/components/TagEditor";
@@ -692,8 +692,15 @@ export default function Editor() {
                   <label className="flex items-center gap-2"><input type="checkbox" checked={tx.box} onChange={e => up({ box: e.target.checked })} />Background box</label>
                   <label className="block">Outline {tx.outline ?? 0}<input aria-label="Outline thickness" type="range" min={0} max={12} value={tx.outline ?? 0} className="w-full" onChange={e => up({ outline: +e.target.value })} /></label>
                   {!!tx.outline && <label className="flex items-center gap-2">Outline colour <input aria-label="Outline colour" type="color" value={tx.outline_color ?? "#000000"} onChange={e => up({ outline_color: e.target.value })} /></label>}
+                  {!!tx.words?.length && <div className="space-y-1" data-testid="title-highlight">
+                    <label className="flex items-center gap-2">Highlight spoken word
+                      <select aria-label="Highlight spoken word" className="min-w-0 flex-1 rounded border border-line bg-raised p-1" value={HIGHLIGHTS[tx.highlight ?? ""] ? (tx.highlight ?? "") : "custom"}
+                        onChange={e => up({ highlight: e.target.value === "custom" ? (tx.highlight || "#ffe600") : e.target.value })}>
+                        {Object.entries(HIGHLIGHTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}<option value="custom">Other…</option></select>
+                      {!!tx.highlight && <input aria-label="Highlight colour" type="color" value={tx.highlight} onChange={e => up({ highlight: e.target.value })} />}</label>
+                    {!!T.highlightProblem(tx) && <p role="status" className="text-[11px] text-amber-300">{T.highlightProblem(tx)}</p>}</div>}
                   <label className="block">Shadow {tx.shadow ?? 0}<input aria-label="Shadow offset" type="range" min={0} max={12} value={tx.shadow ?? 0} className="w-full" onChange={e => up({ shadow: +e.target.value })} /></label>
-                  {selInfo.track.clips.length > 1 && <button className={btn + " w-full"} title="Gives every title on this track the same size, colour, position and box as this one. The words stay as they are." onClick={() => { commit(T.restyleTrack(h.present, id)); setMsg(`Applied this look to ${selInfo.track.clips.length} titles`); }}>Apply this look to all {selInfo.track.clips.length} titles on the track</button>}
+                  {selInfo.track.clips.length > 1 && <button className={btn + " w-full"} title="Gives every title on this track the same size, colour, position, box and word highlight as this one. The words stay as they are." onClick={() => { commit(T.restyleTrack(h.present, id)); setMsg(`Applied this look to ${selInfo.track.clips.length} titles`); }}>Apply this look to all {selInfo.track.clips.length} titles on the track</button>}
                 </div>); })()}
               {!selInfo.clip.text && <>
               <label className="block">Speed

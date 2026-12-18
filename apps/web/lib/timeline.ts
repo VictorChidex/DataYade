@@ -13,6 +13,13 @@ export const titleWords = (content: string) => content.split(/\s+/).filter(Boole
  * word timings) is highlighted; between words nothing is. Titles without a highlight, or whose text no longer has as many
  * words as timings (edited by hand), come back as one plain piece and are drawn as before.
  */
+/** Why a title's highlight is not shown, or "" when it is (or none was asked for): for the clip panel. */
+export function highlightProblem(tx: TextSpec): string {
+  if (!tx.highlight || !tx.words?.length) return "";
+  const n = titleWords(tx.content).length;
+  return n === tx.words.length ? "" : `The text has ${n} word${n === 1 ? "" : "s"} but the speech timing has ${tx.words.length}: the highlight comes back when the counts match (Undo restores the original words).`;
+}
+
 export function highlightPieces(c: Pick<Clip, "start" | "in_point" | "speed" | "text">, t: number): [string, boolean][] {
   const tx = c.text;
   if (!tx) return [];
@@ -648,12 +655,13 @@ export function setFitAll(tl: Timeline, fit: "contain" | "cover"): Timeline {
 }
 
 
-/** Copy one title's look (size, colour, position, box) onto every title on the same track; the words stay as they are. */
+/** Copy one title's look (size, colour, position, box, outline, shadow, nudge, spoken-word highlight colour) onto every title on the
+ * same track; the words and their timings stay as they are (a title without timings gets the colour but shows no highlight). */
 export function restyleTrack(tl: Timeline, id: string): Timeline {
   const f = findClip(tl, id);
   if (!f || f.track.locked || f.track.kind !== "text" || !f.clip.text) return tl;
-  const { size, color, position, box, outline, outline_color, shadow, offset_y } = f.clip.text;
-  return { ...tl, tracks: tl.tracks.map(t => (t.id !== f.track.id ? t : { ...t, clips: t.clips.map(c => (c.text ? { ...c, text: { ...c.text, size, color, position, box, outline, outline_color, shadow, offset_y } } : c)) })) };
+  const { size, color, position, box, outline, outline_color, shadow, offset_y, highlight } = f.clip.text;
+  return { ...tl, tracks: tl.tracks.map(t => (t.id !== f.track.id ? t : { ...t, clips: t.clips.map(c => (c.text ? { ...c, text: { ...c.text, size, color, position, box, outline, outline_color, shadow, offset_y, highlight: highlight ?? "" } } : c)) })) };
 }
 
 
