@@ -369,7 +369,7 @@ export default function Editor() {
             <Player tl={tl} t={t} playing={playing && rate > 0} rate={Math.max(1, rate)} url={mediaUrl} assets={assetMap} ready={!!mtoken} />
             <div className="pointer-events-none absolute inset-0">
               {T.activeTexts(tl, t).map(c => c.text && (
-                <div key={c.id} className="absolute left-0 right-0 whitespace-pre-wrap text-center leading-tight" style={{ top: { top: "12%", center: "50%", bottom: "88%" }[c.text.position], transform: "translateY(-50%)", fontSize: `${(c.text.size / ch) * 100}cqh`, color: c.text.color, fontFamily: "Arial, sans-serif" }}>
+                <div key={c.id} className="absolute left-0 right-0 whitespace-pre-wrap text-center leading-tight" style={{ top: { top: "12%", center: "50%", bottom: "88%" }[c.text.position], transform: "translateY(-50%)", fontSize: `${(c.text.size / ch) * 100}cqh`, color: c.text.color, fontFamily: "Arial, sans-serif", textShadow: T.textShadowCss(c.text, px => `${(px / ch) * 100}cqh`) }}>
                   <span style={c.text.box ? { background: "#0008", padding: "0.1em 0.3em" } : undefined}>{c.text.content}</span></div>))}
             </div>
           </div>
@@ -435,6 +435,9 @@ export default function Editor() {
                   <select aria-label="Position" className="w-full rounded border border-line bg-raised p-1" value={tx.position} onChange={e => up({ position: e.target.value as T.TextSpec["position"] })}>
                     <option value="top">Top</option><option value="center">Center</option><option value="bottom">Bottom</option></select>
                   <label className="flex items-center gap-2"><input type="checkbox" checked={tx.box} onChange={e => up({ box: e.target.checked })} />Background box</label>
+                  <label className="block">Outline {tx.outline ?? 0}<input aria-label="Outline thickness" type="range" min={0} max={12} value={tx.outline ?? 0} className="w-full" onChange={e => up({ outline: +e.target.value })} /></label>
+                  {!!tx.outline && <label className="flex items-center gap-2">Outline colour <input aria-label="Outline colour" type="color" value={tx.outline_color ?? "#000000"} onChange={e => up({ outline_color: e.target.value })} /></label>}
+                  <label className="block">Shadow {tx.shadow ?? 0}<input aria-label="Shadow offset" type="range" min={0} max={12} value={tx.shadow ?? 0} className="w-full" onChange={e => up({ shadow: +e.target.value })} /></label>
                   {selInfo.track.clips.length > 1 && <button className={btn + " w-full"} title="Gives every title on this track the same size, colour, position and box as this one. The words stay as they are." onClick={() => { commit(T.restyleTrack(h.present, id)); setMsg(`Applied this look to ${selInfo.track.clips.length} titles`); }}>Apply this look to all {selInfo.track.clips.length} titles on the track</button>}
                 </div>); })()}
               {!selInfo.clip.text && <>

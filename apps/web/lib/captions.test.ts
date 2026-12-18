@@ -67,3 +67,22 @@ test("captions follow the clip's trim and speed and split long lines", () => {
   const long = splitText("word ".repeat(30).trim(), 60);
   assert.ok(long.length >= 3 && long.every(p => p.length <= 60));
 });
+
+test("text outline and shadow: preview CSS, presets and restyle carry them", () => {
+  const u = (px: number) => `${px.toFixed(1)}px`;
+  assert.equal(T.textShadowCss({}, u), undefined);
+  const o = T.textShadowCss({ outline: 4, outline_color: "#ff0000" }, u)!;
+  assert.equal(o.split(", ").length, 12, "a ring of 12 shadows");
+  assert.ok(o.includes("#ff0000") && o.startsWith("4.0px 0.0px 0 #ff0000"));
+  const both = T.textShadowCss({ outline: 2, shadow: 3 }, u)!;
+  assert.equal(both.split(", ").length, 13); assert.ok(both.endsWith("3.0px 3.0px 0 #000c"));
+  assert.equal(CAPTION_STYLES.pop.style.outline, 5); assert.equal(CAPTION_STYLES.outlined.style.box, false);
+  for (const v of Object.values(CAPTION_STYLES)) { assert.ok((v.style.outline ?? 0) >= 0 && (v.style.outline ?? 0) <= 12); assert.ok((v.style.shadow ?? 0) <= 12); }
+  const r = addCaptionTrack(T.addClip(T.emptyTimeline(), "V1", { asset_id: "a", start: 0, duration: 4, in_point: 0, speed: 1, volume: 1, muted: false }),
+    [{ start: 0, duration: 1, text: "A" }, { start: 1, duration: 1, text: "B" }], CAPTION_STYLES.pop.style);
+  const tr = r.tl.tracks[r.tl.tracks.length - 1];
+  assert.ok(tr.clips.every(c => c.text!.outline === 5 && c.text!.shadow === 4 && c.text!.outline_color === "#000000"));
+  const edited = T.setText(r.tl, tr.clips[0].id, { outline: 9, outline_color: "#00ff00", shadow: 0 });
+  const all = T.restyleTrack(edited, tr.clips[0].id).tracks.find(t => t.id === tr.id)!.clips;
+  assert.ok(all.every(c => c.text!.outline === 9 && c.text!.outline_color === "#00ff00" && c.text!.shadow === 0), "Apply to all copies the outline and shadow too");
+});

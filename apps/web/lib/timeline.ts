@@ -1,5 +1,18 @@
 // Pure timeline-editing logic (no React, no imports) so it is unit-testable with `node --test`.
-export type TextSpec = { content: string; size: number; color: string; position: "top" | "center" | "bottom"; box: boolean };
+export type TextSpec = { content: string; size: number; color: string; position: "top" | "center" | "bottom"; box: boolean; outline?: number; outline_color?: string; shadow?: number };
+
+/** CSS text-shadow for the editor preview: an outline (ring of shadows around the letters) and/or a drop shadow, sizes in px on a 1080-high canvas converted with `unit(px)`. */
+export function textShadowCss(tx: Pick<TextSpec, "outline" | "outline_color" | "shadow">, unit: (px: number) => string): string | undefined {
+  const parts: string[] = [];
+  const o = tx.outline ?? 0;
+  if (o > 0) {
+    const c = tx.outline_color ?? "#000000";
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * 2 * Math.PI; parts.push(`${unit(Math.cos(a) * o)} ${unit(Math.sin(a) * o)} 0 ${c}`); }
+  }
+  const d = tx.shadow ?? 0;
+  if (d > 0) parts.push(`${unit(d)} ${unit(d)} 0 #000c`);
+  return parts.length ? parts.join(", ") : undefined;
+}
 export type Keyframe = { t: number; opacity: number; scale: number; x: number; y: number };
 export type Fx = { brightness: number; contrast: number; saturation: number; blur: number; rotate: 0 | 90 | 180 | 270; flip_h: boolean; flip_v: boolean; crop_x: number; crop_y: number; crop_w: number; crop_h: number; key_color: string; key_similarity: number; key_blend: number; fit: "contain" | "cover" | "blur"; focus_x: number; focus_y: number };
 export const DEFAULT_FX: Fx = { brightness: 0, contrast: 1, saturation: 1, blur: 0, rotate: 0, flip_h: false, flip_v: false, crop_x: 0, crop_y: 0, crop_w: 1, crop_h: 1, key_color: "", key_similarity: 0.15, key_blend: 0.05, fit: "contain", focus_x: 0.5, focus_y: 0.5 };
@@ -520,8 +533,8 @@ export function setFitAll(tl: Timeline, fit: "contain" | "cover"): Timeline {
 export function restyleTrack(tl: Timeline, id: string): Timeline {
   const f = findClip(tl, id);
   if (!f || f.track.locked || f.track.kind !== "text" || !f.clip.text) return tl;
-  const { size, color, position, box } = f.clip.text;
-  return { ...tl, tracks: tl.tracks.map(t => (t.id !== f.track.id ? t : { ...t, clips: t.clips.map(c => (c.text ? { ...c, text: { ...c.text, size, color, position, box } } : c)) })) };
+  const { size, color, position, box, outline, outline_color, shadow } = f.clip.text;
+  return { ...tl, tracks: tl.tracks.map(t => (t.id !== f.track.id ? t : { ...t, clips: t.clips.map(c => (c.text ? { ...c, text: { ...c.text, size, color, position, box, outline, outline_color, shadow } } : c)) })) };
 }
 
 

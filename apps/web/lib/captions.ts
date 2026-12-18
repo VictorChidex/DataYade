@@ -68,11 +68,13 @@ export function addCaptionTrack(tl: T.Timeline, caps: CaptionClip[], style: Part
 }
 
 /** Looks for new captions. Sizes are in px on a 1080-high canvas (the exporter and preview scale them to the real canvas). */
-export const CAPTION_STYLES: Record<string, { label: string; style: Pick<T.TextSpec, "size" | "color" | "position" | "box"> }> = {
+export const CAPTION_STYLES: Record<string, { label: string; style: Pick<T.TextSpec, "size" | "color" | "position" | "box" | "outline" | "outline_color" | "shadow"> }> = {
   classic: { label: "Classic (white on a dark box, bottom)", style: { size: 44, color: "#ffffff", position: "bottom", box: true } },
   bold: { label: "Bold (large, bottom)", style: { size: 64, color: "#ffffff", position: "bottom", box: true } },
   yellow: { label: "Yellow (high contrast)", style: { size: 56, color: "#ffe600", position: "bottom", box: true } },
   top: { label: "Top (keeps the bottom clear)", style: { size: 44, color: "#ffffff", position: "top", box: true } },
   shorts: { label: "Shorts (big, centred)", style: { size: 80, color: "#ffffff", position: "center", box: true } },
   minimal: { label: "Minimal (no box)", style: { size: 40, color: "#ffffff", position: "bottom", box: false } },
+  outlined: { label: "Outlined (white, black outline, no box)", style: { size: 56, color: "#ffffff", position: "bottom", box: false, outline: 4, outline_color: "#000000", shadow: 0 } },
+  pop: { label: "Pop (yellow, outline and shadow)", style: { size: 64, color: "#ffe600", position: "bottom", box: false, outline: 5, outline_color: "#000000", shadow: 4 } },
 };

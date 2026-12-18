@@ -222,9 +222,15 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                 fh.write(sp.content)
             y = {"top": "h*0.12", "center": "h*0.5", "bottom": "h*0.88"}[sp.position]
             box = f":box=1:boxcolor=black@0.55:boxborderw={max(4, int(sp.size * H / 1080 * 0.25))}" if sp.box else ""
+            deco = ""
+            if sp.outline:
+                deco += f":borderw={max(1.0, sp.outline * H / 1080):.1f}:bordercolor=0x{sp.outline_color[1:]}"
+            if sp.shadow:
+                off = max(1.0, sp.shadow * H / 1080)
+                deco += f":shadowx={off:.1f}:shadowy={off:.1f}:shadowcolor=black@0.75"
             f.append(f"[{last}]drawtext=fontfile='{_fpath(font)}':textfile='{_fpath(tf)}':expansion=none:"
                      f"fontsize={sp.size * H / 1080:.1f}:fontcolor=0x{sp.color[1:]}:x=(w-text_w)/2:y={y}-text_h/2:"
-                     f"enable='between(t,{c.start:.3f},{c.start + c.duration:.3f})'{box}[t{k}]")
+                     f"enable='between(t,{c.start:.3f},{c.start + c.duration:.3f})'{box}{deco}[t{k}]")
             last = f"t{k}"
     # A silent bed guarantees the audio stream spans the full duration.
     f.append(f"anullsrc=r=48000:cl=stereo,atrim=duration={dur:.3f}[bed]")

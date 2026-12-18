@@ -11,6 +11,9 @@ class TextSpec(BaseModel):
     color: str = Field(default="#ffffff", pattern=r"^#[0-9a-fA-F]{6}$")  # validated: goes into a filtergraph
     position: Literal["top", "center", "bottom"] = "bottom"
     box: bool = True
+    outline: int = Field(default=0, ge=0, le=12, description="Outline thickness in px on a 1080-high canvas (0 = none)")
+    outline_color: str = Field(default="#000000", pattern=r"^#[0-9a-fA-F]{6}$")
+    shadow: int = Field(default=0, ge=0, le=12, description="Drop-shadow offset in px on a 1080-high canvas (0 = none)")
 
 
 class Keyframe(BaseModel):

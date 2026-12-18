@@ -11,11 +11,9 @@
 - Uploaded media is trusted by ffprobe only; no decode-level sanitisation of hostile files.
 - Editor preview shows one video + one audio clip at a time (no live compositing/mixing); long clips load whole files via range requests, no proxies yet.
 - Media token is passed in the URL query (30 min, media-read-only scope); it can appear in server/proxy logs.
-- Editor has no autosave; leaving the page with unsaved changes is not warned.
 - Thumbnail/waveform cache is not size-limited or garbage-collected except on asset delete.
 - Waveform generation runs synchronously on first request (a long file can take seconds).
 - Proxy generation has no retry; a failed proxy is marked `failed` and the editor falls back to the original file.
-- Crossfade audio: only the incoming clip fades; the outgoing clip's audio is not faded.
 - Preview of a fading clip blends with black, not with the clip beneath it.
 - Reverse is capped at 10 s of source (memory); longer clips must be split first.
 - Keyframe interpolation is linear only; opacity animation uses `geq`, slow on long high-resolution clips.
@@ -44,10 +42,10 @@
 - Audio export: MP3 192k / WAV only; no tags or cover art, no whole-file loudness target; counts toward the monthly export limit.
 - Project management: delete has no undo; no folders, search or sorting on the dashboard.
 - Test suite: once, the second of two back-to-back full API runs stalled for over 20 minutes with almost no CPU use and had to be killed; three later full runs (one with a 4-minute hang detector) passed in about 2 minutes each. Cause not found; if it recurs, run `pytest -o faulthandler_timeout=240` to capture where it blocks.
-- Editor shortcuts: single-clip clipboard (per page load); no multi-select, shuttle keys or in/out marks.
+- Editor shortcuts: the clipboard is per page load (not shared between projects or tabs).
 - Fill frame: fixed focus point per clip (no subject tracking, no blurred-background fill).
 - Blurred-background fit: preview blur is an approximation; fixed blur strength.
-- Caption styles: six fixed presets (no outline/shadow/word highlight, no custom fonts); no remembered default.
+- Caption styles: eight fixed presets (outline and shadow now supported; no shadow blur/colour, no word highlight, no custom fonts); no remembered default.
 - Smooth joins: fixed 12 ms de-click, not an adjustable crossfade.
 - Multi-select: group move, delete, copy/paste, duplicate, split, volume/mute/speed/fit and copy-effects; other effects act on the main clip; no rubber-band.
 - Shuttle backwards is silent (browsers cannot play audio in reverse); range export renders from 0 then trims.
