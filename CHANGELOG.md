@@ -1,4 +1,5 @@
 # Changelog
+## 1.48.0 — Group ducking for selected audio clips
 ## 1.47.0 — Follow switch, remembered Follow/Chapters/filter, media sorting
 ## 1.46.0 — Chapters switch per MP4 export
 ## 1.45.0 — Marker colours

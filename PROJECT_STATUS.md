@@ -51,6 +51,11 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Group ducking (v1.48.0)
+- **What it does:** with several clips selected, the group panel now has **Duck under voice**, which turns ducking on or off for every selected clip on an audio track at once (video clips and titles are left alone; the label says how many audio clips it affects). It is ticked only when all of them already duck. One Undo reverses it.
+- **Verified:** 1 new editor test (only audio-track clips change, the video clip is untouched, unknown ids are ignored): 98 editor tests, tsc/build clean; no API change. In the browser (spoken-audio project, clip duplicated to make two): Ctrl+A showed "Duck under voice (2 audio clips, on export)" unticked; ticking it set both, each clip's own "Lower under speech" box then read ticked, and Undo cleared it.
+- **Not built / limits:** volume points (keyframed volume) are still per clip; ducking depth and sensitivity are fixed.
+
 ## Follow switch, remembered export/follow choices, media sorting (v1.47.0)
 - **Follow switch:** a **Follow: on/off** button next to Snap turns off the timeline's page-turn scrolling during playback (useful when you want to keep looking at one part while it plays).
 - **Remembered choices:** the Follow switch, the per-export **Chapters** checkbox and the editor's media kind filter are now remembered in this browser with the other editor preferences.

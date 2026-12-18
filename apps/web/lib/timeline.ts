@@ -826,3 +826,7 @@ export function jumpMarker(tl: Timeline, t: number, dir: 1 | -1): number | null 
   const hit = dir === 1 ? list.find(x => x > t + MARKER_NEAR) : [...list].reverse().find(x => x < t - MARKER_NEAR);
   return hit ?? null;
 }
+
+
+/** The ids (from `ids`) of clips on audio tracks: the ones ducking applies to. */
+export const audioClipIds = (tl: Timeline, ids: string[]): string[] => ids.filter(i => findClip(tl, i)?.track.kind === "audio");

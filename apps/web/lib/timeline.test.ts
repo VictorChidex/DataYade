@@ -786,3 +786,18 @@ test("marker colours: default, set, validate, survive other marker edits", () =>
   assert.equal(T.sortedMarkers(T.removeMarker(named, 0))[0].color, "#f87171");
   assert.ok(T.MARKER_COLORS.every(c => /^#[0-9a-f]{6}$/i.test(c.hex)));
 });
+
+test("group ducking reaches only clips on audio tracks", () => {
+  const base = { in_point: 0, speed: 1, volume: 1, muted: false };
+  let tl = T.emptyTimeline();
+  tl = T.addClip(tl, "V1", { asset_id: "v", start: 0, duration: 4, ...base });
+  tl = T.addClip(tl, "A1", { asset_id: "m", start: 0, duration: 4, ...base });
+  tl = T.addClip(tl, "A1", { asset_id: "m2", start: 5, duration: 4, ...base });
+  const all = T.allClipIds(tl);
+  const au = T.audioClipIds(tl, all);
+  assert.equal(au.length, 2);
+  const d = T.setClips(tl, au, { duck: true });
+  assert.ok(d.tracks.find(t => t.kind === "audio")!.clips.every(c => c.duck === true));
+  assert.ok(d.tracks.find(t => t.kind === "video")!.clips.every(c => !c.duck), "the video clip is untouched");
+  assert.deepEqual(T.audioClipIds(tl, ["nope"]), []);
+});
