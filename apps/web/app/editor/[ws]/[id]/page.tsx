@@ -906,7 +906,7 @@ function Layer({ clip, asset, tl, t, playing, rate, url, ready }: { clip: T.Clip
         {blurBg && isVideo && <video ref={bgRef} muted playsInline className="absolute inset-0 h-full w-full" style={bgStyle} data-testid="blur-bg" />}
         {asset?.media_type === "image" && ready && /* eslint-disable-next-line @next/next/no-img-element */ <img ref={imgRef} src={url(clip.asset_id)} alt="" crossOrigin={keyed ? "anonymous" : undefined} className={`relative h-full w-full ${keyed ? "opacity-0" : ""}`} style={fit} />}
         <video ref={vRef} playsInline crossOrigin={keyed ? "anonymous" : undefined} className={`relative h-full w-full ${isVideo ? "" : "hidden"} ${keyed ? "opacity-0" : ""}`} style={fit} />
-        {keyed && (isVideo || asset?.media_type === "image") && <KeyCanvas source={isVideo ? vRef : imgRef} color={fx.key_color} similarity={fx.key_similarity} blend={fx.key_blend} playing={playing} t={t} style={fit} />}
+        {keyed && (isVideo || asset?.media_type === "image") && <KeyCanvas source={isVideo ? vRef : imgRef} color={fx.key_color} similarity={fx.key_similarity} blend={fx.key_blend} despill={fx.key_despill ?? 0} playing={playing} t={t} style={fit} />}
       </div>
     </div>
   );
@@ -915,7 +915,7 @@ function Layer({ clip, asset, tl, t, playing, rate, url, ready }: { clip: T.Clip
 /** Draws a video or image with its key colour removed (the same maths as the export's chromakey filter), each frame
  * while playing and whenever the playhead or the key settings change. Works at up to 640 px wide to stay fast; the
  * picture is scaled to fit like the clip itself. */
-function KeyCanvas({ source, color, similarity, blend, playing, t, style }: { source: React.RefObject<HTMLVideoElement | HTMLImageElement | null>; color: string; similarity: number; blend: number; playing: boolean; t: number; style: React.CSSProperties }) {
+function KeyCanvas({ source, color, similarity, blend, despill, playing, t, style }: { source: React.RefObject<HTMLVideoElement | HTMLImageElement | null>; color: string; similarity: number; blend: number; despill: number; playing: boolean; t: number; style: React.CSSProperties }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
   const draw = useCallback(() => {
@@ -927,9 +927,9 @@ function KeyCanvas({ source, color, similarity, blend, playing, t, style }: { so
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     const ctx = cv.getContext("2d", { willReadFrequently: true }); if (!ctx) return;
     ctx.clearRect(0, 0, w, h); ctx.drawImage(src, 0, 0, w, h);
-    try { const img = ctx.getImageData(0, 0, w, h); applyKey(img.data, color, similarity, blend); ctx.putImageData(img, 0, 0); setFailed(false); }
+    try { const img = ctx.getImageData(0, 0, w, h); applyKey(img.data, color, similarity, blend, despill); ctx.putImageData(img, 0, 0); setFailed(false); }
     catch { setFailed(true); }   // the media server didn't allow reading the pixels: show the clip unkeyed
-  }, [source, color, similarity, blend]);
+  }, [source, color, similarity, blend, despill]);
   useEffect(() => {   // every frame while playing; otherwise when the picture changes
     const src = source.current;
     if (playing) { let id = 0; const loop = () => { draw(); id = requestAnimationFrame(loop); }; id = requestAnimationFrame(loop); return () => cancelAnimationFrame(id); }
@@ -1083,6 +1083,8 @@ function FxPanel(p: { clip: T.Clip; playheadLocal: number; btn: string; onFx: (x
       {fx.key_color && <>
         {slider("Key strength", fx.key_similarity, 0.01, 0.6, 0.01, n => p.onFx({ key_similarity: n }))}
         {slider("Edge softness", fx.key_blend, 0, 0.5, 0.01, n => p.onFx({ key_blend: n }))}
+        {slider("Remove colour cast", fx.key_despill ?? 0, 0, 1, 0.05, n => p.onFx({ key_despill: n }))}
+        <div className="text-mute">Colour cast: the screen reflects onto hair, skin and edges; this pulls that tint back out of what is kept.</div>
         <div className="text-mute">The preview shows the key closely; edges can differ slightly in export (use Thumbnail for the exact result). Put this clip on a track above the background.</div>
       </>}
       <button className={p.btn + " w-full"} onClick={p.onFreeze} disabled={!inside} title="Splits here and holds this frame for 2 seconds">Freeze frame at playhead</button>

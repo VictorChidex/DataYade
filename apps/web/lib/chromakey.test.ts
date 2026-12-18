@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyKey, edgeColour, hexToRgb, keyAlpha, rgbToUV } from "./chromakey.ts";
+import { applyKey, despillPixel, edgeColour, hexToRgb, keyAlpha, rgbToUV } from "./chromakey.ts";
 
 const px = (...rgbs: [number, number, number][]) => new Uint8ClampedArray(rgbs.flatMap(([r, g, b]) => [r, g, b, 255]));
 const alphas = (d: Uint8ClampedArray) => Array.from({ length: d.length / 4 }, (_, i) => d[i * 4 + 3]);
@@ -54,4 +54,15 @@ test("Detect gives up when the edges have no main colour", () => {
   for (let i = 0; i < w * h; i++) { d[i * 4] = (i * 37) % 256; d[i * 4 + 1] = (i * 91) % 256; d[i * 4 + 2] = (i * 53) % 256; d[i * 4 + 3] = 255; }
   assert.equal(edgeColour(d, w, h), null);
   assert.equal(edgeColour(new Uint8ClampedArray(0), 0, 0), null);
+});
+
+test("despill takes the screen's cast off the subject (as the export's despill filter)", () => {
+  assert.deepEqual(despillPixel([200, 240, 200], false, 1), [200, 200, 200], "green cast removed");
+  assert.deepEqual(despillPixel([200, 240, 200], false, 0.5), [200, 220, 200], "half strength");
+  assert.deepEqual(despillPixel([230, 190, 160], false, 1), [230, 190, 160], "no cast: skin tone untouched");
+  assert.deepEqual(despillPixel([180, 180, 230], true, 1), [180, 180, 180], "blue screen: blue is lowered");
+  const d = new Uint8ClampedArray([0, 255, 0, 255, 200, 240, 200, 255]);
+  applyKey(d, "#00ff00", 0.15, 0.05, 1);
+  assert.equal(d[3], 0, "backdrop still removed");
+  assert.deepEqual([...d.slice(4)], [200, 200, 200, 255], "subject kept and cleaned");
 });

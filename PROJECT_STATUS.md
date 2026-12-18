@@ -51,6 +51,24 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Remove the green-screen colour cast (v1.100.0)
+- **What it does:** a new **Remove colour cast** slider (0–1) in the clip's green-screen settings.
+  - A green screen reflects onto hair, skin and the subject's edges, leaving a green tint after keying. The slider pulls that tint back out of what is kept.
+  - It works on a blue screen too: whichever of green or blue is stronger in the key colour is the one corrected.
+  - It applies in the export and in the preview.
+- **How it works:**
+  - The export adds FFmpeg's `despill` filter after `chromakey`, with the green (or blue) correction set by the slider.
+  - The preview uses the same formula: the screen channel is lowered by how far it rises above the average of the other two, times the strength.
+  - Stored as `fx.key_despill` (0 = off, the default; validated 0–1).
+- **Verified:** 1 new API test (`test_despill_removes_the_green_cast`, a real thumbnail render):
+  - Without despill a pale subject is tinted green.
+  - With despill 1 its green sits within 10 of the other channels, and the backdrop is still keyed.
+  - The validation test now also refuses 1.5.
+  1 new editor test (green and blue screens, half strength, skin tone untouched, keying and despill together). 253 API tests, 156 editor tests, tsc/build clean. In the browser, a pale (#c8f0c8) square on green:
+  - The keyed preview read (200, 240, 199) at its centre.
+  - After setting the slider to 1 and reloading (so the setting was saved and read back), it read (200, 200, 199), and the backdrop stayed transparent.
+- **Not built / limits:** one strength only (FFmpeg's hue mix, expand and brightness options are left at their defaults); tested on synthetic colours, not real footage.
+
 ## Detect the green-screen colour (v1.99.0)
 - **What it does:** next to Green and Blue in the clip's green-screen settings there is now **Detect**.
   - It reads the selected clip's frame at the playhead (or the picture, for an image) and finds the main colour around the edges of the frame, where the screen usually is.
@@ -63,7 +81,7 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
   - I selected the clip and clicked Detect.
   - Within 0.8 s it reported #21a0a1 and set it as the key colour.
   - The preview then showed the teal removed (transparent corner pixel) and the red square kept.
-- **Not built / limits:** looks only at the frame edges, so a backdrop that doesn't reach them needs the colour picked by hand; no eyedropper on the preview itself; still no spill suppression; tested on synthetic backdrops only.
+- **Not built / limits:** looks only at the frame edges, so a backdrop that doesn't reach them needs the colour picked by hand; no eyedropper on the preview itself (spill removal came in v1.100.0); tested on synthetic backdrops only.
 
 ## Green screen in the preview (v1.98.0)
 - **What it does:** a clip with **Remove colour** on (chroma key) now shows keyed in the editor preview, both paused and while playing, so you see the person over the background beneath, as in the export. Before, the preview showed the clip unkeyed. Changing the colour, similarity or blend updates the preview straight away.

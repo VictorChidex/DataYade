@@ -23,15 +23,29 @@ export function keyAlpha(u: number, v: number, keyU: number, keyV: number, simil
   return diff > similarity ? 1 : 0;
 }
 
-/** Keys an RGBA image in place (as from canvas getImageData). Returns false if the colour isn't valid. */
-export function applyKey(data: Uint8ClampedArray, hex: string, similarity: number, blend: number): boolean {
+/** Despill, as FFmpeg's `despill` filter with mix 0.5: the screen channel (green, or blue for a blue key) is lowered
+ * by how far it rises above the average of the other two, times `amount` (0–1). Changes rgb in place. */
+export function despillPixel(rgb: [number, number, number], blueScreen: boolean, amount: number): [number, number, number] {
+  const [r, g, b] = rgb;
+  if (blueScreen) { const spill = Math.max(0, b - (r + g) / 2); return [r, g, Math.max(0, b - spill * amount)]; }
+  const spill = Math.max(0, g - (r + b) / 2);
+  return [r, Math.max(0, g - spill * amount), b];
+}
+
+/** Keys an RGBA image in place (as from canvas getImageData), then removes spill from what is kept when `despill` > 0.
+ * Returns false if the colour isn't valid. */
+export function applyKey(data: Uint8ClampedArray, hex: string, similarity: number, blend: number, despill = 0): boolean {
   const rgb = hexToRgb(hex);
   if (!rgb) return false;
-  const [ku, kv] = rgbToUV(...rgb);
+  const [ku, kv] = rgbToUV(...rgb), blueScreen = rgb[2] > rgb[1];   // same choice as the export
   for (let i = 0; i < data.length; i += 4) {
     const [u, v] = rgbToUV(data[i], data[i + 1], data[i + 2]);
     const a = keyAlpha(u, v, ku, kv, similarity, blend);
     if (a < 1) data[i + 3] = Math.round(data[i + 3] * a);
+    if (despill > 0 && a > 0) {
+      const [r, g, b] = despillPixel([data[i], data[i + 1], data[i + 2]], blueScreen, despill);
+      data[i] = r; data[i + 1] = g; data[i + 2] = b;
+    }
   }
   return true;
 }

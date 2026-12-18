@@ -233,6 +233,10 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                     pre.append(f"gblur=sigma={fx.blur:.2f}")
                 if fx.key_color:  # green screen: the key colour becomes transparent, so what is on the tracks below shows through
                     pre.append(f"chromakey=color=0x{fx.key_color[1:]}:similarity={fx.key_similarity:.3f}:blend={fx.key_blend:.3f}")
+                    if fx.key_despill > 0:  # pull the screen's colour cast off the subject: green (or blue) is lowered towards the other two channels
+                        kg, kb = int(fx.key_color[3:5], 16), int(fx.key_color[5:7], 16)
+                        ch = "green" if kg >= kb else "blue"
+                        pre.append(f"despill=type={ch}:mix=0.5:expand=0:{ch}={-fx.key_despill:.3f}")
             fade = ""
             if c.fade_in > 0:
                 fade += f",fade=t=in:st=0:d={c.fade_in:.3f}:alpha=1"
