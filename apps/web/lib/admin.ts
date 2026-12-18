@@ -29,3 +29,19 @@ export function limitChanges(saved: Record<string, number>, draft: Record<string
 export function mbText(mb: number): string {
   return mb >= 1024 ? `${(mb / 1024).toFixed(mb >= 10240 ? 0 : 1)} GB` : `${mb} MB`;
 }
+
+/** "$4.20"; small amounts keep a cent so a cost never shows as a misleading $0. */
+export function usd(n: number): string {
+  if (n > 0 && n < 0.01) return "<$0.01";
+  return `$${n.toFixed(2)}`;
+}
+
+export type Projection = { fixed: number; storage: number; activity_so_far: number; projected: number; budget: number; month_gone: number; state: "ok" | "near" | "over" | "no_rates" };
+
+/** One line about this month against the budget. */
+export function budgetText(p: Projection): string {
+  const pct = Math.round(p.month_gone * 100);
+  if (p.state === "no_rates") return `No cost rates are set, so costs show as $0. Set the DY_COST_* values in .env to match where DataYade runs (budget ${usd(p.budget)} a month).`;
+  const head = `${usd(p.projected)} expected this month at the current pace (${pct}% of the month gone), against a ${usd(p.budget)} budget`;
+  return p.state === "over" ? `${head}: over budget by ${usd(p.projected - p.budget)}.` : p.state === "near" ? `${head}: close to the budget.` : `${head}.`;
+}

@@ -1,4 +1,5 @@
 # Changelog
+## 1.90.0 — Cost dashboard on the admin page
 ## 1.89.0 — Admin page for plans and workspaces
 ## 1.88.0 — Chat in the live studio
 ## 1.87.0 — Starter templates (vertical short, YouTube, podcast, square)

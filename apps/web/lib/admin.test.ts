@@ -25,3 +25,15 @@ test("storage text", () => {
   assert.equal(mbText(2048), "2.0 GB");
   assert.equal(mbText(20480), "20 GB");
 });
+
+test("cost text", async () => {
+  const { usd, budgetText } = await import("./admin.ts");
+  assert.equal(usd(4.2), "$4.20");
+  assert.equal(usd(0), "$0.00");
+  assert.equal(usd(0.004), "<$0.01");
+  const p = { fixed: 5, storage: 1, activity_so_far: 2, projected: 22.5, budget: 20, month_gone: 0.5, state: "over" as const };
+  assert.equal(budgetText(p), "$22.50 expected this month at the current pace (50% of the month gone), against a $20.00 budget: over budget by $2.50.");
+  assert.match(budgetText({ ...p, projected: 17, state: "near" }), /close to the budget\.$/);
+  assert.match(budgetText({ ...p, projected: 3, state: "ok" }), /\$20\.00 budget\.$/);
+  assert.match(budgetText({ ...p, state: "no_rates" }), /^No cost rates are set/);
+});

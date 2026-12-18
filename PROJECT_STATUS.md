@@ -51,6 +51,24 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Cost dashboard (v1.90.0)
+- **What it does:** the admin page opens with **Running costs**.
+  - A line says what this month is expected to cost at the current pace against the monthly budget ($20 by default), with a bar that is green, yellow (over 80%), or red (over budget). Below it: the fixed, storage and activity parts.
+  - It shows the number of accounts and workspaces, the media library size (and actual bytes in the media folder), and the database size.
+  - A table covers the last 6 months across all workspaces: exports, export work (minutes from queue to finish, successful exports only), transcription minutes, live minutes, data uploaded, and cost.
+- **Rates:** set in `.env` (`DY_COST_BUDGET_USD`, `DY_COST_FIXED_USD_MONTH`, `DY_COST_STORAGE_USD_GB_MONTH`, `DY_COST_RENDER_USD_MINUTE`, `DY_COST_TRANSCRIPTION_USD_MINUTE`, `DY_COST_BROADCAST_USD_MINUTE`; listed in `.env.example`). They are all 0 by default because the beta runs on one local machine. With no rates the page says so ("No cost rates are set…") instead of showing $0 as "on budget".
+- **How it is worked out:** the expected amount for this month is fixed plus storage (library size × the GB-month rate) plus activity so far divided by the share of the month gone (at least one hour). Past months get the fixed cost plus their own activity; storage is counted only in the current month, because past storage isn't recorded.
+- **API:** `GET /admin/costs?months=6` (admins only).
+- **Verified:** 2 new API tests (month share, projection and its ok/near/over/no-rates states; the endpoint with monkeypatched rates, a finished and a failed export, admins only) and 1 editor test (money and budget wording). 252 API and 137 editor tests, tsc/build clean. In the browser:
+  - With no rates, the page showed the "No cost rates are set" line and this month's real local activity (14 exports, 0.9 min of export work, 5.2 live minutes).
+  - With sample rates ($6 fixed, $0.50 per export minute, $1 per live minute), it showed $16.10 expected at 56% of the month, "close to the budget", with a yellow bar. That matches 6 + (0.45 + 5.2) / 0.56.
+  - The first load took a moment with empty tables, so a "Loading…" line was added.
+- **Not built / limits:**
+  - The rates are estimates you set, not real bills from a provider.
+  - No automatic spend cap across the platform (each workspace's plan limits still cap it).
+  - Export work counts wall time, including time waiting in the queue.
+  - Usage is added up one workspace at a time.
+
 ## Admin page for plans (v1.89.0)
 - **What it does:** a new **/admin** page, linked as "Admin" on the dashboard for admins only. It has two tables.
   - **Plans:** every plan with its limits (storage, exports a month, export resolution, transcription and live minutes, largest upload, AI generations) and how many workspaces are on it. **Edit** changes a plan's name and limits in place. Bad values are explained and nothing is saved ("Exports a month: enter a whole number"; export resolution at least 240), and the confirmation names what changed. Workspaces on the plan get the new limits at once.
@@ -630,7 +648,7 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - Known cost note: Egress is CPU-heavy (software x264 + headless Chrome; ~1.5 GB RAM, ~1 CPU per 720p stream on this machine). A public deployment will need a larger server than the $20 beta budget if several streams run at once.
 
 ## Not built yet (summary; see docs/FEATURE_REGISTER.md for the full list with evidence)
-Social sign-in, billing, cloud storage adapter, live compositing in the editor preview, polls and chat moderation in the live studio, text to speech, AI video generation (blocked: no GPU), publishing to platforms, cost dashboard, desktop (blocked: no Rust) and mobile apps.
+Social sign-in, billing, cloud storage adapter, live compositing in the editor preview, polls and chat moderation in the live studio, text to speech, AI video generation (blocked: no GPU), publishing to platforms, platform-wide spend caps, desktop (blocked: no Rust) and mobile apps.
 
 ## Environment blockers found
 | Item | State | Needed for |

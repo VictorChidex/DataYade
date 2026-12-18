@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import usage as usage_mod
+from .. import costs, usage as usage_mod
 from ..db import get_db
 from ..deps import current_user
 from ..models import Asset, AuditLog, Membership, Plan, User, Workspace
@@ -104,3 +104,9 @@ def change_plan(workspace_id: str, body: PlanChange, admin: User = Depends(admin
         w.plan_key = body.plan_key
         db.commit()
     return {"id": w.id, "plan_key": w.plan_key}
+
+
+@router.get("/costs")
+def cost_report(months: int = 6, admin: User = Depends(admin_user), db: Session = Depends(get_db)):
+    """Platform-wide use by month (newest first) and its cost at the configured rates, against the monthly budget."""
+    return costs.report(db, months)

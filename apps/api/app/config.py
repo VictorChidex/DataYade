@@ -11,6 +11,14 @@ class Settings(BaseSettings):
     secret_key: str = "dev-insecure-change-me-0123456789abcdef"
     database_url: str = f"sqlite:///{(ROOT / 'data' / 'dataYade.db').as_posix()}"
     media_dir: Path = ROOT / "data" / "media"
+    # Cost dashboard (admin): the monthly budget and what each resource costs where this runs. All 0 by default because
+    # the beta runs on one local machine; set them in .env when hosted (e.g. DY_COST_FIXED_USD_MONTH=6 for a small VPS).
+    cost_budget_usd: float = 20.0
+    cost_fixed_usd_month: float = 0.0            # server, domain and other flat monthly costs
+    cost_storage_usd_gb_month: float = 0.0
+    cost_render_usd_minute: float = 0.0          # per minute of export work (queue to finish)
+    cost_transcription_usd_minute: float = 0.0   # per minute of audio transcribed
+    cost_broadcast_usd_minute: float = 0.0       # per minute on air (SFU + egress)
     token_minutes: int = 15                 # access token lifetime; sessions persist via the refresh cookie
     refresh_days: int = 30                  # sliding lifetime of one refresh token
     session_max_days: int = 90              # absolute cap for a login session, however often it refreshes

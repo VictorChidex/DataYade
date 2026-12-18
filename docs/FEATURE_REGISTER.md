@@ -2,7 +2,7 @@
 
 Status values: `not-started` · `partial` · `done` (implemented AND covered by automated tests, plus a browser check where there is UI) · `blocked`.
 Evidence points at the tests (in `apps/api/tests/` and `apps/web/lib/*.test.ts`) and the PROJECT_STATUS.md section that records how it was checked.
-Last reviewed against the code: v1.89.0 (250 API tests, 136 editor tests).
+Last reviewed against the code: v1.90.0 (252 API tests, 137 editor tests).
 
 ## Module 1: Accounts and workspaces
 | ID | Feature | Status | Evidence / notes |
@@ -81,7 +81,7 @@ Last reviewed against the code: v1.89.0 (250 API tests, 136 editor tests).
 ## Cross-cutting
 | ID | Feature | Status | Evidence / notes |
 |---|---|---|---|
-| X-01 | Cost dashboard and spend caps | partial | usage ledger and storage usage; no dashboard |
+| X-01 | Cost dashboard and spend caps | partial | admin cost dashboard: activity by month, cost at configured rates, projection against the budget (`test_costs.py`, v1.90.0); per-workspace plan limits act as caps; no automatic platform-wide spend cap |
 | X-02 | Desktop app (Tauri 2) | blocked | Rust toolchain not installed |
 | X-03 | Mobile app (Expo) | not-started | |
 | X-04 | Database migrations (Alembic) | done | `test_migrations.py` (latest 0011) |

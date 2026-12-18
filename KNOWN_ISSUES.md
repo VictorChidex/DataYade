@@ -58,3 +58,4 @@
 - Studio chat is not stored: people see only the messages sent while they are in the room, and chat is not part of recordings or streams; no moderation yet.
 - Local live stack: LiveKit is configured to use Redis, so start Redis with it (`docker compose --env-file .env -f infra/docker-compose.yml --profile output up -d redis livekit`); if WebRTC fails with "could not establish pc connection", check that `DY_NODE_IP` matches this PC's current address.
 - Admin page: admins are made from the server's command line only (`python -m app.admin grant EMAIL`); admin actions don't ask for two-step sign-in again; the workspace list works out usage one workspace at a time and stops at 500.
+- Cost dashboard: costs are estimates from the rates in `.env` (all 0 by default), not provider bills; export work is measured from queue to finish; storage cost is counted for the current month only.

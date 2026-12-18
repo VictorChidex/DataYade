@@ -3,8 +3,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api, ensureSession } from "@/lib/api";
-import { LIMIT_LABELS, limitChanges, mbText } from "@/lib/admin";
+import { budgetText, LIMIT_LABELS, limitChanges, mbText, Projection, usd } from "@/lib/admin";
 
+type CostMonth = { month: string; exports: number; render_minutes: number; transcription_minutes: number; broadcast_minutes: number; uploaded_gb: number; cost: number; current: boolean };
+type Costs = { rates: Record<string, number>; budget: number; now: { users: number; workspaces: number; library_gb: number; media_on_disk_gb: number; database_mb: number }; this_month: Projection; months: CostMonth[] };
 type PlanRow = { key: string; name: string; limits: Record<string, number>; workspaces: number };
 type WsRow = { id: string; name: string; kind: string; plan_key: string; owner: string; members: number; created_at: string; storage_mb: number; exports: number; transcription_minutes: number; broadcast_minutes: number };
 
@@ -15,13 +17,14 @@ export default function Admin() {
   const [ok, setOk] = useState<boolean | null>(null);
   const [plans, setPlans] = useState<PlanRow[]>([]);
   const [rows, setRows] = useState<WsRow[]>([]);
+  const [costs, setCosts] = useState<Costs | null>(null);
   const [q, setQ] = useState("");
   const [edit, setEdit] = useState<{ key: string; name: string; limits: Record<string, string> } | null>(null);
   const [msg, setMsg] = useState(""); const [err, setErr] = useState("");
 
   const load = useCallback(async (query = "") => {
-    const [p, w] = await Promise.all([api<PlanRow[]>("/admin/plans"), api<WsRow[]>(`/admin/workspaces?q=${encodeURIComponent(query)}`)]);
-    setPlans(p); setRows(w);
+    const [p, w, k] = await Promise.all([api<PlanRow[]>("/admin/plans"), api<WsRow[]>(`/admin/workspaces?q=${encodeURIComponent(query)}`), api<Costs>("/admin/costs?months=6")]);
+    setPlans(p); setRows(w); setCosts(k);
   }, []);
   useEffect(() => {
     (async () => {
@@ -63,6 +66,24 @@ export default function Admin() {
       <header className="flex items-center gap-3"><Link href="/dashboard" className="text-mute hover:text-ink">←</Link><h1 className="text-lg font-semibold">Admin</h1>
         <span className="text-xs text-mute">Plans and workspaces. Every change is written to the audit log.</span></header>
       {(msg || err) && <p role={err ? "alert" : "status"} className={err ? "text-accent" : "text-ok"}>{err || msg}</p>}
+      {!err && (ok === null || !costs) && <p className="text-mute" data-testid="admin-loading">Loading plans, workspaces and costs…</p>}
+
+      {costs && <section className={card} data-testid="costs">
+        <h2 className="font-medium uppercase tracking-wide text-mute">Running costs</h2>
+        <p data-testid="budget-text" className={costs.this_month.state === "over" ? "text-accent" : ""}>{budgetText(costs.this_month)}</p>
+        {costs.this_month.state !== "no_rates" && <div className="space-y-1">
+          <div className="h-2 w-full overflow-hidden rounded bg-raised" role="meter" aria-label="Expected cost this month against the budget" aria-valuemin={0} aria-valuemax={costs.budget} aria-valuenow={costs.this_month.projected}>
+            <div className={`h-full ${costs.this_month.state === "over" ? "bg-accent" : costs.this_month.state === "near" ? "bg-yellow-400" : "bg-ok"}`} style={{ width: `${Math.min(100, (costs.this_month.projected / Math.max(costs.budget, 0.01)) * 100)}%` }} /></div>
+          <p className="text-xs text-mute">Fixed {usd(costs.this_month.fixed)} · storage {usd(costs.this_month.storage)} · exports, transcription and live so far {usd(costs.this_month.activity_so_far)}</p></div>}
+        <p className="text-xs text-mute">{costs.now.users} accounts · {costs.now.workspaces} workspaces · media library {mbText(Math.round(costs.now.library_gb * 1024))} ({mbText(Math.round(costs.now.media_on_disk_gb * 1024))} on disk) · database {costs.now.database_mb} MB</p>
+        <div className="overflow-x-auto"><table className="w-full text-left text-xs" data-testid="cost-months">
+          <thead className="text-mute"><tr><th className="py-1 pr-3">Month</th><th className="pr-3">Exports</th><th className="pr-3">Export work</th><th className="pr-3">Transcription</th><th className="pr-3">Live</th><th className="pr-3">Uploaded</th><th className="pr-3">Cost</th></tr></thead>
+          <tbody>{costs.months.map(m => <tr key={m.month} className="border-t border-line tabular-nums">
+            <td className="py-1.5 pr-3">{m.month}{m.current && <span className="text-mute"> (so far)</span>}</td><td className="pr-3">{m.exports}</td><td className="pr-3">{m.render_minutes} min</td>
+            <td className="pr-3">{m.transcription_minutes} min</td><td className="pr-3">{m.broadcast_minutes} min</td><td className="pr-3">{mbText(Math.round(m.uploaded_gb * 1024))}</td><td className="pr-3">{usd(m.cost)}</td></tr>)}</tbody>
+        </table></div>
+        <p className="text-xs text-mute">Rates (from .env): fixed {usd(costs.rates.fixed_month)}/month · storage {usd(costs.rates.storage_gb_month)}/GB-month · export {usd(costs.rates.render_minute)}/min · transcription {usd(costs.rates.transcription_minute)}/min · live {usd(costs.rates.broadcast_minute)}/min. Storage counts in the current month only.</p>
+      </section>}
 
       <section className={card}>
         <h2 className="font-medium uppercase tracking-wide text-mute">Plans</h2>
