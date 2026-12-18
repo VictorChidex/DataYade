@@ -5,7 +5,7 @@ import { uploadFile } from "@/lib/upload";
 import { addCaptionTrack, CAPTION_STYLES } from "@/lib/captions";
 import { loadPrefs, savePrefs } from "@/lib/prefs";
 import { SHORTCUT_GROUPS } from "@/lib/shortcuts";
-import { filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets } from "@/lib/media";
+import { filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagQuery } from "@/lib/media";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -427,7 +427,8 @@ export default function Editor() {
               <li key={a.id} className="flex items-center gap-2 rounded border border-line bg-raised px-2 py-1.5">
                 {a.media_type !== "audio" && mtoken && /* eslint-disable-next-line @next/next/no-img-element */ <img src={`${BASE}/workspaces/${ws}/assets/${a.id}/thumb?t=${mtoken}`} alt="" className="h-8 w-12 shrink-0 rounded object-cover" />}
                 <div className="min-w-0 flex-1"><div className="truncate text-xs">{a.filename}</div>
-                  <div className="text-[10px] text-mute">{a.media_type}{a.meta?.duration ? ` · ${a.meta.duration.toFixed(1)}s` : ""}{a.source === "render" ? " · render" : ""}</div></div>
+                  <div className="text-[10px] text-mute">{a.media_type}{a.media_type !== "image" && a.meta?.duration ? ` · ${a.meta.duration.toFixed(1)}s` : ""}{a.source === "render" ? " · render" : ""}</div>
+                  {!!a.tags?.length && <div className="mt-0.5 flex flex-wrap gap-1">{a.tags.map(t => <button key={t} className="rounded-full bg-panel px-1.5 text-[10px] text-mute hover:text-fg" title="Show files with this tag" onClick={() => setMq(tagQuery(t))}>{t}</button>)}</div>}</div>
                 <button className="rounded bg-accent/20 px-1.5 text-accent hover:bg-accent hover:text-black" title="Add at playhead" onClick={() => addAsset(a)}>+</button>
               </li>))}
             {!assets.length && <li className="text-xs text-mute">Upload media to begin.</li>}

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import TeamPanel from "@/components/TeamPanel";
 import { uploadFile } from "@/lib/upload";
 import { loadPrefs, savePrefs } from "@/lib/prefs";
-import { filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets } from "@/lib/media";
+import { filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, parseTagInput, sortAssets, tagCounts, tagQuery } from "@/lib/media";
 import { filterSortProjects, isSortKey, SORT_LABELS, SortKey } from "@/lib/projects";
 import { api, Asset, ensureSession, Project, signOut, Usage, Workspace } from "@/lib/api";
 
@@ -15,7 +15,7 @@ export default function Dashboard() {
   const [cur, setCur] = useState<string>("");
   const [projects, setProjects] = useState<Project[]>([]);
   const [q, setQ] = useState("");
-  const [mq, setMq] = useState(""); const [mk, setMk] = useState<MediaFilter>("all"); const [ms, setMs] = useState<MediaSort>("newest");
+  const [mq, setMq] = useState(""); const [mk, setMk] = useState<MediaFilter>("all"); const [ms, setMs] = useState<MediaSort>("newest"); const [tagEdit, setTagEdit] = useState<{ id: string; text: string } | null>(null); const canEdit = ["owner", "admin", "editor"].includes(ws.find(x => x.id === cur)?.role ?? ""); const [tagErr, setTagErr] = useState("");
   const [sort, setSort] = useState<SortKey>("recent");
   const shown = filterSortProjects(projects, q, sort);
   useEffect(() => { const p = loadPrefs([]); if (isSortKey(p.projectSort)) setSort(p.projectSort); if (isMediaFilter(p.mediaFilter)) setMk(p.mediaFilter); if (isMediaSort(p.mediaSort)) setMs(p.mediaSort); }, []);
@@ -213,7 +213,20 @@ export default function Dashboard() {
               {(Object.keys(MEDIA_SORT_LABELS) as MediaSort[]).map(k => <option key={k} value={k}>{MEDIA_SORT_LABELS[k]}</option>)}</select>
           </div>)}
           <ul className="space-y-1 text-sm">
-            {sortAssets(filterAssets(assets, mq, mk), ms).map(a => <li key={a.id} className="flex justify-between border-b border-line py-1.5"><span>{a.filename}</span><span className="text-mute">{a.media_type} · {(a.size / 1048576).toFixed(2)} MB</span></li>)}
+            {tagCounts(assets).length > 0 && <li className="flex flex-wrap items-center gap-1 pb-2 text-xs" data-testid="tag-cloud"><span className="text-mute">Tags:</span>
+              {tagCounts(assets).map(([t, k]) => <button key={t} className={`rounded-full border px-2 py-0.5 ${mq.trim() === tagQuery(t) ? "border-accent text-accent" : "border-line text-mute hover:text-fg"}`} onClick={() => setMq(mq.trim() === tagQuery(t) ? "" : tagQuery(t))}>{t} <span className="opacity-60">{k}</span></button>)}</li>}
+            {sortAssets(filterAssets(assets, mq, mk), ms).map(a => <li key={a.id} className="border-b border-line py-1.5">
+              <div className="flex justify-between gap-2"><span className="min-w-0 truncate">{a.filename}</span><span className="shrink-0 text-mute">{a.media_type} · {(a.size / 1048576).toFixed(2)} MB
+                {canEdit && <button className="ml-2 text-xs text-accent hover:underline" aria-label={`Edit tags of ${a.filename}`} onClick={() => { setTagErr(""); setTagEdit(tagEdit?.id === a.id ? null : { id: a.id, text: (a.tags ?? []).join(", ") }); }}>Tags</button>}</span></div>
+              {!!a.tags?.length && tagEdit?.id !== a.id && <div className="mt-1 flex flex-wrap gap-1">{a.tags.map(t => <button key={t} className="rounded-full bg-raised px-2 py-0.5 text-[11px] text-mute hover:text-fg" title="Show files with this tag" onClick={() => setMq(tagQuery(t))}>{t}</button>)}</div>}
+              {tagEdit?.id === a.id && <form className="mt-1 flex gap-2" onSubmit={async e => { e.preventDefault(); setTagErr("");
+                  try { await api(`/workspaces/${cur}/assets/${a.id}/tags`, { method: "PUT", body: JSON.stringify({ tags: parseTagInput(tagEdit.text) }) }); setTagEdit(null); load(cur); }
+                  catch (err) { setTagErr(err instanceof Error ? err.message : "Could not save tags"); } }}>
+                <input autoFocus aria-label="Tags, separated by commas" value={tagEdit.text} onChange={e => setTagEdit({ id: a.id, text: e.target.value })} placeholder="b-roll, intro, logo" className="min-w-0 flex-1 rounded-md bg-raised border border-line px-2 py-1 text-xs" />
+                <button className="rounded-md bg-accent px-2 py-1 text-xs text-black">Save</button>
+                <button type="button" className="rounded-md border border-line px-2 py-1 text-xs" onClick={() => setTagEdit(null)}>Cancel</button></form>}
+              {tagEdit?.id === a.id && tagErr && <p className="mt-1 text-xs text-red-400" role="alert">{tagErr}</p>}
+            </li>)}
             {!assets.length && <li className="text-mute">No media uploaded.</li>}
             {!!assets.length && !filterAssets(assets, mq, mk).length && <li className="text-mute" data-testid="no-media-match">No media matches.</li>}
           </ul>

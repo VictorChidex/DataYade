@@ -2,7 +2,7 @@
 
 Status values: `not-started` · `partial` · `done` (implemented AND covered by automated tests, plus a browser check where there is UI) · `blocked`.
 Evidence points at the tests (in `apps/api/tests/` and `apps/web/lib/*.test.ts`) and the PROJECT_STATUS.md section that records how it was checked.
-Last reviewed against the code: v1.48.0 (192 API tests, 98 editor tests).
+Last reviewed against the code: v1.49.0 (195 API tests, 99 editor tests).
 
 ## Module 1: Accounts and workspaces
 | ID | Feature | Status | Evidence / notes |
@@ -27,7 +27,7 @@ Last reviewed against the code: v1.48.0 (192 API tests, 98 editor tests).
 | M11-01 | Upload with size limit and type sniffing | done | `test_api.py::test_upload_rules` |
 | M11-02 | Duplicate detection (SHA-256 per workspace) | done | `test_api.py` |
 | M11-03 | Metadata probe (duration, size, audio) | done | `test_render.py::test_probe_on_upload` |
-| M11-04 | Search, filter, sort | partial | name search, kind filter and sort in `lib/media.ts` (`media.test.ts`); no tags or folders |
+| M11-04 | Search, filter, sort, tags | partial | name and tag search, kind filter, sort (`media.test.ts`), tags API (`test_asset_tags.py`); no folders |
 | M11-05 | S3-compatible storage | partial | storage interface with the local implementation only |
 | M11-06 | Chunked, resumable uploads | done | `test_uploads.py` |
 | M11-07 | Thumbnails, waveforms, proxies | done | `test_render.py::test_thumbnail_and_waveform`, `test_proxy_generated_for_large_video` |
@@ -84,4 +84,4 @@ Last reviewed against the code: v1.48.0 (192 API tests, 98 editor tests).
 | X-01 | Cost dashboard and spend caps | partial | usage ledger and storage usage; no dashboard |
 | X-02 | Desktop app (Tauri 2) | blocked | Rust toolchain not installed |
 | X-03 | Mobile app (Expo) | not-started | |
-| X-04 | Database migrations (Alembic) | done | `test_migrations.py` (latest 0010) |
+| X-04 | Database migrations (Alembic) | done | `test_migrations.py` (latest 0011) |

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { filterAssets, isMediaFilter, isMediaSort, sortAssets } from "./media.ts";
+import { filterAssets, isMediaFilter, isMediaSort, parseTagInput, sortAssets, tagCounts, tagQuery } from "./media.ts";
 
 const as = [
   { filename: "Interview Take 1.mp4", media_type: "video" },
@@ -42,4 +42,22 @@ test("sortAssets: newest keeps server order, others sort with ties kept stable",
   assert.deepEqual(n(sortAssets(xs, "duration")), ["a.wav", "clip 10.mp4", "Clip 2.mp4", "logo.png"], "images count as 0 s");
   assert.notEqual(sortAssets(xs, "newest"), xs);
   assert.ok(isMediaSort("size") && !isMediaSort("random"));
+});
+
+test("tags: search matches tags, #tag matches a whole tag, counts and typed input", () => {
+  const xs = [
+    { filename: "a.mp4", media_type: "video", tags: ["b roll", "city"] },
+    { filename: "b.mp4", media_type: "video", tags: ["city night"] },
+    { filename: "city.png", media_type: "image" },
+  ];
+  const n = (q: string) => filterAssets(xs, q, "all").map(a => a.filename);
+  assert.deepEqual(n("city"), ["a.mp4", "b.mp4", "city.png"], "plain words look in names and tags");
+  assert.deepEqual(n("#city"), ["a.mp4"], "#tag needs the whole tag");
+  assert.deepEqual(n(tagQuery("b roll")), ["a.mp4"]);
+  assert.deepEqual(n("#b-roll mp4"), ["a.mp4"]);
+  assert.deepEqual(n("#"), ["a.mp4", "b.mp4", "city.png"], "a lone # is ignored");
+  assert.deepEqual(filterAssets(xs, "#city", "image"), []);
+  assert.deepEqual(tagCounts([...xs, { tags: ["city", "city"] }]), [["city", 2], ["b roll", 1], ["city night", 1]]);
+  assert.deepEqual(parseTagInput(" B-Roll, intro   shot,, b-roll ,"), ["b-roll", "intro shot"]);
+  assert.deepEqual(parseTagInput(""), []);
 });

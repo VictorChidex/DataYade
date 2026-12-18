@@ -2,6 +2,8 @@ import hashlib
 import json
 import uuid
 
+import re
+
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
@@ -12,6 +14,8 @@ from ..config import settings
 from ..db import get_db
 from ..deps import current_user, require_role
 from ..models import Asset, Plan, Transcript, UsageEvent, User, Workspace
+from pydantic import BaseModel, Field
+
 from ..schemas import AssetOut
 from .. import mediatools, privacy, proxies, transcribe
 from ..mediatools import probe
@@ -167,6 +171,45 @@ def silences(workspace_id: str, asset_id: str, threshold_db: float = Query(-35, 
     a = _viewer(db, t, authorization, workspace_id, asset_id)
     ranges = mediatools.find_silences(_peaks(a), mediatools.PEAKS_PER_SEC, threshold_db, min_seconds, pad_seconds)
     return {"silences": ranges, "removable_seconds": round(sum(b - a_ for a_, b in ranges), 2)}
+
+
+MAX_TAGS = 20
+_TAG = re.compile(r"^[\w][\w \-]{0,31}$")
+
+
+def clean_tags(raw: list[str]) -> list[str]:
+    """Trim, lower-case and collapse spaces; drop empties and duplicates (first spelling wins). Raises ValueError on a bad tag."""
+    out: list[str] = []
+    for t in raw:
+        t = " ".join(str(t).split()).lower()
+        if not t:
+            continue
+        if not _TAG.match(t):
+            raise ValueError(f"Tag {t[:40]!r}: use up to 32 letters, digits, spaces, '-' or '_'")
+        if t not in out:
+            out.append(t)
+    if len(out) > MAX_TAGS:
+        raise ValueError(f"At most {MAX_TAGS} tags per file")
+    return out
+
+
+class TagsIn(BaseModel):
+    tags: list[str] = Field(max_length=100)
+
+
+@router.put("/{asset_id}/tags", response_model=AssetOut)
+def set_tags(workspace_id: str, asset_id: str, body: TagsIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Replace a file's tags (send the whole list)."""
+    require_role(db, user, workspace_id, "editor")
+    a = db.get(Asset, asset_id)
+    if not a or a.workspace_id != workspace_id:
+        raise HTTPException(404, "Asset not found")
+    try:
+        a.tags = clean_tags(body.tags)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    db.commit()
+    return a
 
 
 @router.delete("/{asset_id}", status_code=204)

@@ -1,5 +1,5 @@
 from typing import Any
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 class ORM(BaseModel):
@@ -78,6 +78,12 @@ class AssetOut(ORM):
     sha256: str
     meta: dict[str, Any] = {}
     source: str = "upload"
+    tags: list[str] = []
+
+    @field_validator("tags", mode="before")
+    @classmethod
+    def _tags(cls, v):
+        return v or []
 
 
 class UsageOut(BaseModel):
