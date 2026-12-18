@@ -98,3 +98,5 @@ class UsageOut(BaseModel):
     exports_limit: int = 0
     transcription_minutes_used: float = 0
     transcription_minutes_limit: int = 0
+    broadcast_minutes_used: float = 0
+    broadcast_minutes_limit: int = 0

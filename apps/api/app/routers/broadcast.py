@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import livekit, secretbox
+from .. import livekit, secretbox, usage
 from . import stage as stage_router
 from ..config import settings
 from ..db import get_db
@@ -125,6 +125,16 @@ def _sync(db: Session, studio: Studio, b: Broadcast) -> Broadcast:
     except Exception:
         return b  # keep last known state if LiveKit is briefly unreachable
     st = (items[0].get("status") if items else "EGRESS_COMPLETE") or ""
+    if st in ("EGRESS_ACTIVE", "EGRESS_STARTING") and usage.broadcast_left(db, studio.workspace_id) <= 0:
+        try:  # the month's broadcast minutes ran out while on air: end the stream (checked whenever the studio polls)
+            livekit.stop_stream(studio.room_name, b.egress_id)
+        except Exception:
+            return b  # try again on the next check rather than marking a stream ended that is still running
+        b.status, b.ended_at = "ended", datetime.now(timezone.utc)
+        b.error = "Stopped: this month's broadcast minutes are used up"
+        db.add(AuditLog(actor_id=b.started_by, action="broadcast.limit", detail={"studio": studio.id, "broadcast": b.id}))
+        db.commit()
+        return b
     if st == "EGRESS_ACTIVE" and b.status != "live":
         b.status = "live"
     elif st == "EGRESS_COMPLETE":
@@ -144,6 +154,9 @@ def start(workspace_id: str, studio_id: str, body: StartIn, user: User = Depends
     cur = _active(db, s.id)
     if cur and _sync(db, s, cur).status in ("starting", "live"):
         raise HTTPException(409, "This studio is already broadcasting")
+    if usage.broadcast_left(db, workspace_id) < 60:
+        lim = usage.limits(db, workspace_id).get("broadcast_minutes", 0)
+        raise HTTPException(402, f"Monthly broadcast limit reached: less than a minute of your {lim} minutes is left this month")
     dests = [db.get(StreamDestination, i) for i in dict.fromkeys(body.destination_ids)]
     if any(d is None or d.workspace_id != workspace_id for d in dests):
         raise HTTPException(404, "Destination not found")

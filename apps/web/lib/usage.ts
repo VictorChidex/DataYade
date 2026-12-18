@@ -2,12 +2,13 @@ export type UsageInfo = {
   plan: string; storage_used_mb: number; storage_limit_mb: number;
   resets_on?: string; exports_used?: number; exports_limit?: number;
   transcription_minutes_used?: number; transcription_minutes_limit?: number;
+  broadcast_minutes_used?: number; broadcast_minutes_limit?: number;
 };
 export type Meter = { key: string; label: string; text: string; pct: number; tone: "ok" | "warn" | "full"; monthly: boolean };
 
 const tone = (pct: number): Meter["tone"] => (pct >= 100 ? "full" : pct >= 80 ? "warn" : "ok");
 const pctOf = (used: number, limit: number) => (limit > 0 ? Math.min(100, (used / limit) * 100) : used > 0 ? 100 : 0);
-const num = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+const num = (n: number) => (Number.isInteger(n) ? String(n) : n > 0 && n < 0.05 ? "<0.1" : n.toFixed(1)); // a little use should not read as none
 
 /** The bars shown under the plan name: storage (total) and this month's exports and transcription minutes. */
 export function usageMeters(u: UsageInfo): Meter[] {
@@ -22,7 +23,18 @@ export function usageMeters(u: UsageInfo): Meter[] {
     const p = pctOf(u.transcription_minutes_used ?? 0, u.transcription_minutes_limit);
     out.push({ key: "transcription", label: "Transcription", text: `${num(u.transcription_minutes_used ?? 0)} / ${u.transcription_minutes_limit} min`, pct: p, tone: tone(p), monthly: true });
   }
+  if (u.broadcast_minutes_limit !== undefined) {
+    const p = pctOf(u.broadcast_minutes_used ?? 0, u.broadcast_minutes_limit);
+    out.push({ key: "broadcast", label: "Live", text: `${num(u.broadcast_minutes_used ?? 0)} / ${u.broadcast_minutes_limit} min`, pct: p, tone: tone(p), monthly: true });
+  }
   return out;
+}
+
+/** "112 of 120 live minutes left this month" (whole minutes, rounded down so it never promises more than there is). */
+export function liveLeftText(u: UsageInfo | null): string {
+  if (!u || u.broadcast_minutes_limit === undefined) return "";
+  const left = Math.max(0, Math.floor(u.broadcast_minutes_limit - (u.broadcast_minutes_used ?? 0)));
+  return left < 1 ? `No live minutes left this month (${u.broadcast_minutes_limit} per month)` : `${left} of ${u.broadcast_minutes_limit} live minutes left this month`;
 }
 
 /** "Resets on 1 Jan" for the monthly counters (the date is the first of next month, UTC). */

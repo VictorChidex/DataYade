@@ -2,7 +2,7 @@
 - Rate limits are in-process (one API process); access tokens are short-lived and refresh tokens rotate, but an access token stays valid until it expires.
 - `scripts/dev.ps1` was written but not executed end-to-end (servers were started manually for testing).
 - Upload quota check races under concurrent uploads (soft limit).
-- Usage limits: transcription minutes are counted when a transcript finishes, so several started at once can together pass the monthly allowance (soft limit); broadcast minutes and AI generations are not metered yet; months are calendar months in UTC; no per-member breakdown or usage history page.
+- Usage limits: transcription minutes are counted when a transcript finishes, so several started at once can together pass the monthly allowance (soft limit); broadcast minutes are checked only when someone has the studio open (its status poll ends a stream that runs out), so a stream left running with no one watching the studio can overshoot until the next check; AI generations are not metered yet; months are calendar months in UTC; no per-member breakdown or usage history page.
 - Media type sniffing is minimal (no deep validation / malware scan).
 - Next.js shows a workspace-root lockfile warning if a second lockfile exists; harmless.
 - FFmpeg installed is the GPL 'full' build: fine for dev; a redistributed desktop app needs an LGPL build or legal review (docs/TECHNOLOGY_DECISIONS.md).

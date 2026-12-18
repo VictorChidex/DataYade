@@ -2,7 +2,7 @@
 
 Status values: `not-started` · `partial` · `done` (implemented AND covered by automated tests, plus a browser check where there is UI) · `blocked`.
 Evidence points at the tests (in `apps/api/tests/` and `apps/web/lib/*.test.ts`) and the PROJECT_STATUS.md section that records how it was checked.
-Last reviewed against the code: v1.58.0 (206 API tests, 107 editor tests).
+Last reviewed against the code: v1.59.0 (209 API tests, 108 editor tests).
 
 ## Module 1: Accounts and workspaces
 | ID | Feature | Status | Evidence / notes |

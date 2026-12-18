@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resetText, usageMeters } from "./usage.ts";
+import { liveLeftText, resetText, usageMeters } from "./usage.ts";
 
 test("usage meters: text, percent and warning colours", () => {
   const m = usageMeters({ plan: "free", storage_used_mb: 0.5, storage_limit_mb: 2048, exports_used: 8, exports_limit: 10, transcription_minutes_used: 120, transcription_minutes_limit: 120 });
@@ -15,7 +15,20 @@ test("usage meters: text, percent and warning colours", () => {
   assert.equal(over[1].tone, "full", "a zero limit with use is full");
   assert.equal(over.length, 2, "older servers without transcription numbers show what they have");
   assert.equal(usageMeters({ plan: "x", storage_used_mb: 0, storage_limit_mb: 10 })[0].pct, 0);
+  assert.equal(usageMeters({ plan: "x", storage_used_mb: 0.04, storage_limit_mb: 10 })[0].text, "<0.1 / 10 MB", "a little use does not read as 0.0");
+  assert.equal(usageMeters({ plan: "x", storage_used_mb: 0, storage_limit_mb: 10 })[0].text, "0 / 10 MB");
   assert.equal(usageMeters({ plan: "x", storage_used_mb: 1, storage_limit_mb: 10, transcription_minutes_used: 2.25, transcription_minutes_limit: 60 })[1].text, "2.3 / 60 min");
+});
+
+test("live minutes: meter and minutes left", () => {
+  const u = { plan: "free", storage_used_mb: 0, storage_limit_mb: 10, broadcast_minutes_used: 7.6, broadcast_minutes_limit: 120 };
+  assert.deepEqual(usageMeters(u).map(m => m.key), ["storage", "broadcast"]);
+  assert.equal(usageMeters(u)[1].text, "7.6 / 120 min");
+  assert.equal(liveLeftText(u), "112 of 120 live minutes left this month");
+  assert.equal(liveLeftText({ ...u, broadcast_minutes_used: 119.5 }), "No live minutes left this month (120 per month)");
+  assert.equal(liveLeftText({ ...u, broadcast_minutes_used: 130 }), "No live minutes left this month (120 per month)");
+  assert.equal(liveLeftText({ plan: "x", storage_used_mb: 0, storage_limit_mb: 1 }), "", "older servers: nothing shown");
+  assert.equal(liveLeftText(null), "");
 });
 
 test("reset date text", () => {

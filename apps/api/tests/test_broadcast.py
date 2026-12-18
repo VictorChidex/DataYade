@@ -171,3 +171,95 @@ def test_stop_tolerates_an_egress_that_no_longer_exists(c, fake, monkeypatch):
     monkeypatch.setattr(livekit, "stop_stream", lambda r, e: (_ for _ in ()).throw(livekit.EgressError(500)))
     c.post(base + "/start", json={"destination_ids": [d["id"]]}, headers=h)
     assert c.post(base + "/stop", headers=h).status_code == 502, "a real failure must not be reported as stopped"
+
+
+def small_plan(w, minutes):
+    from app.models import Plan, Workspace
+    with SessionLocal() as db:
+        key = f"b-{w[:8]}"
+        db.add(Plan(key=key, name="Test", limits={**db.get(Plan, "free").limits, "broadcast_minutes": minutes}))
+        db.get(Workspace, w).plan_key = key
+        db.commit()
+
+
+def backdate(bid, minutes, ended=None):
+    from datetime import datetime, timedelta, timezone
+    from app.models import Broadcast
+    with SessionLocal() as db:
+        b = db.get(Broadcast, bid)
+        now = datetime.now(timezone.utc)
+        b.started_at = now - timedelta(minutes=minutes)
+        if ended is not None:
+            b.ended_at = now - timedelta(minutes=ended)
+        db.commit()
+
+
+def test_broadcast_minutes_are_counted_and_reported(c, fake):
+    from datetime import datetime, timedelta, timezone
+    from app import usage
+    from app.models import Broadcast
+    h, w, s = setup(c, "bm1@x.com")
+    d = dest(c, h, w).json()
+    base = f"/api/v1/workspaces/{w}/studios/{s['id']}/broadcast"
+    u = c.get(f"/api/v1/workspaces/{w}/usage", headers=h).json()
+    assert u["broadcast_minutes_used"] == 0 and u["broadcast_minutes_limit"] == 120
+    b1 = c.post(base + "/start", json={"destination_ids": [d["id"]]}, headers=h).json()
+    backdate(b1["id"], 10)
+    assert 9.9 <= c.get(f"/api/v1/workspaces/{w}/usage", headers=h).json()["broadcast_minutes_used"] <= 10.1, "a live stream counts up to now"
+    c.post(base + "/stop", headers=h)
+    backdate(b1["id"], 30, ended=20)  # streamed 10 minutes
+    with SessionLocal() as db:  # a stream that never reached the output service is free; one from last month does not count
+        db.add(Broadcast(studio_id=s["id"], status="failed", started_by="x", destination_ids=[]))
+        last = usage.month_start() - timedelta(days=1)
+        db.add(Broadcast(studio_id=s["id"], egress_id="EG_old", status="ended", started_by="x", destination_ids=[],
+                         started_at=last - timedelta(hours=5), ended_at=last))
+        db.commit()
+    assert c.get(f"/api/v1/workspaces/{w}/usage", headers=h).json()["broadcast_minutes_used"] == 10.0
+    # a stream that crosses into this month counts only from the 1st
+    with SessionLocal() as db:
+        m = usage.month_start()
+        db.add(Broadcast(studio_id=s["id"], egress_id="EG_x", status="ended", started_by="x", destination_ids=[],
+                         started_at=m - timedelta(minutes=30), ended_at=m + timedelta(minutes=5)))
+        db.commit()
+    assert c.get(f"/api/v1/workspaces/{w}/usage", headers=h).json()["broadcast_minutes_used"] == 15.0
+    assert usage.month_start(datetime(2026, 5, 9, tzinfo=timezone.utc)).day == 1
+
+
+def test_going_live_is_refused_when_the_minutes_are_used_up(c, fake):
+    h, w, s = setup(c, "bm2@x.com")
+    small_plan(w, 5)
+    d = dest(c, h, w).json()
+    base = f"/api/v1/workspaces/{w}/studios/{s['id']}/broadcast"
+    b = c.post(base + "/start", json={"destination_ids": [d["id"]]}, headers=h).json()
+    c.post(base + "/stop", headers=h)
+    backdate(b["id"], 6, ended=1.5)  # 4.5 of 5 minutes used: under a minute left
+    n = len(fake.started)
+    r = c.post(base + "/start", json={"destination_ids": [d["id"]]}, headers=h)
+    assert r.status_code == 402 and "Monthly broadcast limit" in r.json()["detail"] and "5 minutes" in r.json()["detail"]
+    assert len(fake.started) == n, "nothing was sent to the output service"
+
+
+def test_a_stream_is_ended_when_the_minutes_run_out_on_air(c, fake):
+    h, w, s = setup(c, "bm3@x.com")
+    small_plan(w, 5)
+    d = dest(c, h, w).json()
+    base = f"/api/v1/workspaces/{w}/studios/{s['id']}/broadcast"
+    b = c.post(base + "/start", json={"destination_ids": [d["id"]]}, headers=h).json()
+    assert c.get(base, headers=h).json()["status"] == "live"
+    backdate(b["id"], 4)
+    assert c.get(base, headers=h).json()["status"] == "live", "still a minute left"
+    backdate(b["id"], 5.2)
+    real = livekit.stop_stream
+    def down(*a):
+        raise ConnectionError("unreachable")
+    livekit.stop_stream = down
+    try:  # the output service cannot be reached: do not mark a stream ended that may still be running
+        assert c.get(base, headers=h).json()["status"] == "live"
+    finally:
+        livekit.stop_stream = real
+    r = c.get(base, headers=h).json()
+    assert r["status"] == "ended" and "minutes are used up" in r["error"]
+    assert fake.stopped[-1] == f"EG_{len(fake.started)}", "the output service was told to stop"
+    with SessionLocal() as db:
+        assert db.scalar(select(AuditLog).where(AuditLog.action == "broadcast.limit"))
+    assert c.post(base + "/start", json={"destination_ids": [d["id"]]}, headers=h).status_code == 402

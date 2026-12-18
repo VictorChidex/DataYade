@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { liveLeftText, type UsageInfo } from "@/lib/usage";
 
 type Dest = { id: string; name: string; platform: string; rtmp_url: string; key_hint: string };
 type Cast = { id: string; status: "starting" | "live" | "ended" | "failed"; layout: string; error: string; started_at: string } | null;
@@ -15,10 +16,12 @@ export default function GoLive({ ws, studio }: { ws: string; studio: string }) {
   const [adding, setAdding] = useState(false);
   const [f, setF] = useState({ name: "", platform: "youtube", rtmp_url: "", stream_key: "" });
   const [now, setNow] = useState(Date.now());
+  const [use, setUse] = useState<UsageInfo | null>(null);
 
   const load = useCallback(async () => {
     setDests(await api<Dest[]>(`/workspaces/${ws}/destinations`).catch(() => []));
     setCast(await api<Cast>(`/workspaces/${ws}/studios/${studio}/broadcast`).catch(() => null));
+    setUse(await api<UsageInfo>(`/workspaces/${ws}/usage`).catch(() => null));
   }, [ws, studio]);
   useEffect(() => { load(); }, [load]);
   const active = cast?.status === "starting" || cast?.status === "live";
@@ -56,7 +59,7 @@ export default function GoLive({ ws, studio }: { ws: string; studio: string }) {
       ) : (
         <div className="space-y-2">
           {cast?.status === "failed" && <p role="alert" className="text-accent">Last stream failed: {cast.error}</p>}
-          {cast?.status === "ended" && <p className="text-mute">Last broadcast ended.</p>}
+          {cast?.status === "ended" && (cast.error ? <p role="alert" className="text-accent" data-testid="live-stopped">{cast.error}</p> : <p className="text-mute">Last broadcast ended.</p>)}
           {dests.map(d => (
             <label key={d.id} className="flex items-center gap-2">
               <input type="checkbox" checked={picked.includes(d.id)} onChange={e => setPicked(p => e.target.checked ? [...p, d.id] : p.filter(x => x !== d.id))} />
@@ -67,6 +70,7 @@ export default function GoLive({ ws, studio }: { ws: string; studio: string }) {
           <div className="flex gap-2">
             <select aria-label="Quality" className={inp} value={quality} onChange={e => setQuality(e.target.value)}><option value="720p">720p</option><option value="1080p">1080p</option></select>
           </div>
+          {liveLeftText(use) && <p className="text-mute" data-testid="live-left">{liveLeftText(use)}</p>}
           <button disabled={busy || !picked.length} onClick={start} className="w-full rounded bg-accent py-1.5 font-medium text-black disabled:opacity-50">{busy ? "Starting…" : "Go live"}</button>
           <button className="text-mute underline" onClick={() => setAdding(a => !a)}>{adding ? "Cancel" : "+ Add destination"}</button>
           {adding && (
