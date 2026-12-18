@@ -1,19 +1,24 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, Asset, download } from "@/lib/api";
-import { captionsForClip, CAPTION_STYLES, CaptionClip, Seg, Word, wordCaptions, alignWords } from "@/lib/captions";
+import { captionsForClip, CAPTION_STYLES, CaptionClip, Seg, Word, wordCaptions, alignWords, wordCutRanges, wordsInClip } from "@/lib/captions";
 import { loadPrefs, savePrefs } from "@/lib/prefs";
 import type { Clip, TextSpec } from "@/lib/timeline";
 
 type Tr = { status: "queued" | "running" | "ready" | "failed"; progress: number; segments: (Seg & { id: number })[]; error: string; edited: boolean; language: string };
 
-export default function CaptionsPanel({ ws, asset, clip, pieces, btn, onAdd, onCut, onStatus }: { onStatus?: () => void; ws: string; asset: Asset; clip: Clip; pieces: Clip[]; btn: string; onAdd: (caps: CaptionClip[], style: Partial<TextSpec>) => number; onCut: (ranges: [number, number][]) => void }) {
+export default function CaptionsPanel({ ws, asset, clip, pieces, btn, onAdd, onCut, onCutMany: cutMany, onStatus }: { onStatus?: () => void; ws: string; asset: Asset; clip: Clip; pieces: Clip[]; btn: string; onAdd: (caps: CaptionClip[], style: Partial<TextSpec>) => number; onCut: (ranges: [number, number][]) => void; onCutMany?: (cuts: [string, [number, number][]][]) => void }) {
   const url = `/workspaces/${ws}/assets/${asset.id}/transcript`;
+  // cuts in several pieces of the clip at once (one undo step); without the editor's handler, only this clip is cut
+  const onCutMany = (cuts: [string, [number, number][]][]) => cutMany ? cutMany(cuts) : cuts.filter(([id]) => id === clip.id).forEach(([, r]) => onCut(r));
   const [tr, setTr] = useState<Tr | null>(null);
   const [draft, setDraft] = useState<Seg[] | null>(null);
   const [pick, setPick] = useState<Set<number>>(new Set());
   const [msg, setMsg] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false); const [open, setOpen] = useState(false);
   const [styleKey, setStyleKey] = useState("classic");
+  const [heard, setHeard] = useState<Word[] | null>(null);   // spoken words, for cutting single words (loaded on demand)
+  const [wpick, setWpick] = useState<Set<number>>(new Set());
+  const anchor = useRef<number | null>(null);
   const [per, setPer] = useState(0);   // words per caption: 0 = full lines (as transcribed), 1-3 = word by word
   useEffect(() => { const p = loadPrefs(Object.keys(CAPTION_STYLES)); setStyleKey(p.captionStyle); setPer(p.captionWords); }, []);
 
@@ -23,7 +28,7 @@ export default function CaptionsPanel({ ws, asset, clip, pieces, btn, onAdd, onC
     try { const t = await api<Tr>(url); setTr(t); setDraft(d => (d && t.status === "ready" ? d : t.status === "ready" ? t.segments : null)); }
     catch { setTr(null); setDraft(null); }
   }, [url, listed]);
-  useEffect(() => { setTr(null); setDraft(null); setPick(new Set()); setMsg(""); setErr(""); }, [url]);
+  useEffect(() => { setTr(null); setDraft(null); setPick(new Set()); setMsg(""); setErr(""); setHeard(null); setWpick(new Set()); }, [url]);
   useEffect(() => { load(true); }, [load]);
   const running = tr?.status === "queued" || tr?.status === "running";
   // tell the editor when this file's caption state changes so the media list badge follows
@@ -92,6 +97,44 @@ export default function CaptionsPanel({ ws, asset, clip, pieces, btn, onAdd, onC
                 onChange={e => setDraft(draft.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} />
             </div>))}
           {dirty && <button className={btn + " w-full"} disabled={busy} onClick={() => run(async () => { await save(); setMsg("Saved."); })}>Save edits</button>}
+          {!heard ? <button className={btn + " w-full"} disabled={busy} title="Lists every spoken word in this clip, so you can cut single words instead of whole captions"
+            onClick={() => run(async () => {
+              const r = await api<{ words: Word[] }>(`${url}/words`);
+              if (!r.words.length) { setMsg("This transcript has no word timings. Use Redo to transcribe again, then try again."); return; }
+              setHeard(r.words); setWpick(new Set()); anchor.current = null;
+            })}>Cut single words…</button>
+          : (() => {
+            // every piece of this file on the track (a clip cut in two still lists all its words), in timeline order
+            const parts = (pieces.length ? [...pieces] : [clip]).filter(p => !p.reverse && !p.freeze).sort((a, b) => a.start - b.start);
+            const ws: Word[] = [], owner: number[] = [];
+            parts.forEach((p, k) => wordsInClip(heard, p).forEach(w => { ws.push(w); owner.push(k); }));
+            const cuts = parts.map((p, k) => {
+              const idx = ws.map((_, i) => i).filter(i => owner[i] === k), first = idx[0] ?? 0;
+              const local = [...wpick].filter(i => owner[i] === k).map(i => i - first);
+              return [p, wordCutRanges(idx.map(i => ws[i]), local, p.in_point, p.in_point + p.duration * (p.speed || 1))] as const;
+            }).filter(([, r]) => r.length);
+            const ranges = cuts.flatMap(([, r]) => r);
+            const secs = cuts.reduce((t, [p, r]) => t + r.reduce((n, [x, y]) => n + (y - x) / (p.speed || 1), 0), 0);
+            const toggle = (i: number, shift: boolean) => setWpick(p => {
+              const n = new Set(p);
+              if (shift && anchor.current !== null) { const [a, b] = [Math.min(anchor.current, i), Math.max(anchor.current, i)]; for (let k = a; k <= b; k++) n.add(k); }
+              else if (n.has(i)) n.delete(i); else n.add(i);
+              anchor.current = i; return n;
+            });
+            return <div className="space-y-1 rounded border border-line p-1" data-testid="word-picker">
+              <p className="text-mute">Click words to cut (Shift+click for a run of words). Reversed or frozen pieces are not listed.</p>
+              <p className="flex flex-wrap gap-0.5 leading-6">{ws.map(([a, , w], i) => (
+                <button key={`${a}-${i}`} type="button" aria-pressed={wpick.has(i)} title={`${a.toFixed(2)}s`} onClick={e => toggle(i, e.shiftKey)}
+                  className={"rounded px-0.5 " + (wpick.has(i) ? "bg-accent text-black line-through" : "hover:bg-raised")}>{w}</button>))}
+                {!ws.length && <span className="text-mute">No words in the part of the clip you kept.</span>}</p>
+              <div className="flex gap-2">
+                {wpick.size > 0 && <button className={btn + " flex-1 !bg-accent !text-black"} disabled={busy || !ranges.length}
+                  title="Removes these words from the clip and closes the gaps. Undo brings them back."
+                  onClick={() => { const n = wpick.size; onCutMany(cuts.map(([p, r]) => [p.id, r])); setWpick(new Set()); anchor.current = null;
+                    setMsg(`Cut ${n} word${n > 1 ? "s" : ""} (${secs.toFixed(1)}s). Undo brings them back.`); }}>
+                  Cut {wpick.size} word{wpick.size > 1 ? "s" : ""}</button>}
+                <button type="button" className="text-mute underline" onClick={() => { setHeard(null); setWpick(new Set()); }}>Done</button></div>
+            </div>; })()}
           {pick.size > 0 && <button className={btn + " w-full !bg-accent !text-black"} disabled={busy} title="Removes these moments from the clip and closes the gaps. Undo brings them back."
             onClick={() => { onCut([...pick].sort((a, b) => a - b).map(i => [draft[i].start, draft[i].end] as [number, number])); setMsg(`Cut ${pick.size} caption${pick.size > 1 ? "s" : ""} from the clip. Undo brings them back.`); setPick(new Set()); }}>Cut {pick.size} selected from clip</button>}
         </div>}

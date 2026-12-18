@@ -51,6 +51,27 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Cut single words from the transcript (v1.115.0)
+- **What it does:** in the Captions panel's text view, **Cut single words…** lists every spoken word in the clip. Click words to mark them (Shift+click marks a run), then **Cut N words** removes just those words and closes the gaps, in one undo step. Before this, transcript editing could only cut whole captions.
+  - The list covers every piece of the same file on the track, so after a cut has split the clip, the words of all pieces are still there and can be cut together.
+  - With "cut the other unlocked tracks" ticked, the same moments go from the other tracks too.
+- **How it works:**
+  - `wordsInClip` picks the words whose middle is inside a clip's trimmed window.
+  - `wordCutRanges` turns the marked words into source ranges. Each is padded 50 ms before and 100 ms after, but never into a word that is kept. Neighbouring marked words become one cut that also removes the pause between them. Ranges are clamped to the clip's window.
+  - The editor applies each piece's ranges latest first, in a single commit.
+- **Verified:**
+  - 1 new editor test: touching neighbours get no padding, padding goes into pauses only, neighbouring picks merge, order and repeats are ignored, window clamping works, bad indexes are ignored, and the in-clip word filter works on a trimmed 2× clip.
+  - 175 editor tests, tsc/build clean; no API change.
+  - In the browser on the Feature check voice clip (2–7 s):
+    - Clicking "the" and Shift+clicking "Sunday" cut 0.32 s (source 0.62–0.94). The clip split at 2.62, and the track now ended at 6.68.
+    - After that, the list still showed the words of both pieces. Cutting "to" (first piece) and "about" (second piece) together removed 0.76 s in one step: three pieces, ending 5.92.
+    - The clip was restored afterwards.
+- **Not built / limits:**
+  - Word edges come from the transcriber, so a word run together with the next can be clipped, or a breath left.
+  - Hesitation sounds aren't listed (Remove filler words handles them).
+  - The words shown are as heard, not as corrected in the caption text.
+  - The cut's undo is in the editor history only (a reload clears it, as with any edit).
+
 ## Word-by-word captions follow your corrections (v1.114.0)
 - **What it does:** word-by-word captions (1–3 words at a time) now use the caption text as you corrected it in the Captions panel, with fixed spellings, merged or added words, and captions you deleted left out. They are still timed to the speech, and the warning that corrections were ignored is gone.
 - **How it works:** `alignWords` in `lib/captions.ts` takes each caption and the spoken words whose middle falls inside it:

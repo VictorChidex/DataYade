@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as T from "./timeline.ts";
-import { addCaptionTrack, captionsForClip, CAPTION_STYLES, splitText, wordCaptions, alignWords } from "./captions.ts";
+import { addCaptionTrack, captionsForClip, CAPTION_STYLES, splitText, wordCaptions, alignWords, wordCutRanges, wordsInClip } from "./captions.ts";
 import type { Word } from "./captions.ts";
 
 const COLOR = /^#[0-9a-fA-F]{6}$/;
@@ -128,5 +128,16 @@ test("word-by-word captions follow corrected caption text", () => {
   // and it feeds wordCaptions as before
   const caps = wordCaptions(alignWords([{ start: 0, end: 1.5, text: "Welcome to Sunday show." }], words), { start: 0, duration: 4, in_point: 0, speed: 1 }, 2);
   assert.deepEqual(caps.map(c => c.text), ["Welcome to", "Sunday show."]);
+});
+
+test("cutting single words from the transcript", () => {
+  const words: Word[] = [[0, 0.4, "Welcome"], [0.4, 0.6, "to"], [0.6, 1, "the"], [1, 1.4, "show."], [2, 2.4, "Local"], [2.6, 3, "first"]];
+  assert.deepEqual(wordCutRanges(words, [2]), [[0.6, 1]], "touching neighbours: no padding into them");
+  assert.deepEqual(wordCutRanges(words, [4]), [[1.95, 2.5]], "padding into the pauses around it, never into the next word");
+  assert.deepEqual(wordCutRanges(words, [3, 4]), [[1, 2.5]], "neighbouring picks are one cut, the pause between them too");
+  assert.deepEqual(wordCutRanges(words, [5, 1, 1]), [[0.4, 0.6], [2.55, 3.1]], "order and repeats don't matter");
+  assert.deepEqual(wordCutRanges(words, [0], 0.2, 10), [[0.2, 0.4]], "clamped to the clip's window");
+  assert.deepEqual(wordCutRanges(words, [9, -1]), [], "out of range picks are ignored");
+  assert.deepEqual(wordsInClip(words, { duration: 1, in_point: 0.5, speed: 2 }).map(w => w[2]), ["to", "the", "show.", "Local"], "words whose middle is inside source 0.5-2.5");
 });
 

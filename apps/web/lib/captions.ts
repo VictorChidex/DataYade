@@ -116,6 +116,32 @@ export function alignWords(segs: Seg[], words: Word[]): Word[] {
 }
 const r3 = (x: number) => Math.round(x * 1000) / 1000;
 
+/** Spoken words heard inside a clip's trimmed source window (by their middle), oldest first: what the word picker lists. */
+export function wordsInClip(words: Word[], clip: Pick<T.Clip, "duration" | "in_point" | "speed">): Word[] {
+  const w0 = clip.in_point, w1 = clip.in_point + clip.duration * (clip.speed || 1);
+  return words.filter(([a, b]) => b > a && (a + b) / 2 >= w0 && (a + b) / 2 <= w1).sort((x, y) => x[0] - y[0]);
+}
+
+export const WORD_PAD_BEFORE = 0.05, WORD_PAD_AFTER = 0.1;   // word edges from the model are a little tight
+/**
+ * Source-time ranges that cut the picked words (indexes into `words`, in time order). Each cut is padded a little so no
+ * tail of the sound remains, but never reaches into a word that is kept; picked words next to each other become one cut
+ * that also removes the pause between them. Ranges are clamped to [lo, hi] (the clip's window).
+ */
+export function wordCutRanges(words: Word[], picked: Iterable<number>, lo = 0, hi = Infinity): [number, number][] {
+  const sel = [...new Set(picked)].filter(i => i >= 0 && i < words.length).sort((a, b) => a - b);
+  const out: [number, number][] = [];
+  for (const i of sel) {
+    const [s, e] = words[i];
+    const prevEnd = i > 0 ? words[i - 1][1] : -Infinity, nextStart = i + 1 < words.length ? words[i + 1][0] : Infinity;
+    const a = Math.max(lo, Math.max(s - WORD_PAD_BEFORE, Math.min(prevEnd, s))), b = Math.min(hi, Math.min(e + WORD_PAD_AFTER, Math.max(nextStart, e)));
+    const last = out[out.length - 1];
+    if (last && sel.includes(i - 1)) last[1] = r3(b);          // runs on from the previous picked word, pause included
+    else if (b - a > 0.01) out.push([r3(a), r3(b)]);
+  }
+  return out;
+}
+
 /** Put captions on a brand-new text track (so adding twice never collides). Returns the new timeline and how many were added. */
 export function addCaptionTrack(tl: T.Timeline, caps: CaptionClip[], style: Partial<T.TextSpec> = {}): { tl: T.Timeline; added: number } {
   if (!caps.length) return { tl, added: 0 };

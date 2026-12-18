@@ -1,4 +1,5 @@
 # Changelog
+## 1.115.0 — Cut single words from the transcript
 ## 1.114.0 — Word-by-word captions follow your corrections
 ## 1.113.0 — Latecomers see recent studio chat
 ## 1.112.0 — Word-by-word captions
