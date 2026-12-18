@@ -1,4 +1,5 @@
 # Changelog
+## 1.120.0 — Captions highlight the word being spoken
 ## Unreleased — docs: why one failing live destination restarts the whole stream (per-destination reconnect tried, not shipped)
 ## 1.119.0 — Live reconnects wait between attempts; silent output failures caught
 ## 1.118.0 — A dropped live stream reconnects by itself

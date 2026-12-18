@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, Asset, download } from "@/lib/api";
-import { captionsForClip, CAPTION_STYLES, CaptionClip, Seg, Word, wordCaptions, alignWords, wordCutRanges, wordsInClip, wordOnTimeline, wordAt, findWords } from "@/lib/captions";
+import { captionsForClip, CAPTION_STYLES, HIGHLIGHTS, CaptionClip, Seg, Word, wordCaptions, alignWords, wordCutRanges, wordsInClip, wordOnTimeline, wordAt, findWords } from "@/lib/captions";
 import { loadPrefs, savePrefs } from "@/lib/prefs";
 import type { Clip, TextSpec } from "@/lib/timeline";
 
@@ -24,8 +24,9 @@ export default function CaptionsPanel({ ws, asset, clip, pieces, btn, onAdd, onC
   const [hit, setHit] = useState(-1);                       // which match the playhead was last sent to
   const wordBox = useRef<HTMLParagraphElement>(null);
   const lastNow = useRef(-1);
-  const [per, setPer] = useState(0);   // words per caption: 0 = full lines (as transcribed), 1-3 = word by word
-  useEffect(() => { const p = loadPrefs(Object.keys(CAPTION_STYLES)); setStyleKey(p.captionStyle); setPer(p.captionWords); }, []);
+  const [per, setPer] = useState(0);
+  const [hi, setHi] = useState("");   // words per caption: 0 = full lines (as transcribed), 1-3 = word by word
+  useEffect(() => { const p = loadPrefs(Object.keys(CAPTION_STYLES)); setStyleKey(p.captionStyle); setPer(p.captionWords); setHi(p.captionHighlight); }, []);
 
   const listed = asset.captions === undefined ? "unknown" : asset.captions?.status ?? "none";
   const load = useCallback(async (skipIfNone = false) => {
@@ -59,9 +60,14 @@ export default function CaptionsPanel({ ws, asset, clip, pieces, btn, onAdd, onC
         <p className="text-mute">{tr.segments.length} captions{tr.edited ? " · edited" : ""}. Check names and spelling before using them.</p>
         <select aria-label="Caption style" className="w-full rounded border border-line bg-raised p-1" value={styleKey} onChange={e => { setStyleKey(e.target.value); savePrefs({ captionStyle: e.target.value }, Object.keys(CAPTION_STYLES)); }}>
           {Object.entries(CAPTION_STYLES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select>
-        <select aria-label="Words per caption" title="Full lines follow the transcript; word by word shows 1-3 words at a time, each timed to the speech (Shorts style)"
+        <select aria-label="Words per caption" title="Full lines follow the transcript; word by word shows 1-5 words at a time, each timed to the speech (Shorts style)"
           className="w-full rounded border border-line bg-raised p-1" value={per} onChange={e => { setPer(+e.target.value); savePrefs({ captionWords: +e.target.value }, Object.keys(CAPTION_STYLES)); }}>
-          <option value={0}>Full lines</option><option value={1}>Word by word (1 word)</option><option value={2}>2 words at a time</option><option value={3}>3 words at a time</option></select>
+          <option value={0}>Full lines</option><option value={1}>Word by word (1 word)</option><option value={2}>2 words at a time</option><option value={3}>3 words at a time</option><option value={5}>5 words at a time</option></select>
+        <label className="flex items-center gap-2" title={per > 0 ? "Colours each word while it is spoken (in the preview and the export)" : "Needs word-by-word captions: full lines have no word timings"}>
+          <span className="shrink-0 text-mute">Highlight spoken word</span>
+          <select aria-label="Highlight spoken word" disabled={per === 0} className="min-w-0 flex-1 rounded border border-line bg-raised p-1 disabled:opacity-50" value={hi}
+            onChange={e => { setHi(e.target.value); savePrefs({ captionHighlight: e.target.value }, Object.keys(CAPTION_STYLES)); }}>
+            {Object.entries(HIGHLIGHTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <button className={btn + " w-full !bg-accent !text-black"} disabled={busy} onClick={() => run(async () => {
           if (dirty) await save();
           let caps: CaptionClip[];
@@ -75,7 +81,7 @@ export default function CaptionsPanel({ ws, asset, clip, pieces, btn, onAdd, onC
             caps = (pieces.length ? pieces : [clip]).flatMap(p => captionsForClip(segs, p)).sort((a, b) => a.start - b.start);
           }
           if (!caps.length) { setMsg(clip.reverse || clip.freeze ? "Reversed or frozen clips have no matching speech." : "No speech in the part of the clip you kept."); return; }
-          setMsg(`Added ${onAdd(caps, CAPTION_STYLES[styleKey].style)} captions on a new text track.`);
+          setMsg(`Added ${onAdd(caps, { ...CAPTION_STYLES[styleKey].style, ...(per > 0 && hi ? { highlight: hi } : {}) })} captions on a new text track.`);
         })}>Add captions to timeline</button>
         <button className={btn + " w-full"} disabled={busy} title="Finds um / uh / hmm in the speech and cuts them out of this clip. Undo brings them back." onClick={() => run(async () => {
           const r = await api<{ fillers: { start: number; end: number; word: string }[]; has_word_timings: boolean }>(`${url}/fillers`);

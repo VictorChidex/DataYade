@@ -1,6 +1,9 @@
 """Timeline -> FFmpeg command. Pure function (testable without running FFmpeg)."""
 import os
 import re
+import shutil
+import struct
+from functools import lru_cache
 from dataclasses import dataclass
 
 from .timeline import Timeline
@@ -68,6 +71,107 @@ def _atempo(speed: float) -> str:
 def _fpath(p: str) -> str:
     """Escape a filesystem path for use inside a single-quoted filtergraph option value."""
     return p.replace("\\", "/").replace(":", "\\:").replace("'", "")
+
+
+@lru_cache
+def font_metrics(path: str) -> tuple[str, float, float]:
+    """(family name, line cell height in em, vertical shift in em) of a TrueType/OpenType font, from its name, head and
+    OS/2 tables. libass sizes text by the cell height (Windows ascent + descent), drawtext by the em: the ratio makes them
+    match. libass centres the whole cell, drawtext the glyphs actually drawn (for usual text: capital height down to
+    the descenders): the shift, (ascent - capital height) / 2, moves libass lines up to where drawtext puts them.
+    Falls back to Arial's values if the file can't be read."""
+    try:
+        with open(path, "rb") as fh:
+            data = fh.read()
+        base = struct.unpack(">I", data[12:16])[0] if data[:4] == b"ttcf" else 0   # a collection: its first font
+        n = struct.unpack(">H", data[base + 4:base + 6])[0]
+        tables = {data[base + 12 + 16 * i:base + 16 + 16 * i]: struct.unpack(">II", data[base + 20 + 16 * i:base + 28 + 16 * i])
+                  for i in range(n)}
+        name_off = tables[b"name"][0]
+        count, str_off = struct.unpack(">HH", data[name_off + 2:name_off + 6])
+        family = ""
+        for i in range(count):
+            plat, enc, lang, nid, ln, off = struct.unpack(">HHHHHH", data[name_off + 6 + 12 * i:name_off + 18 + 12 * i])
+            raw = data[name_off + str_off + off:name_off + str_off + off + ln]
+            if nid == 1 and plat == 3 and (lang == 0x409 or not family):
+                family = raw.decode("utf-16-be", "replace")
+            elif nid == 1 and plat == 1 and not family:
+                family = raw.decode("latin-1")
+        upem = struct.unpack(">H", data[tables[b"head"][0] + 18:tables[b"head"][0] + 20])[0]
+        o = tables[b"OS/2"][0]
+        asc, desc = struct.unpack(">HH", data[o + 74:o + 78])
+        version = struct.unpack(">H", data[o:o + 2])[0]
+        cap = struct.unpack(">h", data[o + 88:o + 90])[0] if version >= 2 else 0
+        shift = (asc - cap) / 2 / upem if 0 < cap < asc else 0.0945
+        return (family or "Arial"), (asc + desc) / upem, shift
+    except (OSError, KeyError, struct.error, ZeroDivisionError, IndexError):
+        return "Arial", 1.117, 0.0945
+
+
+def _ass_color(hex6: str, alpha: int = 0) -> str:
+    """#rrggbb as an ASS colour (&HAABBGGRR, alpha 0 = opaque)."""
+    return f"&H{alpha:02X}{hex6[5:7]}{hex6[3:5]}{hex6[1:3]}".upper()
+
+
+def _ass_time(t: float) -> str:
+    cs = max(0, int(round(t * 100)))
+    return f"{cs // 360000}:{cs // 6000 % 60:02d}:{cs // 100 % 60:02d}.{cs % 100:02d}"
+
+
+def _ass_text(s: str) -> str:
+    """Plain text for an ASS event: braces would start style codes and a backslash an escape, so they are swapped for look-alikes."""
+    return s.replace("\\", "\u2216").replace("{", "(").replace("}", ")").replace("\n", "\\N")
+
+
+def highlight_ass(clips, W: int, H: int, family: str, cell: float, shift: float = 0.0) -> str:
+    """Captions with the spoken word highlighted, as an ASS subtitle file for libass. Each clip gets its own style
+    (size, colour, box or outline and shadow, as drawtext would draw it) and one event per stretch of time: the line
+    with one word coloured while it is said, the plain line between words."""
+    styles, events = [], []
+    for k, c in enumerate(clips):
+        sp = c.text
+        px = sp.size * H / 1080
+        if sp.box:
+            # style 4: one box for the whole line in BackColour (style 3 boxes each colour run, and the overlaps show)
+            border, outline, oc, shadow = 4, max(4, int(sp.size * H / 1080 * 0.25)), _ass_color("#000000", 0xFF), 0.0   # invisible glyph outline: its width pads the box
+        else:
+            border, outline, oc = 1, (max(1.0, sp.outline * H / 1080) if sp.outline else 0.0), _ass_color(sp.outline_color)
+            shadow = max(1.0, sp.shadow * H / 1080) if sp.shadow else 0.0
+        styles.append(f"Style: c{k},{family},{px * cell:.1f},{_ass_color(sp.color)},{_ass_color(sp.color)},{oc},{_ass_color('#000000', 0x73 if sp.box else 0x40)},"
+                      f"0,0,0,0,100,100,0,0,{border},{outline:.1f},{shadow:.1f},5,0,0,0,1")
+        y = H * ({"top": 0.12, "center": 0.5, "bottom": 0.88}[sp.position] + sp.offset_y) - shift * px
+        parts = [p for p in re.split(r"(\s+)", sp.content) if p]
+        speed = c.speed or 1.0
+        end = c.start + c.duration
+
+        def line(on: int) -> str:
+            out, k_word = [], 0
+            for p in parts:
+                if p.isspace():
+                    out.append(_ass_text(p))
+                    continue
+                out.append(f"{{\\c{_ass_color(sp.highlight)}&}}{_ass_text(p)}{{\\c{_ass_color(sp.color)}&}}" if k_word == on else _ass_text(p))
+                k_word += 1
+            return f"{{\\an5\\pos({W / 2:.1f},{y:.1f})}}" + "".join(out)
+
+        cur = c.start
+        for i, (a, b) in enumerate(sp.words):
+            ta = min(max(c.start + (a - c.in_point) / speed, c.start), end)
+            tb = min(max(c.start + (b - c.in_point) / speed, c.start), end)
+            if ta > cur + 0.005:
+                events.append((cur, ta, k, line(-1)))
+            if tb > max(ta, cur) + 0.005:
+                events.append((max(ta, cur), tb, k, line(i)))
+            cur = max(cur, tb)
+        if end > cur + 0.005:
+            events.append((cur, end, k, line(-1)))
+    return "\n".join([
+        "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {W}", f"PlayResY: {H}", "WrapStyle: 2", "ScaledBorderAndShadow: yes", "",
+        "[V4+ Styles]",
+        "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, "
+        "StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
+        *styles, "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
+        *(f"Dialogue: {k},{_ass_time(a)},{_ass_time(b)},c{k},,0,0,0,,{txt}" for a, b, k, txt in events), ""])
 
 
 JOIN_FADE = 0.012  # seconds: tiny fade either side of a cut so the waveform jump does not click
@@ -297,7 +401,8 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
     if texts:
         if not font or not workdir:
             raise ValueError("Text clips need a font file and a work directory")
-        for k, c in enumerate(texts):
+        lit = [c for c in texts if c.text.highlighted()]
+        for k, c in enumerate(c for c in texts if not c.text.highlighted()):
             sp = c.text
             tf = os.path.join(workdir, f"text{k}.txt")
             with open(tf, "w", encoding="utf-8", newline="\n") as fh:  # no "\r\n" on Windows: FFmpeg would draw a blank line
@@ -316,6 +421,15 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                      f"fontsize={sp.size * H / 1080:.1f}:fontcolor=0x{sp.color[1:]}:x=(w-text_w)/2:y={y}-text_h/2:{'text_align=C:' if chr(10) in sp.content else ''}"
                      f"enable='between(t,{c.start:.3f},{c.start + c.duration:.3f})'{box}{deco}[t{k}]")
             last = f"t{k}"
+        if lit:  # spoken-word highlight: libass lays the line out once and colours one word at a time
+            fonts = os.path.join(workdir, "fonts")
+            os.makedirs(fonts, exist_ok=True)
+            shutil.copy(font, os.path.join(fonts, os.path.basename(font)))
+            af = os.path.join(workdir, "highlight.ass")
+            with open(af, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(highlight_ass(lit, W, H, *font_metrics(font)))
+            f.append(f"[{last}]subtitles=filename='{_fpath(af)}':fontsdir='{_fpath(fonts)}'[hl]")
+            last = "hl"
     # A silent bed guarantees the audio stream spans the full duration.
     f.append(f"anullsrc=r=48000:cl=stereo,atrim=duration={dur:.3f}[bed]")
     mix_labels = list(audio_labels)

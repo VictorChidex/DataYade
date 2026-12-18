@@ -615,7 +615,8 @@ export default function Editor() {
                 <div key={c.id} data-testid="preview-title" data-clip-id={c.id} title="Drag up or down to move this title"
                   onMouseDown={e => onTitleDown(e, c)}
                   className={`pointer-events-auto absolute left-0 right-0 cursor-ns-resize select-none whitespace-pre-wrap text-center leading-tight ${sel === c.id ? "outline outline-1 outline-dashed outline-white/60" : ""}`} style={{ top: `${T.textCentre(c.text) * 100}%`, transform: "translateY(-50%)", fontSize: `${(c.text.size / ch) * 100}cqh`, color: c.text.color, fontFamily: "Arial, sans-serif", textShadow: T.textShadowCss(c.text, px => `${(px / ch) * 100}cqh`) }}>
-                  <span style={c.text.box ? { background: "#0008", padding: "0.1em 0.3em" } : undefined}>{c.text.content}</span></div>))}
+                  <span style={c.text.box ? { background: "#0008", padding: "0.1em 0.3em" } : undefined}>{T.highlightPieces(c, t).map(([s, hi], k) => hi
+                    ? <span key={k} data-testid="spoken-word" style={{ color: c.text!.highlight }}>{s}</span> : s)}</span></div>))}
               {nudgeTip && <div data-testid="nudge-tip" className="absolute right-2 top-2 rounded bg-black/80 px-1.5 py-0.5 text-[11px] text-white">Nudge {nudgeTip}</div>}
             </div>
           </div>

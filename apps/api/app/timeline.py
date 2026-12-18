@@ -15,6 +15,14 @@ class TextSpec(BaseModel):
     outline_color: str = Field(default="#000000", pattern=r"^#[0-9a-fA-F]{6}$")
     shadow: int = Field(default=0, ge=0, le=12, description="Drop-shadow offset in px on a 1080-high canvas (0 = none)")
     offset_y: float = Field(default=0.0, ge=-0.5, le=0.5, description="Moves the text down (+) or up (-) from its position, as a fraction of the canvas height")
+    highlight: str = Field(default="", pattern=r"^(#[0-9a-fA-F]{6})?$", description="Colour of the word being spoken (empty: none); needs words")
+    words: list[tuple[float, float]] = Field(default_factory=list, max_length=200,
+                                             description="When each word of content is spoken: [start, end] in the clip's own time (from in_point)")
+
+    def highlighted(self) -> bool:
+        """Whether the spoken word is highlighted: a colour, and one timing per word of the text (an edit that changed the
+        number of words turns it off, as in the editor)."""
+        return bool(self.highlight) and bool(self.words) and len(self.content.split()) == len(self.words)
 
 
 class Keyframe(BaseModel):

@@ -1,5 +1,36 @@
 // Pure timeline-editing logic (no React, no imports) so it is unit-testable with `node --test`.
-export type TextSpec = { content: string; size: number; color: string; position: "top" | "center" | "bottom"; box: boolean; outline?: number; outline_color?: string; shadow?: number; offset_y?: number };
+export type TextSpec = { content: string; size: number; color: string; position: "top" | "center" | "bottom"; box: boolean; outline?: number; outline_color?: string; shadow?: number; offset_y?: number;
+  /** Colour of the word being spoken ("" or absent: no highlight). Needs `words`. */
+  highlight?: string;
+  /** When each word of `content` is spoken, [start, end] in the title's own time (in_point-based, so trims and splits keep it). */
+  words?: [number, number][] };
+
+/** The words of a title's text that the highlight counts (anything between spaces). */
+export const titleWords = (content: string) => content.split(/\s+/).filter(Boolean);
+
+/**
+ * A title cut into pieces for drawing at timeline time t: [text, highlighted]. The word being spoken (by the title's
+ * word timings) is highlighted; between words nothing is. Titles without a highlight, or whose text no longer has as many
+ * words as timings (edited by hand), come back as one plain piece and are drawn as before.
+ */
+export function highlightPieces(c: Pick<Clip, "start" | "in_point" | "speed" | "text">, t: number): [string, boolean][] {
+  const tx = c.text;
+  if (!tx) return [];
+  if (!tx.highlight || !tx.words?.length || titleWords(tx.content).length !== tx.words.length) return [[tx.content, false]];
+  const local = c.in_point + (t - c.start) * (c.speed || 1);
+  const on = tx.words.findIndex(([a, b]) => local >= a && local < b);
+  const out: [string, boolean][] = [];
+  let k = 0;
+  for (const part of tx.content.split(/(\s+)/)) {
+    if (!part) continue;
+    const isWord = !/^\s+$/.test(part);
+    const hi = isWord && k === on;
+    if (isWord) k++;
+    const last = out[out.length - 1];
+    if (last && last[1] === hi) last[0] += part; else out.push([part, hi]);
+  }
+  return out;
+}
 
 const TEXT_LINE = { top: 0.12, center: 0.5, bottom: 0.88 };
 /** Largest nudge the server accepts (fraction of the picture height, up or down). */

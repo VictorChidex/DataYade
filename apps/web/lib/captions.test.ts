@@ -166,3 +166,34 @@ test("finding a word or phrase in the transcript", () => {
   assert.equal(bareWord("Café,"), "café", "accented letters kept");
 });
 
+
+test("word-by-word captions carry when each word is said, from the caption's start", () => {
+  const words: Word[] = [[1, 1.3, "Hello"], [1.4, 1.8, "there"], [1.9, 2.2, "friend."], [3.5, 3.8, "Next"]];
+  const caps = wordCaptions(words, { start: 10, duration: 10, in_point: 0.5, speed: 1, reverse: false, freeze: false }, 5);
+  assert.equal(caps[0].text, "Hello there friend.", "a sentence end still closes the group");
+  assert.deepEqual(caps[0].words, [[0, 0.3], [0.4, 0.8], [0.9, 1.2]]);
+  assert.equal(caps[0].start, 10.5);
+  const fast = wordCaptions(words, { start: 0, duration: 10, in_point: 0, speed: 2, reverse: false, freeze: false }, 2);
+  assert.deepEqual(fast[0].words, [[0, 0.15], [0.2, 0.4]], "times follow the clip's speed");
+});
+
+test("captions get a highlight only when their words are timed", () => {
+  const tl0 = T.emptyTimeline();
+  const caps = [{ start: 1, duration: 2, text: "one two", words: [[0, 0.5], [0.6, 1]] as [number, number][] }, { start: 4, duration: 1, text: "plain" }];
+  const r = addCaptionTrack(tl0, caps, { highlight: "#ffe600" });
+  const [a, b] = r.tl.tracks[r.tl.tracks.length - 1].clips;
+  assert.equal(a.text!.highlight, "#ffe600"); assert.deepEqual(a.text!.words, [[0, 0.5], [0.6, 1]]);
+  assert.equal(b.text!.highlight, undefined, "no timings: no highlight"); assert.equal(b.text!.words, undefined);
+  const offTl = addCaptionTrack(tl0, caps).tl, off = offTl.tracks[offTl.tracks.length - 1].clips[0];
+  assert.equal(off.text!.words, undefined, "highlight off: no timings stored");
+});
+
+test("highlightPieces colours the word being spoken, and follows trims", () => {
+  const c = { start: 10, in_point: 0, speed: 1, text: { content: "Local  first\nsoftware", size: 44, color: "#fff", position: "bottom" as const, box: true, highlight: "#ffe600", words: [[0, 0.4], [0.5, 0.9], [1, 1.5]] as [number, number][] } };
+  assert.deepEqual(T.highlightPieces(c, 10.1), [["Local", true], ["  first\nsoftware", false]]);
+  assert.deepEqual(T.highlightPieces(c, 10.6), [["Local  ", false], ["first", true], ["\nsoftware", false]], "spacing and line breaks kept");
+  assert.deepEqual(T.highlightPieces(c, 10.45), [["Local  first\nsoftware", false]], "between words nothing is highlighted");
+  assert.deepEqual(T.highlightPieces({ ...c, start: 10.5, in_point: 0.5 }, 10.6), [["Local  ", false], ["first", true], ["\nsoftware", false]], "a trimmed start keeps the timing");
+  assert.deepEqual(T.highlightPieces({ ...c, text: { ...c.text, content: "Local first" } }, 10.1), [["Local first", false]], "edited to fewer words: plain");
+  assert.deepEqual(T.highlightPieces({ ...c, text: { ...c.text, highlight: "" } }, 10.1), [["Local  first\nsoftware", false]]);
+});

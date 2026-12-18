@@ -51,6 +51,25 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Captions highlight the word being spoken (v1.120.0)
+- **What it does:** word-by-word captions (now 1, 2, 3 or 5 words at a time) can colour the word being said, as it is said. In the Captions panel, "Highlight spoken word" offers Off / Yellow / Green / Cyan / Pink and is remembered. It works in the editor preview and in the exported video.
+- **How it works:**
+  - Each caption stores when each of its words is spoken, in its own time (from its in-point). Trimming or splitting a caption keeps the timing right without rewriting it.
+  - The preview colours the current word (`highlightPieces`).
+  - The export draws highlighted captions with libass (FFmpeg's `subtitles` filter, already in the installed build) from a generated ASS file. Each caption gets a style matching its drawtext look (size, colour, box, outline, shadow) and one event per stretch of time: one word coloured while it is said, the plain line between words.
+  - Matching drawtext: the font's family name, cell height and capital height are read from the font file (no new package). Size is converted from em to libass's cell height, and lines are shifted up by (ascent − capital height) / 2. Boxes use libass style 4 (one box per line); style 3 boxed each colour run and the overlaps showed.
+  - Captions without a highlight still use drawtext, unchanged. A caption whose text was edited to a different number of words falls back to plain text, in the preview and in the export.
+  - Caption text is made safe for ASS: braces and backslashes are swapped for look-alike characters.
+- **Verified:**
+  - 7 new API tests, including a real FFmpeg export where the yellow moves from the first word to the second and nothing is yellow between words. Also: event timing, trims and clip edges, the style mapping, injection-safe text, and libass used only for highlighted captions with only the export font passed to it.
+  - 3 new editor tests. Totals: 265 API tests, 180 editor tests.
+  - Compared side by side over a grey picture: same width and position as drawtext (within 1 px at sizes 40, 64 and 120); the box is a few px taller.
+  - **In the browser:** on the "Feature check" voice clip, 5 words at a time with Yellow added 3 captions. During playback the preview lit every word in order ("Welcome", "to", "the", "Sunday", "show.", …), with nothing lit between captions. The editor's MP4 export showed the same word-by-word yellow in its frames (2.0–3.4 s checked frame by frame).
+- **Not built / limits:**
+  - No highlight for full-line captions.
+  - No "already said" colour, scaling or bounce animation.
+  - One highlight colour per caption track as added (not editable per caption in the clip panel yet).
+
 ## Investigated, not shipped: reconnecting just the failed destination
 - **The idea:** when one of several destinations drops, remove and re-add only that output in the running Egress (LiveKit's UpdateStream), so the other platforms are not interrupted.
 - **Why it was not shipped:** real tests with two local receivers showed it can't be done reliably with this version of LiveKit Egress.

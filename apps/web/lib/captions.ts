@@ -15,7 +15,7 @@ export function splitText(text: string, max = MAX_CHARS): string[] {
   return out;
 }
 
-export type CaptionClip = { start: number; duration: number; text: string };
+export type CaptionClip = { start: number; duration: number; text: string; words?: [number, number][] };   // words: when each word is said, from the caption's start
 
 /**
  * Captions for one clip on the timeline. Only speech inside the clip's trimmed source window is kept
@@ -60,14 +60,14 @@ export const WORD_MIN = 0.3;    // each caption stays up at least this long, unl
 export const WORD_HOLD = 0.25;  // after the last word before a pause, the caption stays this much longer
 
 /**
- * Short captions of `per` words (1-3) timed to the words themselves, like Shorts and Reels captions. A group also ends at
+ * Short captions of `per` words (1-5) timed to the words themselves, like Shorts and Reels captions. A group also ends at
  * the end of a sentence and before a pause. Each caption stays until the next one starts (or a moment after its last word
  * before a pause). Only words whose middle falls in the clip's trimmed source window are used; times follow the clip's
  * position and speed. Reversed/frozen clips get none.
  */
 export function wordCaptions(words: Word[], clip: Pick<T.Clip, "start" | "duration" | "in_point" | "speed" | "reverse" | "freeze">, per: number): CaptionClip[] {
   if (clip.reverse || clip.freeze) return [];
-  const n = Math.max(1, Math.min(3, Math.round(per))), speed = clip.speed || 1, w0 = clip.in_point, w1 = clip.in_point + clip.duration * speed;
+  const n = Math.max(1, Math.min(5, Math.round(per))), speed = clip.speed || 1, w0 = clip.in_point, w1 = clip.in_point + clip.duration * speed;
   const ws = words.filter(([a, b, w]) => b > a && w.trim() && (a + b) / 2 >= w0 && (a + b) / 2 <= w1)
     .map(([a, b, w]) => [Math.max(a, w0), Math.min(b, w1), w.trim()] as Word).sort((x, y) => x[0] - y[0]);
   const groups: Word[][] = [];
@@ -83,7 +83,8 @@ export function wordCaptions(words: Word[], clip: Pick<T.Clip, "start" | "durati
     const nextStart = i + 1 < groups.length ? toTl(groups[i + 1][0][0]) : Infinity;
     let end = nextStart - lastEnd < WORD_GAP / speed ? nextStart : lastEnd + WORD_HOLD / speed;   // hold through short gaps
     end = Math.min(Math.max(end, start + WORD_MIN / speed), nextStart, clipEnd);
-    return { start: round(start), duration: round(end - start), text: g.map(w => w[2]).join(" ") };
+    const words = g.map(([a, b]) => [round(Math.max(0, toTl(a) - start)), round(Math.min(end, toTl(b)) - start)] as [number, number]);
+    return { start: round(start), duration: round(end - start), text: g.map(w => w[2]).join(" "), words };
   }).filter(c => c.duration > 0.01);   // never lose a word, however briefly it was said
 }
 
@@ -172,6 +173,15 @@ export function wordCutRanges(words: Word[], picked: Iterable<number>, lo = 0, h
 }
 
 /** Put captions on a brand-new text track (so adding twice never collides). Returns the new timeline and how many were added. */
+/** A highlight needs word timings that match the text: otherwise the caption is added without one. */
+function withWords(tx: T.TextSpec, words?: [number, number][]): T.TextSpec {
+  const { highlight, words: _, ...plain } = tx;
+  return highlight && words?.length && T.titleWords(tx.content).length === words.length ? { ...plain, highlight, words } : plain;
+}
+
+/** Colours for highlighting the spoken word in captions ("" = off). */
+export const HIGHLIGHTS: Record<string, string> = { "": "Off", "#ffe600": "Yellow", "#39ff14": "Green", "#00e5ff": "Cyan", "#ff4fd8": "Pink" };
+
 export function addCaptionTrack(tl: T.Timeline, caps: CaptionClip[], style: Partial<T.TextSpec> = {}): { tl: T.Timeline; added: number } {
   if (!caps.length) return { tl, added: 0 };
   let next = T.addTrack(tl, "text");
@@ -179,7 +189,7 @@ export function addCaptionTrack(tl: T.Timeline, caps: CaptionClip[], style: Part
   for (const c of caps) {
     const before = next;
     next = T.addClip(next, trackId, { asset_id: "", start: c.start, duration: c.duration, in_point: 0, speed: 1, volume: 1, muted: false,
-      text: { content: c.text, size: 44, color: "#ffffff", position: "bottom", box: true, ...style } });
+      text: withWords({ content: c.text, size: 44, color: "#ffffff", position: "bottom", box: true, ...style }, c.words) });
     if (next === before) return { tl, added: 0 }; // locked/invalid: change nothing
   }
   return { tl: next, added: caps.length };
