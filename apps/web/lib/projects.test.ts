@@ -52,3 +52,14 @@ test("the chosen folder is remembered per workspace", () => {
   const broken = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); }, removeItem: () => {} };
   assert.equal(loadFolder(broken, "w1"), ALL_FOLDERS); saveFolder(broken, "w1", "x");
 });
+
+test("media and projects remember their folders separately", () => {
+  const m = new Map<string, string>();
+  const store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+  saveFolder(store, "w1", "Clients"); saveFolder(store, "w1", "B-roll", "media");
+  assert.equal(loadFolder(store, "w1"), "Clients");
+  assert.equal(loadFolder(store, "w1", "media"), "B-roll");
+  saveFolder(store, "w1", ALL_FOLDERS, "media");
+  assert.equal(loadFolder(store, "w1", "media"), ALL_FOLDERS);
+  assert.equal(loadFolder(store, "w1"), "Clients", "clearing one leaves the other");
+});

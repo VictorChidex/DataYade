@@ -89,6 +89,7 @@ class Asset(Base):
     meta: Mapped[dict] = mapped_column(JSON, default=dict)  # ffprobe: duration,width,height,fps,has_audio
     source: Mapped[str] = mapped_column(String(16), default="upload")  # upload|render|ai
     tags: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")  # lower-case labels for finding media
+    folder: Mapped[str] = mapped_column(String(80), default="", server_default="")  # one level; "" = no folder
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 

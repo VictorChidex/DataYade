@@ -51,6 +51,6 @@
 - Speed ramp: stepped (10 or 20 pieces), even or ease-in-out curve only; later clips on other tracks do not follow the new length.
 - Snapping: fixed 8 px distance. Editor preferences (snap, zoom, caption style) are remembered per browser only.
 - Timeline follow: page-turn jump (not smooth); can be switched off (remembered per browser).
-- Media library: search covers file names and tags; no folders; renaming a tag everywhere is on the dashboard only. Kind filter and sort are remembered per browser (an empty list says which search or filter hides the files and offers Show all media).
+- Media library: search covers file names and tags; folders are one level deep, filed from the dashboard only (the editor's media panel filters by folder but cannot move files), no drag-and-drop for media; renaming a tag everywhere is on the dashboard only. Kind filter and sort are remembered per browser (an empty list says which search or filter hides the files and offers Show all media).
 - Shortcut list is hand-written (`lib/shortcuts.ts`); a changed key in the editor must be updated there too. No key rebinding.
 - Markers: exported as chapters in MP4 and MP3 (ID3 CHAP; not tried in actual podcast apps), not WAV, which has no chapter list (the Chapters switch is remembered per browser), five fixed colours (editor-only), the list shows only when no clip is selected.

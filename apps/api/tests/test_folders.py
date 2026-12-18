@@ -55,3 +55,24 @@ def test_only_editors_file_projects(c):
     h2, _ = account(c, "fold3@x.com")
     assert c.put(f"{base}/{p['id']}/folder", json={"folder": "Mine"}, headers=h2).status_code in (403, 404)
     assert c.post(f"{base}/folders/rename", json={"old": "", "new": "x"}, headers=h2).status_code in (403, 404)
+
+
+def test_media_folders(c):
+    import io
+    h, w = account(c, "fold4@x.com")
+    base = f"/api/v1/workspaces/{w}/assets"
+    png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+    a = c.post(base, files={"file": ("a.png", io.BytesIO(png + b"a"))}, headers=h).json()
+    b = c.post(base, files={"file": ("b.png", io.BytesIO(png + b"bb"))}, headers=h).json()
+    assert a["folder"] == ""
+    r = c.put(f"{base}/{a['id']}/folder", json={"folder": "  B-roll  shots "}, headers=h)
+    assert r.status_code == 200 and r.json()["folder"] == "B-roll shots"
+    c.put(f"{base}/{b['id']}/folder", json={"folder": "B-roll shots"}, headers=h)
+    assert {x["folder"] for x in c.get(base, headers=h).json()} == {"B-roll shots"}
+    assert c.post(f"{base}/folders/rename", json={"old": "B-roll shots", "new": "Broll"}, headers=h).json() == {"moved": 2}
+    assert c.post(f"{base}/folders/rename", json={"old": "Broll", "new": ""}, headers=h).json() == {"moved": 2}
+    assert {x["folder"] for x in c.get(base, headers=h).json()} == {""}
+    assert c.post(f"{base}/folders/rename", json={"old": "", "new": "x"}, headers=h).status_code == 422
+    assert c.put(f"{base}/nope/folder", json={"folder": "x"}, headers=h).status_code == 404
+    h2, _ = account(c, "fold5@x.com")
+    assert c.put(f"{base}/{a['id']}/folder", json={"folder": "x"}, headers=h2).status_code in (403, 404)

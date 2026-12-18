@@ -9,6 +9,7 @@ import { TagEditor, TagManager } from "@/components/TagEditor";
 import { resetText, usageMeters } from "@/lib/usage";
 import UsageHistory from "@/components/UsageHistory";
 import ProxyBadge from "@/components/ProxyBadge";
+import FolderChips from "@/components/FolderChips";
 import { noMatchText, captionBadge, captionsPending, proxyWaiting, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagCounts, tagQuery } from "@/lib/media";
 import { ALL_FOLDERS, cleanFolder, filterSortProjects, folderList, inFolder, isSortKey, loadFolder, NO_FOLDER, PROJECT_DRAG, saveFolder, SORT_LABELS, SortKey, validFolder } from "@/lib/projects";
 import { api, Asset, ensureSession, Project, signOut, Usage, Workspace } from "@/lib/api";
@@ -29,6 +30,10 @@ export default function Dashboard() {
   const [dropOn, setDropOn] = useState<string | null>(null);
   const [msgFolder, setMsgFolder] = useState("");
   useEffect(() => { if (cur) setFolder(loadFolder(localStorage, cur)); }, [cur]);
+  const [mf, setMf] = useState(ALL_FOLDERS);
+  const [mmove, setMmove] = useState<{ id: string; folder: string } | null>(null);
+  useEffect(() => { if (cur) setMf(loadFolder(localStorage, cur, "media")); }, [cur]);
+  const chooseMf = (f: string) => { setMf(f); if (cur) saveFolder(localStorage, cur, f, "media"); };
   const chooseFolder = (f: string) => { setFolder(f); setFolderEdit(null); if (cur) saveFolder(localStorage, cur, f); };
   useEffect(() => { const p = loadPrefs([]); if (isSortKey(p.projectSort)) setSort(p.projectSort); if (isMediaFilter(p.mediaFilter)) setMk(p.mediaFilter); if (isMediaSort(p.mediaSort)) setMs(p.mediaSort); }, []);
   const [assets, setAssets] = useState<Asset[]>([]);
@@ -254,6 +259,9 @@ export default function Dashboard() {
         <section>
           <h2 className="mb-3 text-sm font-medium text-mute uppercase tracking-wide">Media library</h2>
           <input type="file" accept="video/*,audio/*,image/*" onChange={upload} className="mb-4 text-sm" />
+          <datalist id="dy-mfolders">{folderList(assets).folders.map(f => <option key={f.name} value={f.name} />)}</datalist>
+          <FolderChips label="Media folders" items={assets} value={validFolder(assets, mf)} onChange={chooseMf}
+            onRename={canEdit ? async (from, to) => { try { await api(`/workspaces/${cur}/assets/folders/rename`, { method: "POST", body: JSON.stringify({ old: from, new: to }) }); chooseMf(to || ALL_FOLDERS); load(cur); } catch (x) { setErr((x as Error).message); } } : undefined} />
           {(assets.length > 1 || mk !== "all" || !!mq) && (<div className="mb-3 flex flex-wrap gap-2">
             <input aria-label="Search media" type="search" value={mq} onChange={e => setMq(e.target.value)} placeholder="Search media" className="min-w-0 flex-1 rounded-md bg-raised border border-line px-3 py-1.5 text-sm" />
             <select aria-label="Filter media" value={mk} onChange={e => { if (isMediaFilter(e.target.value)) { setMk(e.target.value); savePrefs({ mediaFilter: e.target.value }, []); } }} className="rounded-md bg-raised border border-line px-2 py-1.5 text-sm">
@@ -266,14 +274,21 @@ export default function Dashboard() {
               {tagCounts(assets).map(([t, k]) => <button key={t} className={`rounded-full border px-2 py-0.5 ${mq.trim() === tagQuery(t) ? "border-accent text-accent" : "border-line text-mute hover:text-fg"}`} onClick={() => setMq(mq.trim() === tagQuery(t) ? "" : tagQuery(t))}>{t} <span className="opacity-60">{k}</span></button>)}
               {canEdit && <button className="ml-1 text-accent hover:underline" aria-expanded={tagsOpen} onClick={() => setTagsOpen(v => !v)}>{tagsOpen ? "Done" : "Manage"}</button>}</li>}
             {tagsOpen && canEdit && tagCounts(assets).length > 0 && <li><TagManager ws={cur} tags={tagCounts(assets)} onChanged={() => { setMq(""); load(cur); }} /></li>}
-            {sortAssets(filterAssets(assets, mq, mk), ms).map(a => <li key={a.id} className="border-b border-line py-1.5">
+            {sortAssets(filterAssets(inFolder(assets, validFolder(assets, mf)), mq, mk), ms).map(a => <li key={a.id} className="border-b border-line py-1.5">
               <div className="flex justify-between gap-2"><span className="flex min-w-0 items-center gap-2"><span className="truncate">{a.filename}</span>{(() => { const b = captionBadge(a.captions); return b && <span data-testid="cc-badge" title={b.title} className={`rounded px-1 text-[10px] font-semibold ${b.tone === "ok" ? "bg-emerald-500/20 text-emerald-300" : b.tone === "bad" ? "bg-red-500/20 text-red-300" : "bg-amber-500/20 text-amber-300"}`}>{b.label}</span>; })()}<ProxyBadge ws={cur} asset={a} canRetry={canEdit} onChanged={() => load(cur)} /></span><span className="shrink-0 text-mute">{a.media_type} · {(a.size / 1048576).toFixed(2)} MB
+                {a.folder && validFolder(assets, mf) === ALL_FOLDERS && <span className="ml-2 text-xs" data-testid="media-folder">📁 {a.folder}</span>}
+                {canEdit && <button className="ml-2 text-xs text-accent hover:underline" aria-label={`Move ${a.filename} to a folder`} onClick={() => setMmove(mmove?.id === a.id ? null : { id: a.id, folder: a.folder ?? "" })}>Folder</button>}
                 {canEdit && <button className="ml-2 text-xs text-accent hover:underline" aria-label={`Edit tags of ${a.filename}`} onClick={() => setTagEdit(tagEdit === a.id ? null : a.id)}>Tags</button>}</span></div>
+              {mmove?.id === a.id && <form className="mt-1 flex flex-wrap items-center gap-2 text-xs" onSubmit={async e => { e.preventDefault();
+                  try { await api(`/workspaces/${cur}/assets/${a.id}/folder`, { method: "PUT", body: JSON.stringify({ folder: cleanFolder(mmove.folder) }) }); setMmove(null); load(cur); } catch (x) { setErr((x as Error).message); } }}>
+                <input aria-label="Move media to folder" autoFocus list="dy-mfolders" maxLength={80} placeholder="Folder (empty = none)" value={mmove.folder} onChange={e => setMmove({ id: a.id, folder: e.target.value })} onKeyDown={e => { if (e.key === "Escape") setMmove(null); }} className="min-w-0 flex-1 rounded border border-line bg-raised px-2 py-1" />
+                <button className="rounded bg-accent px-3 py-1 font-medium text-black">Move</button>
+                <button type="button" className="text-mute underline" onClick={() => setMmove(null)}>Cancel</button></form>}
               {!!a.tags?.length && tagEdit !== a.id && <div className="mt-1 flex flex-wrap gap-1">{a.tags.map(t => <button key={t} className="rounded-full bg-raised px-2 py-0.5 text-[11px] text-mute hover:text-fg" title="Show files with this tag" onClick={() => setMq(tagQuery(t))}>{t}</button>)}</div>}
               {tagEdit === a.id && <TagEditor ws={cur} asset={a} onDone={saved => { setTagEdit(null); if (saved) load(cur); }} />}
             </li>)}
             {!assets.length && <li className="text-mute">No media uploaded.</li>}
-            {!!assets.length && !filterAssets(assets, mq, mk).length && <li className="text-mute" data-testid="no-media-match">{noMatchText(mq, mk)} <button className="text-accent hover:underline" onClick={() => { setMq(""); setMk("all"); savePrefs({ mediaFilter: "all" }, []); }}>Show all media ({assets.length})</button></li>}
+            {!!assets.length && !filterAssets(inFolder(assets, validFolder(assets, mf)), mq, mk).length && <li className="text-mute" data-testid="no-media-match">{validFolder(assets, mf) === ALL_FOLDERS ? noMatchText(mq, mk) : "Nothing here in this folder."} <button className="text-accent hover:underline" onClick={() => { setMq(""); setMk("all"); savePrefs({ mediaFilter: "all" }, []); chooseMf(ALL_FOLDERS); }}>Show all media ({assets.length})</button></li>}
           </ul>
         </section>
       </main>

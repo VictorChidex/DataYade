@@ -37,12 +37,13 @@ export const validFolder = <P extends { folder?: string }>(projects: P[], folder
 
 /** The folder last chosen on the dashboard, remembered per workspace in this browser ("All" is the default and is not stored). */
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
-const folderKey = (ws: string) => `dy_folder:${ws}`;
-export function loadFolder(store: Store, ws: string): string {
-  try { const v = store.getItem(folderKey(ws)); return v !== null && v.length <= 80 ? v : ALL_FOLDERS; } catch { return ALL_FOLDERS; }
+export type FolderList = "projects" | "media";
+const folderKey = (ws: string, list: FolderList) => `${list === "media" ? "dy_mfolder" : "dy_folder"}:${ws}`;
+export function loadFolder(store: Store, ws: string, list: FolderList = "projects"): string {
+  try { const v = store.getItem(folderKey(ws, list)); return v !== null && v.length <= 80 ? v : ALL_FOLDERS; } catch { return ALL_FOLDERS; }
 }
-export function saveFolder(store: Store, ws: string, folder: string): void {
-  try { if (folder === ALL_FOLDERS) store.removeItem(folderKey(ws)); else store.setItem(folderKey(ws), folder); } catch { /* storage full or blocked: not remembered */ }
+export function saveFolder(store: Store, ws: string, folder: string, list: FolderList = "projects"): void {
+  try { if (folder === ALL_FOLDERS) store.removeItem(folderKey(ws, list)); else store.setItem(folderKey(ws, list), folder); } catch { /* storage full or blocked: not remembered */ }
 }
 
 /** The drag type a project card carries when it is dragged onto a folder button. */

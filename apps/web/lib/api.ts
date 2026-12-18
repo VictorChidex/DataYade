@@ -2,7 +2,7 @@ export const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/ap
 
 export type Workspace = { id: string; name: string; kind: string; plan_key: string; role: string; auto_captions?: boolean };
 export type Project = { id: string; name: string; kind: string; revision: number; folder?: string; document?: unknown };
-export type Asset = { id: string; filename: string; media_type: string; size: number; source?: string; tags?: string[]; captions?: { status: string; progress: number; count: number } | null; meta?: { duration?: number; width?: number; height?: number; has_audio?: boolean; proxy?: string } };
+export type Asset = { id: string; filename: string; media_type: string; size: number; source?: string; tags?: string[]; folder?: string; captions?: { status: string; progress: number; count: number } | null; meta?: { duration?: number; width?: number; height?: number; has_audio?: boolean; proxy?: string } };
 export type Usage = { plan: string; storage_used_mb: number; storage_limit_mb: number; resets_on?: string; exports_used?: number; exports_limit?: number; transcription_minutes_used?: number; transcription_minutes_limit?: number; broadcast_minutes_used?: number; broadcast_minutes_limit?: number };
 
 // The access token lives only in memory (not localStorage, so XSS cannot read it for later use).

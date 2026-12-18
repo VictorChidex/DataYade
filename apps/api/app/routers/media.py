@@ -15,7 +15,7 @@ from ..deps import current_user, require_role
 from ..models import Asset, AuditLog, Plan, Transcript, UsageEvent, User, Workspace
 from pydantic import BaseModel, Field
 
-from ..schemas import AssetOut
+from ..schemas import AssetOut, clean_folder
 from .. import mediatools, privacy, proxies, transcribe
 from .. import peaks as peaks_mod
 from .. import quota as quota_mod
@@ -244,6 +244,41 @@ def rename_tag(workspace_id: str, body: TagRenameIn, user: User = Depends(curren
         db.add(AuditLog(actor_id=user.id, action="assets.tag_rename", detail={"workspace": workspace_id, "files": changed}))
     db.commit()
     return {"files": changed, "tag": new[0] if new else None}
+
+
+class FolderIn(BaseModel):
+    folder: str = Field(max_length=80)
+
+
+class FolderRenameIn(BaseModel):
+    old: str = Field(max_length=80)
+    new: str = Field(max_length=80)
+
+
+@router.post("/folders/rename")
+def rename_folder(workspace_id: str, body: FolderRenameIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Rename a media folder for every file in it (merges into a folder of that name; "" takes the files out of any folder)."""
+    require_role(db, user, workspace_id, "editor")
+    old = clean_folder(body.old)
+    if not old:
+        raise HTTPException(422, "Choose a folder to rename")
+    files = list(db.scalars(select(Asset).where(Asset.workspace_id == workspace_id, Asset.folder == old)))
+    for a in files:
+        a.folder = clean_folder(body.new)
+    db.commit()
+    return {"moved": len(files)}
+
+
+@router.put("/{asset_id}/folder", response_model=AssetOut)
+def set_folder(workspace_id: str, asset_id: str, body: FolderIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """File a media file in a folder ("" = no folder)."""
+    require_role(db, user, workspace_id, "editor")
+    a = db.get(Asset, asset_id)
+    if not a or a.workspace_id != workspace_id:
+        raise HTTPException(404, "Asset not found")
+    a.folder = clean_folder(body.folder)
+    db.commit()
+    return a
 
 
 @router.put("/{asset_id}/tags", response_model=AssetOut)

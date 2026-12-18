@@ -7,6 +7,8 @@ import { loadPrefs, savePrefs } from "@/lib/prefs";
 import { SHORTCUT_GROUPS } from "@/lib/shortcuts";
 import { TagEditor } from "@/components/TagEditor";
 import ProxyBadge from "@/components/ProxyBadge";
+import FolderChips from "@/components/FolderChips";
+import { ALL_FOLDERS, inFolder, loadFolder, saveFolder, validFolder } from "@/lib/projects";
 import { noMatchText, captionBadge, captionsPending, proxyWaiting, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagQuery } from "@/lib/media";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -373,6 +375,9 @@ export default function Editor() {
     if (to !== null) el.scrollLeft = to;
   }, [t, pps, followOn]);
   const [keysOpen, setKeysOpen] = useState(false);
+  const [mf, setMf] = useState(ALL_FOLDERS);
+  useEffect(() => { setMf(loadFolder(localStorage, ws, "media")); }, [ws]);
+  const chooseMf = (f: string) => { setMf(f); saveFolder(localStorage, ws, f, "media"); };
   const [mq, setMq] = useState(""); const [mk, setMk] = useState<MediaFilter>("all"); const [ms, setMs] = useState<MediaSort>("newest"); const [tagEdit, setTagEdit] = useState<string | null>(null); const [canTag, setCanTag] = useState(false);
   const [snapOn, setSnapOn] = useState(true);
   // Remember snap and zoom in this browser: read once after the first render (so the server and client markup match), then save on change.
@@ -495,6 +500,7 @@ export default function Editor() {
         <aside className="w-60 shrink-0 overflow-y-auto border-r border-line bg-panel p-3 text-sm">
           <div className="mb-2 text-xs uppercase tracking-wide text-mute">Media</div>
           <input type="file" accept="video/*,audio/*,image/*" onChange={upload} className="mb-3 w-full text-xs" />
+          <FolderChips small label="Media folders" items={assets} value={validFolder(assets, mf)} onChange={chooseMf} />
           {(assets.length > 1 || mk !== "all" || !!mq) && (<div className="mb-2 flex gap-1">
             <input aria-label="Search media" type="search" value={mq} onChange={e => setMq(e.target.value)} placeholder="Search media" className="min-w-0 flex-1 rounded border border-line bg-raised px-2 py-1 text-xs" />
             <select aria-label="Filter media" value={mk} onChange={e => { if (isMediaFilter(e.target.value)) { setMk(e.target.value); savePrefs({ mediaFilter: e.target.value }, Object.keys(CAPTION_STYLES)); } }} className="rounded border border-line bg-raised px-1 py-1 text-xs">
@@ -503,7 +509,7 @@ export default function Editor() {
           {assets.length > 1 && <select aria-label="Sort media" value={ms} onChange={e => { if (isMediaSort(e.target.value)) { setMs(e.target.value); savePrefs({ mediaSort: e.target.value }, Object.keys(CAPTION_STYLES)); } }} className="mb-2 w-full rounded border border-line bg-raised px-1 py-1 text-xs">
             {(Object.keys(MEDIA_SORT_LABELS) as MediaSort[]).map(k => <option key={k} value={k}>{MEDIA_SORT_LABELS[k]}</option>)}</select>}
           <ul className="space-y-1">
-            {sortAssets(filterAssets(assets, mq, mk), ms).map(a => (
+            {sortAssets(filterAssets(inFolder(assets, validFolder(assets, mf)), mq, mk), ms).map(a => (
               <li key={a.id} className="flex items-center gap-2 rounded border border-line bg-raised px-2 py-1.5">
                 {a.media_type !== "audio" && mtoken && /* eslint-disable-next-line @next/next/no-img-element */ <img src={`${BASE}/workspaces/${ws}/assets/${a.id}/thumb?t=${mtoken}`} alt="" className="h-8 w-12 shrink-0 rounded object-cover" />}
                 <div className="min-w-0 flex-1"><div className="flex items-center gap-1"><span className="truncate text-xs">{a.filename}</span>{(() => { const b = captionBadge(a.captions); return b && <span data-testid="cc-badge" title={b.title} className={`rounded px-1 text-[10px] font-semibold ${b.tone === "ok" ? "bg-emerald-500/20 text-emerald-300" : b.tone === "bad" ? "bg-red-500/20 text-red-300" : "bg-amber-500/20 text-amber-300"}`}>{b.label}</span>; })()}<ProxyBadge ws={ws} asset={a} canRetry={canTag} onChanged={loadAssets} /></div>
@@ -514,7 +520,7 @@ export default function Editor() {
                 <button className="rounded bg-accent/20 px-1.5 text-accent hover:bg-accent hover:text-black" title="Add at playhead" onClick={() => addAsset(a)}>+</button>
               </li>))}
             {!assets.length && <li className="text-xs text-mute">Upload media to begin.</li>}
-            {!!assets.length && !filterAssets(assets, mq, mk).length && <li className="text-xs text-mute" data-testid="no-media-match">{noMatchText(mq, mk)} <button className="text-accent hover:underline" onClick={() => { setMq(""); setMk("all"); savePrefs({ mediaFilter: "all" }, Object.keys(CAPTION_STYLES)); }}>Show all media ({assets.length})</button></li>}
+            {!!assets.length && !filterAssets(inFolder(assets, validFolder(assets, mf)), mq, mk).length && <li className="text-xs text-mute" data-testid="no-media-match">{validFolder(assets, mf) === ALL_FOLDERS ? noMatchText(mq, mk) : "Nothing here in this folder."} <button className="text-accent hover:underline" onClick={() => { setMq(""); setMk("all"); savePrefs({ mediaFilter: "all" }, Object.keys(CAPTION_STYLES)); chooseMf(ALL_FOLDERS); }}>Show all media ({assets.length})</button></li>}
           </ul>
         </aside>
 
