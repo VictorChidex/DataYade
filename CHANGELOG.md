@@ -1,4 +1,5 @@
 # Changelog
+## 1.33.0 — Group fades and Enhance audio for several selected clips
 ## 1.32.0 — Text outline and drop shadow for titles and captions, two new caption presets
 ## 1.31.0 — Group settings: volume, mute, speed, picture fit and copy effects for several selected clips
 ## 1.30.0 — Group split (S) and split-all-tracks (Shift+S)

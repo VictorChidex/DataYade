@@ -689,3 +689,16 @@ test("group settings: volume/mute/speed on clips, fx on video clips, copy fx fro
   assert.equal(T.copyFxToClips(pre, "nope", ids), pre);
   assert.ok(first);
 });
+
+test("group fades and enhance apply to every media clip and respect each clip's length", () => {
+  const base = { in_point: 0, speed: 1, volume: 1, muted: false };
+  let tl = T.emptyTimeline();
+  tl = T.addClip(tl, "V1", { asset_id: "x", start: 0, duration: 4, ...base });
+  tl = T.addClip(tl, "V1", { asset_id: "y", start: 5, duration: 1, ...base });
+  const ids = T.allClipIds(tl);
+  const f = T.setClips(tl, ids, { fade_in: 2, fade_out: 2 }).tracks[0].clips;
+  assert.deepEqual(f.map(c => [c.fade_in, c.fade_out]).map(([a, b]) => a! + b! <= 4.0001), [true, true]);
+  assert.equal(f[0].fade_in, 2); assert.ok(f[1].fade_in! + f[1].fade_out! <= 1.0001, "the 1 s clip cannot hold two 2 s fades");
+  const e = T.setClips(tl, ids, { enhance: true }).tracks[0].clips;
+  assert.ok(e.every(c => c.enhance === true));
+});

@@ -51,6 +51,11 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Group fades and Enhance audio (v1.33.0)
+- **What it does:** the group panel (several clips selected) now also has **Fade in**, **Fade out** and **Enhance audio**, applied to every selected media clip at once. A fade longer than a clip allows is shortened for that clip (a 2 s fade on a 1 s clip cannot overrun it). Each change is one Undo step.
+- **Verified:** 1 new editor test (fades reach every media clip and are clamped per clip, enhance reaches every media clip): 76 editor tests, tsc/build clean; no API change. In the browser: Ctrl+A, then fade in 1.5 s, fade out 1 s and Enhance on in the group panel set all three clips; three Ctrl+Z reverted them.
+- **Not built / limits:** the panel shows the main clip's values; ducking and volume points are still per clip. Dragging a slider records several Undo steps (one per step of the slider).
+
 ## Text outline and shadow (v1.32.0)
 - **What it does:** titles and captions can have an **outline** (0-12, with its own colour) and a **drop shadow** (0-12), set in the title panel. Two new caption presets use them: **Outlined** (white, black outline, no box) and **Pop** (yellow, outline and shadow). "Apply this look to all titles on the track" copies outline, outline colour and shadow too. The editor preview draws them (a ring of shadows for the outline) and the export draws them with the real text engine, so Thumbnail and exports match.
 - **API:** `TextSpec` gained `outline` (0-12 px on a 1080-high canvas), `outline_color` (#rrggbb) and `shadow` (0-12 px); all default to off, so existing projects are unchanged. Values are validated (they go into the filter graph).
