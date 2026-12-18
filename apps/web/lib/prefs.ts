@@ -1,10 +1,11 @@
 /** Editor preferences kept in this browser between visits (never sensitive: no tokens, no project data). */
-export type Prefs = { snap: boolean; pps: number; captionStyle: string; projectSort: string; mediaFilter: string };
+export type Prefs = { snap: boolean; pps: number; captionStyle: string; projectSort: string; mediaFilter: string; follow: boolean; chapters: boolean; mediaSort: string };
 /** Allowed values, kept here so every caller validates the same way (a test checks they match lib/projects.ts and lib/media.ts). */
 export const PROJECT_SORTS = ["recent", "oldest", "name", "name-desc"];
 export const MEDIA_FILTERS = ["all", "video", "audio", "image", "render"];
+export const MEDIA_SORTS = ["newest", "oldest", "name", "size", "duration"];
 export const PREFS_KEY = "dy_editor_prefs";
-export const DEFAULT_PREFS: Prefs = { snap: true, pps: 60, captionStyle: "classic", projectSort: "recent", mediaFilter: "all" };
+export const DEFAULT_PREFS: Prefs = { snap: true, pps: 60, captionStyle: "classic", projectSort: "recent", mediaFilter: "all", follow: true, chapters: true, mediaSort: "newest" };
 
 /** Read saved preferences defensively: anything missing, of the wrong type, out of range or unknown falls back to the default for that field. */
 export function parsePrefs(raw: string | null | undefined, styles: string[]): Prefs {
@@ -17,10 +18,13 @@ export function parsePrefs(raw: string | null | undefined, styles: string[]): Pr
     captionStyle: typeof o.captionStyle === "string" && styles.includes(o.captionStyle) ? o.captionStyle : DEFAULT_PREFS.captionStyle,
     projectSort: typeof o.projectSort === "string" && PROJECT_SORTS.includes(o.projectSort) ? o.projectSort : DEFAULT_PREFS.projectSort,
     mediaFilter: typeof o.mediaFilter === "string" && MEDIA_FILTERS.includes(o.mediaFilter) ? o.mediaFilter : DEFAULT_PREFS.mediaFilter,
+    follow: typeof o.follow === "boolean" ? o.follow : DEFAULT_PREFS.follow,
+    chapters: typeof o.chapters === "boolean" ? o.chapters : DEFAULT_PREFS.chapters,
+    mediaSort: typeof o.mediaSort === "string" && MEDIA_SORTS.includes(o.mediaSort) ? o.mediaSort : DEFAULT_PREFS.mediaSort,
   };
 }
 
-export const serializePrefs = (p: Prefs): string => JSON.stringify({ snap: p.snap, pps: p.pps, captionStyle: p.captionStyle, projectSort: p.projectSort, mediaFilter: p.mediaFilter });
+export const serializePrefs = (p: Prefs): string => JSON.stringify({ snap: p.snap, pps: p.pps, captionStyle: p.captionStyle, projectSort: p.projectSort, mediaFilter: p.mediaFilter, follow: p.follow, chapters: p.chapters, mediaSort: p.mediaSort });
 
 export function loadPrefs(styles: string[]): Prefs {
   try { return parsePrefs(typeof localStorage !== "undefined" ? localStorage.getItem(PREFS_KEY) : null, styles); } catch { return { ...DEFAULT_PREFS }; }

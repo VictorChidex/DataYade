@@ -51,7 +51,7 @@
 - Shuttle backwards is silent (browsers cannot play audio in reverse); range export renders from 0 then trims.
 - Speed ramp: stepped (10 or 20 pieces), even or ease-in-out curve only; later clips on other tracks do not follow the new length.
 - Snapping: fixed 8 px distance. Editor preferences (snap, zoom, caption style) are remembered per browser only.
-- Timeline follow: page-turn jump (not smooth), no on/off switch.
-- Media library: search is by file name only; no sort or folders (the kind filter is remembered per browser).
+- Timeline follow: page-turn jump (not smooth); can be switched off (remembered per browser).
+- Media library: search is by file name only; no folders (kind filter and sort are remembered per browser).
 - Shortcut list is hand-written (`lib/shortcuts.ts`); a changed key in the editor must be updated there too. No key rebinding.
-- Markers: exported as MP4 chapters only (not MP3/WAV; the per-export Chapters switch is not remembered), five fixed colours (editor-only), the list shows only when no clip is selected.
+- Markers: exported as MP4 chapters only (not MP3/WAV; the Chapters switch is remembered per browser), five fixed colours (editor-only), the list shows only when no clip is selected.

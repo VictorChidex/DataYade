@@ -11,3 +11,19 @@ export function filterAssets<A extends { filename: string; media_type: string; s
     return words.every(w => n.includes(w));
   });
 }
+
+export type MediaSort = "newest" | "oldest" | "name" | "size" | "duration";
+export const MEDIA_SORT_LABELS: Record<MediaSort, string> = { newest: "Newest first", oldest: "Oldest first", name: "Name A–Z", size: "Largest first", duration: "Longest first" };
+export const isMediaSort = (v: string): v is MediaSort => v in MEDIA_SORT_LABELS;
+
+/** Order the media list. The server sends newest first, so "newest" keeps that order and "oldest" reverses it. Ties keep the server order. */
+export function sortAssets<A extends { filename: string; size?: number; meta?: { duration?: number } }>(assets: A[], key: MediaSort): A[] {
+  const idx = new Map(assets.map((a, i) => [a, i]));
+  const tie = (a: A, b: A) => idx.get(a)! - idx.get(b)!;
+  const list = [...assets];
+  if (key === "oldest") return list.reverse();
+  if (key === "name") return list.sort((a, b) => a.filename.localeCompare(b.filename, undefined, { numeric: true, sensitivity: "base" }) || tie(a, b));
+  if (key === "size") return list.sort((a, b) => (b.size ?? 0) - (a.size ?? 0) || tie(a, b));
+  if (key === "duration") return list.sort((a, b) => (b.meta?.duration ?? 0) - (a.meta?.duration ?? 0) || tie(a, b));
+  return list;
+}

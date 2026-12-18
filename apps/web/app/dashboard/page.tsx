@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import TeamPanel from "@/components/TeamPanel";
 import { uploadFile } from "@/lib/upload";
 import { loadPrefs, savePrefs } from "@/lib/prefs";
-import { filterAssets, isMediaFilter, MEDIA_FILTER_LABELS, MediaFilter } from "@/lib/media";
+import { filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets } from "@/lib/media";
 import { filterSortProjects, isSortKey, SORT_LABELS, SortKey } from "@/lib/projects";
 import { api, Asset, ensureSession, Project, signOut, Usage, Workspace } from "@/lib/api";
 
@@ -15,10 +15,10 @@ export default function Dashboard() {
   const [cur, setCur] = useState<string>("");
   const [projects, setProjects] = useState<Project[]>([]);
   const [q, setQ] = useState("");
-  const [mq, setMq] = useState(""); const [mk, setMk] = useState<MediaFilter>("all");
+  const [mq, setMq] = useState(""); const [mk, setMk] = useState<MediaFilter>("all"); const [ms, setMs] = useState<MediaSort>("newest");
   const [sort, setSort] = useState<SortKey>("recent");
   const shown = filterSortProjects(projects, q, sort);
-  useEffect(() => { const p = loadPrefs([]); if (isSortKey(p.projectSort)) setSort(p.projectSort); if (isMediaFilter(p.mediaFilter)) setMk(p.mediaFilter); }, []);
+  useEffect(() => { const p = loadPrefs([]); if (isSortKey(p.projectSort)) setSort(p.projectSort); if (isMediaFilter(p.mediaFilter)) setMk(p.mediaFilter); if (isMediaSort(p.mediaSort)) setMs(p.mediaSort); }, []);
   const [assets, setAssets] = useState<Asset[]>([]);
   const [usage, setUsage] = useState<Usage | null>(null);
   const [name, setName] = useState("");
@@ -209,9 +209,11 @@ export default function Dashboard() {
             <input aria-label="Search media" type="search" value={mq} onChange={e => setMq(e.target.value)} placeholder="Search media" className="min-w-0 flex-1 rounded-md bg-raised border border-line px-3 py-1.5 text-sm" />
             <select aria-label="Filter media" value={mk} onChange={e => { if (isMediaFilter(e.target.value)) { setMk(e.target.value); savePrefs({ mediaFilter: e.target.value }, []); } }} className="rounded-md bg-raised border border-line px-2 py-1.5 text-sm">
               {(Object.keys(MEDIA_FILTER_LABELS) as MediaFilter[]).map(k => <option key={k} value={k}>{MEDIA_FILTER_LABELS[k]}</option>)}</select>
+            <select aria-label="Sort media" value={ms} onChange={e => { if (isMediaSort(e.target.value)) { setMs(e.target.value); savePrefs({ mediaSort: e.target.value }, []); } }} className="rounded-md bg-raised border border-line px-2 py-1.5 text-sm">
+              {(Object.keys(MEDIA_SORT_LABELS) as MediaSort[]).map(k => <option key={k} value={k}>{MEDIA_SORT_LABELS[k]}</option>)}</select>
           </div>)}
           <ul className="space-y-1 text-sm">
-            {filterAssets(assets, mq, mk).map(a => <li key={a.id} className="flex justify-between border-b border-line py-1.5"><span>{a.filename}</span><span className="text-mute">{a.media_type} · {(a.size / 1048576).toFixed(2)} MB</span></li>)}
+            {sortAssets(filterAssets(assets, mq, mk), ms).map(a => <li key={a.id} className="flex justify-between border-b border-line py-1.5"><span>{a.filename}</span><span className="text-mute">{a.media_type} · {(a.size / 1048576).toFixed(2)} MB</span></li>)}
             {!assets.length && <li className="text-mute">No media uploaded.</li>}
             {!!assets.length && !filterAssets(assets, mq, mk).length && <li className="text-mute" data-testid="no-media-match">No media matches.</li>}
           </ul>

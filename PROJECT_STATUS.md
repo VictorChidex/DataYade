@@ -51,6 +51,13 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Follow switch, remembered export/follow choices, media sorting (v1.47.0)
+- **Follow switch:** a **Follow: on/off** button next to Snap turns off the timeline's page-turn scrolling during playback (useful when you want to keep looking at one part while it plays).
+- **Remembered choices:** the Follow switch, the per-export **Chapters** checkbox and the editor's media kind filter are now remembered in this browser with the other editor preferences.
+- **Media sorting:** both media lists (editor sidebar and dashboard) have a **Sort media** menu: Newest first, Oldest first, Name A-Z (numbers read as numbers), Largest first, Longest first (images count as 0 s). Ties keep the upload order. The choice is remembered.
+- **Verified:** 2 new editor tests (sort orders including stable ties; follow/chapters/media-sort preferences validated and round-tripped, allowed sort keys checked against the real labels): 97 editor tests, tsc/build clean; no API change. In the browser at maximum zoom with Follow off, 6.5 s of playback left the timeline at scroll 0 (it used to turn the page at about 4.5 s); with a thumbnail added, Newest first listed the thumbnail first and Longest first the 4 s video first; after a reload Follow was still off, Chapters still unticked and the sort still Longest first.
+- **Not built / limits:** preferences are per browser, not per account.
+
 ## Per-export chapters switch (v1.46.0)
 - **What it does:** when a project has markers and the export format is MP4, a **Chapters** checkbox appears next to the Export button (ticked by default). Untick it to export a file without a chapter list; the markers stay in the project. Hidden for MP3/WAV and for projects without markers.
 - **API:** `POST /projects/{id}/render` accepts `chapters` (boolean, default true); the job keeps it and the renderer skips the chapter list when false.

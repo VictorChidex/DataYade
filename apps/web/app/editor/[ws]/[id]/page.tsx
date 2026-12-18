@@ -5,7 +5,7 @@ import { uploadFile } from "@/lib/upload";
 import { addCaptionTrack, CAPTION_STYLES } from "@/lib/captions";
 import { loadPrefs, savePrefs } from "@/lib/prefs";
 import { SHORTCUT_GROUPS } from "@/lib/shortcuts";
-import { filterAssets, isMediaFilter, MEDIA_FILTER_LABELS, MediaFilter } from "@/lib/media";
+import { filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets } from "@/lib/media";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -296,18 +296,19 @@ export default function Editor() {
   };
 
   // Keep the playhead in view while it moves (playback, shuttle, step keys); a manual scroll while paused is left alone because t does not change.
+  const [followOn, setFollowOn] = useState(true);
   useEffect(() => {
     const el = document.querySelector<HTMLElement>("[data-testid=timeline]");
-    if (!el) return;
+    if (!el || !followOn) return;
     const to = T.followScroll(el.scrollLeft, el.clientWidth, LABEL_W, LABEL_W + t * pps, el.scrollWidth - el.clientWidth);
     if (to !== null) el.scrollLeft = to;
-  }, [t, pps]);
+  }, [t, pps, followOn]);
   const [keysOpen, setKeysOpen] = useState(false);
-  const [mq, setMq] = useState(""); const [mk, setMk] = useState<MediaFilter>("all");
+  const [mq, setMq] = useState(""); const [mk, setMk] = useState<MediaFilter>("all"); const [ms, setMs] = useState<MediaSort>("newest");
   const [snapOn, setSnapOn] = useState(true);
   // Remember snap and zoom in this browser: read once after the first render (so the server and client markup match), then save on change.
-  useEffect(() => { const p = loadPrefs(Object.keys(CAPTION_STYLES)); setSnapOn(p.snap); setPps(p.pps); setPrefsLoaded(true); }, []);
-  useEffect(() => { if (prefsLoaded) savePrefs({ snap: snapOn, pps }, Object.keys(CAPTION_STYLES)); }, [prefsLoaded, snapOn, pps]);
+  useEffect(() => { const p = loadPrefs(Object.keys(CAPTION_STYLES)); setSnapOn(p.snap); setPps(p.pps); setFollowOn(p.follow); setWithChapters(p.chapters); if (isMediaSort(p.mediaSort)) setMs(p.mediaSort); if (isMediaFilter(p.mediaFilter)) setMk(p.mediaFilter); setPrefsLoaded(true); }, []);
+  useEffect(() => { if (prefsLoaded) savePrefs({ snap: snapOn, pps, follow: followOn, chapters: withChapters }, Object.keys(CAPTION_STYLES)); }, [prefsLoaded, snapOn, pps, followOn, withChapters]);
   const snapRef = useRef(true); snapRef.current = snapOn;
   const [guide, setGuide] = useState<number | null>(null);
   const [box, setBox] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
@@ -416,11 +417,13 @@ export default function Editor() {
           <input type="file" accept="video/*,audio/*,image/*" onChange={upload} className="mb-3 w-full text-xs" />
           {assets.length > 1 && (<div className="mb-2 flex gap-1">
             <input aria-label="Search media" type="search" value={mq} onChange={e => setMq(e.target.value)} placeholder="Search media" className="min-w-0 flex-1 rounded border border-line bg-raised px-2 py-1 text-xs" />
-            <select aria-label="Filter media" value={mk} onChange={e => isMediaFilter(e.target.value) && setMk(e.target.value)} className="rounded border border-line bg-raised px-1 py-1 text-xs">
+            <select aria-label="Filter media" value={mk} onChange={e => { if (isMediaFilter(e.target.value)) { setMk(e.target.value); savePrefs({ mediaFilter: e.target.value }, Object.keys(CAPTION_STYLES)); } }} className="rounded border border-line bg-raised px-1 py-1 text-xs">
               {(Object.keys(MEDIA_FILTER_LABELS) as MediaFilter[]).map(k => <option key={k} value={k}>{MEDIA_FILTER_LABELS[k]}</option>)}</select>
           </div>)}
+          {assets.length > 1 && <select aria-label="Sort media" value={ms} onChange={e => { if (isMediaSort(e.target.value)) { setMs(e.target.value); savePrefs({ mediaSort: e.target.value }, Object.keys(CAPTION_STYLES)); } }} className="mb-2 w-full rounded border border-line bg-raised px-1 py-1 text-xs">
+            {(Object.keys(MEDIA_SORT_LABELS) as MediaSort[]).map(k => <option key={k} value={k}>{MEDIA_SORT_LABELS[k]}</option>)}</select>}
           <ul className="space-y-1">
-            {filterAssets(assets, mq, mk).map(a => (
+            {sortAssets(filterAssets(assets, mq, mk), ms).map(a => (
               <li key={a.id} className="flex items-center gap-2 rounded border border-line bg-raised px-2 py-1.5">
                 {a.media_type !== "audio" && mtoken && /* eslint-disable-next-line @next/next/no-img-element */ <img src={`${BASE}/workspaces/${ws}/assets/${a.id}/thumb?t=${mtoken}`} alt="" className="h-8 w-12 shrink-0 rounded object-cover" />}
                 <div className="min-w-0 flex-1"><div className="truncate text-xs">{a.filename}</div>
@@ -584,6 +587,7 @@ export default function Editor() {
           <button className={btn} onClick={() => commit(T.addTrack(h.present, "text"))}>+ Text track</button>
           <button className={btn} onClick={() => commit(T.toggleMarker(h.present, t))} title="Add a marker at the playhead, or remove the one there (M)">Marker</button>
           <button className={btn} onClick={() => setKeysOpen(true)} title="Keyboard shortcuts (?)">Keys</button>
+          <button className={`${btn} ${followOn ? "" : "opacity-60"}`} aria-pressed={followOn} title="Scroll the timeline to keep the playhead in view while it moves" onClick={() => setFollowOn(v => !v)}>Follow: {followOn ? "on" : "off"}</button>
           <button className={`${btn} ${snapOn ? "" : "opacity-60"}`} aria-pressed={snapOn} title="Snap clips to the playhead, other clips and the start (N)" onClick={() => setSnapOn(v => !v)}>Snap: {snapOn ? "on" : "off"}</button>
           <span className="ml-auto text-mute">Zoom</span>
           <input type="range" min={10} max={240} value={pps} onChange={e => setPps(+e.target.value)} />
