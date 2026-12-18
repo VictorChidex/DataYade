@@ -1,17 +1,15 @@
 # Known Issues
-- Tables created via `create_all`, no Alembic migrations yet.
-- No rate limiting or refresh tokens; JWT lifetime 12h and not revocable.
+- Rate limits are in-process (one API process); access tokens are short-lived and refresh tokens rotate, but an access token stays valid until it expires.
 - `scripts/dev.ps1` was written but not executed end-to-end (servers were started manually for testing).
 - Upload quota check races under concurrent uploads (soft limit).
 - Media type sniffing is minimal (no deep validation / malware scan).
 - Next.js shows a workspace-root lockfile warning if a second lockfile exists; harmless.
 - FFmpeg installed is the GPL 'full' build: fine for dev; a redistributed desktop app needs an LGPL build or legal review (docs/TECHNOLOGY_DECISIONS.md).
-- Render output dir temp files are removed per job, but no periodic cleanup of orphaned files yet.
+- Disk sweep (with the daily purge, or `python -m app.sweep`): leaves files younger than 60 minutes; checks only the media, cache and renders folders (not recordings or models); a cache above `DY_CACHE_LIMIT_MB` is trimmed oldest-first by file time, not by last use; proxies are never trimmed.
 - Render worker is in-process (1 at a time); server restart marks in-flight jobs failed.
 - Uploaded media is trusted by ffprobe only; no decode-level sanitisation of hostile files.
 - Editor preview shows one video + one audio clip at a time (no live compositing/mixing); long clips load whole files via range requests, no proxies yet.
 - Media token is passed in the URL query (30 min, media-read-only scope); it can appear in server/proxy logs.
-- Thumbnail/waveform cache is not size-limited or garbage-collected except on asset delete.
 - Waveform generation runs synchronously on first request (a long file can take seconds).
 - Proxy generation has no retry; a failed proxy is marked `failed` and the editor falls back to the original file.
 - Preview of a fading clip blends with black, not with the clip beneath it.
@@ -22,10 +20,10 @@
 - Live studio: a guest removed by the host silently returns to the pre-join screen (no 'you were removed' message); in-memory rate limiter is per-process; screen share has no UI yet; test pattern uses a timer so hidden tabs still stream at a reduced rate.
 - Live studio media only tested on localhost; guests on other networks need a public LiveKit URL and likely TURN.
 - Live output: `DY_NODE_IP` is machine/network specific (must be updated when the PC's IP changes); a studio room must exist (host joined) before going live; Egress hasn't been exercised against a real platform; no reconnect/auto-restart of a dropped stream; room layouts are LiveKit's built-in grid/speaker only.
-- Auth: registration reveals whether an email exists (409); targeted lockout can temporarily block a victim's login; no 2FA/CAPTCHA/admin console/account deletion; SMTP backend untested; rate limiter is in-process; CSP allows inline scripts; live studio untested under production CSP.
+- Auth: registration reveals whether an email exists (409); targeted lockout can temporarily block a victim's login; no CAPTCHA or admin console; SMTP backend untested; rate limiter is in-process; CSP allows inline scripts; live studio untested under production CSP.
 - Dev DB now contains my test accounts owner@hardening.test and member@hardening.test (plus the earlier smoke/editor test accounts); delete data/dataYade.db to start clean (Alembic recreates it).
 - Scenes: last-write-wins if two hosts edit at once; scene thumbnails don't exist yet; no scene transitions/hotkeys; screen-share scene and on-stream audio not exercised for real; dev needs the API on 0.0.0.0 and `host.docker.internal` for the Egress container; stream page must be reachable by the Egress container, so a real deployment needs the web app on a public URL.
-- Privacy: deletion is immediate and irreversible (no grace period); backups are outside its reach; no email-change flow; purge loop runs in the API process (single instance); `/privacy` is an unreviewed beta draft, not legal advice.
+- Privacy: deletion is immediate and irreversible (no grace period); backups are outside its reach; purge loop runs in the API process (single instance); `/privacy` is an unreviewed beta draft, not legal advice.
 - Recording: mixed (not per-person) audio and video only; broadcasting + recording at once untested/heavy; the shared `data/recordings` folder must be mounted into Egress or imports fail after the 60 s grace period; recordings are only imported by a running API (a restart finishes any pending ones).
 - Captions: English only; accuracy unmeasured on real recordings; names and accents need manual correction; no VAD (silences are processed); the server loads the model on first use (about 1 s); a missing model or faster-whisper install shows as a failed transcription with a clear message; GET transcript returns 404 when none exists yet (shows as a console error in the browser).
 - 2FA: no QR code (manual key / setup link only); lose both the phone and recovery codes and the account cannot be recovered; the 2FA lockout counter and rate limits are per user, in the database/in memory (single instance).

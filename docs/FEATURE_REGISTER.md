@@ -2,7 +2,7 @@
 
 Status values: `not-started` · `partial` · `done` (implemented AND covered by automated tests, plus a browser check where there is UI) · `blocked`.
 Evidence points at the tests (in `apps/api/tests/` and `apps/web/lib/*.test.ts`) and the PROJECT_STATUS.md section that records how it was checked.
-Last reviewed against the code: v1.49.0 (195 API tests, 99 editor tests).
+Last reviewed against the code: v1.50.0 (198 API tests, 99 editor tests).
 
 ## Module 1: Accounts and workspaces
 | ID | Feature | Status | Evidence / notes |
@@ -85,3 +85,4 @@ Last reviewed against the code: v1.49.0 (195 API tests, 99 editor tests).
 | X-02 | Desktop app (Tauri 2) | blocked | Rust toolchain not installed |
 | X-03 | Mobile app (Expo) | not-started | |
 | X-04 | Database migrations (Alembic) | done | `test_migrations.py` (latest 0011) |
+| X-05 | Disk sweep (orphaned files, cache size cap) | done | `test_sweep.py` |

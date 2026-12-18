@@ -234,6 +234,9 @@ def purge(db: Session, now: datetime | None = None) -> dict:
     for f in (settings.cache_dir / "exports").glob("dy-export-*.zip") if (settings.cache_dir / "exports").exists() else []:
         if now.timestamp() - f.stat().st_mtime > 3600:
             f.unlink(missing_ok=True)
+    from .sweep import sweep  # files that no record points at any more, plus the cache size cap
+    s = sweep(db, now)
+    r.update({"swept_files": s["orphans"] + s["trimmed"], "swept_bytes": s["orphan_bytes"] + s["trimmed_bytes"]})
     return r
 
 
