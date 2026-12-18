@@ -14,7 +14,7 @@ from .config import settings
 from .db import SessionLocal
 from .mediatools import find_bin, find_font, graph_file_flag, pick_encoder
 from .models import Asset, Job, UsageEvent
-from .renderer import AssetRef, build_command
+from .renderer import AssetRef, build_command, export_filename
 from .storage import storage
 from .timeline import Timeline
 
@@ -88,7 +88,8 @@ def _run(job_id: str) -> None:
             cmd, total = build_command(tl, refs, str(tmp), enc, enc_args, find_bin("ffmpeg"),
                                        find_font(), str(workdir), graph_file_flag(), "" if fmt == "mp4" else fmt,
                                        window=(job.params["start"], job.params["end"]) if job.params.get("end") is not None else None,
-                                       chapters=bool(job.params.get("chapters", True)))
+                                       chapters=bool(job.params.get("chapters", True)), title=job.params.get("title", ""),
+                                       year=job.created_at.year if job.created_at else None)
             p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                  creationflags=_NOWIN)
             with _lock:
@@ -124,7 +125,10 @@ def _run(job_id: str) -> None:
                 tmp.replace(storage.path(key))
                 from .mediatools import probe
                 asset = Asset(workspace_id=job.workspace_id, uploader_id=job.user_id,
-                              filename=f"render-{job_id[:8]}.{fmt}", media_type="video" if fmt == "mp4" else "audio",
+                              filename=export_filename(job.params.get("title", ""), fmt,
+                                                       (job.params["start"], job.params["end"]) if job.params.get("end") is not None else None,
+                                                       fallback=f"render-{job_id[:8]}"),
+                              media_type="video" if fmt == "mp4" else "audio",
                               mime={"mp4": "video/mp4", "mp3": "audio/mpeg", "wav": "audio/wav"}[fmt],
                               size=storage.path(key).stat().st_size, sha256=digest,
                               storage_key=key, meta=probe(storage.path(key)), source="render")

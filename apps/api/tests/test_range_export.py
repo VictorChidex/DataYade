@@ -193,3 +193,39 @@ def test_a_range_export_only_opens_the_clips_it_needs(c, ctx, tmp_path):
     assert abs(probe_duration(new) - probe_duration(old)) < 0.05
     for t in (0.2, 1.2, 2.5):
         assert all(abs(x - y) < 12 for x, y in zip(pixel_at(new, t), pixel_at(old, t))), t
+
+
+def format_tags(f):
+    r = subprocess.run([FP, "-v", "error", "-show_entries", "format_tags", "-of", "json", str(f)], capture_output=True, text=True, check=True)
+    return {k.lower(): v for k, v in json.loads(r.stdout)["format"].get("tags", {}).items()}
+
+
+def test_exports_are_named_and_tagged_after_the_project(c, ctx):
+    from datetime import datetime
+    from app.renderer import export_filename, export_title
+    assert export_title("  Summer\n vlog\t2 ") == "Summer vlog 2"
+    assert export_filename('Ep. 3: "Q&A" / live?', "mp4") == "Ep. 3 Q&A live.mp4"
+    assert export_filename("Summer vlog", "mp3", (10, 12.5)) == "Summer vlog 0m10s-0m12.5s.mp3"
+    assert export_filename(" ... ", "wav", fallback="render-ab12cd34") == "render-ab12cd34.wav"
+    assert export_filename("x" * 300, "mp4").startswith("x" * 120) and len(export_filename("x" * 300, "mp4")) == 124
+    h, w, _, d = ctx
+    year = str(datetime.now().year)
+    for fmt in ("mp4", "mp3", "wav"):
+        pr = c.post(f"/api/v1/workspaces/{w}/projects", json={"name": "Café: Ep 1"}, headers=h).json()
+        c.patch(f"/api/v1/workspaces/{w}/projects/{pr['id']}", json={"document": tl_two(ctx[2]).model_dump(), "base_revision": pr["revision"]}, headers=h)
+        r = c.post(f"/api/v1/workspaces/{w}/projects/{pr['id']}/render", json={"format": fmt, "start": 1.0, "end": 3.0}, headers=h)
+        assert r.status_code == 202, r.text
+        for _ in range(300):
+            j = c.get(f"/api/v1/workspaces/{w}/jobs/{r.json()['id']}", headers=h).json()
+            if j["status"] in ("done", "failed"):
+                break
+            time.sleep(0.4)
+        assert j["status"] == "done", j
+        got = c.get(f"/api/v1/workspaces/{w}/assets/{j['result_asset_id']}/content", headers=h)
+        assert "Caf" in got.headers["content-disposition"] and "Ep 1 0m1s-0m3s" in got.headers["content-disposition"].replace("%20", " "), got.headers["content-disposition"]
+        f = d / f"tag.{fmt}"
+        f.write_bytes(got.content)
+        tags = format_tags(f)
+        assert tags.get("title") == "Café: Ep 1", (fmt, tags)
+        if fmt != "wav":
+            assert tags.get("date", "").startswith(year), (fmt, tags)

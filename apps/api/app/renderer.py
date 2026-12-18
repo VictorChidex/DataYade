@@ -1,5 +1,6 @@
 """Timeline -> FFmpeg command. Pure function (testable without running FFmpeg)."""
 import os
+import re
 from dataclasses import dataclass
 
 from .timeline import Timeline
@@ -116,6 +117,24 @@ def chapters_ffmetadata(markers, start: float, end: float) -> str | None:
     return "\n".join(lines) + "\n"
 
 
+_UNSAFE_NAME = re.compile(r'[\x00-\x1f\x7f<>:"/\\|?*]')
+
+
+def export_title(name: str) -> str:
+    """The project name as an export's title tag: one line, no control characters, at most 160 characters."""
+    return " ".join(re.sub(r"[\x00-\x1f\x7f]", " ", name or "").split())[:160]
+
+
+def export_filename(name: str, fmt: str, window: tuple[float, float] | None = None, fallback: str = "render") -> str:
+    """A download name made from the project name ("Summer vlog.mp4", "Summer vlog 0m10s-0m12s.mp3"): characters Windows
+    and macOS refuse are dropped, and an empty or dot-only name falls back to `fallback`."""
+    base = " ".join(_UNSAFE_NAME.sub(" ", name or "").split()).strip(" .")[:120].rstrip(" .") or fallback
+    if window:
+        f = lambda s: f"{int(s // 60)}m{round(s % 60, 1):g}s"
+        base += f" {f(window[0])}-{f(window[1])}"
+    return f"{base}.{fmt}"
+
+
 # A clip that ends this long before a range starts can still be heard in it: the ducking compressor lets go over 300 ms.
 WINDOW_TAIL = 1.0
 
@@ -129,7 +148,8 @@ def _touches_window(c, start: float, end: float) -> bool:
 def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, encoder: str,
                   enc_args: list[str], ffmpeg: str = "ffmpeg", font: str | None = None,
                   workdir: str | None = None, graph_flag: str | None = None, audio_only: str = "",
-                  window: tuple[float, float] | None = None, chapters: bool = True) -> tuple[list[str], float]:
+                  window: tuple[float, float] | None = None, chapters: bool = True, title: str = "",
+                  year: int | None = None) -> tuple[list[str], float]:
     """audio_only: \"\" for a video file, or \"mp3\" / \"wav\" for a sound-only file (no picture is built at all).
     window: (start, end) seconds of the timeline to keep. Clips that cannot reach the window are left out; the rest is composed on the
     timeline's own clock and the output is cut to the window, so reverse, animation and ducking inside the range are exactly as in a full export. Returns the length of what is written."""
@@ -319,15 +339,20 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
         cmd += [graph_flag, gp]
     else:
         cmd += ["-filter_complex", graph]
+    tags = []  # title (the project's name) and year; given after -map_metadata so the chapter file cannot replace them
+    if export_title(title):
+        tags += ["-metadata", f"title={export_title(title)}"]
+    if year:
+        tags += ["-metadata", f"date={int(year)}"]
     if audio_only:
         codec = ["-c:a", "libmp3lame", "-b:a", "192k", "-id3v2_version", "3"] if audio_only == "mp3" else ["-c:a", "pcm_s16le"]
         if chapter_idx is not None:
             cmd += ["-map_metadata", str(chapter_idx), "-map_chapters", str(chapter_idx)]
-        cmd += ["-map", amap, "-vn", *codec, "-t", f"{out_dur:.3f}", out_path]
+        cmd += ["-map", amap, "-vn", *codec, *tags, "-t", f"{out_dur:.3f}", out_path]
         return cmd, out_dur
     if chapter_idx is not None:
         cmd += ["-map_metadata", str(chapter_idx), "-map_chapters", str(chapter_idx)]
     cmd += ["-map", vmap, "-map", amap,
             "-c:v", encoder, *enc_args, "-pix_fmt", "yuv420p", "-r", str(FPS),
-            "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-t", f"{out_dur:.3f}", out_path]
+            "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", *tags, "-t", f"{out_dur:.3f}", out_path]
     return cmd, out_dur
