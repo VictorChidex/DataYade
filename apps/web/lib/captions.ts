@@ -53,6 +53,40 @@ function splitWords(text: string, f0: number, f1: number): string {
 }
 const round = (x: number) => Math.round(x * 1000) / 1000;
 
+// ---------------- word-by-word captions ----------------
+export type Word = [number, number, string];   // [start, end, word] in source seconds
+export const WORD_GAP = 0.6;    // a pause this long (seconds) starts a new caption
+export const WORD_MIN = 0.3;    // each caption stays up at least this long, unless the next one starts sooner
+export const WORD_HOLD = 0.25;  // after the last word before a pause, the caption stays this much longer
+
+/**
+ * Short captions of `per` words (1-3) timed to the words themselves, like Shorts and Reels captions. A group also ends at
+ * the end of a sentence and before a pause. Each caption stays until the next one starts (or a moment after its last word
+ * before a pause). Only words whose middle falls in the clip's trimmed source window are used; times follow the clip's
+ * position and speed. Reversed/frozen clips get none.
+ */
+export function wordCaptions(words: Word[], clip: Pick<T.Clip, "start" | "duration" | "in_point" | "speed" | "reverse" | "freeze">, per: number): CaptionClip[] {
+  if (clip.reverse || clip.freeze) return [];
+  const n = Math.max(1, Math.min(3, Math.round(per))), speed = clip.speed || 1, w0 = clip.in_point, w1 = clip.in_point + clip.duration * speed;
+  const ws = words.filter(([a, b, w]) => b > a && w.trim() && (a + b) / 2 >= w0 && (a + b) / 2 <= w1)
+    .map(([a, b, w]) => [Math.max(a, w0), Math.min(b, w1), w.trim()] as Word).sort((x, y) => x[0] - y[0]);
+  const groups: Word[][] = [];
+  let cur: Word[] = [];
+  ws.forEach((w, i) => {
+    cur.push(w);
+    const next = ws[i + 1];
+    if (cur.length >= n || /[.?!]["')\]]?$/.test(w[2]) || !next || next[0] - w[1] >= WORD_GAP) { groups.push(cur); cur = []; }
+  });
+  const toTl = (x: number) => clip.start + (x - w0) / speed, clipEnd = clip.start + clip.duration;
+  return groups.map((g, i) => {
+    const start = toTl(g[0][0]), lastEnd = toTl(g[g.length - 1][1]);
+    const nextStart = i + 1 < groups.length ? toTl(groups[i + 1][0][0]) : Infinity;
+    let end = nextStart - lastEnd < WORD_GAP / speed ? nextStart : lastEnd + WORD_HOLD / speed;   // hold through short gaps
+    end = Math.min(Math.max(end, start + WORD_MIN / speed), nextStart, clipEnd);
+    return { start: round(start), duration: round(end - start), text: g.map(w => w[2]).join(" ") };
+  }).filter(c => c.duration > 0.01);   // never lose a word, however briefly it was said
+}
+
 /** Put captions on a brand-new text track (so adding twice never collides). Returns the new timeline and how many were added. */
 export function addCaptionTrack(tl: T.Timeline, caps: CaptionClip[], style: Partial<T.TextSpec> = {}): { tl: T.Timeline; added: number } {
   if (!caps.length) return { tl, added: 0 };

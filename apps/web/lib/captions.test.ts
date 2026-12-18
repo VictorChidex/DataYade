@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as T from "./timeline.ts";
-import { addCaptionTrack, captionsForClip, CAPTION_STYLES, splitText } from "./captions.ts";
+import { addCaptionTrack, captionsForClip, CAPTION_STYLES, splitText, wordCaptions } from "./captions.ts";
+import type { Word } from "./captions.ts";
 
 const COLOR = /^#[0-9a-fA-F]{6}$/;
 const base = () => T.addClip(T.emptyTimeline(), "V1", { asset_id: "a", start: 0, duration: 10, in_point: 0, speed: 1, volume: 1, muted: false });
@@ -86,3 +87,26 @@ test("text outline and shadow: preview CSS, presets and restyle carry them", () 
   const all = T.restyleTrack(edited, tr.clips[0].id).tracks.find(t => t.id === tr.id)!.clips;
   assert.ok(all.every(c => c.text!.outline === 9 && c.text!.outline_color === "#00ff00" && c.text!.shadow === 0), "Apply to all copies the outline and shadow too");
 });
+
+test("word-by-word captions follow each word's timing", () => {
+  const words: Word[] = [[0, 0.3, "So"], [0.3, 0.6, "today"], [0.6, 0.9, "we"], [0.9, 1.2, "begin."], [1.3, 1.5, "Then"], [3.0, 3.4, "later"], [3.4, 3.8, "on"]];
+  const clip = { start: 10, duration: 5, in_point: 0, speed: 1 };
+  const one = wordCaptions(words, clip, 1);
+  assert.deepEqual(one.map(c => c.text), ["So", "today", "we", "begin.", "Then", "later", "on"]);
+  assert.deepEqual([one[0].start, one[0].duration], [10, 0.3], "on the timeline, held until the next word");
+  assert.equal(one[4].start + one[4].duration, 11.75, "before a long pause it stays a moment, not until the next word");
+  assert.equal(one[6].start + one[6].duration, 13.8 + 0.25);
+  const two = wordCaptions(words, clip, 2);
+  assert.deepEqual(two.map(c => c.text), ["So today", "we begin.", "Then", "later on"], "a sentence end or a pause ends a group early");
+  const three = wordCaptions(words, clip, 3);
+  assert.deepEqual(three.map(c => c.text), ["So today we", "begin.", "Then", "later on"]);
+  for (const list of [one, two, three]) list.slice(1).forEach((c, i) => assert.ok(c.start >= list[i].start + list[i].duration - 1e-9, "captions never overlap"));
+  // trimmed and sped-up clip: only words inside the window, on the clip's clock
+  const cut = wordCaptions(words, { start: 0, duration: 1, in_point: 0.3, speed: 2 }, 1);   // source 0.3-2.3
+  assert.deepEqual(cut.map(c => c.text), ["today", "we", "begin.", "Then"]);
+  assert.deepEqual([cut[0].start, cut[0].duration], [0, 0.15], "2x speed halves the times");
+  assert.ok(cut.every(c => c.start + c.duration <= 1 + 1e-9), "nothing runs past the clip's end");
+  assert.deepEqual(wordCaptions(words, { ...clip, reverse: true }, 1), []);
+  assert.deepEqual(wordCaptions([[0, 0.05, "a"], [0.05, 0.1, "b"]], clip, 1).map(c => [c.text, c.duration]), [["a", 0.05], ["b", 0.3]], "very short words: the last one gets the minimum time");
+});
+

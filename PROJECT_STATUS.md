@@ -51,6 +51,24 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Word-by-word captions (v1.112.0)
+- **What it does:** the Captions panel has a new **Words per caption** choice: Full lines (as before), Word by word (1 word), 2 words at a time, or 3 words at a time. Each short caption appears as its first word is spoken. It stays until the next one starts; before a pause it stays only a quarter-second after its last word. This is the Shorts/Reels style, and it combines with any caption style, such as Shorts or Pop. The choice is remembered in this browser.
+- **How it works:**
+  - The new API route `GET …/transcript/words` returns the word timings already stored at transcription, with hesitation sounds left out, plus whether the captions were hand-edited. It needs viewer access.
+  - `wordCaptions` in `lib/captions.ts` groups the words. A group ends at the word count, at the end of a sentence, or before a pause of 0.6 s or more.
+  - Only words whose middle falls inside the clip's trimmed window are used. Times follow the clip's position and speed.
+  - A caption is shown for at least 0.3 s, unless the next one starts sooner. Captions never overlap or run past the clip.
+- **Verified:**
+  - API transcript tests (14) now cover the words route: fillers removed, timings, the edited flag, and access refused to a stranger. Full API suite: 253 pass.
+  - 1 new editor test checks grouping for 1, 2 and 3 words, sentence ends and pauses, the hold before a pause, no overlaps, a trimmed 2× clip, reversed clips, and very short words. The preference tests cover the new setting. 171 editor tests, tsc/build clean.
+  - In the browser, the Feature check voice clip was transcribed (on this computer). With 2 words at a time, Add captions put 7 captions on a new track, each matching the word list from the API:
+    - "Welcome to" 2.00–2.62, "the Sunday", then "show." held to 3.65 before the pause;
+    - "we are" from 4.52 … "Software." ending 6.91;
+    - words past the clip's end were left out.
+
+    Undo removed the track; the setting was put back to Full lines.
+- **Not built / limits:** word-by-word uses the words as transcribed, not caption-editor corrections (the panel warns when the transcript was edited). There is no highlighting of the current word inside a longer line.
+
 ## Transcript and silence cuts can keep every track in sync (v1.111.0)
 - **What it does:** when the selected clip has sound and other unlocked tracks have clips, the clip panel shows a new option: **"Cuts below also cut the other unlocked tracks (keeps them in sync)"**. With it ticked, removing silences, fillers or transcript text from the clip cuts the same moments from every other unlocked track as well. The camera picture, music and titles then stay lined up with the edited voice instead of drifting.
   - Locked tracks are left exactly as they are, so a music bed can be kept whole.

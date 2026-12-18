@@ -117,6 +117,18 @@ def fillers(workspace_id: str, asset_id: str, user: User = Depends(current_user)
     return {"fillers": found, "has_word_timings": bool(t.words), "removable_seconds": round(sum(f["end"] - f["start"] for f in found), 2)}
 
 
+@router.get("/words")
+def words(workspace_id: str, asset_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Spoken words with their times in the source ([start, end, word]), hesitation sounds left out: for word-by-word
+    captions. `edited` says the caption text was changed by hand, which the word list does not follow."""
+    a = _asset(db, user, workspace_id, asset_id, "viewer")
+    t = _get(db, a)
+    if not t or t.status != "ready":
+        raise HTTPException(404, "No finished transcript")
+    ws = [w for w in (t.words or []) if len(w) == 3 and w[1] > w[0] and str(w[2]).strip() and not transcribe.is_filler(str(w[2]))]
+    return {"words": ws, "edited": t.edited}
+
+
 @router.get("/{fmt}")
 def export(workspace_id: str, asset_id: str, fmt: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
     if fmt not in ("srt", "vtt"):

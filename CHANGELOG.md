@@ -1,4 +1,5 @@
 # Changelog
+## 1.112.0 — Word-by-word captions
 ## 1.111.0 — Transcript and silence cuts can keep every track in sync
 ## 1.110.0 — The timeline scrolls up and down while dragging
 ## 1.109.0 — Choose the editor's snap distance

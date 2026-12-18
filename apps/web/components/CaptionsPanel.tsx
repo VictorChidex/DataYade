@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { api, Asset, download } from "@/lib/api";
-import { captionsForClip, CAPTION_STYLES, CaptionClip, Seg } from "@/lib/captions";
+import { captionsForClip, CAPTION_STYLES, CaptionClip, Seg, Word, wordCaptions } from "@/lib/captions";
 import { loadPrefs, savePrefs } from "@/lib/prefs";
 import type { Clip, TextSpec } from "@/lib/timeline";
 
@@ -14,7 +14,8 @@ export default function CaptionsPanel({ ws, asset, clip, pieces, btn, onAdd, onC
   const [pick, setPick] = useState<Set<number>>(new Set());
   const [msg, setMsg] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false); const [open, setOpen] = useState(false);
   const [styleKey, setStyleKey] = useState("classic");
-  useEffect(() => { setStyleKey(loadPrefs(Object.keys(CAPTION_STYLES)).captionStyle); }, []);
+  const [per, setPer] = useState(0);   // words per caption: 0 = full lines (as transcribed), 1-3 = word by word
+  useEffect(() => { const p = loadPrefs(Object.keys(CAPTION_STYLES)); setStyleKey(p.captionStyle); setPer(p.captionWords); }, []);
 
   const listed = asset.captions === undefined ? "unknown" : asset.captions?.status ?? "none";
   const load = useCallback(async (skipIfNone = false) => {
@@ -48,11 +49,22 @@ export default function CaptionsPanel({ ws, asset, clip, pieces, btn, onAdd, onC
         <p className="text-mute">{tr.segments.length} captions{tr.edited ? " · edited" : ""}. Check names and spelling before using them.</p>
         <select aria-label="Caption style" className="w-full rounded border border-line bg-raised p-1" value={styleKey} onChange={e => { setStyleKey(e.target.value); savePrefs({ captionStyle: e.target.value }, Object.keys(CAPTION_STYLES)); }}>
           {Object.entries(CAPTION_STYLES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select>
+        <select aria-label="Words per caption" title="Full lines follow the transcript; word by word shows 1-3 words at a time, each timed to the speech (Shorts style)"
+          className="w-full rounded border border-line bg-raised p-1" value={per} onChange={e => { setPer(+e.target.value); savePrefs({ captionWords: +e.target.value }, Object.keys(CAPTION_STYLES)); }}>
+          <option value={0}>Full lines</option><option value={1}>Word by word (1 word)</option><option value={2}>2 words at a time</option><option value={3}>3 words at a time</option></select>
         <button className={btn + " w-full !bg-accent !text-black"} disabled={busy} onClick={() => run(async () => {
           if (dirty) await save();
-          const segs = draft ?? tr.segments; const caps = (pieces.length ? pieces : [clip]).flatMap(p => captionsForClip(segs, p)).sort((a, b) => a.start - b.start);
+          let caps: CaptionClip[], note = "";
+          if (per > 0) {   // word by word: timed from the word list, which keeps the words as they were heard
+            const r = await api<{ words: Word[]; edited: boolean }>(`${url}/words`);
+            if (!r.words.length) { setMsg("This transcript has no word timings. Use Redo to transcribe again, or choose Full lines."); return; }
+            caps = (pieces.length ? pieces : [clip]).flatMap(p => wordCaptions(r.words, p, per)).sort((a, b) => a.start - b.start);
+            if (r.edited || dirty) note = " Word by word uses the words as transcribed, not your corrections; check them on the timeline.";
+          } else {
+            const segs = draft ?? tr.segments; caps = (pieces.length ? pieces : [clip]).flatMap(p => captionsForClip(segs, p)).sort((a, b) => a.start - b.start);
+          }
           if (!caps.length) { setMsg(clip.reverse || clip.freeze ? "Reversed or frozen clips have no matching speech." : "No speech in the part of the clip you kept."); return; }
-          setMsg(`Added ${onAdd(caps, CAPTION_STYLES[styleKey].style)} captions on a new text track.`);
+          setMsg(`Added ${onAdd(caps, CAPTION_STYLES[styleKey].style)} captions on a new text track.${note}`);
         })}>Add captions to timeline</button>
         <button className={btn + " w-full"} disabled={busy} title="Finds um / uh / hmm in the speech and cuts them out of this clip. Undo brings them back." onClick={() => run(async () => {
           const r = await api<{ fillers: { start: number; end: number; word: string }[]; has_word_timings: boolean }>(`${url}/fillers`);

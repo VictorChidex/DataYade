@@ -345,6 +345,9 @@ def test_words_are_stored_and_fillers_endpoint(c, eng):
     f = c.get(f"/api/v1/workspaces/{w}/assets/{aid}/transcript/fillers", headers=h).json()
     assert f["has_word_timings"] and [x["word"] for x in f["fillers"]] == ["um uh", "Hmm"]
     assert f["fillers"][0]["start"] == 0.42 and f["fillers"][1]["end"] == 3.05 and f["removable_seconds"] == 1.21, f
+    wd = c.get(f"/api/v1/workspaces/{w}/assets/{aid}/transcript/words", headers=h).json()
+    assert [x[2] for x in wd["words"]] == ["Welcome", "to", "show.", "Let's"] and wd["edited"] is False, wd   # fillers left out
+    assert wd["words"][0][:2] == [0.0, 0.3] and all(x[1] > x[0] for x in wd["words"])
     # editing captions never disturbs the word timings
     segs = c.get(f"/api/v1/workspaces/{w}/assets/{aid}/transcript", headers=h).json()["segments"]
     segs[0]["text"] = "Edited caption."
@@ -353,6 +356,8 @@ def test_words_are_stored_and_fillers_endpoint(c, eng):
     # access control and the static export routes still resolve
     st = {"Authorization": "Bearer " + c.post("/api/v1/auth/register", json={"email": "fl2@x.com", "password": PW, "name": "G"}).json()["access_token"]}
     assert c.get(f"/api/v1/workspaces/{w}/assets/{aid}/transcript/fillers", headers=st).status_code in (403, 404)
+    assert c.get(f"/api/v1/workspaces/{w}/assets/{aid}/transcript/words", headers=st).status_code in (403, 404)
+    assert c.get(f"/api/v1/workspaces/{w}/assets/{aid}/transcript/words", headers=h).json()["edited"] is True
     assert c.get(f"/api/v1/workspaces/{w}/assets/{aid}/transcript/srt", headers=h).status_code == 200
     # redoing the transcript resets the words, a file with none reports that honestly
     eng.gate = None
