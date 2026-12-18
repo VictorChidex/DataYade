@@ -67,9 +67,8 @@ export const WORD_HOLD = 0.25;  // after the last word before a pause, the capti
  */
 export function wordCaptions(words: Word[], clip: Pick<T.Clip, "start" | "duration" | "in_point" | "speed" | "reverse" | "freeze">, per: number): CaptionClip[] {
   if (clip.reverse || clip.freeze) return [];
-  const n = Math.max(1, Math.min(5, Math.round(per))), speed = clip.speed || 1, w0 = clip.in_point, w1 = clip.in_point + clip.duration * speed;
-  const ws = words.filter(([a, b, w]) => b > a && w.trim() && (a + b) / 2 >= w0 && (a + b) / 2 <= w1)
-    .map(([a, b, w]) => [Math.max(a, w0), Math.min(b, w1), w.trim()] as Word).sort((x, y) => x[0] - y[0]);
+  const n = Math.max(1, Math.min(5, Math.round(per)));
+  const ws = inWindow(words, clip);
   const groups: Word[][] = [];
   let cur: Word[] = [];
   ws.forEach((w, i) => {
@@ -77,6 +76,41 @@ export function wordCaptions(words: Word[], clip: Pick<T.Clip, "start" | "durati
     const next = ws[i + 1];
     if (cur.length >= n || /[.?!]["')\]]?$/.test(w[2]) || !next || next[0] - w[1] >= WORD_GAP) { groups.push(cur); cur = []; }
   });
+  return timeGroups(groups, clip);
+}
+
+/**
+ * Full-line captions timed word by word (for the spoken-word highlight): one caption per transcript line, split into
+ * pieces of at most `max` characters like the plain full lines, but each piece starts and ends with its own words
+ * instead of a share of the line's time, and carries every word's timing. `words` come from alignWords, so the
+ * text is the transcript as corrected. Only words whose middle falls in the clip's trimmed source window are used.
+ */
+export function lineCaptions(segs: Seg[], words: Word[], clip: Pick<T.Clip, "start" | "duration" | "in_point" | "speed" | "reverse" | "freeze">, max = MAX_CHARS): CaptionClip[] {
+  if (clip.reverse || clip.freeze) return [];
+  const ws = inWindow(words, clip);
+  const groups: Word[][] = [];
+  for (const s of [...segs].sort((a, b) => a.start - b.start)) {
+    let cur: Word[] = [], len = 0;
+    for (const w of ws.filter(([a, b]) => (a + b) / 2 >= s.start && (a + b) / 2 < s.end)) {
+      if (cur.length && len + 1 + w[2].length > max) { groups.push(cur); cur = []; len = 0; }
+      len += (cur.length ? 1 : 0) + w[2].length;
+      cur.push(w);
+    }
+    if (cur.length) groups.push(cur);
+  }
+  return timeGroups(groups, clip);
+}
+
+/** Words whose middle falls in the clip's trimmed source window, cut to it, in order. */
+function inWindow(words: Word[], clip: Pick<T.Clip, "duration" | "in_point" | "speed">): Word[] {
+  const speed = clip.speed || 1, w0 = clip.in_point, w1 = clip.in_point + clip.duration * speed;
+  return words.filter(([a, b, w]) => b > a && w.trim() && (a + b) / 2 >= w0 && (a + b) / 2 <= w1)
+    .map(([a, b, w]) => [Math.max(a, w0), Math.min(b, w1), w.trim()] as Word).sort((x, y) => x[0] - y[0]);
+}
+
+/** Timeline captions for groups of words: each stays until the next starts (or a moment after its last word before a pause). */
+function timeGroups(groups: Word[][], clip: Pick<T.Clip, "start" | "duration" | "in_point" | "speed">): CaptionClip[] {
+  const speed = clip.speed || 1, w0 = clip.in_point;
   const toTl = (x: number) => clip.start + (x - w0) / speed, clipEnd = clip.start + clip.duration;
   return groups.map((g, i) => {
     const start = toTl(g[0][0]), lastEnd = toTl(g[g.length - 1][1]);

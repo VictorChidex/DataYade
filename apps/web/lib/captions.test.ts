@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as T from "./timeline.ts";
-import { addCaptionTrack, captionsForClip, CAPTION_STYLES, splitText, wordCaptions, alignWords, wordCutRanges, wordsInClip, wordOnTimeline, wordAt, findWords, bareWord } from "./captions.ts";
+import { addCaptionTrack, captionsForClip, lineCaptions, CAPTION_STYLES, splitText, wordCaptions, alignWords, wordCutRanges, wordsInClip, wordOnTimeline, wordAt, findWords, bareWord } from "./captions.ts";
 import type { Word } from "./captions.ts";
 
 const COLOR = /^#[0-9a-fA-F]{6}$/;
@@ -215,5 +215,21 @@ test("the clip panel explains a highlight that an edit switched off; restyling a
   assert.deepEqual(T.highlightPieces(after.find(x => x.id === c.id)!, 5.2), [["typed", false]], "no timings: still plain");
   tl = T.restyleTrack(T.setText(tl, a.id, { highlight: "" }), a.id);
   assert.ok(tl.tracks[tl.tracks.length - 1].clips.every(x => !x.text!.highlight), "Off turns it off for the whole track");
+});
+
+test("full-line captions can be timed word by word: one per transcript line, split at the character limit", () => {
+  const segs = [{ start: 0, end: 2, text: "Welcome to the show." }, { start: 2.5, end: 6, text: "Today we talk about local first software and why it matters" }];
+  const words: Word[] = [[0, 0.3, "Welcome"], [0.4, 0.6, "to"], [0.7, 0.9, "the"], [1, 1.5, "show."],
+    ...["Today", "we", "talk", "about", "local", "first", "software", "and", "why", "it", "matters"].map((w, i) => [2.6 + i * 0.3, 2.85 + i * 0.3, w] as Word)];
+  const clip = { start: 10, duration: 8, in_point: 0, speed: 1, reverse: false, freeze: false };
+  const caps = lineCaptions(segs, words, clip, 30);
+  assert.deepEqual(caps.map(c => c.text), ["Welcome to the show.", "Today we talk about local", "first software and why it", "matters"]);
+  assert.equal(caps[0].start, 10); assert.deepEqual(caps[0].words, [[0, 0.3], [0.4, 0.6], [0.7, 0.9], [1, 1.5]]);
+  assert.equal(caps[0].start + caps[0].duration, 11.75, "held a moment after its last word before the pause");
+  assert.equal(caps[1].start, 12.6, "starts with its first word, not the line's start");
+  assert.equal(caps[1].start + caps[1].duration, caps[2].start, "pieces of one line follow on");
+  assert.ok(caps.every(c => c.words!.length === T.titleWords(c.text).length), "one timing per word, so the highlight works");
+  assert.deepEqual(lineCaptions(segs, words, { ...clip, in_point: 2.4, duration: 1 }).map(c => c.text), ["Today we talk"], "trimmed clip keeps only its words");
+  assert.deepEqual(lineCaptions(segs, words, { ...clip, reverse: true }), []);
 });
 

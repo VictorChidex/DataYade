@@ -51,6 +51,17 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Highlight the spoken word in full-line captions too (v1.122.0)
+- **What it does:** "Highlight spoken word" now works with "Full lines" as well as word by word.
+  - Full lines with a highlight are built from the transcript's timed words (as corrected): one caption per transcript line, split at 60 characters like plain full lines.
+  - Each caption starts and ends with its own words, with the same hold and gap rules as word-by-word captions, and carries every word's timing.
+  - Full lines without a highlight are made exactly as before.
+- **How it works:** `lineCaptions` groups the aligned words by transcript line and character limit. It shares the window and timing code with `wordCaptions` (refactored into `inWindow` and `timeGroups`; behaviour unchanged, and all earlier caption tests pass).
+- **Verified:**
+  - 1 new editor test: lines and their splits, per-word timings, the hold after a pause, split pieces following on, the trimmed clip window, and reversed clips. 182 editor tests pass. No API change.
+  - **In the browser:** the "Feature check" voice clip with Full lines and Pink added 2 captions ("Welcome to the Sunday show." and "Today we are talking about Local First Software."). Playback lit each word in pink, in order.
+  - In the MP4 export, the long line showed the pink word moving from "we" through "Software." in step with the speech.
+
 ## Change a caption's highlight after adding it (v1.121.0)
 - **What it does:**
   - A caption that has word timings shows "Highlight spoken word" in the title panel: Off, Yellow, Green, Cyan, Pink, or Other… with a colour picker.
@@ -80,7 +91,7 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
   - Compared side by side over a grey picture: same width and position as drawtext (within 1 px at sizes 40, 64 and 120); the box is a few px taller.
   - **In the browser:** on the "Feature check" voice clip, 5 words at a time with Yellow added 3 captions. During playback the preview lit every word in order ("Welcome", "to", "the", "Sunday", "show.", …), with nothing lit between captions. The editor's MP4 export showed the same word-by-word yellow in its frames (2.0–3.4 s checked frame by frame).
 - **Not built / limits:**
-  - No highlight for full-line captions.
+  - No highlight for full-line captions (added in v1.122.0).
   - No "already said" colour, scaling or bounce animation.
   - One highlight colour per caption track as added (made editable in v1.121.0).
 

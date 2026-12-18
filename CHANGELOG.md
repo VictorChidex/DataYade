@@ -1,4 +1,5 @@
 # Changelog
+## 1.122.0 — Spoken-word highlight for full-line captions
 ## 1.121.0 — Change a caption's spoken-word highlight after adding it
 ## 1.120.0 — Captions highlight the word being spoken
 ## Unreleased — docs: why one failing live destination restarts the whole stream (per-destination reconnect tried, not shipped)
