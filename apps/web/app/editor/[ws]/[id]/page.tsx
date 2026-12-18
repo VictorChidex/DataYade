@@ -413,13 +413,15 @@ export default function Editor() {
   const [nudgeTip, setNudgeTip] = useState<string | null>(null);
 
   // Keep the playhead in view while it moves (playback, shuttle, step keys); a manual scroll while paused is left alone because t does not change.
-  const [followOn, setFollowOn] = useState(true);
+  // Follow cycles page (jump a page when the playhead nears the edge) → centre (the timeline glides under a centred playhead) → off.
+  const [followOn, setFollowOn] = useState(true), [followCentre, setFollowCentre] = useState(false);
   useEffect(() => {
     const el = document.querySelector<HTMLElement>("[data-testid=timeline]");
     if (!el || !followOn) return;
-    const to = T.followScroll(el.scrollLeft, el.clientWidth, LABEL_W, LABEL_W + t * pps, el.scrollWidth - el.clientWidth);
+    const x = LABEL_W + t * pps, max = el.scrollWidth - el.clientWidth;
+    const to = followCentre ? T.centreScroll(el.scrollLeft, el.clientWidth, LABEL_W, x, max) : T.followScroll(el.scrollLeft, el.clientWidth, LABEL_W, x, max);
     if (to !== null) el.scrollLeft = to;
-  }, [t, pps, followOn]);
+  }, [t, pps, followOn, followCentre]);
   const [keysOpen, setKeysOpen] = useState(false);
   const [chapters, setChapters] = useState<string | null>(null);   // the last chapter list made from the markers
   const [pasteOpen, setPasteOpen] = useState(false), [pasted, setPasted] = useState("");
@@ -439,8 +441,8 @@ export default function Editor() {
   const [mq, setMq] = useState(""); const [mk, setMk] = useState<MediaFilter>("all"); const [ms, setMs] = useState<MediaSort>("newest"); const [tagEdit, setTagEdit] = useState<string | null>(null); const [canTag, setCanTag] = useState(false);
   const [snapOn, setSnapOn] = useState(true);
   // Remember snap and zoom in this browser: read once after the first render (so the server and client markup match), then save on change.
-  useEffect(() => { const p = loadPrefs(Object.keys(CAPTION_STYLES)); setSnapOn(p.snap); setPps(p.pps); setFollowOn(p.follow); setWithChapters(p.chapters); if (isMediaSort(p.mediaSort)) setMs(p.mediaSort); if (isMediaFilter(p.mediaFilter)) setMk(p.mediaFilter); setPrefsLoaded(true); }, []);
-  useEffect(() => { if (prefsLoaded) savePrefs({ snap: snapOn, pps, follow: followOn, chapters: withChapters }, Object.keys(CAPTION_STYLES)); }, [prefsLoaded, snapOn, pps, followOn, withChapters]);
+  useEffect(() => { const p = loadPrefs(Object.keys(CAPTION_STYLES)); setSnapOn(p.snap); setPps(p.pps); setFollowOn(p.follow); setFollowCentre(p.follow && p.followCentre); setWithChapters(p.chapters); if (isMediaSort(p.mediaSort)) setMs(p.mediaSort); if (isMediaFilter(p.mediaFilter)) setMk(p.mediaFilter); setPrefsLoaded(true); }, []);
+  useEffect(() => { if (prefsLoaded) savePrefs({ snap: snapOn, pps, follow: followOn, followCentre, chapters: withChapters }, Object.keys(CAPTION_STYLES)); }, [prefsLoaded, snapOn, pps, followOn, followCentre, withChapters]);
   const snapRef = useRef(true); snapRef.current = snapOn;
   const [guide, setGuide] = useState<number | null>(null);
   const [box, setBox] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
@@ -777,7 +779,10 @@ export default function Editor() {
           <button className={btn} onClick={() => commit(T.toggleMarker(h.present, t))} title="Add a marker at the playhead, or remove the one there (M)">Marker</button>
           <button className={btn} onClick={() => setPasteOpen(o => !o)} title="Paste a chapter list (0:00 Intro, 1:05 Setup…) to add its chapters as markers">Paste chapters</button>
           <button className={btn} onClick={() => setKeysOpen(true)} title="Keyboard shortcuts (?)">Keys</button>
-          <button className={`${btn} ${followOn ? "" : "opacity-60"}`} aria-pressed={followOn} title="Scroll the timeline to keep the playhead in view while it moves" onClick={() => setFollowOn(v => !v)}>Follow: {followOn ? "on" : "off"}</button>
+          <button className={`${btn} ${followOn ? "" : "opacity-60"}`} aria-pressed={followOn} data-testid="follow-mode"
+            title="Keep the playhead in view while it moves. Page: jump a page at a time. Centre: the playhead stays in the middle and the timeline glides. Click to switch."
+            onClick={() => { if (!followOn) { setFollowOn(true); setFollowCentre(false); } else if (!followCentre) setFollowCentre(true); else { setFollowOn(false); setFollowCentre(false); } }}>
+            Follow: {!followOn ? "off" : followCentre ? "centre" : "page"}</button>
           <button className={`${btn} ${snapOn ? "" : "opacity-60"}`} aria-pressed={snapOn} title="Snap clips to the playhead, other clips and the start (N)" onClick={() => setSnapOn(v => !v)}>Snap: {snapOn ? "on" : "off"}</button>
           <span className="ml-auto text-mute">Zoom</span>
           <input type="range" min={10} max={240} value={pps} onChange={e => setPps(+e.target.value)} />

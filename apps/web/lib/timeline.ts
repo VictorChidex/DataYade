@@ -805,6 +805,13 @@ export function boxSelect(tl: Timeline, t0: number, t1: number, trackIds: string
  * content (label column included), `labelW` the sticky label column. Returns the new scrollLeft, or null if the playhead is
  * already visible. When it leaves the view the timeline "turns the page": the playhead lands 15% in from the left of the clip area.
  */
+/** Centred follow: the scroll position that keeps the playhead (content x) in the middle of the visible lanes, or null
+ * when it is already there (within a pixel) or the timeline cannot scroll that far (start and end stay put). */
+export function centreScroll(scrollLeft: number, viewW: number, labelW: number, x: number, maxScroll = Infinity): number | null {
+  const target = Math.min(maxScroll, Math.max(0, x - labelW - (viewW - labelW) / 2));
+  return Math.abs(target - scrollLeft) < 1 ? null : target;
+}
+
 export function followScroll(scrollLeft: number, viewW: number, labelW: number, x: number, maxScroll = Infinity): number | null {
   const left = scrollLeft + labelW, right = scrollLeft + viewW - 24;
   if (x >= left && x <= right) return null;

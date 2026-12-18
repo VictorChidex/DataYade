@@ -961,3 +961,12 @@ test("a pasted chapter list becomes markers", () => {
   assert.deepEqual([im.added, im.renamed, im.ignored], [2, 1, 1], "the marker at 1:05 keeps its colour and gets the label; 1:02:05 is past the end");
   assert.equal(T.importChapters(tl, [], 900).tl, tl, "nothing to do: same timeline");
 });
+
+test("centred follow keeps the playhead in the middle of the lanes", () => {
+  // lanes are 1000 px wide after a 100 px label column; the playhead at content x 2100 sits mid-view when scrolled to 1500
+  assert.equal(T.centreScroll(0, 1100, 100, 2100), 1500);
+  assert.equal(T.centreScroll(1500, 1100, 100, 2100), null, "already centred");
+  assert.equal(T.centreScroll(1500.5, 1100, 100, 2100), null, "within a pixel");
+  assert.equal(T.centreScroll(800, 1100, 100, 300), 0, "near the start it cannot centre: scrolls to 0");
+  assert.equal(T.centreScroll(0, 1100, 100, 9000, 6000), 6000, "near the end it stops at the last scroll position");
+});
