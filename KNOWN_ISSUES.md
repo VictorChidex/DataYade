@@ -61,3 +61,4 @@
 - Cost dashboard: costs are estimates from the rates in `.env` (all 0 by default), not provider bills; export work is measured from queue to finish; storage cost is counted for the current month only.
 - Studio polls are counted in the host's browser: if the host leaves, votes can't be counted until they return, and results are not saved or shown in recordings or streams.
 - Studio chat mutes are kept in the host's browser: they end when the host leaves and are not saved between sessions; there is no word filter or slow mode.
+- Studio Q&A lives in the host's browser: questions are lost when the host leaves and are not saved; muting a guest's chat does not stop them asking questions.

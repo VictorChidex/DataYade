@@ -51,6 +51,26 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Studio Q&A (v1.94.0)
+- **What it does:** a **Q&A** panel under the poll in the live studio.
+  - Anyone in the room types a question and presses Ask.
+  - Everyone can upvote a question (▲, once each; pressing again takes the vote back). Questions start with no votes, and the asker can upvote their own.
+  - Open questions are listed most-upvoted first (older first on a tie), with an "N open" count. Answered ones move to the bottom, dimmed, and can't be upvoted.
+  - The host can **Mark answered** (and **Reopen**) or **Remove** a question.
+  - Someone who joins sees the current list straight away.
+- **How it works:**
+  - Questions and votes go to the host's browser over the room's data channel (topic `dy.qa`).
+  - The host keeps the list, at most 100 questions (an answered one makes room first), and sends it to the room.
+  - Only a list from a host identity is shown, so a guest can't rewrite it.
+  - Only vote counts are sent, not who voted. Nothing is stored.
+- **Verified:** 4 new editor tests (asking, upvote toggling, answered questions locked, the 100-question cap, ordering, message checks including a guest trying to send a list). 148 editor tests, tsc/build clean; no API change. In the browser, with a host tab and a guest tab through the local LiveKit server:
+  - The guest asked three questions, which appeared on both sides with 0 votes, and had no host controls.
+  - The guest's upvote moved "How long did the edit take?" to the top, with the button shown pressed.
+  - The host removed the spam question and upvoted another.
+  - "Mark answered" moved the answered question to the bottom on both sides ("1 open") and disabled its upvote for the guest.
+- **Found during the check:** at first the asker's own vote counted automatically, but their upvote button didn't show it as pressed, so a click would have taken the vote back. Questions now start at 0.
+- **Not built / limits:** questions need the host in the room to be collected and are lost when the host leaves; a guest whose chat is muted can still ask questions; questions are not shown in recordings or streams.
+
 ## Studio chat moderation (v1.93.0)
 - **What it does:** the host can moderate the studio chat.
   - **Delete** (shown on hover next to each message) removes a message for everyone in the room.
@@ -691,7 +711,7 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - Known cost note: Egress is CPU-heavy (software x264 + headless Chrome; ~1.5 GB RAM, ~1 CPU per 720p stream on this machine). A public deployment will need a larger server than the $20 beta budget if several streams run at once.
 
 ## Not built yet (summary; see docs/FEATURE_REGISTER.md for the full list with evidence)
-Social sign-in, billing, cloud storage adapter, live compositing in the editor preview, Q&A in the live studio, text to speech, AI video generation (blocked: no GPU), publishing to platforms, platform-wide spend caps, desktop (blocked: no Rust) and mobile apps.
+Social sign-in, billing, cloud storage adapter, live compositing in the editor preview, a waiting room in the live studio, text to speech, AI video generation (blocked: no GPU), publishing to platforms, platform-wide spend caps, desktop (blocked: no Rust) and mobile apps.
 
 ## Environment blockers found
 | Item | State | Needed for |

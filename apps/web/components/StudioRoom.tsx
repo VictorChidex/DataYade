@@ -3,6 +3,7 @@ import { ConnectionQuality, LocalVideoTrack, Participant, Room, RoomEvent, Track
 import { useCallback, useEffect, useRef, useState } from "react";
 import StudioChat from "@/components/StudioChat";
 import StudioPoll from "@/components/StudioPoll";
+import StudioQA from "@/components/StudioQA";
 
 export type RoomInfo = { url: string; token: string; identity: string; studio_name: string };
 type Props = { info: RoomInfo; role: "host" | "guest"; onRemove?: (identity: string) => void; onInvite?: () => void; inviteLink?: string; onLeave?: () => void; panel?: React.ReactNode | ((ctx: { room: Room | null; tick: number }) => React.ReactNode) };
@@ -124,6 +125,7 @@ export default function StudioRoom({ info, role, onRemove, onInvite, inviteLink,
           <aside className="w-80 space-y-3 overflow-y-auto border-l border-line bg-panel p-3 text-xs">
             {room && <StudioChat room={room} role={role} />}
             {room && <StudioPoll room={room} role={role} />}
+            {room && <StudioQA room={room} role={role} />}
             {typeof panel === "function" ? panel({ room, tick }) : panel}
             {err && <p role="alert" className="text-accent">{err}</p>}
             {inviteLink && <><div className="uppercase tracking-wide text-mute">Guest link (shown once)</div>
