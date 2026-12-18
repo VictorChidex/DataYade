@@ -1,47 +1,87 @@
 # Feature Register
 
-Status values: `not-started` · `in-progress` · `done` (implemented AND tested) · `blocked`.
-Each feature row carries: description/user story (implied by name), dependencies, approach, cost, acceptance, tests, status. Rows are kept terse; expand into a dedicated spec when a feature enters `in-progress`.
+Status values: `not-started` · `partial` · `done` (implemented AND covered by automated tests, plus a browser check where there is UI) · `blocked`.
+Evidence points at the tests (in `apps/api/tests/` and `apps/web/lib/*.test.ts`) and the PROJECT_STATUS.md section that records how it was checked.
+Last reviewed against the code: v1.48.0 (192 API tests, 98 editor tests).
 
-## Module 1 — Accounts & workspaces
-| ID | Feature | Dependencies | Approach | Cost | Acceptance | Tests | Status |
-|---|---|---|---|---|---|---|---|
-| M1-01 | Register / login | FastAPI, argon2 | Argon2id hash, JWT access token | $0 | Can register, login, wrong pw rejected | pytest API | done |
-| M1-02 | Personal workspace auto-created | DB | Created at registration, owner membership | $0 | Workspace exists after signup | pytest | done |
-| M1-03 | Team workspaces + invitations | DB | Workspace + Membership + role | $0 | Create team ws; non-members get 403 | pytest | in-progress (create/list done; invites not-started) |
-| M1-04 | RBAC (owner/admin/editor/viewer) | DB | Role check dependency | $0 | Viewer cannot create project | pytest | done |
-| M1-05 | Email verification, password recovery | SMTP | Local: console mailer; prod: Resend/SES free tier | $0 | Token flow works | – | not-started |
-| M1-06 | Social auth | OAuth | Google/GitHub via authlib | $0 | – | – | not-started |
-| M1-07 | Session management / refresh / revoke | JWT, DB | Refresh tokens table | $0 | – | – | not-started |
-| M1-08 | Usage limits / quotas (configurable) | DB | `plan` + `quota` tables, enforced at upload | $0 | Upload beyond quota → 413/402 | pytest | done (storage); others not-started |
-| M1-09 | Subscription tiers (Free…Enterprise, config-driven) | DB | `plans` table seeded from config; no prices hardcoded | $0 | Admin can edit limits | – | in-progress (table + seed) |
-| M1-10 | Audit log | DB | Append-only table | $0 | Auth events logged | pytest | in-progress |
-| M1-11 | Admin UI for quotas | Web | – | $0 | – | – | not-started |
+## Module 1: Accounts and workspaces
+| ID | Feature | Status | Evidence / notes |
+|---|---|---|---|
+| M1-01 | Register / login (Argon2id, JWT) | done | `test_api.py::test_auth_flow`, password policy in `test_auth_hardening.py` |
+| M1-02 | Personal workspace created at sign-up | done | `test_api.py` |
+| M1-03 | Team workspaces and invitations | done | `test_members.py` (invite accept, single use, expiry, escalation rules, last owner protected) |
+| M1-04 | Roles (owner/admin/editor/viewer) | done | `test_api.py::test_quota_and_viewer_role`, `test_members.py` |
+| M1-05 | Email verification, password reset, email change | done (dev mailer) | `test_auth_hardening.py`, `test_mfa_email.py`; the real SMTP backend has never been tried |
+| M1-06 | Social sign-in (Google/GitHub) | not-started | needs OAuth app registrations (account creation: ask first) |
+| M1-07 | Sessions: refresh rotation, logout, logout everywhere | done | `test_auth_hardening.py` (rotation, replay detection, hashed storage) |
+| M1-08 | Usage limits (storage quota, monthly exports) | done | `test_api.py::test_quota_and_viewer_role`, `test_render.py::test_failed_job_not_counted_and_validation` |
+| M1-09 | Plans (config-driven tiers) | partial | `Plan` table and limits exist; no admin editing, no billing |
+| M1-10 | Audit log | done | written for auth, broadcast, privacy and transcript events; checked in several tests |
+| M1-11 | Admin UI for plans/quotas | not-started | |
+| M1-12 | Two-step sign-in (TOTP + recovery codes) | done | `test_mfa_email.py` |
+| M1-13 | Privacy: data export, account and workspace deletion, retention purge | done | `test_privacy.py`, `test_project_trash.py` |
 
-## Module 11 — Media library
-| M11-01 | Upload with size limit + type validation | FastAPI | Stream to disk, magic-byte sniff | $0 | Bad type rejected, size capped | pytest | done |
-| M11-02 | SHA-256 duplicate detection | DB | Hash at upload, per-workspace unique | $0 | Re-upload returns existing asset | pytest | done |
-| M11-03 | Metadata probe (duration, codec) | FFmpeg/ffprobe | ffprobe subprocess | $0 | – | – | blocked (ffmpeg not installed) |
-| M11-04 | Tags, folders, search | DB | – | $0 | – | – | not-started |
-| M11-05 | S3-compatible storage adapter | boto3 | Storage interface; local impl first | $0 (R2 free tier) | – | – | in-progress (interface + local) |
-| M11-06 | Chunked/resumable upload (tus) | – | – | $0 | – | – | not-started |
+## Module 11: Media library
+| ID | Feature | Status | Evidence / notes |
+|---|---|---|---|
+| M11-01 | Upload with size limit and type sniffing | done | `test_api.py::test_upload_rules` |
+| M11-02 | Duplicate detection (SHA-256 per workspace) | done | `test_api.py` |
+| M11-03 | Metadata probe (duration, size, audio) | done | `test_render.py::test_probe_on_upload` |
+| M11-04 | Search, filter, sort | partial | name search, kind filter and sort in `lib/media.ts` (`media.test.ts`); no tags or folders |
+| M11-05 | S3-compatible storage | partial | storage interface with the local implementation only |
+| M11-06 | Chunked, resumable uploads | done | `test_uploads.py` |
+| M11-07 | Thumbnails, waveforms, proxies | done | `test_render.py::test_thumbnail_and_waveform`, `test_proxy_generated_for_large_video` |
 
-## Module 3 — Editor (all not-started; Phase 2/4)
-Timeline model (JSON, versioned) → FFmpeg filtergraph renderer → browser preview via WebCodecs/canvas. Features: multitrack, trim/split/ripple, keyframes, transitions, effects, color, captions, waveform, export presets, HW encode (NVENC/QSV/VideoToolbox, detected at runtime).
+## Module 3: Editor
+| ID | Feature | Status | Evidence / notes |
+|---|---|---|---|
+| M3-01 | Multitrack timeline (video/audio/text), trim, split, ripple, snapping | done | `timeline.test.ts`; PROJECT_STATUS 1.17-1.35 |
+| M3-02 | Export MP4 / MP3 / WAV, presets, hardware encode, range export | done | `test_render.py`, `test_audio_export.py`, `test_range_export.py` |
+| M3-03 | Transitions (crossfade, fades), smooth audio joins | done | `test_render.py`, `test_join_fades.py` |
+| M3-04 | Effects: crop/rotate/flip, colour, keyframes, reverse, freeze, speed and speed ramps | done | `test_fx.py`, `timeline.test.ts` |
+| M3-05 | Fill frame, blurred-background fit | done | `test_fill_frame.py` |
+| M3-06 | Green screen | done | `test_chromakey.py` (synthetic green only) |
+| M3-07 | Titles with outline and shadow | done | `test_text_style.py`, `test_render.py::test_text_clip_burned_in` |
+| M3-08 | Audio: volume points, enhance, ducking | done | `test_volume_keys.py`, `test_render.py::test_enhance_audio_only_when_asked`, `test_ducking_graph` |
+| M3-09 | Multi-select, group edit, copy/paste, box select | done | `timeline.test.ts` |
+| M3-10 | Markers and MP4 chapters | done | `test_chapters.py`, `test_range_export.py`, `timeline.test.ts` |
+| M3-11 | Project management: duplicate, rename, trash and restore, search/sort | done | `test_projects_manage.py`, `test_project_trash.py`, `projects.test.ts` |
+| M3-12 | Live compositing in the preview (all layers mixed) | not-started | preview shows the top video and top audio clip; export mixes everything |
+| M3-13 | Colour grading LUTs, motion tracking | not-started | |
 
-## Module 2 — Live studio (all not-started; Phase 3)
-LiveKit OSS (Docker) for WebRTC; compositor via LiveKit Egress/browser-composited canvas → RTMP fan-out (custom RTMP first; YouTube/Facebook/Twitch via official APIs after). Guests (signed links, waiting room), scenes, overlays, recording, chat/polls/Q&A.
+## Module 2: Live studio
+| ID | Feature | Status | Evidence / notes |
+|---|---|---|---|
+| M2-01 | Self-hosted LiveKit room, host and guest links | partial (spike) | `test_studio.py`; media only tested on localhost |
+| M2-02 | Output to custom RTMP | partial | `test_broadcast.py` against a fake Egress; never exercised against a real platform |
+| M2-03 | Scenes, overlays, logo | done | `test_stage.py` |
+| M2-04 | Recording to the library | done | `test_recordings.py` (mixed audio and video only) |
+| M2-05 | Chat, polls, Q&A, screen-share UI, waiting room | not-started | |
 
-## Modules 4, 6, 7, 8 — AI (all not-started; Phase 5)
-Provider-adapter interface (`generate(job)->result`, `estimate_cost`, `cancel`). Local: faster-whisper (transcription), Piper/Kokoro (TTS), Demucs/RNNoise (isolation/denoise); video gen requires capable GPU — **this machine (Intel UHD 620, 16 GB RAM) cannot run local video-gen models**; cloud/on-demand GPU adapters only, with cost estimate + credit check before every job.
+## Modules 4, 6, 7, 8: AI
+| ID | Feature | Status | Evidence / notes |
+|---|---|---|---|
+| M6-01 | Transcription and captions (faster-whisper, English) | done | `test_transcripts.py`, `captions.test.ts`; multilingual postponed by the owner |
+| M6-02 | Edit by transcript, remove silences, remove fillers | done | `test_transcripts.py` |
+| M6-03 | Text to speech, voice cloning | not-started | needs a model download (ask first) |
+| M4-01 | AI video generation | blocked | no capable GPU on this machine; cloud GPU would cost money (ask first) |
+| M7/M8 | Repurposing, AI director | not-started | |
 
-## Modules 5, 9 — Templates/graphics (not-started; Phase 6)
-JSON template schema (`template.schema.json`) with slots (text/color/font/media), aspect-ratio variants, animations. Original templates only.
+## Modules 5, 9: Templates and graphics
+| ID | Feature | Status | Evidence / notes |
+|---|---|---|---|
+| M9-01 | Thumbnail maker (frame plus title) | done | `test_thumbnails.py` |
+| M5-01 | Template schema and library | not-started | |
 
-## Module 10 — Publishing (not-started; Phase 9)
-Official APIs only. Custom RTMP first.
+## Module 10: Publishing
+| ID | Feature | Status | Evidence / notes |
+|---|---|---|---|
+| M10-01 | Publish to YouTube/TikTok via official APIs | not-started | needs developer accounts (ask first) |
 
 ## Cross-cutting
-| X-01 | Cost dashboard + spend caps | DB | `usage_events` ledger → aggregates | $0 | – | – | in-progress (ledger table) |
-| X-02 | Desktop (Tauri 2) | Rust toolchain | – | $0 | – | – | blocked (Rust not installed) |
-| X-03 | Mobile (Expo) | Node | – | $0 | – | – | not-started |
+| ID | Feature | Status | Evidence / notes |
+|---|---|---|---|
+| X-01 | Cost dashboard and spend caps | partial | usage ledger and storage usage; no dashboard |
+| X-02 | Desktop app (Tauri 2) | blocked | Rust toolchain not installed |
+| X-03 | Mobile app (Expo) | not-started | |
+| X-04 | Database migrations (Alembic) | done | `test_migrations.py` (latest 0010) |

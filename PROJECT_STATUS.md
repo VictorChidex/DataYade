@@ -390,8 +390,8 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Not built:** scenes/layout editor, overlays/lower-thirds/logo, per-guest spotlight, recording to file, delay, chat, stream health stats from the platform, scheduled streams.
 - Known cost note: Egress is CPU-heavy (software x264 + headless Chrome; ~1.5 GB RAM, ~1 CPU per 720p stream on this machine). A public deployment will need a larger server than the $20 beta budget if several streams run at once.
 
-## Not built (everything else in the spec)
-Email verification, password reset, social auth, invitations, refresh tokens, rate limiting, admin UI, Alembic migrations (tables auto-created in dev), ffprobe metadata, editor, live studio, AI, templates, publishing, billing, desktop, mobile. See `docs/FEATURE_REGISTER.md`.
+## Not built yet (summary; see docs/FEATURE_REGISTER.md for the full list with evidence)
+Social sign-in, admin UI for plans, tags/folders for media, cloud storage adapter, live compositing in the editor preview, chat/polls/screen-share in the live studio, text to speech, AI video generation (blocked: no GPU), templates, publishing to platforms, cost dashboard, desktop (blocked: no Rust) and mobile apps.
 
 ## Environment blockers found
 | Item | State | Needed for |
@@ -403,7 +403,4 @@ Email verification, password reset, social auth, invitations, refresh tokens, ra
 | Redis, Postgres | not installed | later phases (not needed yet) |
 
 ## Next
-1. Phase 2f (editor polish): chroma-key/green-screen, volume keyframes + audio ducking/noise reduction, chunked/resumable uploads, Alembic migrations, multi-select, copy/paste.
-2. Then Phase 3 spike (LiveKit in Docker, 2-device test) or Phase 5 transcription → captions.
-2. Alembic baseline migration; refresh tokens; rate limiting; invitations.
-3. Phase 3 spike: LiveKit in Docker + 2-device test.
+Feature work continues one item at a time (each tested, browser-checked, documented, committed and pushed). Items that need a download, a paid service or a new external account (social sign-in, text to speech models, publishing APIs, cloud GPU) wait for the owner's go-ahead.
