@@ -51,6 +51,14 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Fix: fades on enhanced clips in the preview (v1.101.1)
+- **Problem found:** I measured the open question from v1.101.0. The element's volume does apply under Web Audio: setting it to 0.25 dropped the level by about 16 dB on varying speech, against 12 dB expected. But the preview's levelling stage measured the sound *after* that volume. So on an enhanced clip it would have pushed fade-outs, volume points and ducking back up, by as much as +12 dB. The export does the opposite: `volume` (with fades and points) comes after `loudnorm`.
+- **Fix:** on an enhanced clip, the element now stays at full volume. The clip's own volume (volume, fades, volume points, preview ducking) is applied by a gain after the levelling stage, the same order as the export. Turning Enhance on or off moves the volume between the two places. Clips without Enhance are unchanged.
+- **Verified:** 159 editor tests, tsc/build clean. In the browser, the enhanced voice clip with volume 0.5 and a 2 s fade-out, playing:
+  - The element stayed at 1.00.
+  - The post-levelling gain went 0.50 → 0.49 → 0.35 → 0.18 → 0.05 through the fade.
+  - The levelling gain stayed between 1.16 and 1.44 and didn't chase the fade.
+
 ## Hear "Enhance audio" in the preview (v1.101.0)
 - **What it does:** clips with **Enhance audio** on (audio clips, and the sound of video clips) now sound enhanced in the editor preview, not only in the export:
   - rumble below 80 Hz is filtered out;
@@ -65,7 +73,7 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
   - The voice element showed `enhance=on`.
   - Its levelling gain rose from 1.00 to 1.16, 1.26 and 1.66 (about +4.4 dB) as the voice played. Real sound was reaching the chain: with silence the gain would stay at 1.00.
   - The music element, not enhanced, played as before.
-- **Not built / limits:** no noise reduction in the preview; loudness is an RMS stand-in for LUFS, so preview and export loudness can differ by a few dB; I didn't listen to it (checked by measurement only); whether fades and volume points still apply on an enhanced element was not measured separately.
+- **Not built / limits:** no noise reduction in the preview; loudness is an RMS stand-in for LUFS, so preview and export loudness can differ by a few dB; I didn't listen to it (checked by measurement only). Fades and volume on enhanced clips: see v1.101.1.
 
 ## Remove the green-screen colour cast (v1.100.0)
 - **What it does:** a new **Remove colour cast** slider (0–1) in the clip's green-screen settings.

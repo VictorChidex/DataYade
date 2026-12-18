@@ -945,11 +945,18 @@ function KeyCanvas({ source, color, similarity, blend, despill, playing, t, styl
 }
 
 /** Enhance audio in the preview: element → highpass 80 Hz → gentle compressor → slow levelling gain (towards -16 dB) →
- * speakers. An element can be connected to Web Audio only once, so it stays connected; with enhance off its sound goes
+ * the clip's own volume (setPreviewVolume) → speakers. An element can be connected to Web Audio only once, so it stays connected; with enhance off its sound goes
  * straight through. Noise reduction is export-only. The element must be loaded with crossOrigin="anonymous", or the
  * browser would pass silence. The current levelling gain is shown on the element as data-enhance-gain. */
 let previewAudioCtx: AudioContext | null = null;
-const previewChains = new WeakMap<HTMLMediaElement, { src: MediaElementAudioSourceNode; hp: BiquadFilterNode; comp: DynamicsCompressorNode; level: GainNode; meter: AnalyserNode }>();
+const previewChains = new WeakMap<HTMLMediaElement, { src: MediaElementAudioSourceNode; hp: BiquadFilterNode; comp: DynamicsCompressorNode; level: GainNode; post: GainNode; meter: AnalyserNode; on: boolean }>();
+/** The clip's own volume (volume, fades, volume points, ducking). On an enhanced element it is applied after the levelling,
+ * as the export applies `volume` after loudnorm; otherwise the levelling would measure it and push fades back up. */
+function setPreviewVolume(m: HTMLMediaElement, v: number) {
+  const ch = previewChains.get(m);
+  if (ch?.on) { m.volume = 1; ch.post.gain.setTargetAtTime(v, ch.post.context.currentTime, 0.02); m.dataset.postGain = v.toFixed(2); }
+  else m.volume = v;
+}
 function useEnhance(ref: React.RefObject<HTMLMediaElement | null>, on: boolean, playing: boolean) {
   useEffect(() => {
     const m = ref.current;
@@ -957,17 +964,21 @@ function useEnhance(ref: React.RefObject<HTMLMediaElement | null>, on: boolean, 
     const ctx = previewAudioCtx ??= new AudioContext();
     let ch = previewChains.get(m);
     if (!ch) {
-      const src = ctx.createMediaElementSource(m), hp = ctx.createBiquadFilter(), comp = ctx.createDynamicsCompressor(), level = ctx.createGain(), meter = ctx.createAnalyser();
+      const src = ctx.createMediaElementSource(m), hp = ctx.createBiquadFilter(), comp = ctx.createDynamicsCompressor(), level = ctx.createGain(), post = ctx.createGain(), meter = ctx.createAnalyser();
       hp.type = "highpass"; hp.frequency.value = ENHANCE_HIGHPASS_HZ;
       comp.threshold.value = -24; comp.knee.value = 12; comp.ratio.value = 3; comp.attack.value = 0.01; comp.release.value = 0.25;
       meter.fftSize = 2048;
-      ch = { src, hp, comp, level, meter }; previewChains.set(m, ch);
+      ch = { src, hp, comp, level, post, meter, on: false }; previewChains.set(m, ch);
     }
-    const { src, hp, comp, level, meter } = ch;
+    const { src, hp, comp, level, post, meter } = ch;
+    if (on !== ch.on) {   // move the clip volume between the element and the post-levelling gain
+      if (on) { post.gain.value = m.volume; m.volume = 1; } else { m.volume = Math.min(1, post.gain.value); post.gain.value = 1; }
+      ch.on = on;
+    }
     if (playing && ctx.state === "suspended") ctx.resume().catch(() => {});   // also when off: the element is still routed through the context
-    src.disconnect(); hp.disconnect(); comp.disconnect(); level.disconnect();
+    src.disconnect(); hp.disconnect(); comp.disconnect(); level.disconnect(); post.disconnect();
     if (!on) { src.connect(ctx.destination); m.dataset.enhance = "off"; return; }
-    src.connect(hp); hp.connect(comp); comp.connect(meter); comp.connect(level); level.connect(ctx.destination);
+    src.connect(hp); hp.connect(comp); comp.connect(meter); comp.connect(level); level.connect(post); post.connect(ctx.destination);
     m.dataset.enhance = "on";
     if (!playing) return;
     const buf = new Float32Array(meter.fftSize);
@@ -993,12 +1004,12 @@ function useSync(ref: React.RefObject<HTMLMediaElement | null>, clip: T.Clip | n
   }, [clipId, src]);
   useEffect(() => { // play/pause + rate + volume
     const m = ref.current; if (!m || !clip) return;
-    m.playbackRate = Math.min(16, Math.max(0.0625, clip.speed * rate)); m.volume = Math.min(1, gain * clip.volume * T.fadeFactor(clip, t) * T.evalVol(clip.vol_keys, t - clip.start)); m.muted = clip.muted;
+    m.playbackRate = Math.min(16, Math.max(0.0625, clip.speed * rate)); setPreviewVolume(m, Math.min(1, gain * clip.volume * T.fadeFactor(clip, t) * T.evalVol(clip.vol_keys, t - clip.start))); m.muted = clip.muted;
     if (playing && !clip.freeze && !clip.reverse) m.play().catch(() => {}); else m.pause();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing, clip, ref, rate]);
   useEffect(() => { // fade and ducking gain follow the playhead
-    const m = ref.current; if (m && clip) m.volume = Math.min(1, gain * clip.volume * T.fadeFactor(clip, t) * T.evalVol(clip.vol_keys, t - clip.start));
+    const m = ref.current; if (m && clip) setPreviewVolume(m, Math.min(1, gain * clip.volume * T.fadeFactor(clip, t) * T.evalVol(clip.vol_keys, t - clip.start)));
   }, [t, clip, ref, gain]);
   useEffect(() => { // scrub while paused / drift correction while playing
     const m = ref.current; if (!m || !clip || m.readyState < 1) return;
