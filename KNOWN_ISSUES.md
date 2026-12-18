@@ -35,7 +35,7 @@
 - Enhance audio: export-only (preview is the original); modest noise reduction (~4 dB in testing); one-pass loudness lands near -16 LUFS; tested on synthetic audio only.
 - Auto-ducking: fixed sensitivity and depth (about -13 dB under steady speech); any other audio counts as the voice; export-only; tested on synthetic audio.
 - Chunked uploads: resume memory is per browser; per-chunk progress only; the whole file size is reserved against the quota when the upload starts (freed on cancel or when stale); tested with synthetic large files.
-- Thumbnail maker: a title and an optional subtitle (fixed sizes and font, one colour for both, top / middle / bottom), long lines are not wrapped; JPEG at 1280x720 from the UI; no templates, stickers, crop or background removal.
+- Thumbnail maker: a title and an optional subtitle (one font, one colour for both, top / middle / bottom); long text wraps (title up to 3 lines, subtitle 2) and shrinks, with line widths estimated from typical letter widths, not measured from the font, so lines may wrap a little early; JPEG at 1280x720 from the UI; no templates, stickers, crop or background removal.
 - Chroma key: preview shows the clip unkeyed (export and Thumbnail are exact); no spill suppression, eyedropper or garbage mask; only tested on clean synthetic green.
 - Volume points: edited on the timeline (selected clip only) or in the clip panel; no multi-point selection; per clip; preview caps at 100%.
 - Audio export: MP3 192k / WAV only; exports are tagged with the project name and year only (no artist, album or cover art; WAV gets the title but no year), no whole-file loudness target; counts toward the monthly export limit.

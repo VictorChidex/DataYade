@@ -296,7 +296,7 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
         for k, c in enumerate(texts):
             sp = c.text
             tf = os.path.join(workdir, f"text{k}.txt")
-            with open(tf, "w", encoding="utf-8") as fh:
+            with open(tf, "w", encoding="utf-8", newline="\n") as fh:  # no "\r\n" on Windows: FFmpeg would draw a blank line
                 fh.write(sp.content)
             y = {"top": "h*0.12", "center": "h*0.5", "bottom": "h*0.88"}[sp.position]
             if sp.offset_y:
@@ -309,7 +309,7 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                 off = max(1.0, sp.shadow * H / 1080)
                 deco += f":shadowx={off:.1f}:shadowy={off:.1f}:shadowcolor=black@0.75"
             f.append(f"[{last}]drawtext=fontfile='{_fpath(font)}':textfile='{_fpath(tf)}':expansion=none:"
-                     f"fontsize={sp.size * H / 1080:.1f}:fontcolor=0x{sp.color[1:]}:x=(w-text_w)/2:y={y}-text_h/2:"
+                     f"fontsize={sp.size * H / 1080:.1f}:fontcolor=0x{sp.color[1:]}:x=(w-text_w)/2:y={y}-text_h/2:{'text_align=C:' if chr(10) in sp.content else ''}"
                      f"enable='between(t,{c.start:.3f},{c.start + c.duration:.3f})'{box}{deco}[t{k}]")
             last = f"t{k}"
     # A silent bed guarantees the audio stream spans the full duration.

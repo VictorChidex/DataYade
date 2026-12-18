@@ -219,3 +219,46 @@ def test_text_offset_moves_editor_text_too():
     assert "y=(h*0.88+h*-0.1000)-text_h/2" in graph
     tl0 = Timeline(tracks=[Track(id="T", kind="text", clips=[Clip(id="t", start=0, duration=1, text=TextSpec(content="hi"))])])
     assert "y=h*0.88-text_h/2" in " ".join(build_command(tl0, {}, "out.mp4", "libx264", [], "ffmpeg", "font.ttf", tempfile.mkdtemp(), None)[0]), "no offset: unchanged"
+
+
+def test_long_titles_wrap_and_shrink_to_fit():
+    long = "How I rebuilt my entire home studio for under two hundred dollars in one weekend"
+    t, s = thumbnail.title_specs(long, "Episode twelve of the build series, out now everywhere", "bottom")
+    assert t.content.count("\n") in (1, 2) and t.size <= 120 and s.content.count("\n") <= 1
+    avail = thumbnail.WIDTH * 1920 / 1080 * 1080
+    for sp in (t, s):
+        assert all(thumbnail.text_width(line) * sp.size <= avail for line in sp.content.split("\n"))
+    assert t.offset_y + 0.88 - (t.content.count("\n") + 1) * t.size * 1.2 / 1080 / 2 > 0, "the block stays on the picture"
+    v = thumbnail.title_specs("A really long vertical title that needs wrapping", "", "center", width=1080, height=1920)[0]
+    assert v.content.count("\n") >= 1, "a narrow picture wraps sooner"
+    huge = thumbnail.title_specs("word " * 60, "")[0]
+    assert huge.content.count("\n") == 2 and huge.content.endswith("…") and huge.size == thumbnail.MIN_TITLE, "too long: smallest size, cut short"
+    one_word = thumbnail.title_specs("Supercalifragilisticexpialidocious" * 2, "")[0]
+    assert all(thumbnail.text_width(x) * one_word.size <= avail for x in one_word.content.split("\n")), "an over-long word is broken"
+    assert thumbnail.title_specs("Short", "")[0].content == "Short" and thumbnail.title_specs("Short", "")[0].offset_y == 0
+
+
+def test_a_long_title_is_drawn_on_several_lines_inside_the_picture(c, ctx, tmp_path, monkeypatch):
+    if not mediatools.find_font():
+        pytest.skip("no font")
+    from app import ratelimit
+    monkeypatch.setattr(ratelimit, "hit", lambda *a, **k: None)
+    _, plain = thumb(c, ctx, tmp_path, at=1.0)
+    r, f = thumb(c, ctx, tmp_path, at=1.0, title="HOW I REBUILT MY ENTIRE HOME STUDIO FOR UNDER TWO HUNDRED DOLLARS IN A WEEKEND")
+    assert r.status_code == 201, r.text
+    for y in (0.6, 0.7, 0.8, 0.9):
+        assert pixel(f, 0.02, y)[0] > 200 and pixel(f, 0.98, y)[0] > 200, f"nothing reaches the side edges at {y}"
+    rows = [round(0.4 + i * 0.025, 3) for i in range(23)]
+    changed = [y for y in rows if pixel(f, 0.5, y) != pixel(plain, 0.5, y)]
+    one_line = 120 * 1.2 / 1080 + 0.06                        # a single title line with its box, at most
+    assert changed and max(changed) - min(changed) > one_line, f"the title covers several lines: {changed}"
+
+
+def test_multi_line_text_files_have_plain_line_breaks(tmp_path):
+    from app.renderer import build_command
+    from app.timeline import TextSpec
+    tl = Timeline(tracks=[Track(id="T", kind="text", clips=[Clip(id="t", start=0, duration=1, text=TextSpec(content="one\ntwo"))])])
+    cmd, _ = build_command(tl, {}, str(tmp_path / "o.mp4"), "libx264", [], font=mediatools.find_font() or "x.ttf", workdir=str(tmp_path))
+    assert (tmp_path / "text0.txt").read_bytes() == b"one\ntwo", "a \\r would show as an empty line"
+    graph = " ".join(cmd) + "".join(p.read_text() for p in tmp_path.glob("*.txt") if p.name != "text0.txt")
+    assert "text_align=C" in graph, "lines are centred"

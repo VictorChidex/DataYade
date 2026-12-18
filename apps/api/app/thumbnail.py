@@ -1,4 +1,4 @@
-﻿"""Thumbnails: one still frame of the composed timeline (all tracks, effects and titles), optionally with a big title on top.
+"""Thumbnails: one still frame of the composed timeline (all tracks, effects and titles), optionally with a big title on top.
 
 Method: shift the timeline so the chosen moment becomes time 0, keep only what is on screen right then, render a fraction of a
 second with the normal renderer, and keep its first frame as a JPEG. That is fast even at the end of a long timeline. Clips with
@@ -35,26 +35,92 @@ def window_timeline(tl: Timeline, t: float, span: float = SPAN) -> Timeline | No
 
 
 TITLE_SIZE, SUBTITLE_SIZE = 120, 64
-# With a subtitle, the title moves up and the subtitle sits just below it (fractions of the picture height,
-# relative to the usual top / middle / bottom text lines at 12%, 50% and 88%).
-STACK = {"top": (0.0, 0.14), "center": (-0.05, 0.08), "bottom": (-0.10, 0.03)}
+MIN_TITLE, MIN_SUBTITLE = 56, 36      # long text shrinks down to these sizes (1080-high units) before it is cut short
+MAX_LINES = {"title": 3, "subtitle": 2}
+LINE = 1.2                            # line height, in font sizes
+GAP = 0.04                            # between the title block and the subtitle block, fraction of the picture height
+EDGE = 0.04                           # text blocks keep this far from the top and bottom edges
+WIDTH = 0.88                          # text lines use at most this much of the picture width
+
+# Approximate advance widths of the server font (Arial-like sans), in font sizes, so lines can be wrapped without a
+# font-measuring library. Rounded up a little: a line estimated to fit really fits.
+_NARROW, _WIDE = set("iljtfrI.,;:'!|()[] "), set("MWmw@%")
+def text_width(s: str) -> float:
+    """Estimated width of `s` in font sizes."""
+    w = 0.0
+    for ch in s:
+        w += (0.32 if ch in _NARROW else 0.98 if ch in _WIDE else 0.74 if ch.isupper() else 0.6 if ch.isdigit() else 0.58)
+    return w
 
 
-def title_specs(title: str, subtitle: str = "", position: str = "bottom", color: str = "#ffffff") -> list[TextSpec]:
-    """The thumbnail's text: a bold title and, if given, a smaller subtitle below it, both on a dark box."""
-    title, subtitle = title.strip(), subtitle.strip()
+def wrap(text: str, size: float, width: float) -> list[str]:
+    """Greedy word wrap of `text` at font `size` into lines at most `width` wide (same units); over-long words are split."""
+    lines, cur = [], ""
+    for word in text.split():
+        while text_width(word) * size > width:           # a word wider than a line: break it where it fills the line
+            n = max(1, max(i for i in range(1, len(word) + 1) if text_width(word[:i]) * size <= width) if text_width(word[0]) * size <= width else 1)
+            if cur:
+                lines.append(cur); cur = ""
+            lines.append(word[:n]); word = word[n:]
+        cand = f"{cur} {word}" if cur else word
+        if text_width(cand) * size <= width:
+            cur = cand
+        else:
+            lines.append(cur); cur = word
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+def fit(text: str, size: int, smallest: int, max_lines: int, width: float) -> tuple[str, int]:
+    """Wrap `text` onto at most `max_lines` lines, shrinking the size (down to `smallest`) until it fits; if it still
+    does not, the last line ends with an ellipsis. Returns the text with line breaks, and the size used."""
+    s = size
+    while True:
+        lines = wrap(text, s, width)
+        if len(lines) <= max_lines:
+            return "\n".join(lines), s
+        if s <= smallest:
+            break
+        s = max(smallest, int(s * 0.88))
+    keep = lines[:max_lines]
+    last = keep[-1]
+    while last and text_width(last + "…") * s > width:
+        last = last[:-1].rstrip()
+    keep[-1] = last + "…"
+    return "\n".join(keep), s
+
+
+def title_specs(title: str, subtitle: str = "", position: str = "bottom", color: str = "#ffffff",
+                width: int = 1920, height: int = 1080) -> list[TextSpec]:
+    """The thumbnail's text: a bold title and, if given, a smaller subtitle below it, both on a dark box. Long text wraps
+    to fit the picture (title up to 3 lines, subtitle up to 2) and shrinks if it still does not fit. The block is
+    centred on the usual top / middle / bottom line, nudged inwards when it would run off the picture."""
+    title, subtitle = " ".join(title.split()), " ".join(subtitle.split())
     if not title and not subtitle:
         return []
-    if not (title and subtitle):  # one line: it sits on the usual line, at title size
-        return [TextSpec(content=title or subtitle, size=TITLE_SIZE, color=color, position=position, box=True)]
-    up, down = STACK[position]
-    return [TextSpec(content=title, size=TITLE_SIZE, color=color, position=position, box=True, offset_y=up),
-            TextSpec(content=subtitle, size=SUBTITLE_SIZE, color=color, position=position, box=True, offset_y=down)]
+    avail = WIDTH * width / height * 1080           # usable line width, in the 1080-high units text sizes use
+    parts = []                                      # (content, size, block height as a fraction of the picture)
+    if title and subtitle:
+        for text, size, small, kind in ((title, TITLE_SIZE, MIN_TITLE, "title"), (subtitle, SUBTITLE_SIZE, MIN_SUBTITLE, "subtitle")):
+            body, sz = fit(text, size, small, MAX_LINES[kind], avail)
+            parts.append((body, sz, (body.count("\n") + 1) * sz * LINE / 1080))
+    else:                                           # one line of text: it sits on the usual line, at title size
+        body, sz = fit(title or subtitle, TITLE_SIZE, MIN_TITLE, MAX_LINES["title"], avail)
+        parts.append((body, sz, (body.count("\n") + 1) * sz * LINE / 1080))
+    anchor = {"top": 0.12, "center": 0.5, "bottom": 0.88}[position]
+    total = sum(h for *_, h in parts) + GAP * (len(parts) - 1)
+    centre = min(max(anchor, EDGE + total / 2), 1 - EDGE - total / 2)
+    out, top = [], centre - total / 2
+    for body, sz, h in parts:
+        out.append(TextSpec(content=body, size=sz, color=color, position=position, box=True, offset_y=round(top + h / 2 - anchor, 4)))
+        top += h + GAP
+    return out
 
 
 def with_title(tl: Timeline, title: str, dur: float, subtitle: str = "", position: str = "bottom", color: str = "#ffffff") -> Timeline:
     """Add the title (and subtitle) on their own text track on top of everything."""
-    specs = title_specs(title, subtitle, position, color)
+    specs = title_specs(title, subtitle, position, color, tl.width, tl.height)
     if not specs:
         return tl
     clips = [Clip(id=f"thumb-title-{i + 1}", start=0, duration=max(dur, 0.1), text=s) for i, s in enumerate(specs)]
