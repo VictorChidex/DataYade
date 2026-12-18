@@ -239,6 +239,7 @@ export default function Editor() {
       else if (!mod && (e.key === "o" || e.key === "O")) { e.preventDefault(); setMarks(m => ({ a: m.a !== null && m.a >= t ? null : m.a, b: t })); setMsg(`Out mark at ${T.fmt(t)}`); }
       else if (!mod && (e.key === "x" || e.key === "X")) { e.preventDefault(); setMarks({ a: null, b: null }); }
       else if (e.key === " ") { e.preventDefault(); setRate(1); stopAt.current = null; setPlaying(p => !p); }
+      else if (e.key === "n" || e.key === "N") setSnapOn(v => !v);
       else if (e.shiftKey && (e.key === "s" || e.key === "S")) { const r = T.splitGroup(h.present, null, t); if (r.count) { commit(r.tl); setMsg(`Split ${r.count} clips on all tracks`); } else setMsg("Nothing spans the playhead on an unlocked track"); }
       else if (e.key === "s" || e.key === "S") act.split();
       else if (e.key === "Delete" || e.key === "Backspace") (e.shiftKey ? act.ripple : act.del)();
@@ -258,30 +259,36 @@ export default function Editor() {
       const d = drag.current; if (!d) return;
       const dt = (ev.clientX - d.x0) / pps, tol = 8 / pps, f = T.findClip(d.base, d.id)!;
       let next: T.Timeline;
+      const ign = d.group ?? d.id, want = d.start0 + dt, tolS = snapRef.current ? tol : -1; // a negative tolerance means snapping is off
+      const sn = (x: number) => T.snapPoint(d.base, x, tolS, t, ign);
       if (d.mode === "move") {
-        let s = T.snap(d.base, d.start0 + dt, tol, t, d.id);
-        const e2 = T.snap(d.base, d.start0 + dt + f.clip.duration, tol, t, d.id) - f.clip.duration;
-        if (Math.abs(e2 - (d.start0 + dt)) < Math.abs(s - (d.start0 + dt))) s = e2;
+        const a1 = sn(want), a2 = sn(want + f.clip.duration);
+        let s = a1.t, at = a1.at;
+        if (a2.at !== null && Math.abs(a2.t - f.clip.duration - want) < Math.abs(s - want)) { s = a2.t - f.clip.duration; at = a2.at; }
+        setGuide(at);
         if (d.group) { setDraft(T.moveClips(d.base, d.group, s - d.start0)); d.moved = true; return; }
         const row = (document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null)?.closest("[data-track]") as HTMLElement | null;
         next = T.moveClip(d.base, d.id, s, row?.dataset.track);
-      } else if (d.mode === "left") next = T.trimLeft(d.base, d.id, T.snap(d.base, d.start0 + dt, tol, t, d.id));
+      } else if (d.mode === "left") { const p = sn(want); setGuide(p.at); next = T.trimLeft(d.base, d.id, p.t); }
       else {
         const a = assetMap.get(f.clip.asset_id);
-        const end = T.snap(d.base, f.clip.start + f.clip.duration + dt, tol, t, d.id);
+        const p = sn(f.clip.start + f.clip.duration + dt); setGuide(p.at); const end = p.t;
         next = T.trimRight(d.base, d.id, end, a?.media_type === "image" ? undefined : a?.meta?.duration);
       }
       setDraft(next);
     };
     const up = () => {
       window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up);
-      const d = drag.current; drag.current = null;
+      const d = drag.current; drag.current = null; setGuide(null);
       if (d?.group && !d.moved) { setSel(c.id); setMore([]); } // a plain click on a group member narrows the selection to it
       setDraft(cur => { if (cur) commit(cur); return null; });
     };
     window.addEventListener("mousemove", move); window.addEventListener("mouseup", up);
   };
 
+  const [snapOn, setSnapOn] = useState(true);
+  const snapRef = useRef(true); snapRef.current = snapOn;
+  const [guide, setGuide] = useState<number | null>(null);
   const [box, setBox] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   /** Shift+drag on an empty part of the timeline: draw a box and select every clip it touches. */
   const marquee = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -514,7 +521,7 @@ export default function Editor() {
                 onKeyEdit={(i, p) => commit(T.updateKeyframe(h.present, selInfo.clip.id, i, p))} onKeyDel={i => commit(T.deleteKeyframe(h.present, selInfo.clip.id, i))}
                 onPreset={p => commit(T.applyPreset(h.present, selInfo.clip.id, p))}
                 onFreeze={() => commit(T.freezeAt(h.present, selInfo.clip.id, t))} />}
-            </div>) : <p className="text-mute">Select a clip.<br /><br />Keys: Space play · J K L shuttle · I O X range · Shift+click, Shift+drag a box, or Ctrl+A multi-select · S split (Shift+S all tracks) · Del delete · Ctrl+Z/Y undo/redo · Ctrl+S save · Ctrl+C/V copy/paste clip · ←/→ one frame (Shift: 1 s) · Home/End · [ ] trim start/end to playhead</p>}
+            </div>) : <p className="text-mute">Select a clip.<br /><br />Keys: Space play · J K L shuttle · I O X range · Shift+click, Shift+drag a box, or Ctrl+A multi-select · S split (Shift+S all tracks) · N snap · Del delete · Ctrl+Z/Y undo/redo · Ctrl+S save · Ctrl+C/V copy/paste clip · ←/→ one frame (Shift: 1 s) · Home/End · [ ] trim start/end to playhead</p>}
         </aside>
       </div>
 
@@ -523,6 +530,7 @@ export default function Editor() {
           <button className={btn} onClick={() => commit(T.addTrack(h.present, "video"))}>+ Video track</button>
           <button className={btn} onClick={() => commit(T.addTrack(h.present, "audio"))}>+ Audio track</button>
           <button className={btn} onClick={() => commit(T.addTrack(h.present, "text"))}>+ Text track</button>
+          <button className={`${btn} ${snapOn ? "" : "opacity-60"}`} aria-pressed={snapOn} title="Snap clips to the playhead, other clips and the start (N)" onClick={() => setSnapOn(v => !v)}>Snap: {snapOn ? "on" : "off"}</button>
           <span className="ml-auto text-mute">Zoom</span>
           <input type="range" min={10} max={240} value={pps} onChange={e => setPps(+e.target.value)} />
         </div>
@@ -535,6 +543,7 @@ export default function Editor() {
                   <div key={s} className="absolute top-0 h-full border-l border-line pl-1 text-[10px] text-mute" style={{ left: s * pps }}>{T.fmt(s).slice(0, -3)}</div>))}
               </div>
             </div>
+            {guide !== null && <div className="pointer-events-none absolute bottom-0 top-6 z-[25] border-l border-yellow-300" data-testid="snap-guide" style={{ left: LABEL_W + guide * pps }} />}
             {box && <div className="pointer-events-none absolute z-30 border border-accent bg-accent/20" data-testid="marquee" style={{ left: Math.min(box.x0, box.x1), top: Math.min(box.y0, box.y1), width: Math.abs(box.x1 - box.x0), height: Math.abs(box.y1 - box.y0) }} />}
             {range && <div className="pointer-events-none absolute bottom-0 top-6 z-[5] border-x border-accent bg-accent/15" data-testid="range-overlay" style={{ left: LABEL_W + range[0] * pps, width: (range[1] - range[0]) * pps }} />}
             {!range && marks.a !== null && <div className="pointer-events-none absolute bottom-0 top-6 z-[5] border-l-2 border-accent" style={{ left: LABEL_W + marks.a * pps }} />}

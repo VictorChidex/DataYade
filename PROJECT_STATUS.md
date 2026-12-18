@@ -51,6 +51,11 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Snap guide, snap switch and group-aware snapping (v1.35.0)
+- **What it does:** snapping to the playhead, other clips' edges and 0:00 already existed; now a **yellow guide line** shows what the dragged edge snapped to, a **Snap: on/off** button (or the **N** key) turns snapping off for fine placement, and moving a group no longer snaps to the group's own members' old edges (before, a multi-clip drag could stick to its own clips).
+- **Verified:** 1 new editor test (`snapPoint` reports the snapped-to point or none, a clip's own and a whole group's edges are ignored, a negative tolerance means off, `snap` unchanged): 78 editor tests, tsc/build clean; no API change. In the browser (scripted mouse events): dragging the third clip to about 9.03 s with snapping on showed the guide and landed on exactly 9.00 s (the previous clip's end); with snapping off there was no guide and it stayed at 9.02 s.
+- **Not built / limits:** the snap distance is fixed at 8 px; the guide is not drawn for ripple or split; the switch is per editor page load (not saved).
+
 ## Box (rubber-band) selection (v1.34.0)
 - **What it does:** **Shift+drag** on an empty part of a track draws a box and selects every clip it touches, across several tracks; the selection updates as you drag, in any direction. **Ctrl+Shift+drag** adds to the current selection. Locked tracks are skipped. A plain click or drag on empty space still moves the playhead as before. The group panel then works on the boxed clips.
 - **Verified:** 1 new editor test (overlap rule, any drag direction, edge-touching is not overlap, locked and unlisted tracks skipped, ordered by start): 77 editor tests, tsc/build clean; no API change. In the browser (scripted mouse events with Shift held): a box over the first two of three clips selected exactly those two, a box reaching only the middle clip selected only it, and a plain click moved the playhead and cleared the selection.

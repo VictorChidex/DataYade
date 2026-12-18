@@ -50,3 +50,4 @@
 - Multi-select: group move, delete, copy/paste, duplicate, split, volume/mute/speed/fit/fades/enhance and copy-effects; ducking and volume points act on the main clip; Shift+drag box selection does not auto-scroll.
 - Shuttle backwards is silent (browsers cannot play audio in reverse); range export renders from 0 then trims.
 - Speed ramp: stepped (10 or 20 pieces), even or ease-in-out curve only; later clips on other tracks do not follow the new length.
+- Snapping: fixed 8 px distance; the on/off switch is not remembered between visits.

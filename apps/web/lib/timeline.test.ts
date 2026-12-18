@@ -717,3 +717,17 @@ test("boxSelect picks clips that overlap the time span on the chosen unlocked tr
   assert.deepEqual(T.boxSelect(locked, 0, 20, ["V1", "A1"]), [a, b], "locked tracks are skipped");
   assert.deepEqual(T.boxSelect(tl, 0, 20, []), []);
 });
+
+test("snapPoint reports what it snapped to, ignores a whole group's own edges, and can be switched off", () => {
+  const base = { in_point: 0, speed: 1, volume: 1, muted: false };
+  let tl = T.emptyTimeline();
+  tl = T.addClip(tl, "V1", { asset_id: "a", start: 0, duration: 4, ...base });
+  tl = T.addClip(tl, "V1", { asset_id: "b", start: 6, duration: 2, ...base });
+  const [a, b] = tl.tracks[0].clips.map(c => c.id);
+  assert.deepEqual(T.snapPoint(tl, 4.05, 0.1, 99), { t: 4, at: 4 });
+  assert.deepEqual(T.snapPoint(tl, 5, 0.1, 99), { t: 5, at: null }, "nothing near: unchanged, no guide");
+  assert.deepEqual(T.snapPoint(tl, 4.05, 0.1, 99, a), { t: 4.05, at: null }, "a clip's own edge is ignored");
+  assert.deepEqual(T.snapPoint(tl, 6.05, 0.1, 99, [a, b]), { t: 6.05, at: null }, "a moving group ignores all its members");
+  assert.deepEqual(T.snapPoint(tl, 4.05, -1, 99), { t: 4.05, at: null }, "a negative tolerance is 'off'");
+  assert.equal(T.snap(tl, 7.98, 0.1, 99), 8, "snap still works as before");
+});
