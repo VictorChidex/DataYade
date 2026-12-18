@@ -1,4 +1,5 @@
 # Changelog
+## 1.114.0 — Word-by-word captions follow your corrections
 ## 1.113.0 — Latecomers see recent studio chat
 ## 1.112.0 — Word-by-word captions
 ## 1.111.0 — Transcript and silence cuts can keep every track in sync

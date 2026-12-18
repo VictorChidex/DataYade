@@ -51,6 +51,23 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Word-by-word captions follow your corrections (v1.114.0)
+- **What it does:** word-by-word captions (1–3 words at a time) now use the caption text as you corrected it in the Captions panel, with fixed spellings, merged or added words, and captions you deleted left out. They are still timed to the speech, and the warning that corrections were ignored is gone.
+- **How it works:** `alignWords` in `lib/captions.ts` takes each caption and the spoken words whose middle falls inside it:
+  - Same number of words: one for one, so the corrected spelling keeps the heard word's exact timing.
+  - A different number: the caption's words are spread through the spoken words' time in order.
+  - No spoken words (a caption typed in by hand): spread evenly over the caption's own time.
+  - Words outside every caption are dropped.
+- **Verified:**
+  - 1 new editor test: one-for-one spelling fixes keep exact times; a merged word spans both spoken words; a split adds a word inside the same time without overlaps; a hand-typed caption over silence; a deleted caption's words gone; the result feeds the 2-word grouping.
+  - 174 editor tests, tsc/build clean; no API change.
+  - In the browser on the Feature check voice clip, caption 1 was corrected to "…Sunday Show!" and caption 2 to "Today we're talking about local-first software.". That caption has a word ("Today") the word timings don't. With 2 words at a time:
+    - "Welcome to" 2.00, "the Sunday" 2.62, "Show!" 2.94–3.65;
+    - "Today we're" from 4.52 (where speech resumes), "talking about", "local-first software." ending 6.91.
+
+    The caption text and the timeline were put back afterwards.
+- **Not built / limits:** when word counts differ, words are placed by share of the speech, not by listening, so an added or merged word can be slightly early or late.
+
 ## Latecomers see recent studio chat (v1.113.0)
 - **What it does:** someone who joins a studio after the chat has started now sees the last 50 messages instead of an empty chat. Deleted messages and messages from muted guests are not passed on. A host who reloads the page also gets the recent chat back.
 - **How it works:** nothing is stored on the server.
