@@ -1,11 +1,14 @@
 /** Editor preferences kept in this browser between visits (never sensitive: no tokens, no project data). */
-export type Prefs = { snap: boolean; pps: number; captionStyle: string; projectSort: string; mediaFilter: string; follow: boolean; chapters: boolean; mediaSort: string };
+export type Prefs = { snap: boolean; pps: number; captionStyle: string; projectSort: string; mediaFilter: string; follow: boolean; chapters: boolean; mediaSort: string; silenceLevel: string; silenceLeave: number };
 /** Allowed values, kept here so every caller validates the same way (a test checks they match lib/projects.ts and lib/media.ts). */
 export const PROJECT_SORTS = ["recent", "oldest", "name", "name-desc"];
 export const MEDIA_FILTERS = ["all", "video", "audio", "image", "render"];
 export const MEDIA_SORTS = ["newest", "oldest", "name", "size", "duration"];
+/** Silences panel: sensitivity levels and how much of each pause to leave (seconds). */
+export const SILENCE_LEVELS = ["gentle", "normal", "tight"];
+export const SILENCE_LEAVES = [0, 0.2, 0.4, 0.8];
 export const PREFS_KEY = "dy_editor_prefs";
-export const DEFAULT_PREFS: Prefs = { snap: true, pps: 60, captionStyle: "classic", projectSort: "recent", mediaFilter: "all", follow: true, chapters: true, mediaSort: "newest" };
+export const DEFAULT_PREFS: Prefs = { snap: true, pps: 60, captionStyle: "classic", projectSort: "recent", mediaFilter: "all", follow: true, chapters: true, mediaSort: "newest", silenceLevel: "normal", silenceLeave: 0 };
 
 /** Read saved preferences defensively: anything missing, of the wrong type, out of range or unknown falls back to the default for that field. */
 export function parsePrefs(raw: string | null | undefined, styles: string[]): Prefs {
@@ -21,10 +24,12 @@ export function parsePrefs(raw: string | null | undefined, styles: string[]): Pr
     follow: typeof o.follow === "boolean" ? o.follow : DEFAULT_PREFS.follow,
     chapters: typeof o.chapters === "boolean" ? o.chapters : DEFAULT_PREFS.chapters,
     mediaSort: typeof o.mediaSort === "string" && MEDIA_SORTS.includes(o.mediaSort) ? o.mediaSort : DEFAULT_PREFS.mediaSort,
+    silenceLevel: typeof o.silenceLevel === "string" && SILENCE_LEVELS.includes(o.silenceLevel) ? o.silenceLevel : DEFAULT_PREFS.silenceLevel,
+    silenceLeave: typeof o.silenceLeave === "number" && SILENCE_LEAVES.includes(o.silenceLeave) ? o.silenceLeave : DEFAULT_PREFS.silenceLeave,
   };
 }
 
-export const serializePrefs = (p: Prefs): string => JSON.stringify({ snap: p.snap, pps: p.pps, captionStyle: p.captionStyle, projectSort: p.projectSort, mediaFilter: p.mediaFilter, follow: p.follow, chapters: p.chapters, mediaSort: p.mediaSort });
+export const serializePrefs = (p: Prefs): string => JSON.stringify({ snap: p.snap, pps: p.pps, captionStyle: p.captionStyle, projectSort: p.projectSort, mediaFilter: p.mediaFilter, follow: p.follow, chapters: p.chapters, mediaSort: p.mediaSort, silenceLevel: p.silenceLevel, silenceLeave: p.silenceLeave });
 
 export function loadPrefs(styles: string[]): Prefs {
   try { return parsePrefs(typeof localStorage !== "undefined" ? localStorage.getItem(PREFS_KEY) : null, styles); } catch { return { ...DEFAULT_PREFS }; }

@@ -11,17 +11,17 @@ test("parsePrefs returns defaults for missing or corrupt data", () => {
 });
 
 test("parsePrefs keeps valid values and repairs invalid ones field by field", () => {
-  assert.deepEqual(parsePrefs(JSON.stringify({ snap: false, pps: 120, captionStyle: "pop", projectSort: "name", mediaFilter: "audio", follow: false, chapters: false, mediaSort: "size" }), styles), { snap: false, pps: 120, captionStyle: "pop", projectSort: "name", mediaFilter: "audio", follow: false, chapters: false, mediaSort: "size" });
-  assert.deepEqual(parsePrefs(JSON.stringify({ snap: "no", pps: 9999, captionStyle: "gone" }), styles), { snap: true, pps: 240, captionStyle: "classic", projectSort: "recent", mediaFilter: "all", follow: true, chapters: true, mediaSort: "newest" });
+  assert.deepEqual(parsePrefs(JSON.stringify({ snap: false, pps: 120, captionStyle: "pop", projectSort: "name", mediaFilter: "audio", follow: false, chapters: false, mediaSort: "size", silenceLevel: "normal", silenceLeave: 0 }), styles), { snap: false, pps: 120, captionStyle: "pop", projectSort: "name", mediaFilter: "audio", follow: false, chapters: false, mediaSort: "size", silenceLevel: "normal", silenceLeave: 0 });
+  assert.deepEqual(parsePrefs(JSON.stringify({ snap: "no", pps: 9999, captionStyle: "gone" }), styles), { snap: true, pps: 240, captionStyle: "classic", projectSort: "recent", mediaFilter: "all", follow: true, chapters: true, mediaSort: "newest", silenceLevel: "normal", silenceLeave: 0 });
   assert.equal(parsePrefs(JSON.stringify({ pps: 1 }), styles).pps, 10);
   assert.equal(parsePrefs(JSON.stringify({ pps: "fast" }), styles).pps, 60);
   assert.equal(parsePrefs(JSON.stringify({ pps: null }), styles).pps, 60);
 });
 
 test("serialize then parse round-trips and stores nothing else", () => {
-  const p = { snap: false, pps: 33, captionStyle: "minimal", projectSort: "oldest", mediaFilter: "image", follow: false, chapters: true, mediaSort: "duration" };
+  const p = { snap: false, pps: 33, captionStyle: "minimal", projectSort: "oldest", mediaFilter: "image", follow: false, chapters: true, mediaSort: "duration", silenceLevel: "gentle", silenceLeave: 0.8 };
   assert.deepEqual(parsePrefs(serializePrefs(p), styles), p);
-  assert.deepEqual(Object.keys(JSON.parse(serializePrefs(p))).sort(), ["captionStyle", "chapters", "follow", "mediaFilter", "mediaSort", "pps", "projectSort", "snap"]);
+  assert.deepEqual(Object.keys(JSON.parse(serializePrefs(p))).sort(), ["captionStyle", "chapters", "follow", "mediaFilter", "mediaSort", "pps", "projectSort", "silenceLeave", "silenceLevel", "snap"]);
 });
 
 test("dashboard choices are validated and the allowed lists match the real sort and filter keys", () => {
@@ -38,4 +38,17 @@ test("follow and chapters default to on and only accept booleans", () => {
   assert.equal(d.follow, true); assert.equal(d.chapters, true);
   const off = parsePrefs(JSON.stringify({ follow: false, chapters: false }), styles);
   assert.equal(off.follow, false); assert.equal(off.chapters, false);
+});
+
+test("silence settings are remembered and validated, and the levels match the panel", async () => {
+  const { readFileSync } = await import("node:fs");
+  const P = await import("./prefs.ts");
+  assert.equal(P.DEFAULT_PREFS.silenceLevel, "normal"); assert.equal(P.DEFAULT_PREFS.silenceLeave, 0);
+  const p = P.parsePrefs(JSON.stringify({ silenceLevel: "tight", silenceLeave: 0.4 }), []);
+  assert.equal(p.silenceLevel, "tight"); assert.equal(p.silenceLeave, 0.4);
+  const bad = P.parsePrefs(JSON.stringify({ silenceLevel: "loud", silenceLeave: 0.3 }), []);
+  assert.equal(bad.silenceLevel, "normal"); assert.equal(bad.silenceLeave, 0, "only the offered amounts are accepted");
+  assert.equal(P.parsePrefs(P.serializePrefs(p), []).silenceLeave, 0.4);
+  const panel = readFileSync(new URL("../components/SilencePanel.tsx", import.meta.url), "utf8");
+  for (const k of P.SILENCE_LEVELS) assert.match(panel, new RegExp(`\\b${k}: \\{ label`), `panel offers ${k}`);
 });

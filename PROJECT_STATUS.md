@@ -51,10 +51,15 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Silence settings remembered (v1.81.0)
+- **What it does:** the Silences panel's sensitivity (gentle / normal / tight) and pause to leave (none, 0.2, 0.4, 0.8 s) are saved with the editor's other preferences in this browser, and come back the next time the panel opens, in any project. Saved values are checked when read back: an unknown level or an amount the panel doesn't offer falls back to the default.
+- **Verified:** 1 new editor test (defaults, valid values kept, invalid values repaired, round trip, saved levels match the panel's list); the existing preference tests were updated for the two new fields. 124 editor tests, tsc/build clean; no API change. In the browser, choosing Tight and Leave 0.8 s saved both to the editor preferences. After a reload the panel showed Tight and "Leave 0.8 s of each pause", with the other preferences unchanged.
+- **Not built / limits:** per browser only (not per account).
+
 ## Leave a short pause when removing silences (v1.80.0)
 - **What it does:** the Silences panel has a **pause to leave** choice: cut pauses completely, or leave 0.2, 0.4 or 0.8 s of each one, split evenly before and after the cut, so edits don't sound clipped. The amount is measured as played, so it accounts for clip speed. Pauses no longer than the amount are left alone. The Remove button's count and saved time reflect the choice.
 - **Verified:** 1 new editor test (even split, short pauses skipped, speed applied, zero changes nothing). 123 editor tests, tsc/build clean; no API change. In the browser, on the two-gap speech sample with "Leave 0.4 s": the button read "Remove 2 silences (5.2s)", against 6.0 s for a full cut. The saved cuts were source 2.28–5.04 s and 7.28–9.74 s, 0.2 s inside each detected pause on both sides.
-- **Not built / limits:** one amount for every pause; the choice is not remembered between visits.
+- **Not built / limits:** one amount for every pause. (Remembering the choice arrived in v1.81.0.)
 
 ## Review silences before removing them (v1.79.0)
 - **What it does:** after **Find silences**, the Silences panel lists every pause found in the selected clip. Each row shows where the pause starts on the timeline and how long it lasts there (speed included), with a tick box (all ticked to start) and a time button that moves the playhead to 1 s before the pause so you can listen. **Untick all** / **Tick all** switch every row at once. The Remove button counts only the ticked pauses and the time they save. Unticked pauses stay in the clip, and Undo still brings everything back.

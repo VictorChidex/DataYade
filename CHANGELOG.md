@@ -1,4 +1,5 @@
 # Changelog
+## 1.81.0 — Silence settings remembered between visits
 ## 1.80.0 — Leave a short pause when removing silences
 ## 1.79.0 — Review silences one by one before removing them
 ## 1.78.0 — Long thumbnail titles wrap and shrink to fit

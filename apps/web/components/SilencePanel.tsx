@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { loadPrefs, savePrefs, SILENCE_LEAVES } from "@/lib/prefs";
 import { api, Asset } from "@/lib/api";
 import { leavePause, silencesInClip, type Clip } from "@/lib/timeline";
 
@@ -14,10 +15,14 @@ type Level = keyof typeof LEVELS;
 const clock = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
 
 export default function SilencePanel({ ws, asset, clip, btn, onCut, onSeek }: { ws: string; asset: Asset; clip: Clip; btn: string; onCut: (ranges: [number, number][]) => void; onSeek?: (t: number) => void }) {
-  const [level, setLevel] = useState<Level>("normal");
+  const [level, setLevelState] = useState<Level>("normal");
   const [found, setFound] = useState<[number, number][] | null>(null);
   const [msg, setMsg] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
-  const [leave, setLeave] = useState(0);                       // seconds of each pause to keep, as played
+  const [leave, setLeaveState] = useState(0);                  // seconds of each pause to keep, as played
+  // both choices are remembered in this browser (editor preferences)
+  useEffect(() => { const p = loadPrefs([]); if (p.silenceLevel in LEVELS) setLevelState(p.silenceLevel as Level); setLeaveState(p.silenceLeave); }, []);
+  const setLevel = (v: Level) => { setLevelState(v); savePrefs({ silenceLevel: v }, []); };
+  const setLeave = (v: number) => { setLeaveState(v); savePrefs({ silenceLeave: v }, []); };
   const [skip, setSkip] = useState<Set<number>>(new Set());   // silences the user unticked (kept), by list position
   useEffect(() => { setFound(null); setMsg(""); setErr(""); setSkip(new Set()); }, [asset.id, clip.id, clip.in_point, clip.duration, clip.speed, level]);
 
@@ -38,7 +43,7 @@ export default function SilencePanel({ ws, asset, clip, btn, onCut, onSeek }: { 
         </select>
         <select aria-label="Pause to leave" className="w-full rounded border border-line bg-raised p-1" value={leave} onChange={e => setLeave(+e.target.value)}
           title="Keeps this much of each pause, so the cut does not sound clipped">
-          {[[0, "Cut pauses completely"], [0.2, "Leave 0.2 s of each pause"], [0.4, "Leave 0.4 s of each pause"], [0.8, "Leave 0.8 s of each pause"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          {SILENCE_LEAVES.map(v => <option key={v} value={v}>{v ? `Leave ${v} s of each pause` : "Cut pauses completely"}</option>)}
         </select>
         <button className={btn + " w-full"} disabled={busy} onClick={async () => {
           setBusy(true); setErr(""); setMsg("");
