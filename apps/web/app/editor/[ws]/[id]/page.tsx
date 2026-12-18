@@ -6,7 +6,8 @@ import { addCaptionTrack, CAPTION_STYLES } from "@/lib/captions";
 import { loadPrefs, savePrefs } from "@/lib/prefs";
 import { SHORTCUT_GROUPS } from "@/lib/shortcuts";
 import { TagEditor } from "@/components/TagEditor";
-import { noMatchText, captionBadge, captionsPending, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagQuery } from "@/lib/media";
+import ProxyBadge from "@/components/ProxyBadge";
+import { noMatchText, captionBadge, captionsPending, proxyWaiting, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagQuery } from "@/lib/media";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -89,7 +90,7 @@ export default function Editor() {
     })();
   }, [ws, id, router, loadAssets]);
 
-  const proxyPending = assets.some(a => a.media_type === "video" && (a.meta?.height ?? 0) > 720 && !a.meta?.proxy);
+  const proxyPending = assets.some(proxyWaiting);
   const ccBusy = captionsPending(assets);
   useEffect(() => { if (!proxyPending && !ccBusy) return; const iv = setInterval(loadAssets, ccBusy ? 3000 : 4000); return () => clearInterval(iv); }, [proxyPending, ccBusy, loadAssets]);
 
@@ -472,7 +473,7 @@ export default function Editor() {
             {sortAssets(filterAssets(assets, mq, mk), ms).map(a => (
               <li key={a.id} className="flex items-center gap-2 rounded border border-line bg-raised px-2 py-1.5">
                 {a.media_type !== "audio" && mtoken && /* eslint-disable-next-line @next/next/no-img-element */ <img src={`${BASE}/workspaces/${ws}/assets/${a.id}/thumb?t=${mtoken}`} alt="" className="h-8 w-12 shrink-0 rounded object-cover" />}
-                <div className="min-w-0 flex-1"><div className="flex items-center gap-1"><span className="truncate text-xs">{a.filename}</span>{(() => { const b = captionBadge(a.captions); return b && <span data-testid="cc-badge" title={b.title} className={`rounded px-1 text-[10px] font-semibold ${b.tone === "ok" ? "bg-emerald-500/20 text-emerald-300" : b.tone === "bad" ? "bg-red-500/20 text-red-300" : "bg-amber-500/20 text-amber-300"}`}>{b.label}</span>; })()}</div>
+                <div className="min-w-0 flex-1"><div className="flex items-center gap-1"><span className="truncate text-xs">{a.filename}</span>{(() => { const b = captionBadge(a.captions); return b && <span data-testid="cc-badge" title={b.title} className={`rounded px-1 text-[10px] font-semibold ${b.tone === "ok" ? "bg-emerald-500/20 text-emerald-300" : b.tone === "bad" ? "bg-red-500/20 text-red-300" : "bg-amber-500/20 text-amber-300"}`}>{b.label}</span>; })()}<ProxyBadge ws={ws} asset={a} canRetry={canTag} onChanged={loadAssets} /></div>
                   <div className="text-[10px] text-mute">{a.media_type}{a.media_type !== "image" && a.meta?.duration ? ` · ${a.meta.duration.toFixed(1)}s` : ""}{a.source === "render" ? " · render" : ""}</div>
                   {tagEdit === a.id && <TagEditor small ws={ws} asset={a} onDone={saved => { setTagEdit(null); if (saved) loadAssets(); }} />}
                   {!!a.tags?.length && tagEdit !== a.id && <div className="mt-0.5 flex flex-wrap gap-1">{a.tags.map(t => <button key={t} className="rounded-full bg-panel px-1.5 text-[10px] text-mute hover:text-fg" title="Show files with this tag" onClick={() => setMq(tagQuery(t))}>{t}</button>)}</div>}</div>

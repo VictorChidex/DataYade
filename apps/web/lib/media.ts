@@ -63,6 +63,20 @@ export function captionBadge(c: CaptionInfo): { label: string; tone: "busy" | "o
   return null;
 }
 
+type ProxyAsset = { media_type: string; meta?: { height?: number; proxy?: string } };
+const PROXY_MIN_HEIGHT = 720; // matches the server: only taller videos get a light preview copy
+
+/** True while a large video's light preview copy is still being made (also for files from before proxies had a state). */
+export const proxyWaiting = (a: ProxyAsset) => a.media_type === "video" && (a.meta?.height ?? 0) > PROXY_MIN_HEIGHT && (!a.meta?.proxy || a.meta.proxy === "pending");
+
+/** Badge for a large video's preview copy: shown while it is being made and when it failed; nothing once ready. */
+export function proxyBadge(a: ProxyAsset): { label: string; tone: "busy" | "bad"; title: string } | null {
+  if (proxyWaiting(a)) return { label: "Preview…", tone: "busy", title: "Making a light preview copy; the full file is used until it is ready" };
+  if (a.media_type === "video" && a.meta?.proxy === "failed")
+    return { label: "Preview copy failed", tone: "bad", title: "The light preview copy could not be made; the editor plays the full file (it may be slow)" };
+  return null;
+}
+
 /** True while any file's captions are still being made (the lists refresh until they finish). */
 export const captionsPending = (assets: { captions?: CaptionInfo }[]) => assets.some(a => a.captions?.status === "queued" || a.captions?.status === "running");
 

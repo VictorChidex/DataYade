@@ -83,7 +83,8 @@ def ingest(db: Session, rec: Recording) -> None:
         rec.ended_at = rec.ended_at or datetime.now(timezone.utc)
         db.commit()
         asset_id = asset.id
-        from . import transcribe
+        from . import proxies, transcribe
+        proxies.request(db, asset)  # recordings are often 720p+: give them a light preview copy too
         transcribe.auto_enqueue(asset_id)
     except Exception:  # noqa: BLE001
         log.exception("could not import recording %s", rec.id)

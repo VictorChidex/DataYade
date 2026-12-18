@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { noMatchText, captionBadge, captionsPending, filterAssets, isMediaFilter, isMediaSort, parseTagInput, sortAssets, tagCounts, tagQuery } from "./media.ts";
+import { noMatchText, proxyBadge, proxyWaiting, captionBadge, captionsPending, filterAssets, isMediaFilter, isMediaSort, parseTagInput, sortAssets, tagCounts, tagQuery } from "./media.ts";
 
 const as = [
   { filename: "Interview Take 1.mp4", media_type: "video" },
@@ -85,4 +85,16 @@ test("noMatchText says which search and filter hide everything", () => {
   assert.equal(noMatchText("logo", "render"), 'No export matches "logo".');
   assert.equal(noMatchText("", "render"), "No exports yet.");
   assert.equal(noMatchText(" ", "all"), "No media matches.");
+});
+
+test("preview copy badge", () => {
+  const v = (height: number, proxy?: string) => ({ media_type: "video", meta: { height, ...(proxy ? { proxy } : {}) } });
+  assert.equal(proxyBadge(v(1080, "pending"))!.label, "Preview…");
+  assert.equal(proxyBadge(v(1080))!.tone, "busy", "older files without a state are still waiting");
+  assert.equal(proxyBadge(v(1080, "failed"))!.label, "Preview copy failed");
+  assert.equal(proxyBadge(v(1080, "ready")), null);
+  assert.equal(proxyBadge(v(720)), null, "small videos never get one");
+  assert.equal(proxyBadge({ media_type: "audio", meta: {} }), null);
+  assert.equal(proxyWaiting(v(1080, "failed")), false, "a failed copy does not keep the list refreshing");
+  assert.equal(proxyWaiting(v(2160)), true);
 });

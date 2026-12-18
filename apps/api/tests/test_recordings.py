@@ -26,6 +26,7 @@ class Fake:
     """Stands in for Egress: 'records' a real one-second MP4 into the shared folder."""
     def __init__(self):
         self.calls, self.status, self.fail, self.write_file = [], "EGRESS_ACTIVE", None, True
+        self.size = "320x180"
 
     def start(self, room, filepath, preset, custom_base_url=""):
         if self.fail:
@@ -35,7 +36,7 @@ class Fake:
             dst = settings.recordings_dir / Path(filepath).name
             dst.parent.mkdir(parents=True, exist_ok=True)
             if FFMPEG:
-                subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=s=320x180:d=1:r=30", "-pix_fmt", "yuv420p", str(dst)], check=True)
+                subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc=s={self.size}:d=1:r=30", "-pix_fmt", "yuv420p", str(dst)], check=True)
             else:
                 dst.write_bytes(b"\0" * 2048)
         return {"egress_id": f"EG_R{len(self.calls)}"}
@@ -155,3 +156,16 @@ def test_file_that_appears_late_is_still_imported(c, fake, monkeypatch):
     (settings.recordings_dir / f"{rid}.mp4").write_bytes(b"\0" * 4096)  # the share catches up
     done = c.get(base, headers=h).json()[0]
     assert done["status"] == "ready" and done["asset_id"]
+
+
+@pytest.mark.skipif(not FFMPEG, reason="needs ffmpeg to make a real recording file")
+def test_large_recordings_get_a_preview_copy(c, fake, monkeypatch):
+    from app import proxies
+    made = []
+    monkeypatch.setattr(proxies, "schedule", lambda aid: made.append(aid))
+    fake.size = "1280x800"
+    h, w, s, base = setup(c, "rec-px@x.com")
+    c.post(f"{base}/start", json={}, headers=h)
+    done = c.post(f"{base}/stop", headers=h).json()
+    a = next(x for x in c.get(f"/api/v1/workspaces/{w}/assets", headers=h).json() if x["id"] == done["asset_id"])
+    assert a["meta"]["height"] == 800 and a["meta"]["proxy"] == "pending" and made == [a["id"]]

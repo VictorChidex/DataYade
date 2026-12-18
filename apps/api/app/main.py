@@ -9,7 +9,7 @@ from .db import Base, SessionLocal, engine
 from .models import Plan
 from .plans import DEFAULT_PLANS
 from .routers import account, uploads, mfa as mfa_router, transcripts, recordings, auth, broadcast, media, members, stage, projects, render, studio, workspaces
-from . import jobs, privacy, recorder, transcribe
+from . import jobs, privacy, proxies, recorder, transcribe
 
 
 def migrate(bind=None):
@@ -41,6 +41,7 @@ def init_db():
     jobs.recover_stale()
     recorder.recover()
     transcribe.recover()
+    proxies.recover()
 
 
 @asynccontextmanager

@@ -8,7 +8,8 @@ import { loadPrefs, savePrefs } from "@/lib/prefs";
 import { TagEditor, TagManager } from "@/components/TagEditor";
 import { resetText, usageMeters } from "@/lib/usage";
 import UsageHistory from "@/components/UsageHistory";
-import { noMatchText, captionBadge, captionsPending, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagCounts, tagQuery } from "@/lib/media";
+import ProxyBadge from "@/components/ProxyBadge";
+import { noMatchText, captionBadge, captionsPending, proxyWaiting, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagCounts, tagQuery } from "@/lib/media";
 import { filterSortProjects, isSortKey, SORT_LABELS, SortKey } from "@/lib/projects";
 import { api, Asset, ensureSession, Project, signOut, Usage, Workspace } from "@/lib/api";
 
@@ -57,7 +58,7 @@ export default function Dashboard() {
       .catch(() => router.replace("/"));
   }, [router, loadWs]);
   useEffect(() => { if (cur) load(cur); }, [cur, load]);
-  const ccBusy = captionsPending(assets);
+  const ccBusy = captionsPending(assets) || assets.some(proxyWaiting); // refresh while captions or preview copies are being made
   useEffect(() => { if (!ccBusy || !cur) return; const iv = setInterval(() => api<Asset[]>(`/workspaces/${cur}/assets`).then(setAssets).catch(() => {}), 3000); return () => clearInterval(iv); }, [ccBusy, cur]);
 
   async function create(e: React.FormEvent) {
@@ -228,7 +229,7 @@ export default function Dashboard() {
               {canEdit && <button className="ml-1 text-accent hover:underline" aria-expanded={tagsOpen} onClick={() => setTagsOpen(v => !v)}>{tagsOpen ? "Done" : "Manage"}</button>}</li>}
             {tagsOpen && canEdit && tagCounts(assets).length > 0 && <li><TagManager ws={cur} tags={tagCounts(assets)} onChanged={() => { setMq(""); load(cur); }} /></li>}
             {sortAssets(filterAssets(assets, mq, mk), ms).map(a => <li key={a.id} className="border-b border-line py-1.5">
-              <div className="flex justify-between gap-2"><span className="flex min-w-0 items-center gap-2"><span className="truncate">{a.filename}</span>{(() => { const b = captionBadge(a.captions); return b && <span data-testid="cc-badge" title={b.title} className={`rounded px-1 text-[10px] font-semibold ${b.tone === "ok" ? "bg-emerald-500/20 text-emerald-300" : b.tone === "bad" ? "bg-red-500/20 text-red-300" : "bg-amber-500/20 text-amber-300"}`}>{b.label}</span>; })()}</span><span className="shrink-0 text-mute">{a.media_type} · {(a.size / 1048576).toFixed(2)} MB
+              <div className="flex justify-between gap-2"><span className="flex min-w-0 items-center gap-2"><span className="truncate">{a.filename}</span>{(() => { const b = captionBadge(a.captions); return b && <span data-testid="cc-badge" title={b.title} className={`rounded px-1 text-[10px] font-semibold ${b.tone === "ok" ? "bg-emerald-500/20 text-emerald-300" : b.tone === "bad" ? "bg-red-500/20 text-red-300" : "bg-amber-500/20 text-amber-300"}`}>{b.label}</span>; })()}<ProxyBadge ws={cur} asset={a} canRetry={canEdit} onChanged={() => load(cur)} /></span><span className="shrink-0 text-mute">{a.media_type} · {(a.size / 1048576).toFixed(2)} MB
                 {canEdit && <button className="ml-2 text-xs text-accent hover:underline" aria-label={`Edit tags of ${a.filename}`} onClick={() => setTagEdit(tagEdit === a.id ? null : a.id)}>Tags</button>}</span></div>
               {!!a.tags?.length && tagEdit !== a.id && <div className="mt-1 flex flex-wrap gap-1">{a.tags.map(t => <button key={t} className="rounded-full bg-raised px-2 py-0.5 text-[11px] text-mute hover:text-fg" title="Show files with this tag" onClick={() => setMq(tagQuery(t))}>{t}</button>)}</div>}
               {tagEdit === a.id && <TagEditor ws={cur} asset={a} onDone={saved => { setTagEdit(null); if (saved) load(cur); }} />}

@@ -12,7 +12,7 @@
 - Editor preview shows one video + one audio clip at a time (no live compositing/mixing); long clips load whole files via range requests, no proxies yet.
 - Media token is passed in the URL query (30 min, media-read-only scope); it can appear in server/proxy logs.
 - Waveform generation runs synchronously on first request (a long file can take seconds).
-- Proxy generation has no retry; a failed proxy is marked `failed` and the editor falls back to the original file.
+- Preview proxies: one automatic retry, then a manual Retry in the media lists (editors); the editor plays the full file meanwhile. One encode at a time; at startup the server re-queues every large video still without a proxy, which can keep the CPU busy for a while on a big library.
 - Preview of a fading clip blends with black, not with the clip beneath it.
 - Reverse is capped at 10 s of source (memory); longer clips must be split first.
 - Keyframe interpolation is linear only; opacity animation uses `geq`, slow on long high-resolution clips.

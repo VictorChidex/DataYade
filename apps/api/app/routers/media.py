@@ -92,8 +92,7 @@ def register_asset(db: Session, workspace_id: str, user: User, key: str, filenam
     db.add(asset)
     db.add(UsageEvent(workspace_id=workspace_id, user_id=user.id, kind="storage.upload", quantity=size))
     db.commit()
-    if media_type == "video" and (asset.meta.get("height") or 0) > mediatools.PROXY_MIN_HEIGHT:
-        proxies.schedule(asset.id)
+    proxies.request(db, asset)
     transcribe.auto_enqueue(asset.id)
     return asset
 
@@ -243,6 +242,23 @@ def set_tags(workspace_id: str, asset_id: str, body: TagsIn, user: User = Depend
         a.tags = clean_tags(body.tags)
     except ValueError as e:
         raise HTTPException(422, str(e))
+    db.commit()
+    return a
+
+
+@router.post("/{asset_id}/proxy/retry", response_model=AssetOut)
+def retry_proxy(workspace_id: str, asset_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Try again to make the light preview copy of a large video (after it failed)."""
+    require_role(db, user, workspace_id, "editor")
+    a = db.get(Asset, asset_id)
+    if not a or a.workspace_id != workspace_id:
+        raise HTTPException(404, "Asset not found")
+    if not proxies.needs_proxy(a):
+        raise HTTPException(422, "This file is small enough to preview directly")
+    if a.meta.get("proxy") in ("pending", "ready"):
+        raise HTTPException(409, "The preview copy is already " + ("being made" if a.meta.get("proxy") == "pending" else "ready"))
+    proxies.request(db, a, reset=True)
+    db.add(AuditLog(actor_id=user.id, action="asset.proxy_retry", detail={"asset": a.id}))
     db.commit()
     return a
 

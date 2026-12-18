@@ -1,4 +1,5 @@
 # Changelog
+## 1.62.0 — Preview copies: visible state, retry, startup recovery, recordings included
 ## 1.61.0 — Usage history (six months) and this month by member
 ## 1.60.0 — Server checks live streams every 30 s (ends over-limit streams with no one watching)
 ## 1.59.0 — Live broadcast minutes metered and limited
