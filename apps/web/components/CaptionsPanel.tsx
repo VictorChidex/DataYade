@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, Asset, download } from "@/lib/api";
 import { captionsForClip, CAPTION_STYLES, CaptionClip, Seg } from "@/lib/captions";
+import { loadPrefs, savePrefs } from "@/lib/prefs";
 import type { Clip, TextSpec } from "@/lib/timeline";
 
 type Tr = { status: "queued" | "running" | "ready" | "failed"; progress: number; segments: (Seg & { id: number })[]; error: string; edited: boolean; language: string };
@@ -13,6 +14,7 @@ export default function CaptionsPanel({ ws, asset, clip, pieces, btn, onAdd, onC
   const [pick, setPick] = useState<Set<number>>(new Set());
   const [msg, setMsg] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false); const [open, setOpen] = useState(false);
   const [styleKey, setStyleKey] = useState("classic");
+  useEffect(() => { setStyleKey(loadPrefs(Object.keys(CAPTION_STYLES)).captionStyle); }, []);
 
   const load = useCallback(async () => {
     try { const t = await api<Tr>(url); setTr(t); setDraft(d => (d && t.status === "ready" ? d : t.status === "ready" ? t.segments : null)); }
@@ -38,7 +40,7 @@ export default function CaptionsPanel({ ws, asset, clip, pieces, btn, onAdd, onC
         <p className="text-mute">{tr.status === "queued" ? "Waiting its turn…" : `Transcribing… ${Math.round((tr.progress || 0) * 100)}%`}</p>
       </> : <>
         <p className="text-mute">{tr.segments.length} captions{tr.edited ? " · edited" : ""}. Check names and spelling before using them.</p>
-        <select aria-label="Caption style" className="w-full rounded border border-line bg-raised p-1" value={styleKey} onChange={e => setStyleKey(e.target.value)}>
+        <select aria-label="Caption style" className="w-full rounded border border-line bg-raised p-1" value={styleKey} onChange={e => { setStyleKey(e.target.value); savePrefs({ captionStyle: e.target.value }, Object.keys(CAPTION_STYLES)); }}>
           {Object.entries(CAPTION_STYLES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select>
         <button className={btn + " w-full !bg-accent !text-black"} disabled={busy} onClick={() => run(async () => {
           if (dirty) await save();

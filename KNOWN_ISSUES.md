@@ -45,9 +45,9 @@
 - Editor shortcuts: the clipboard is per page load (not shared between projects or tabs).
 - Fill frame: fixed focus point per clip (no subject tracking, no blurred-background fill).
 - Blurred-background fit: preview blur is an approximation; fixed blur strength.
-- Caption styles: eight fixed presets (outline and shadow now supported; no shadow blur/colour, no word highlight, no custom fonts); no remembered default.
+- Caption styles: eight fixed presets (outline and shadow now supported; no shadow blur/colour, no word highlight, no custom fonts).
 - Smooth joins: fixed 12 ms de-click, not an adjustable crossfade.
 - Multi-select: group move, delete, copy/paste, duplicate, split, volume/mute/speed/fit/fades/enhance and copy-effects; ducking and volume points act on the main clip; Shift+drag box selection does not auto-scroll.
 - Shuttle backwards is silent (browsers cannot play audio in reverse); range export renders from 0 then trims.
 - Speed ramp: stepped (10 or 20 pieces), even or ease-in-out curve only; later clips on other tracks do not follow the new length.
-- Snapping: fixed 8 px distance; the on/off switch is not remembered between visits.
+- Snapping: fixed 8 px distance. Editor preferences (snap, zoom, caption style) are remembered per browser only.

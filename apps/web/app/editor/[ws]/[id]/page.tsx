@@ -2,7 +2,8 @@
 import CaptionsPanel from "@/components/CaptionsPanel";
 import SilencePanel from "@/components/SilencePanel";
 import { uploadFile } from "@/lib/upload";
-import { addCaptionTrack } from "@/lib/captions";
+import { addCaptionTrack, CAPTION_STYLES } from "@/lib/captions";
+import { loadPrefs, savePrefs } from "@/lib/prefs";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -40,6 +41,7 @@ export default function Editor() {
   const [sel, setSel] = useState<string | null>(null);
   const [more, setMore] = useState<string[]>([]); // extra clips in a multi-selection (Shift/Ctrl+click, Ctrl+A)
   const [pps, setPps] = useState(60);
+  const [prefsLoaded, setPrefsLoaded] = useState(false); // state (not a ref) so saving only starts on the render after the saved values were applied
   const [msg, setMsg] = useState("");
   const [job, setJob] = useState<Job | null>(null);
   const clipboard = useRef<T.ClipboardItem | T.GroupClipboard | null>(null);
@@ -287,6 +289,9 @@ export default function Editor() {
   };
 
   const [snapOn, setSnapOn] = useState(true);
+  // Remember snap and zoom in this browser: read once after the first render (so the server and client markup match), then save on change.
+  useEffect(() => { const p = loadPrefs(Object.keys(CAPTION_STYLES)); setSnapOn(p.snap); setPps(p.pps); setPrefsLoaded(true); }, []);
+  useEffect(() => { if (prefsLoaded) savePrefs({ snap: snapOn, pps }, Object.keys(CAPTION_STYLES)); }, [prefsLoaded, snapOn, pps]);
   const snapRef = useRef(true); snapRef.current = snapOn;
   const [guide, setGuide] = useState<number | null>(null);
   const [box, setBox] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);

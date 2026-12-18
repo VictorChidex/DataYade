@@ -1,4 +1,5 @@
 # Changelog
+## 1.36.0 — Editor remembers snap, zoom and caption style
 ## 1.35.0 — Snap guide line, snap on/off (N) and group-aware snapping
 ## 1.34.0 — Shift+drag box selection on the timeline
 ## 1.33.0 — Group fades and Enhance audio for several selected clips
