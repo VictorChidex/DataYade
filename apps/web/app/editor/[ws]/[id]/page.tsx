@@ -5,6 +5,7 @@ import { uploadFile } from "@/lib/upload";
 import { addCaptionTrack, CAPTION_STYLES } from "@/lib/captions";
 import { loadPrefs, savePrefs } from "@/lib/prefs";
 import { SHORTCUT_GROUPS } from "@/lib/shortcuts";
+import { TagEditor } from "@/components/TagEditor";
 import { captionBadge, captionsPending, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagQuery } from "@/lib/media";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -305,7 +306,7 @@ export default function Editor() {
     if (to !== null) el.scrollLeft = to;
   }, [t, pps, followOn]);
   const [keysOpen, setKeysOpen] = useState(false);
-  const [mq, setMq] = useState(""); const [mk, setMk] = useState<MediaFilter>("all"); const [ms, setMs] = useState<MediaSort>("newest");
+  const [mq, setMq] = useState(""); const [mk, setMk] = useState<MediaFilter>("all"); const [ms, setMs] = useState<MediaSort>("newest"); const [tagEdit, setTagEdit] = useState<string | null>(null);
   const [snapOn, setSnapOn] = useState(true);
   // Remember snap and zoom in this browser: read once after the first render (so the server and client markup match), then save on change.
   useEffect(() => { const p = loadPrefs(Object.keys(CAPTION_STYLES)); setSnapOn(p.snap); setPps(p.pps); setFollowOn(p.follow); setWithChapters(p.chapters); if (isMediaSort(p.mediaSort)) setMs(p.mediaSort); if (isMediaFilter(p.mediaFilter)) setMk(p.mediaFilter); setPrefsLoaded(true); }, []);
@@ -429,7 +430,9 @@ export default function Editor() {
                 {a.media_type !== "audio" && mtoken && /* eslint-disable-next-line @next/next/no-img-element */ <img src={`${BASE}/workspaces/${ws}/assets/${a.id}/thumb?t=${mtoken}`} alt="" className="h-8 w-12 shrink-0 rounded object-cover" />}
                 <div className="min-w-0 flex-1"><div className="flex items-center gap-1"><span className="truncate text-xs">{a.filename}</span>{(() => { const b = captionBadge(a.captions); return b && <span data-testid="cc-badge" title={b.title} className={`rounded px-1 text-[10px] font-semibold ${b.tone === "ok" ? "bg-emerald-500/20 text-emerald-300" : b.tone === "bad" ? "bg-red-500/20 text-red-300" : "bg-amber-500/20 text-amber-300"}`}>{b.label}</span>; })()}</div>
                   <div className="text-[10px] text-mute">{a.media_type}{a.media_type !== "image" && a.meta?.duration ? ` · ${a.meta.duration.toFixed(1)}s` : ""}{a.source === "render" ? " · render" : ""}</div>
-                  {!!a.tags?.length && <div className="mt-0.5 flex flex-wrap gap-1">{a.tags.map(t => <button key={t} className="rounded-full bg-panel px-1.5 text-[10px] text-mute hover:text-fg" title="Show files with this tag" onClick={() => setMq(tagQuery(t))}>{t}</button>)}</div>}</div>
+                  {tagEdit === a.id && <TagEditor small ws={ws} asset={a} onDone={saved => { setTagEdit(null); if (saved) loadAssets(); }} />}
+                  {!!a.tags?.length && tagEdit !== a.id && <div className="mt-0.5 flex flex-wrap gap-1">{a.tags.map(t => <button key={t} className="rounded-full bg-panel px-1.5 text-[10px] text-mute hover:text-fg" title="Show files with this tag" onClick={() => setMq(tagQuery(t))}>{t}</button>)}</div>}</div>
+                <button className="rounded px-1 text-[11px] text-mute hover:text-fg" aria-label={`Edit tags of ${a.filename}`} title="Edit tags" onClick={() => setTagEdit(tagEdit === a.id ? null : a.id)}>#</button>
                 <button className="rounded bg-accent/20 px-1.5 text-accent hover:bg-accent hover:text-black" title="Add at playhead" onClick={() => addAsset(a)}>+</button>
               </li>))}
             {!assets.length && <li className="text-xs text-mute">Upload media to begin.</li>}

@@ -51,6 +51,13 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Tag management and tagging from the editor (v1.52.0)
+- **Rename or remove a tag everywhere:** on the dashboard, **Manage** next to the tags row lists each tag with how many files use it. **Rename** changes it on every file; renaming to a tag that already exists merges the two (no duplicates, order kept). **Remove** takes it off every file after a confirmation that says how many files are affected; the files themselves stay.
+- **Tag from the editor:** each file in the editor's media list has a **#** button that opens the same tag box as the dashboard. Typing in it does not trigger editor shortcuts. The form is now one shared component (`components/TagEditor.tsx`).
+- **API:** `POST /workspaces/{ws}/assets/tags/rename` with `{"old": "...", "new": "..."}` (empty `new` removes) returns `{"files": n, "tag": ...}`; editor role; the new name goes through the same checks as other tags; recorded in the audit log.
+- **Verified:** 1 new API test (rename with merge and order, remove, unknown tag, bad and empty names refused, a stranger cannot change anything): 200 API tests, 100 editor tests, tsc/build clean. In the browser: tagged the video "b-roll, City" and the thumbnail "broll, poster" from the editor (the video's clips were unchanged while typing); on the dashboard, renaming "broll" to "B-Roll" reported "Renamed on 1 file." and the tags row went to "b-roll 2, city 1, poster 1"; removing "city" asked "Remove the tag "city" from 1 file? The files themselves stay.", reported "Removed from 1 file." and both files remained.
+- **Not built / limits:** no folders; no undo for a tag rename or removal.
+
 ## Caption status in the media lists (v1.51.0)
 - **What it does:** each file in the media lists (dashboard and editor) shows a small badge for its captions: **CC queued**, **CC 43%** while transcribing, **CC** when ready (hover: "12 captions ready"), **CC failed** in red. Both lists refresh every 3 s while any file's captions are being made, so auto-captions after an upload can be followed without reloading. Starting or redoing captions from the editor's captions panel updates the list too.
 - **Also fixed:** the captions panel no longer asks for a transcript the media list says does not exist, so selecting a clip without captions no longer logs a 404 in the browser console.

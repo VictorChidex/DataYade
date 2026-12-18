@@ -54,3 +54,25 @@ def test_tags_need_editor_rights_and_stay_in_the_workspace(c):
     assert c.put(f"/api/v1/workspaces/{w1}/assets/{a['id']}/tags", json={"tags": ["x"]}, headers=h2).status_code in (403, 404)
     assert c.put(f"/api/v1/workspaces/{w2}/assets/{a['id']}/tags", json={"tags": ["x"]}, headers=h2).status_code == 404
     assert c.put(f"/api/v1/workspaces/{w1}/assets/nope/tags", json={"tags": ["x"]}, headers=h1).status_code == 404
+
+
+def test_rename_merge_and_remove_a_tag_everywhere(c):
+    h, w = reg(c, "tags4@x.com")
+    a = upload(c, h, w, "a.png")["id"]
+    png2 = PNG + b"\0"  # different bytes so it is not a duplicate
+    b = c.post(f"/api/v1/workspaces/{w}/assets", files={"file": ("b.png", png2, "image/png")}, headers=h).json()["id"]
+    put = lambda i, t: c.put(f"/api/v1/workspaces/{w}/assets/{i}/tags", json={"tags": t}, headers=h)  # noqa: E731
+    put(a, ["b-roll", "city", "broll"]); put(b, ["city", "b-roll"])
+    ren = lambda old, new="": c.post(f"/api/v1/workspaces/{w}/assets/tags/rename", json={"old": old, "new": new}, headers=h)  # noqa: E731
+    tags = lambda: {x["filename"]: x["tags"] for x in c.get(f"/api/v1/workspaces/{w}/assets", headers=h).json()}  # noqa: E731
+    r = ren(" B-Roll ", "BRoll")
+    assert r.status_code == 200 and r.json() == {"files": 2, "tag": "broll"}
+    assert tags() == {"a.png": ["broll", "city"], "b.png": ["city", "broll"]}, "merged into the existing tag, order kept, no duplicates"
+    assert ren("city").json() == {"files": 2, "tag": None}
+    assert tags() == {"a.png": ["broll"], "b.png": ["broll"]}
+    assert ren("nothing", "x").json()["files"] == 0
+    assert ren("broll", "bad;tag").status_code == 422
+    assert ren("", "x").status_code == 422
+    h2, _ = reg(c, "tags5@x.com")
+    assert c.post(f"/api/v1/workspaces/{w}/assets/tags/rename", json={"old": "broll"}, headers=h2).status_code in (403, 404)
+    assert tags() == {"a.png": ["broll"], "b.png": ["broll"]}, "a stranger changed nothing"

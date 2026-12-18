@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from ..db import get_db
 from ..deps import current_user, require_role
-from ..models import Asset, Plan, Transcript, UsageEvent, User, Workspace
+from ..models import Asset, AuditLog, Plan, Transcript, UsageEvent, User, Workspace
 from pydantic import BaseModel, Field
 
 from ..schemas import AssetOut
@@ -198,6 +198,38 @@ def clean_tags(raw: list[str]) -> list[str]:
 
 class TagsIn(BaseModel):
     tags: list[str] = Field(max_length=100)
+
+
+class TagRenameIn(BaseModel):
+    old: str = Field(min_length=1, max_length=64)
+    new: str = Field(default="", max_length=64)  # empty removes the tag
+
+
+@router.post("/tags/rename")
+def rename_tag(workspace_id: str, body: TagRenameIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Rename a tag on every file in the workspace (merging into an existing tag), or remove it when `new` is empty."""
+    require_role(db, user, workspace_id, "editor")
+    old = " ".join(body.old.split()).lower()
+    try:
+        new = clean_tags([body.new])
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    changed = 0
+    for a in db.scalars(select(Asset).where(Asset.workspace_id == workspace_id)):
+        tags = list(a.tags or [])
+        if old not in tags:
+            continue
+        out: list[str] = []
+        for t in tags:
+            for x in (new if t == old else [t]):
+                if x not in out:
+                    out.append(x)
+        a.tags = out
+        changed += 1
+    if changed:
+        db.add(AuditLog(actor_id=user.id, action="assets.tag_rename", detail={"workspace": workspace_id, "files": changed}))
+    db.commit()
+    return {"files": changed, "tag": new[0] if new else None}
 
 
 @router.put("/{asset_id}/tags", response_model=AssetOut)
