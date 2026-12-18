@@ -1,0 +1,34 @@
+export type UsageInfo = {
+  plan: string; storage_used_mb: number; storage_limit_mb: number;
+  resets_on?: string; exports_used?: number; exports_limit?: number;
+  transcription_minutes_used?: number; transcription_minutes_limit?: number;
+};
+export type Meter = { key: string; label: string; text: string; pct: number; tone: "ok" | "warn" | "full"; monthly: boolean };
+
+const tone = (pct: number): Meter["tone"] => (pct >= 100 ? "full" : pct >= 80 ? "warn" : "ok");
+const pctOf = (used: number, limit: number) => (limit > 0 ? Math.min(100, (used / limit) * 100) : used > 0 ? 100 : 0);
+const num = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+
+/** The bars shown under the plan name: storage (total) and this month's exports and transcription minutes. */
+export function usageMeters(u: UsageInfo): Meter[] {
+  const out: Meter[] = [];
+  const s = pctOf(u.storage_used_mb, u.storage_limit_mb);
+  out.push({ key: "storage", label: "Storage", text: `${num(u.storage_used_mb)} / ${u.storage_limit_mb} MB`, pct: s, tone: tone(s), monthly: false });
+  if (u.exports_limit !== undefined) {
+    const p = pctOf(u.exports_used ?? 0, u.exports_limit);
+    out.push({ key: "exports", label: "Exports", text: `${u.exports_used ?? 0} / ${u.exports_limit}`, pct: p, tone: tone(p), monthly: true });
+  }
+  if (u.transcription_minutes_limit !== undefined) {
+    const p = pctOf(u.transcription_minutes_used ?? 0, u.transcription_minutes_limit);
+    out.push({ key: "transcription", label: "Transcription", text: `${num(u.transcription_minutes_used ?? 0)} / ${u.transcription_minutes_limit} min`, pct: p, tone: tone(p), monthly: true });
+  }
+  return out;
+}
+
+/** "Resets on 1 Jan" for the monthly counters (the date is the first of next month, UTC). */
+export function resetText(iso?: string): string {
+  if (!iso) return "";
+  const d = new Date(iso + "T00:00:00Z");
+  if (isNaN(d.getTime())) return "";
+  return `Monthly counts reset on ${d.getUTCDate()} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()]}`;
+}

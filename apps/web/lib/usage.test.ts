@@ -1,0 +1,25 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { resetText, usageMeters } from "./usage.ts";
+
+test("usage meters: text, percent and warning colours", () => {
+  const m = usageMeters({ plan: "free", storage_used_mb: 0.5, storage_limit_mb: 2048, exports_used: 8, exports_limit: 10, transcription_minutes_used: 120, transcription_minutes_limit: 120 });
+  assert.deepEqual(m.map(x => [x.key, x.text, x.tone, x.monthly]), [
+    ["storage", "0.5 / 2048 MB", "ok", false],
+    ["exports", "8 / 10", "warn", true],
+    ["transcription", "120 / 120 min", "full", true],
+  ]);
+  assert.equal(m[1].pct, 80);
+  const over = usageMeters({ plan: "x", storage_used_mb: 3000, storage_limit_mb: 2048, exports_used: 1, exports_limit: 0 });
+  assert.equal(over[0].pct, 100, "capped");
+  assert.equal(over[1].tone, "full", "a zero limit with use is full");
+  assert.equal(over.length, 2, "older servers without transcription numbers show what they have");
+  assert.equal(usageMeters({ plan: "x", storage_used_mb: 0, storage_limit_mb: 10 })[0].pct, 0);
+  assert.equal(usageMeters({ plan: "x", storage_used_mb: 1, storage_limit_mb: 10, transcription_minutes_used: 2.25, transcription_minutes_limit: 60 })[1].text, "2.3 / 60 min");
+});
+
+test("reset date text", () => {
+  assert.equal(resetText("2027-01-01"), "Monthly counts reset on 1 Jan");
+  assert.equal(resetText(""), "");
+  assert.equal(resetText("garbage"), "");
+});

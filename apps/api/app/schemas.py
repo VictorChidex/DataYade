@@ -92,3 +92,9 @@ class UsageOut(BaseModel):
     storage_used_mb: float
     storage_limit_mb: int
     limits: dict[str, Any]
+    period_start: str = ""   # this month's counts start here (UTC)
+    resets_on: str = ""
+    exports_used: int = 0
+    exports_limit: int = 0
+    transcription_minutes_used: float = 0
+    transcription_minutes_limit: int = 0

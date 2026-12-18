@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import jobs, mediatools, ratelimit, thumbnail
+from .. import jobs, mediatools, ratelimit, thumbnail, usage
 from ..db import get_db
 from ..deps import current_user, require_role
 from ..models import Asset, Job, Plan, Project, UsageEvent, User, Workspace
@@ -82,12 +82,7 @@ def render(workspace_id: str, project_id: str, body: RenderIn, user: User = Depe
     # Plan limit applies to the short edge so 1080x1920 (9:16) counts as "1080p".
     if body.format == "mp4" and min(tl.width, tl.height) > limits.get("max_export_height", 1080):
         raise HTTPException(402, "Resolution exceeds your plan's limit")
-    month = datetime.now(timezone.utc).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    used = db.scalar(select(func.count()).select_from(UsageEvent).where(
-        UsageEvent.workspace_id == workspace_id, UsageEvent.kind == "export", UsageEvent.created_at >= month))
-    active = db.scalar(select(func.count()).select_from(Job).where(
-        Job.workspace_id == workspace_id, Job.status.in_(["queued", "running"])))
-    if used + active >= limits.get("exports", 10):
+    if usage.exports_used(db, workspace_id) + usage.exports_active(db, workspace_id) >= limits.get("exports", 10):
         raise HTTPException(402, "Monthly export limit reached")
 
     job = Job(workspace_id=workspace_id, user_id=user.id, project_id=p.id, kind="render",

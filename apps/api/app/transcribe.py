@@ -16,7 +16,7 @@ from sqlalchemy import select
 from .config import settings
 from .db import SessionLocal
 from .mediatools import find_bin
-from .models import Asset, Transcript
+from .models import Asset, Transcript, UsageEvent
 from .storage import storage
 
 log = logging.getLogger("dy.transcribe")
@@ -169,6 +169,8 @@ def run(transcript_id: str) -> None:
             segs = [s for s in segs if s["text"].strip()]
             for i, s in enumerate(segs):
                 s["id"] = i
+            db.add(UsageEvent(workspace_id=t.workspace_id, user_id=t.requested_by or "", kind="transcription",
+                              quantity=int(round(dur)), meta={"asset": a.id}))  # counts toward the monthly transcription minutes
             _set(db, t, status="ready", progress=1.0, segments=segs, words=words, language=lang or "", duration=round(dur, 2),
                  engine=get_engine().name, edited=False)
         except EngineUnavailable as e:
@@ -201,6 +203,10 @@ def auto_enqueue(asset_id: str) -> bool:
                 return False
             pending = db.scalar(select(func.count()).select_from(Transcript).where(Transcript.workspace_id == ws.id, Transcript.status.in_(("queued", "running"))))
             if pending >= MAX_AUTO_QUEUED:
+                return False
+            from . import usage
+            if not usage.transcription_room(db, ws.id, a.meta.get("duration") or 0)[0]:
+                log.info("auto-captions skipped for %s: monthly transcription minutes used up", a.id)
                 return False
             t = Transcript(asset_id=a.id, workspace_id=ws.id, requested_by=a.uploader_id, status="queued")
             db.add(t)

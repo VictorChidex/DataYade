@@ -3,6 +3,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import usage as usage_mod
 from ..db import get_db
 from ..deps import current_user, require_role
 from ..models import Asset, AuditLog, Membership, Plan, User, Workspace
@@ -36,7 +37,11 @@ def usage(workspace_id: str, user: User = Depends(current_user), db: Session = D
     plan = db.get(Plan, ws.plan_key)
     used = db.scalar(select(func.coalesce(func.sum(Asset.size), 0)).where(Asset.workspace_id == workspace_id))
     return UsageOut(plan=plan.key, storage_used_mb=round(used / 1048576, 2),
-                    storage_limit_mb=plan.limits["storage_mb"], limits=plan.limits)
+                    storage_limit_mb=plan.limits["storage_mb"], limits=plan.limits,
+                    period_start=usage_mod.month_start().date().isoformat(), resets_on=usage_mod.next_month().date().isoformat(),
+                    exports_used=usage_mod.exports_used(db, workspace_id), exports_limit=plan.limits.get("exports", 0),
+                    transcription_minutes_used=round(usage_mod.transcription_seconds(db, workspace_id) / 60, 1),
+                    transcription_minutes_limit=plan.limits.get("transcription_minutes", 0))
 
 
 class SettingsIn(BaseModel):

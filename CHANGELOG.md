@@ -1,4 +1,5 @@
 # Changelog
+## 1.58.0 — Monthly usage: transcription minutes metered and limited, usage bars on the dashboard
 ## 1.57.0 — Timeline auto-scrolls while dragging near its edge
 ## 1.56.0 — Drag, add and remove volume points on the timeline; first-point level fix
 ## 1.55.0 — Volume points drawn on timeline clips

@@ -6,6 +6,7 @@ import TeamPanel from "@/components/TeamPanel";
 import { uploadFile } from "@/lib/upload";
 import { loadPrefs, savePrefs } from "@/lib/prefs";
 import { TagEditor, TagManager } from "@/components/TagEditor";
+import { resetText, usageMeters } from "@/lib/usage";
 import { noMatchText, captionBadge, captionsPending, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagCounts, tagQuery } from "@/lib/media";
 import { filterSortProjects, isSortKey, SORT_LABELS, SortKey } from "@/lib/projects";
 import { api, Asset, ensureSession, Project, signOut, Usage, Workspace } from "@/lib/api";
@@ -101,7 +102,6 @@ export default function Dashboard() {
     catch (x) { setErr((x as Error).message); }
     e.target.value = "";
   }
-  const pct = usage ? Math.min(100, (usage.storage_used_mb / usage.storage_limit_mb) * 100) : 0;
 
   return (
     <div className="min-h-screen grid grid-cols-[220px_1fr]">
@@ -110,10 +110,13 @@ export default function Dashboard() {
         <select value={cur} onChange={e => setCur(e.target.value)} className="w-full rounded-md bg-raised border border-line px-2 py-1.5 text-sm">
           {ws.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
         </select>
-        {usage && <div className="text-xs text-mute space-y-1">
+        {usage && <div className="text-xs text-mute space-y-2" data-testid="usage">
           <div>Plan: <span className="text-ink">{usage.plan}</span></div>
-          <div className="h-1.5 rounded bg-raised"><div className="h-full rounded bg-ok" style={{ width: `${pct}%` }} /></div>
-          <div>{usage.storage_used_mb} / {usage.storage_limit_mb} MB</div>
+          {usageMeters(usage).map(m => <div key={m.key} data-meter={m.key} title={m.monthly ? "This month" : "In total"}>
+            <div className="flex justify-between"><span>{m.label}{m.monthly ? <span className="opacity-60"> · month</span> : null}</span><span className={m.tone === "full" ? "text-red-400" : m.tone === "warn" ? "text-amber-300" : ""}>{m.text}</span></div>
+            <div className="mt-0.5 h-1.5 rounded bg-raised"><div className={`h-full rounded ${m.tone === "full" ? "bg-red-500" : m.tone === "warn" ? "bg-amber-400" : "bg-ok"}`} style={{ width: `${m.pct}%` }} /></div>
+          </div>)}
+          {resetText(usage.resets_on) && <div className="opacity-70">{resetText(usage.resets_on)}</div>}
         </div>}
         {(() => { const w = ws.find(x => x.id === cur); return w && (w.role === "owner" || w.role === "admin") ? (
           <label className="flex items-start gap-2 text-xs text-mute" title="Runs speech-to-text on this computer for every new video/audio upload and recording">
