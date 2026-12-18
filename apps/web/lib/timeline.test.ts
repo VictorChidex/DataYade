@@ -765,3 +765,11 @@ test("markers: toggle at the playhead, keep time order, label, remove, jump", ()
   assert.equal(T.toggleMarker(T.emptyTimeline(), 99999).markers![0].t, 3600, "clamped to the timeline limit");
   assert.equal(T.normalize({ ...tl }).markers!.length, 3, "survive loading a saved project");
 });
+
+test("clips snap to markers too", () => {
+  let tl = T.emptyTimeline();
+  tl = T.toggleMarker(tl, 7);
+  assert.deepEqual(T.snapPoint(tl, 7.04, 0.1, 99), { t: 7, at: 7 });
+  assert.deepEqual(T.snapPoint(T.emptyTimeline(), 7.04, 0.1, 99), { t: 7.04, at: null }, "without the marker there is nothing to snap to");
+  assert.equal(T.snap(tl, 6.96, 0.1, 99), 7);
+});

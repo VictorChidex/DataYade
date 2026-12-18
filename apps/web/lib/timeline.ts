@@ -102,12 +102,12 @@ export const overlaps = (t: Track, start: number, dur: number, ignoreId?: string
   t.clips.some(c => c.id !== ignoreId && start < c.start + c.duration - EPS && start + dur > c.start + EPS);
 
 /**
- * Snap a time to 0, the playhead, or any clip edge if within `tol` seconds. `ignore` is a clip id (or several, e.g. a group being moved)
+ * Snap a time to 0, the playhead, a marker, or any clip edge if within `tol` seconds. `ignore` is a clip id (or several, e.g. a group being moved)
  * whose own edges are not targets. `at` is the point snapped to, or null when nothing was close enough (used to draw a guide line).
  */
 export function snapPoint(tl: Timeline, t: number, tol: number, playhead: number, ignore?: string | string[]): { t: number; at: number | null } {
   const skip = new Set(Array.isArray(ignore) ? ignore : ignore ? [ignore] : []);
-  const pts = [0, playhead];
+  const pts = [0, playhead, ...(tl.markers ?? []).map(m => m.t)]; // 0, the playhead, markers and every other clip edge
   for (const tr of tl.tracks) for (const c of tr.clips) if (!skip.has(c.id)) pts.push(c.start, c.start + c.duration);
   let best = t, d = tol, at: number | null = null;
   for (const p of pts) if (Math.abs(p - t) <= d) { best = p; d = Math.abs(p - t); at = p; }

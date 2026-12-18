@@ -1,4 +1,5 @@
 # Changelog
+## 1.44.0 — Markers become MP4 chapters; clips snap to markers
 ## 1.43.0 — Timeline markers (M, jump with , and .)
 ## 1.42.0 — Keyboard shortcuts list (?) and Empty trash
 ## 1.41.0 — Project trash: delete is restorable for 30 days (migration 0010)

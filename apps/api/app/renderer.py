@@ -86,6 +86,36 @@ def _join_edges(t, c) -> tuple[bool, bool]:
     return any(touches(o, True) for o in t.clips), any(touches(o, False) for o in t.clips)
 
 
+def _meta_escape(s: str) -> str:
+    """ffmetadata values: '=', ';', '#', '\\' and newlines must be escaped."""
+    return "".join("\\" + ch if ch in "=;#\\\n" else ch for ch in s.replace("\r", " "))
+
+
+def chapters_ffmetadata(markers, start: float, end: float) -> str | None:
+    """Chapter list (ffmetadata text) for the part of the timeline from `start` to `end` seconds, or None if there are no markers in it.
+
+    Each marker starts a chapter that runs to the next marker (the last one to `end`). Times are relative to the exported part. If the first
+    marker is not at the very start, a chapter named "Start" covers the opening so the list begins at 0:00 (players and YouTube expect that).
+    """
+    pts: list[tuple[float, str]] = []
+    for m in sorted(markers, key=lambda m: m.t):
+        if start - 1e-6 <= m.t < end - 0.05:
+            rel = round(max(0.0, m.t - start), 3)
+            if not pts or rel - pts[-1][0] >= 0.05:
+                pts.append((rel, m.label.strip()))
+    if not pts:
+        return None
+    if pts[0][0] > 0.05:
+        pts.insert(0, (0.0, "Start"))
+    length = end - start
+    lines = [";FFMETADATA1"]
+    for i, (t, label) in enumerate(pts):
+        nxt = pts[i + 1][0] if i + 1 < len(pts) else length
+        lines += ["[CHAPTER]", "TIMEBASE=1/1000", f"START={int(round(t * 1000))}", f"END={int(round(nxt * 1000))}",
+                  f"title={_meta_escape(label or f'Chapter {i + 1}')}"]
+    return "\n".join(lines) + "\n"
+
+
 def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, encoder: str,
                   enc_args: list[str], ffmpeg: str = "ffmpeg", font: str | None = None,
                   workdir: str | None = None, graph_flag: str | None = None, audio_only: str = "",
@@ -121,6 +151,16 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
             else:
                 cmd += ["-i", a.path]
             inputs.append((t, c, a, idx))
+
+    chapter_idx = None
+    if not audio_only and workdir:
+        meta = chapters_ffmetadata(tl.markers, float(seek or 0), float(seek or 0) + out_dur)
+        if meta:
+            mp = os.path.join(workdir, "chapters.txt")
+            with open(mp, "w", encoding="utf-8") as fh:
+                fh.write(meta)
+            chapter_idx = len(inputs)
+            cmd += ["-f", "ffmetadata", "-i", mp]
 
     f = [] if audio_only else [f"color=c=black:s={W}x{H}:r={FPS}:d={dur:.3f},format=yuv420p[v0]"]
     last, n = "v0", 0
@@ -268,6 +308,8 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
         codec = ["-c:a", "libmp3lame", "-b:a", "192k"] if audio_only == "mp3" else ["-c:a", "pcm_s16le"]
         cmd += ["-map", amap, "-vn", *codec, "-t", f"{out_dur:.3f}", out_path]
         return cmd, out_dur
+    if chapter_idx is not None:
+        cmd += ["-map_metadata", str(chapter_idx), "-map_chapters", str(chapter_idx)]
     cmd += ["-map", vmap, "-map", amap,
             "-c:v", encoder, *enc_args, "-pix_fmt", "yuv420p", "-r", str(FPS),
             "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-t", f"{out_dur:.3f}", out_path]
