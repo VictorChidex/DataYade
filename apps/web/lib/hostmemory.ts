@@ -1,13 +1,16 @@
 /** What the studio host's browser remembers for a room, so a host who reloads the page or drops out and rejoins finds
- * the chat settings (mutes, slow mode, blocked words) and the Q&A list as they left them. Kept in this browser's
+ * the chat settings (mutes, slow mode, blocked words), the Q&A list and the poll as they left them. Kept in this browser's
  * localStorage for HOST_MEMORY_HOURS after the last change, then forgotten. Nothing goes to the server. */
 import type { Question } from "./qa.ts";
 import { MAX_QUESTIONS } from "./qa.ts";
 import { cleanWords, SLOW_MAX } from "./chat.ts";
+import type { Poll } from "./polls.ts";
+import { MAX_OPTIONS, tally } from "./polls.ts";
 
 export const HOST_MEMORY_HOURS = 12;
-export type HostMemory = { muted: string[]; slow: number; words: string[]; questions: Question[]; voters: [string, string[]][]; at: number };
-export const emptyHostMemory = (): HostMemory => ({ muted: [], slow: 0, words: [], questions: [], voters: [], at: 0 });
+export type HostMemory = { muted: string[]; slow: number; words: string[]; questions: Question[]; voters: [string, string[]][];
+  poll: Poll | null; pollVotes: [string, number][]; at: number };
+export const emptyHostMemory = (): HostMemory => ({ muted: [], slow: 0, words: [], questions: [], voters: [], poll: null, pollVotes: [], at: 0 });
 export const hostMemoryKey = (room: string) => `dy_host_${room}`;
 
 const strs = (x: unknown, max: number) => (Array.isArray(x) ? x.filter((s): s is string => typeof s === "string").slice(0, max).map(s => s.slice(0, 128)) : []);
@@ -28,8 +31,21 @@ export function parseHostMemory(raw: string | null, now: number): HostMemory {
     muted: strs(o.muted, 500).filter(x => !x.startsWith("host-")),
     slow: typeof o.slow === "number" && Number.isFinite(o.slow) ? Math.round(Math.min(SLOW_MAX, Math.max(0, o.slow))) : 0,
     words: cleanWords(strs(o.words, 100).join(",")),
-    questions, voters, at: o.at,
+    questions, voters, ...readPoll(o.poll, o.pollVotes), at: o.at,
   };
+}
+
+/** The saved poll and who voted for what; the counts are worked out again from the votes, so they always agree. */
+function readPoll(p: unknown, v: unknown): { poll: Poll | null; pollVotes: [string, number][] } {
+  const o = p as Record<string, unknown> | null;
+  if (!o || typeof o !== "object" || typeof o.id !== "string" || typeof o.question !== "string" || typeof o.closed !== "boolean"
+    || !Array.isArray(o.options) || o.options.length < 2 || o.options.length > MAX_OPTIONS || !o.options.every(x => typeof x === "string"))
+    return { poll: null, pollVotes: [] };
+  const options = o.options as string[];
+  const pollVotes = (Array.isArray(v) ? v : [])
+    .filter((x): x is [string, number] => Array.isArray(x) && typeof x[0] === "string" && Number.isInteger(x[1]) && x[1] >= 0 && x[1] < options.length)
+    .slice(0, 5000).map(([who, i]): [string, number] => [who.slice(0, 128), i]);
+  return { poll: { id: o.id, question: o.question, options, closed: o.closed, counts: tally(options.length, new Map(pollVotes)) }, pollVotes };
 }
 
 export function loadHostMemory(room: string, now = Date.now()): HostMemory {

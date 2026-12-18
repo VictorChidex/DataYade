@@ -1,10 +1,11 @@
 "use client";
 import { Participant, Room, RoomEvent } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { loadHostMemory, saveHostMemory } from "@/lib/hostmemory";
 import { isHost, makePoll, MAX_OPTIONS, MAX_OPTION, MAX_QUESTION, percents, Poll, POLL_TOPIC, readMsg, vote } from "@/lib/polls";
 
 /** A live poll for the studio. The host writes it and counts the votes in their browser; everyone sees the totals
- * update. Votes are anonymous and nothing is stored. */
+ * update. Votes are anonymous; nothing goes to the server (the host's browser remembers the poll for a while). */
 export default function StudioPoll({ room, role }: { room: Room; role: "host" | "guest" }) {
   const [poll, setPoll] = useState<Poll | null>(null);
   const [mine, setMine] = useState<number | null>(null);
@@ -19,7 +20,20 @@ export default function StudioPoll({ room, role }: { room: Room; role: "host" | 
     catch (x) { setErr(`Poll not sent: ${(x as Error).message}`); }
   }, [room]);
 
-  const show = useCallback((p: Poll) => { pollRef.current = p; setPoll(p); }, []);
+  const show = useCallback((p: Poll) => {
+    pollRef.current = p; setPoll(p);
+    if (host) saveHostMemory(room.name, { poll: p, pollVotes: [...votes.current] });   // remembered across a host reload
+  }, [host, room]);
+
+  // a host who reloads or rejoins gets the poll and its votes back, and shows it to the room again
+  useEffect(() => {
+    if (!host || !room.name) return;
+    const m = loadHostMemory(room.name);
+    if (!m.poll) return;
+    votes.current = new Map(m.pollVotes);
+    const own = votes.current.get(room.localParticipant.identity);
+    setMine(own ?? null); show(m.poll); send(m.poll);
+  }, [room, host, show, send]);
 
   useEffect(() => {
     room.registerTextStreamHandler(POLL_TOPIC, async (reader, { identity }) => {
