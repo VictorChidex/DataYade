@@ -52,4 +52,4 @@
 - Timeline follow: page-turn jump (not smooth); can be switched off (remembered per browser).
 - Media library: search covers file names and tags; no folders; renaming a tag everywhere is on the dashboard only. Kind filter and sort are remembered per browser (an empty list says which search or filter hides the files and offers Show all media).
 - Shortcut list is hand-written (`lib/shortcuts.ts`); a changed key in the editor must be updated there too. No key rebinding.
-- Markers: exported as MP4 chapters only (not MP3/WAV; the Chapters switch is remembered per browser), five fixed colours (editor-only), the list shows only when no clip is selected.
+- Markers: exported as chapters in MP4 and MP3 (ID3 CHAP; not tried in actual podcast apps), not WAV, which has no chapter list (the Chapters switch is remembered per browser), five fixed colours (editor-only), the list shows only when no clip is selected.

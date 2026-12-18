@@ -153,7 +153,7 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
             inputs.append((t, c, a, idx))
 
     chapter_idx = None
-    if chapters and not audio_only and workdir:
+    if chapters and audio_only in ("", "mp3") and workdir:  # MP4 and MP3 (ID3 CHAP) carry chapters; WAV has no chapter list
         meta = chapters_ffmetadata(tl.markers, float(seek or 0), float(seek or 0) + out_dur)
         if meta:
             mp = os.path.join(workdir, "chapters.txt")
@@ -305,7 +305,9 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
     else:
         cmd += ["-filter_complex", graph]
     if audio_only:
-        codec = ["-c:a", "libmp3lame", "-b:a", "192k"] if audio_only == "mp3" else ["-c:a", "pcm_s16le"]
+        codec = ["-c:a", "libmp3lame", "-b:a", "192k", "-id3v2_version", "3"] if audio_only == "mp3" else ["-c:a", "pcm_s16le"]
+        if chapter_idx is not None:
+            cmd += ["-map_metadata", str(chapter_idx), "-map_chapters", str(chapter_idx)]
         cmd += ["-map", amap, "-vn", *codec, "-t", f"{out_dur:.3f}", out_path]
         return cmd, out_dur
     if chapter_idx is not None:

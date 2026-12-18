@@ -131,3 +131,18 @@ def test_export_job_writes_chapters_by_default_and_the_flag_turns_them_off(c, ct
     assert chapter_titles(run(c, ctx, tl, {"chapters": False})) == [], "off when asked"
     assert chapter_titles(run(c, ctx, tl, {"start": 2, "end": 5})) == ["Start", "Beta"], "range export keeps the marker inside the range"
     assert run(c, ctx, tl, {"chapters": "maybe"}, expect=422)
+
+
+def test_mp3_export_jobs_carry_chapters_and_wav_does_not(c, ctx):
+    """Own account: the shared one is close to the monthly export limit after the other tests."""
+    d = ctx[3]
+    r = c.post("/api/v1/auth/register", json={"email": "rg-mp3@x.com", "password": "correct-horse-1"})
+    h = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    w = c.get("/api/v1/workspaces", headers=h).json()[0]["id"]
+    own = {n: c.post(f"/api/v1/workspaces/{w}/assets", files={"file": (f"{n}.mp4", open(d / f"{n}.mp4", "rb"))}, headers=h).json()["id"] for n in ("av", "mute")}
+    mine = (h, w, own, d)
+    from app.timeline import Marker
+    tl = tl_two(own).model_copy(update={"markers": [Marker(t=1, label="Alpha"), Marker(t=3, label="Beta")]})
+    assert chapter_titles(run(c, mine, tl, {"format": "mp3"})) == ["Start", "Alpha", "Beta"], "MP3 exports carry them too"
+    assert chapter_titles(run(c, mine, tl, {"format": "mp3", "chapters": False})) == []
+    assert chapter_titles(run(c, mine, tl, {"format": "wav"})) == [], "WAV cannot hold chapters"

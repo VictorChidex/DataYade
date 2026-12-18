@@ -51,6 +51,12 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Chapters in MP3 exports (v1.54.0)
+- **What it does:** markers now become chapters in **MP3** exports too (ID3v2.3 chapter frames, the kind podcast apps read), not only in MP4. The **Chapters** checkbox shows for MP4 and MP3 (its tooltip says which) and stays hidden for WAV, which has no chapter list. Range exports shift MP3 chapters the same way as MP4. MP3 files are now written with ID3v2.3 tags for wider player support.
+- **Verified:** a quick FFmpeg experiment first (MP3 kept both chapters and their titles, WAV kept none). 2 new API tests: renderer-level (MP3 chapters with titles and times, switched off, range-shifted; WAV none) and through the export API (MP3 on by default, off when asked, WAV none). 202 API tests, 101 editor tests, tsc/build clean. In the browser: two markers added at 3 s and 7 s; the checkbox was hidden for WAV, shown and ticked for MP3; the MP3 exported from the editor read back with ffprobe as Start 0-3 s, Chapter 2 3-7 s, Chapter 3 7-14 s.
+- **Found and fixed in the tests:** the export tests share one account, and three more exports pushed it past the monthly export limit (402). The MP3/WAV export checks now use their own account rather than raising a plan limit that other test files share.
+- **Not built / limits:** not tried in real podcast apps; no cover art or other ID3 tags.
+
 ## Clearer empty media lists (v1.53.0)
 - **Bug fixed:** with one file in the library and a remembered kind filter that excludes it (for example Audio with only a video), the list was empty *and* the search and filter controls were hidden (they only showed with two or more files), leaving no way back short of clearing browser storage. The controls now also show whenever a search or filter is active, in both the editor and the dashboard.
 - **Empty list explains itself:** instead of "No media matches.", it says what hides the files, for example "No audio files.", "No images.", "No exports yet." or "No audio matches "intro"", followed by **Show all media (n)**, which clears the search, resets the filter to all and remembers that.

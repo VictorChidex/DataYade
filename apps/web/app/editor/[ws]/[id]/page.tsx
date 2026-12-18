@@ -386,7 +386,7 @@ export default function Editor() {
         <select aria-label="Export format" className={btn} value={exportFmt} onChange={e => setExportFmt(e.target.value as "mp4" | "mp3" | "wav")} title="MP3 and WAV export only the sound">
           <option value="mp4">MP4 video</option><option value="mp3">MP3 audio</option><option value="wav">WAV audio</option>
         </select>
-        {exportFmt === "mp4" && (tl.markers?.length ?? 0) > 0 && <label className="flex items-center gap-1 text-xs text-mute" title="Write your markers into the MP4 as chapters"><input aria-label="Include chapters" type="checkbox" checked={withChapters} onChange={e => setWithChapters(e.target.checked)} />Chapters</label>}
+        {exportFmt !== "wav" && (tl.markers?.length ?? 0) > 0 && <label className="flex items-center gap-1 text-xs text-mute" title={exportFmt === "mp3" ? "Write your markers into the MP3 as chapters (podcast apps show them)" : "Write your markers into the MP4 as chapters"}><input aria-label="Include chapters" type="checkbox" checked={withChapters} onChange={e => setWithChapters(e.target.checked)} />Chapters</label>}
         <button className="rounded bg-accent px-3 py-1 text-xs font-medium text-black disabled:opacity-40" onClick={() => render()} disabled={total <= 0 || (!!job && ["queued", "running"].includes(job.status))}>Export {exportFmt.toUpperCase()}</button>
       </header>
 
