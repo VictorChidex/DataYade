@@ -101,9 +101,11 @@ export default function Editor() {
       const a = assetMap.get(c.asset_id);
       if (!a || requested.current.has(a.id) || !(a.media_type === "audio" || a.meta?.has_audio)) continue;
       requested.current.add(a.id);
-      api<{ peaks: number[] }>(`/workspaces/${ws}/assets/${a.id}/waveform`)
-        .then(r => setPeaks(p => ({ ...p, [a.id]: r.peaks })))
+      // The server builds waveforms in the background (202 "pending"): ask again until they are ready (about 3 minutes at most).
+      const get = (tries: number) => api<{ peaks?: number[] }>(`/workspaces/${ws}/assets/${a.id}/waveform`)
+        .then(r => { if (r.peaks) setPeaks(p => ({ ...p, [a.id]: r.peaks! })); else if (tries > 0) setTimeout(() => get(tries - 1), 1500); })
         .catch(() => {});
+      get(120);
     }
   }, [tl, assetMap, ws]);
 

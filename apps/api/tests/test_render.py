@@ -167,7 +167,10 @@ def test_thumbnail_and_waveform(c, ctx):
     tok = c.get("/api/v1/auth/media-token", headers=h).json()["access_token"]
     r = c.get(f"{base}/{ids['red']['id']}/thumb", params={"t": tok})
     assert r.status_code == 200 and r.content[:3] == b"\xff\xd8\xff"
-    wf = c.get(f"{base}/{ids['red']['id']}/waveform", headers=h).json()  # 2 s sine tone
+    end = time.time() + 30
+    while (r := c.get(f"{base}/{ids['red']['id']}/waveform", headers=h)).status_code == 202 and time.time() < end:
+        time.sleep(0.1)  # built in the background after upload
+    wf = r.json()  # 2 s sine tone
     assert wf["peaks_per_second"] == 50 and 95 <= len(wf["peaks"]) <= 105
     assert 28 <= max(wf["peaks"]) <= 36, "FFmpeg sine is 1/8 full scale = ~32 of 255"
     assert c.get(f"{base}/{ids['blue']['id']}/waveform", headers=h).status_code == 404  # no audio

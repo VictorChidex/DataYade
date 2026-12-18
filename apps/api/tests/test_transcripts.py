@@ -313,7 +313,7 @@ def test_silences_endpoint(c):
     img = c.post(f"/api/v1/workspaces/{w}/assets", files={"file": ("p.png", io.BytesIO(PNG))}, headers=h).json()["id"]
     assert c.get(f"/api/v1/workspaces/{w}/assets/{img}/silences", headers=h).status_code == 404
     # the waveform route still works after the refactor
-    assert c.get(f"/api/v1/workspaces/{w}/assets/{aid}/waveform", headers=h).json()["peaks"]
+    assert c.get(f"/api/v1/workspaces/{w}/assets/{aid}/waveform", headers=h).json()["peaks"], "built by the silences call above"
 
 
 # ------------------------------------------------------------------ filler words

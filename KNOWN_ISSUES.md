@@ -11,7 +11,7 @@
 - Uploaded media is trusted by ffprobe only; no decode-level sanitisation of hostile files.
 - Editor preview shows one video + one audio clip at a time (no live compositing/mixing); long clips load whole files via range requests, no proxies yet.
 - Media token is passed in the URL query (30 min, media-read-only scope); it can appear in server/proxy logs.
-- Waveform generation runs synchronously on first request (a long file can take seconds).
+- Waveforms: built in the background, one file at a time, so after a bulk upload the editor may wait a few seconds per file before they appear; a failed build is retried after 60 s (the failure is remembered in memory only); Remove silences still builds inline when the waveform is not ready.
 - Preview proxies: one automatic retry, then a manual Retry in the media lists (editors); the editor plays the full file meanwhile. One encode at a time; at startup the server re-queues every large video still without a proxy, which can keep the CPU busy for a while on a big library.
 - Preview of a fading clip blends with black, not with the clip beneath it.
 - Reverse is capped at 10 s of source (memory); longer clips must be split first.

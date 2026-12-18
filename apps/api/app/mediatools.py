@@ -113,11 +113,12 @@ def waveform(src) -> list[int] | None:
                         "-f", "s16le", "-"], capture_output=True, timeout=600, creationflags=_NOWIN)
     if r.returncode != 0:
         return None
-    from array import array
-    a = array("h")
-    a.frombytes(r.stdout[: len(r.stdout) // 2 * 2])
+    import numpy as np  # vectorised: a 30-minute file takes milliseconds and does not starve request threads of the GIL
+    a = np.abs(np.frombuffer(r.stdout[: len(r.stdout) // 2 * 2], dtype="<i2").astype(np.int32))
+    if not len(a):
+        return []
     step = 4000 // PEAKS_PER_SEC
-    return [min(255, max(map(abs, a[i:i + step])) * 255 // 32768) for i in range(0, len(a), step)]
+    return np.minimum(255, np.maximum.reduceat(a, np.arange(0, len(a), step)) * 255 // 32768).tolist()
 
 
 def find_silences(peaks: list[int], pps: int, db: float = -35.0, min_len: float = 0.6, pad: float = 0.12) -> list[list[float]]:

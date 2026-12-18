@@ -1,10 +1,9 @@
 import hashlib
-import json
 import uuid
 
 import re
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from sqlalchemy import delete, func, select
@@ -18,6 +17,7 @@ from pydantic import BaseModel, Field
 
 from ..schemas import AssetOut
 from .. import mediatools, privacy, proxies, transcribe
+from .. import peaks as peaks_mod
 from ..mediatools import probe
 from ..security import read_token
 from ..sniff import sniff
@@ -93,6 +93,7 @@ def register_asset(db: Session, workspace_id: str, user: User, key: str, filenam
     db.add(UsageEvent(workspace_id=workspace_id, user_id=user.id, kind="storage.upload", quantity=size))
     db.commit()
     proxies.request(db, asset)
+    peaks_mod.schedule(asset)
     transcribe.auto_enqueue(asset.id)
     return asset
 
@@ -147,22 +148,28 @@ def proxy(workspace_id: str, asset_id: str, t: str | None = None, authorization:
 def _peaks(a: Asset) -> list[int]:
     if not (a.media_type == "audio" or a.meta.get("has_audio")):
         raise HTTPException(404, "Asset has no audio")
-    settings.cache_dir.mkdir(parents=True, exist_ok=True)
-    dst = settings.cache_dir / f"{a.storage_key.split('.')[0]}.peaks.json"
-    if dst.exists():
-        return json.loads(dst.read_text())
-    peaks = mediatools.waveform(storage.path(a.storage_key))
-    if peaks is None:
+    got = peaks_mod.build(a)  # needed right now: build inline (shares the lock with any background build)
+    if got is None:
         raise HTTPException(503, "Waveform unavailable")
-    dst.write_text(json.dumps(peaks))
-    return peaks
+    return got
 
 
 @router.get("/{asset_id}/waveform")
-def waveform(workspace_id: str, asset_id: str, t: str | None = None, authorization: str = Header(default=""),
+def waveform(workspace_id: str, asset_id: str, response: Response, t: str | None = None, authorization: str = Header(default=""),
              db: Session = Depends(get_db)):
+    """The file's peaks, or 202 {"status": "pending"} while they are still being built in the background."""
     a = _viewer(db, t, authorization, workspace_id, asset_id)
-    return {"peaks_per_second": mediatools.PEAKS_PER_SEC, "peaks": _peaks(a)}
+    if not peaks_mod.has_audio(a):
+        raise HTTPException(404, "Asset has no audio")
+    got = peaks_mod.cached(a)
+    if got is not None:
+        return {"peaks_per_second": mediatools.PEAKS_PER_SEC, "peaks": got}
+    if peaks_mod.recently_failed(a):
+        raise HTTPException(503, "Waveform unavailable")
+    peaks_mod.schedule(a)
+    response.status_code = 202
+    response.headers["Retry-After"] = "1"
+    return {"status": "pending"}
 
 
 @router.get("/{asset_id}/silences")
