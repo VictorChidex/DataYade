@@ -33,6 +33,7 @@ export default function StudioRoom({ info, role, onRemove, onInvite, inviteLink,
   const patternStop = useRef<(() => void) | null>(null);
   const [tick, bump] = useState(0);
   const [status, setStatus] = useState<"idle" | "connecting" | "live" | "error">("idle");
+  const [muted, setMuted] = useState<ReadonlySet<string>>(new Set());   // guests whose chat (and questions) the host turned off
   const [notice, setNotice] = useState("");   // why the last session ended, if not on purpose
   const [err, setErr] = useState("");
   const [cams, setCams] = useState<MediaDeviceInfo[]>([]);
@@ -126,9 +127,9 @@ export default function StudioRoom({ info, role, onRemove, onInvite, inviteLink,
             ])}
           </main>
           <aside className="w-80 space-y-3 overflow-y-auto border-l border-line bg-panel p-3 text-xs">
-            {room && <StudioChat room={room} role={role} />}
+            {room && <StudioChat room={room} role={role} onMuted={setMuted} />}
             {room && <StudioPoll room={room} role={role} />}
-            {room && <StudioQA room={room} role={role} />}
+            {room && <StudioQA room={room} role={role} muted={muted} />}
             {typeof panel === "function" ? panel({ room, tick }) : panel}
             {err && <p role="alert" className="text-accent">{err}</p>}
             {inviteLink && <><div className="uppercase tracking-wide text-mute">Guest link (shown once)</div>

@@ -51,6 +51,20 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Muting also stops questions (v1.96.0)
+- **What it does:** when the host turns a guest's chat off, the guest can no longer ask Q&A questions either.
+  - Their question box is replaced by "The host has turned off your chat, so you can't ask questions right now. You can still upvote."
+  - The host's browser also ignores questions from muted guests, so a modified client can't get round it.
+  - Turning their chat back on restores the question box.
+  - Upvoting still works for muted guests, and their earlier questions stay.
+  - The chat's muted notice now mentions upvoting too.
+- **How it works:** the mute list kept by the chat panel is shared with the Q&A panel through the studio room, on both the host's side and the guest's.
+- **Verified:** 149 editor tests, tsc/build clean; no API change and no new test (the host-side filter reuses `showFrom`, already tested in `lib/chat.test.ts`). In the browser with a host tab and a guest tab:
+  - Before the mute, the guest asked a question.
+  - After the host muted them, the guest's question box was gone, the notice showed, and their upvote still counted (▲ 1).
+  - After the host turned their chat back on, the box returned and a new question arrived.
+- **Not built / limits:** the host-side drop of a muted guest's question wasn't triggered live (it needs a modified client); same lifetime as mutes (ends when the host leaves).
+
 ## Why you left the studio (v1.95.0)
 - **What it does:** when someone drops out of the live studio without pressing Leave, the pre-join screen now says why, above "Pre-broadcast check". Before, they were silently put back there.
   - "The host removed you from the studio."
@@ -82,7 +96,7 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
   - The host removed the spam question and upvoted another.
   - "Mark answered" moved the answered question to the bottom on both sides ("1 open") and disabled its upvote for the guest.
 - **Found during the check:** at first the asker's own vote counted automatically, but their upvote button didn't show it as pressed, so a click would have taken the vote back. Questions now start at 0.
-- **Not built / limits:** questions need the host in the room to be collected and are lost when the host leaves; a guest whose chat is muted can still ask questions; questions are not shown in recordings or streams.
+- **Not built / limits:** questions need the host in the room to be collected and are lost when the host leaves; questions are not shown in recordings or streams.
 
 ## Studio chat moderation (v1.93.0)
 - **What it does:** the host can moderate the studio chat.

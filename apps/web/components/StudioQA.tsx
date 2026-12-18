@@ -1,17 +1,21 @@
 "use client";
 import { Participant, Room, RoomEvent } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { showFrom } from "@/lib/chat";
 import { ask, cleanQuestion, emptyQa, MAX_QUESTION_TEXT, QA_TOPIC, QaState, Question, readQa, removeQuestion, setAnswered, sortQuestions, upvote } from "@/lib/qa";
 
 /** Questions from the room. Anyone asks and upvotes; the host's browser keeps the list, marks questions answered and
  * removes them. Nothing is stored. */
-export default function StudioQA({ room, role }: { room: Room; role: "host" | "guest" }) {
+/** muted: guests the host turned the chat off for; they can still upvote but not ask. */
+export default function StudioQA({ room, role, muted = new Set() }: { room: Room; role: "host" | "guest"; muted?: ReadonlySet<string> }) {
   const host = role === "host";
   const [questions, setQuestions] = useState<Question[]>([]);
   const [mineUp, setMineUp] = useState<Set<string>>(new Set());   // what I upvoted (for the button state)
   const [draft, setDraft] = useState("");
   const [err, setErr] = useState("");
   const state = useRef<QaState>(emptyQa());
+  const mutedRef = useRef(muted); mutedRef.current = muted;
+  const iAmMuted = !host && muted.has(room.localParticipant.identity);
 
   const broadcast = useCallback(async (to?: string[]) => {
     try { await room.localParticipant.sendText(JSON.stringify({ type: "list", questions: state.current.questions }), { topic: QA_TOPIC, ...(to ? { destinationIdentities: to } : {}) }); }
@@ -32,6 +36,7 @@ export default function StudioQA({ room, role }: { room: Room; role: "host" | "g
       if (!m) return;
       if (m.type === "list" && !host) setQuestions(m.questions);
       else if (host && m.type === "ask") {
+        if (!showFrom(identity, mutedRef.current)) return;   // the host turned this person's chat off
         const name = room.remoteParticipants.get(identity)?.name || "Guest";
         apply(ask(state.current, crypto.randomUUID(), m.text, name, Date.now()));
       } else if (host && m.type === "up") apply(upvote(state.current, m.id, identity));
@@ -70,11 +75,12 @@ export default function StudioQA({ room, role }: { room: Room; role: "host" | "g
     <section className="space-y-2 border-t border-line pt-3" data-testid="studio-qa" aria-label="Questions">
       <div className="flex items-baseline gap-2"><span className="uppercase tracking-wide text-mute">Q&amp;A</span>
         {questions.length > 0 && <span className="text-mute" data-testid="qa-count">{open} open</span>}</div>
+      {iAmMuted ? <p className="text-mute" data-testid="qa-muted">The host has turned off your chat, so you can't ask questions right now. You can still upvote.</p> :
       <form onSubmit={submit} className="flex gap-1">
         <input aria-label="Your question" maxLength={MAX_QUESTION_TEXT} value={draft} onChange={e => setDraft(e.target.value)}
           placeholder={host ? "Add a question" : "Ask the host a question"} className="min-w-0 flex-1 rounded border border-line bg-raised p-1.5" />
         <button className="rounded bg-accent px-3 font-medium text-black disabled:opacity-40" disabled={!cleanQuestion(draft)}>Ask</button>
-      </form>
+      </form>}
       {!questions.length && <p className="text-mute">{host ? "Questions from guests show here, most upvoted first." : "No questions yet. Upvote the ones you want answered."}</p>}
       <ol className="space-y-1" data-testid="qa-list">
         {shown.map(q => (

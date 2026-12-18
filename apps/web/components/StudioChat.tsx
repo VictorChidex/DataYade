@@ -5,7 +5,8 @@ import { addChat, CHAT_TOPIC, ChatMsg, chatTime, cleanChat, MAX_CHAT, MOD_TOPIC,
 
 /** Text chat for everyone in the live room. Messages go over the room's data channel; nothing is stored, so people
  * see only what is sent while they are in the room. The host can delete any message and turn a guest's chat off. */
-export default function StudioChat({ room, role = "guest" }: { room: Room; role?: "host" | "guest" }) {
+/** onMuted reports the current mute list, so other panels (Q&A) can follow the host's decision. */
+export default function StudioChat({ room, role = "guest", onMuted }: { room: Room; role?: "host" | "guest"; onMuted?: (s: ReadonlySet<string>) => void }) {
   const [msgs, setMsgs] = useState<ChatMsg[]>([]);
   const [draft, setDraft] = useState("");
   const [err, setErr] = useState("");
@@ -22,9 +23,9 @@ export default function StudioChat({ room, role = "guest" }: { room: Room; role?
   }, [room]);
 
   const applyMuted = useCallback((s: ReadonlySet<string>) => {
-    mutedRef.current = s; setMuted(s);
+    mutedRef.current = s; setMuted(s); onMuted?.(s);
     setMsgs(l => (l.some(m => !showFrom(m.from, s)) ? l.filter(m => showFrom(m.from, s)) : l));   // hide what they already said
-  }, []);
+  }, [onMuted]);
 
   useEffect(() => {
     room.registerTextStreamHandler(CHAT_TOPIC, async (reader, { identity }) => {
@@ -93,7 +94,7 @@ export default function StudioChat({ room, role = "guest" }: { room: Room; role?
       </ol>
       {host && muted.size > 0 && <p className="text-mute" data-testid="muted-list">Chat off for {[...muted].map(id => (
         <button key={id} className="mr-1 underline hover:text-ink" onClick={() => toggleMute(id)} title="Turn their chat back on">{nameOf(id)} ✕</button>))}</p>}
-      {iAmMuted ? <p className="rounded border border-line bg-raised p-2 text-mute" data-testid="chat-muted">The host has turned off your chat. You can still see messages, and vote in polls.</p>
+      {iAmMuted ? <p className="rounded border border-line bg-raised p-2 text-mute" data-testid="chat-muted">The host has turned off your chat. You can still see messages, vote in polls and upvote questions.</p>
         : <form onSubmit={send} className="flex gap-1">
           <textarea aria-label="Chat message" rows={2} maxLength={MAX_CHAT} value={draft} placeholder="Message everyone (Enter to send)"
             onChange={e => setDraft(e.target.value)}
