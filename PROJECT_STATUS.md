@@ -51,6 +51,12 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Marker colours (v1.45.0)
+- **What it does:** each marker has a colour (yellow, red, green, blue or purple), chosen from a menu next to its label in the marker list. The ruler flag and its label use that colour, so different kinds of notes (fix, keep, b-roll...) are easy to tell apart. New markers are yellow; relabelling or removing other markers keeps the colour.
+- **API:** `Marker` gained `color` (`#rrggbb`, default yellow); anything else is rejected with 422. Projects saved before this simply show yellow.
+- **Verified:** 1 new editor test (default, set, validation, bad stored value falls back, relabel and remove keep colours) and 1 new API test (colours saved as sent, the model defaults to yellow, `red`, `#12345`, `#gggggg` and `javascript:alert(1)` rejected): 190 API tests, 95 editor tests, tsc/build clean. In the browser: a new flag was yellow, choosing Red turned it red, and after Ctrl+S and a reload it was still red and the menu showed Red.
+- **Not built / limits:** five fixed colours in the menu (the server accepts any `#rrggbb`); the colour is editor-only (chapters in the export ignore it).
+
 ## Markers become MP4 chapters, and clips snap to markers (v1.44.0)
 - **Chapters:** when a project has markers, its **MP4 export now carries them as chapters** (players with chapter menus, and YouTube, read them). Each marker starts a chapter that runs to the next marker (the last to the end); the marker's label is the title (unlabelled ones are called "Chapter N"). If the first marker is not at 0:00 a chapter named "Start" is added so the list begins at 0:00. A **range export** keeps only the markers inside the range, shifted to the range start. Audio-only exports (MP3/WAV) and projects without markers are unchanged. Label text is escaped so characters like `=`, `;`, `#` or a line break cannot break the file.
 - **Snapping:** clips (move, trim) now also **snap to markers**, with the same yellow guide and the N switch.

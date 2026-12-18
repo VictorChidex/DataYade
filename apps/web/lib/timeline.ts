@@ -21,7 +21,10 @@ export type VolKey = { t: number; gain: number };
 export type Clip = { vol_keys?: VolKey[]; fx?: Fx; keys?: Keyframe[]; reverse?: boolean; freeze?: boolean; enhance?: boolean; duck?: boolean; text?: TextSpec; id: string; asset_id: string; start: number; duration: number; in_point: number; speed: number; volume: number; muted: boolean; fade_in?: number; fade_out?: number };
 export type Track = { id: string; kind: "video" | "audio" | "text"; clips: Clip[]; locked?: boolean; hidden?: boolean };
 export type Timeline = { version: 1; width: number; height: number; fps: number; tracks: Track[]; mark_in?: number | null; mark_out?: number | null; markers?: Marker[] };
-export type Marker = { t: number; label: string };
+export type Marker = { t: number; label: string; color?: string };
+/** Marker colours offered in the editor (the server accepts any #rrggbb). */
+export const MARKER_COLORS: { name: string; hex: string }[] = [{ name: "Yellow", hex: "#facc15" }, { name: "Red", hex: "#f87171" }, { name: "Green", hex: "#4ade80" }, { name: "Blue", hex: "#60a5fa" }, { name: "Purple", hex: "#c084fc" }];
+export const markerColor = (m: Marker): string => (m.color && /^#[0-9a-fA-F]{6}$/.test(m.color) ? m.color : MARKER_COLORS[0].hex);
 
 export const MAX_SECONDS = 3600;
 export const MIN_CLIP = 0.1;
@@ -800,6 +803,13 @@ export function labelMarker(tl: Timeline, i: number, label: string): Timeline {
   const list = sortedMarkers(tl);
   if (i < 0 || i >= list.length) return tl;
   list[i] = { ...list[i], label: label.slice(0, 60) };
+  return { ...tl, markers: list };
+}
+
+export function colorMarker(tl: Timeline, i: number, color: string): Timeline {
+  const list = sortedMarkers(tl);
+  if (i < 0 || i >= list.length || !/^#[0-9a-fA-F]{6}$/.test(color)) return tl;
+  list[i] = { ...list[i], color };
   return { ...tl, markers: list };
 }
 

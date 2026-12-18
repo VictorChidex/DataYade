@@ -91,6 +91,7 @@ class Marker(BaseModel):
     """A labelled point on the timeline (a note to jump back to). Editor-only: exports ignore it."""
     t: float = Field(ge=0, le=3600, description="Seconds")
     label: str = Field(default="", max_length=60)
+    color: str = Field(default="#facc15", pattern=r"^#[0-9a-fA-F]{6}$")
 
 
 class Timeline(BaseModel):

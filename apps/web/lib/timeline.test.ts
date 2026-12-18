@@ -773,3 +773,16 @@ test("clips snap to markers too", () => {
   assert.deepEqual(T.snapPoint(T.emptyTimeline(), 7.04, 0.1, 99), { t: 7.04, at: null }, "without the marker there is nothing to snap to");
   assert.equal(T.snap(tl, 6.96, 0.1, 99), 7);
 });
+
+test("marker colours: default, set, validate, survive other marker edits", () => {
+  let tl = T.toggleMarker(T.toggleMarker(T.emptyTimeline(), 2), 5);
+  assert.equal(T.markerColor(tl.markers![0]), "#facc15", "yellow by default");
+  tl = T.colorMarker(tl, 1, "#f87171");
+  assert.equal(T.markerColor(T.sortedMarkers(tl)[1]), "#f87171"); assert.equal(T.markerColor(T.sortedMarkers(tl)[0]), "#facc15");
+  assert.equal(T.colorMarker(tl, 1, "red"), tl, "only #rrggbb is accepted"); assert.equal(T.colorMarker(tl, 9, "#112233"), tl);
+  assert.equal(T.markerColor({ t: 1, label: "", color: "javascript:x" }), "#facc15", "a bad stored colour falls back");
+  const named = T.labelMarker(tl, 1, "Hook");
+  assert.equal(T.sortedMarkers(named)[1].color, "#f87171", "relabelling keeps the colour");
+  assert.equal(T.sortedMarkers(T.removeMarker(named, 0))[0].color, "#f87171");
+  assert.ok(T.MARKER_COLORS.every(c => /^#[0-9a-f]{6}$/i.test(c.hex)));
+});

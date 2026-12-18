@@ -567,6 +567,8 @@ export default function Editor() {
               {T.sortedMarkers(tl).map((m, i) => (<div key={`${i}-${m.t}`} className="flex items-center gap-1 text-xs">
                 <button className="font-mono text-accent hover:underline" onClick={() => { setPlaying(false); setT(m.t); }} title="Jump here">{T.fmt(m.t).slice(0, -3)}</button>
                 <input aria-label={`Marker ${i + 1} label`} maxLength={60} defaultValue={m.label} placeholder="Label" className="min-w-0 flex-1 rounded border border-line bg-raised px-1 py-0.5" onBlur={e => { if (e.target.value !== m.label) commit(T.labelMarker(h.present, i, e.target.value)); }} onKeyDown={e => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+                <select aria-label={`Marker ${i + 1} colour`} value={T.markerColor(m)} className="w-16 rounded border border-line bg-raised px-0.5 py-0.5" style={{ color: T.markerColor(m) }} onChange={e => commit(T.colorMarker(h.present, i, e.target.value))}>
+                  {T.MARKER_COLORS.map(c => <option key={c.hex} value={c.hex} style={{ color: c.hex }}>{c.name}</option>)}</select>
                 <button aria-label={`Remove marker ${i + 1}`} className="text-mute hover:text-accent" onClick={() => commit(T.removeMarker(h.present, i))}>✕</button>
               </div>))}
             </div>)}
@@ -590,8 +592,8 @@ export default function Editor() {
               <div style={{ width: LABEL_W }} className="shrink-0 border-r border-b border-line" />
               <div className="relative flex-1 cursor-col-resize border-b border-line" onMouseDown={scrub}>
                 {T.sortedMarkers(tl).map((m, i) => (
-                  <button key={i} data-testid="marker" title={`${T.fmt(m.t)}${m.label ? ` · ${m.label}` : ""} (click to jump)`} className="absolute top-0 z-10 flex -translate-x-1/2 cursor-pointer items-start text-[10px] leading-none text-yellow-300"
-                    style={{ left: m.t * pps }} onMouseDown={e => { e.stopPropagation(); setPlaying(false); setT(m.t); }}>
+                  <button key={i} data-testid="marker" title={`${T.fmt(m.t)}${m.label ? ` · ${m.label}` : ""} (click to jump)`} className="absolute top-0 z-10 flex -translate-x-1/2 cursor-pointer items-start text-[10px] leading-none"
+                    style={{ left: m.t * pps, color: T.markerColor(m) }} onMouseDown={e => { e.stopPropagation(); setPlaying(false); setT(m.t); }}>
                     <span className="mt-0.5">▼</span>{m.label && <span className="ml-0.5 mt-0.5 max-w-24 truncate rounded bg-black/60 px-0.5">{m.label}</span>}</button>))}
                 {Array.from({ length: Math.ceil(width / pps / step) + 1 }, (_, i) => i * step).map(s => (
                   <div key={s} className="absolute top-0 h-full border-l border-line pl-1 text-[10px] text-mute" style={{ left: s * pps }}>{T.fmt(s).slice(0, -3)}</div>))}

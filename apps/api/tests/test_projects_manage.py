@@ -105,3 +105,18 @@ def test_markers_are_saved_with_the_timeline_and_validated(c):
     for bad in ([{"t": -1, "label": ""}], [{"t": 4000, "label": ""}], [{"t": 1, "label": "x" * 61}], [{"t": 1, "label": ""}] * 201, [{"label": "no time"}]):
         assert c.patch(f"{base}/{p['id']}", json={"document": {**DOC, "markers": bad}, "base_revision": rev}, headers=h).status_code == 422
     assert c.patch(f"{base}/{p['id']}", json={"document": {**DOC, "markers": [{"t": 1}]}, "base_revision": rev}, headers=h).status_code == 200, "a marker without a label is fine"
+
+
+def test_marker_colours_are_validated_and_default_to_yellow(c):
+    h, w = reg(c, "pm-markcol@x.com")
+    base = f"/api/v1/workspaces/{w}/projects"
+    p = c.post(base, json={"name": "C"}, headers=h).json()
+    doc = {**DOC, "markers": [{"t": 1, "label": "a", "color": "#4ade80"}, {"t": 2}]}
+    r = c.patch(f"{base}/{p['id']}", json={"document": doc, "base_revision": p["revision"]}, headers=h)
+    assert r.status_code == 200, r.text
+    got = c.get(f"{base}/{p['id']}", headers=h).json()["document"]["markers"]
+    assert got[0]["color"] == "#4ade80" and "color" not in got[1], "the document is stored as sent (the editor shows a missing colour as yellow)"
+    from app.timeline import Timeline
+    assert [m.color for m in Timeline.model_validate(doc).markers] == ["#4ade80", "#facc15"], "the model's default is yellow"
+    for bad in ("red", "#12345", "#gggggg", "javascript:alert(1)"):
+        assert c.patch(f"{base}/{p['id']}", json={"document": {**DOC, "markers": [{"t": 1, "color": bad}]}, "base_revision": r.json()["revision"]}, headers=h).status_code == 422
