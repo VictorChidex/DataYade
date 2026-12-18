@@ -536,3 +536,50 @@ test("shuttle: L/J start at 1x and double on repeat; switching direction restart
   assert.equal(T.shuttleRate(-1, true, -1), -2);
   assert.equal(T.shuttleRate(-2, false, -1), -1);
 });
+
+test("rampSpeed: ten pieces with rising speeds, continuous source, later clips follow", () => {
+  let tl = T.emptyTimeline();
+  tl = T.addClip(tl, "V1", { asset_id: "x", start: 2, duration: 10, in_point: 3, speed: 1, volume: 1, muted: false });
+  tl = T.addClip(tl, "V1", { asset_id: "y", start: 20, duration: 4, in_point: 0, speed: 1, volume: 1, muted: false });
+  const id = tl.tracks[0].clips[0].id;
+  const out = T.rampSpeed(tl, id, 2);
+  const cs = out.tracks.find(t => t.id === "V1")!.clips.filter(c => c.asset_id === "x").sort((a, b) => a.start - b.start);
+  assert.equal(cs.length, 10);
+  assert.equal(cs[0].id, id, "the original clip is the first piece");
+  assert.equal(cs[0].start, 2);
+  for (let i = 0; i < 10; i++) {
+    assert.ok(Math.abs(cs[i].in_point - (3 + i)) < 1e-6, `piece ${i} starts ${i} s into the source span`);
+    assert.ok(Math.abs(cs[i].duration * cs[i].speed - 1) < 0.01, "each piece uses 1 s of source");
+    if (i) { assert.ok(cs[i].speed > cs[i - 1].speed, "speeds rise"); assert.ok(Math.abs(cs[i].start - (cs[i - 1].start + cs[i - 1].duration)) < 0.002, "pieces butt against each other"); }
+  }
+  assert.ok(cs[0].speed > 1 && cs[9].speed < 2 && Math.abs(cs[0].speed - 1.05) < 1e-6 && Math.abs(cs[9].speed - 1.95) < 1e-6);
+  const total = cs.reduce((n, c) => n + c.duration, 0);
+  assert.ok(total < 10 && total > 6.5, `ramping up shortens the clip: ${total}`);
+  const later = out.tracks.find(t => t.id === "V1")!.clips.find(c => c.asset_id === "y")!;
+  assert.ok(Math.abs(later.start - (20 + total - 10)) < 0.002, "the next clip moves up by the time saved");
+});
+
+test("rampSpeed down, clamping, refusals and volume points", () => {
+  let tl = T.addClip(T.emptyTimeline(), "A1", { asset_id: "x", start: 0, duration: 8, in_point: 0, speed: 2, volume: 1, muted: false });
+  const id = tl.tracks.find(t => t.id === "A1")!.clips[0].id;
+  tl = T.setClip(tl, id, { volume: 1 });
+  const down = T.rampSpeed(tl, id, 0.5);
+  const cs = down.tracks.find(t => t.id === "A1")!.clips.sort((a, b) => a.start - b.start);
+  assert.ok(cs[0].speed < 2 && cs[9].speed > 0.5 && cs[9].speed < cs[0].speed);
+  for (let i = 1; i < cs.length; i++) assert.ok(cs[i].start >= cs[i - 1].start + cs[i - 1].duration - 0.002, "no overlap on the audio track");
+  assert.ok(Math.abs(cs.reduce((n, c) => n + c.duration * c.speed, 0) - 16) < 0.1, "same 16 s of source");
+  const top = T.rampSpeed(tl, id, 99).tracks.find(t => t.id === "A1")!.clips.map(c => c.speed);
+  assert.ok(Math.max(...top) <= 4);
+  assert.equal(T.rampSpeed(tl, id, 2), tl, "same speed: nothing to ramp");
+  assert.equal(T.rampSpeed(tl, "nope", 3), tl);
+  const rev = { ...tl, tracks: tl.tracks.map(t => ({ ...t, clips: t.clips.map(c => ({ ...c, reverse: true })) })) };
+  assert.equal(T.rampSpeed(rev, id, 3), rev, "reversed clips are refused");
+  const frozen = { ...tl, tracks: tl.tracks.map(t => ({ ...t, clips: t.clips.map(c => ({ ...c, freeze: true })) })) };
+  assert.equal(T.rampSpeed(frozen, id, 3), frozen, "frozen frames are refused");
+  const locked = { ...tl, tracks: tl.tracks.map(t => ({ ...t, locked: true })) };
+  assert.equal(T.rampSpeed(locked, id, 3), locked);
+  // volume points slice along with the pieces and stay inside them
+  let v = T.addClip(T.emptyTimeline(), "V1", { asset_id: "x", start: 0, duration: 10, in_point: 0, speed: 1, volume: 1, muted: false, vol_keys: [{ t: 0, gain: 1 }, { t: 5, gain: 0.2 }, { t: 10, gain: 1 }] });
+  const vid = v.tracks[0].clips[0].id;
+  for (const c of T.rampSpeed(v, vid, 2).tracks[0].clips) for (const k of c.vol_keys ?? []) assert.ok(k.t >= -1e-6 && k.t <= c.duration + 1e-6, "points stay inside their piece");
+});

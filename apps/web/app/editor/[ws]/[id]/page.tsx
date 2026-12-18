@@ -29,6 +29,7 @@ export default function Editor() {
   const [rate, setRate] = useState(1);                       // shuttle speed (J/K/L): negative = backwards
   const [marks, setMarks] = useState<{ a: number | null; b: number | null }>({ a: null, b: null }); // In / Out marks (not saved with the project)
   const [loop, setLoop] = useState(false);
+  const [rampTo, setRampTo] = useState(2);
   const rateRef = useRef(1); rateRef.current = rate;
   const range = T.markRange(marks.a, marks.b);
   const rangeRef = useRef(range); rangeRef.current = range;
@@ -400,6 +401,14 @@ export default function Editor() {
                 <select className="mt-1 w-full rounded border border-line bg-raised p-1" value={selInfo.clip.speed} onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { speed: +e.target.value }))}>
                   {[0.25, 0.5, 1, 1.5, 2, 4].map(s => <option key={s} value={s}>{s}×</option>)}
                 </select></label>
+              {assetMap.get(selInfo.clip.asset_id)?.media_type !== "image" && !selInfo.clip.reverse && !selInfo.clip.freeze && (
+                <div className="flex items-center gap-1" data-testid="ramp">
+                  <span className="whitespace-nowrap">Ramp to</span>
+                  <select aria-label="Ramp speed to" className="min-w-0 flex-1 rounded border border-line bg-raised p-1" value={rampTo} onChange={e => setRampTo(+e.target.value)}>
+                    {[0.25, 0.5, 1, 1.5, 2, 4].map(s => <option key={s} value={s}>{s}×</option>)}</select>
+                  <button className={btn + " whitespace-nowrap"} title={`Eases the speed from ${selInfo.clip.speed}× to ${rampTo}× across this clip in ${T.RAMP_STEPS} steps (the clip is cut into ${T.RAMP_STEPS} pieces). Later clips on this track move to follow. Undo reverses it.`}
+                    onClick={() => { const n = T.rampSpeed(h.present, selInfo.clip.id, rampTo); if (n === h.present) setMsg("Pick a different speed than the current one, on a clip that is long enough and not locked"); else { commit(n); setSel(null); setMore([]); setMsg(`Speed ramped to ${rampTo}× in ${T.RAMP_STEPS} steps`); } }}>Ramp</button>
+                </div>)}
               <label className="block">Volume {Math.round(selInfo.clip.volume * 100)}%
                 <input type="range" min={0} max={2} step={0.05} value={selInfo.clip.volume} className="w-full" onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { volume: +e.target.value }))} /></label>
               <div className="space-y-1" data-testid="volume-points">

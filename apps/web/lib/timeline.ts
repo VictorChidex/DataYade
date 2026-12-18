@@ -594,3 +594,49 @@ export function shuttleRate(rate: number, playing: boolean, dir: 1 | -1): number
   if (!playing || Math.sign(rate) !== dir) return dir;
   return Math.max(-8, Math.min(8, rate * 2));
 }
+
+
+// ---- speed ramp ----
+export const RAMP_STEPS = 10;
+
+/**
+ * Ramp a clip's speed from its current speed to `to` by cutting it into RAMP_STEPS pieces of equal source length, each a little
+ * faster (or slower) than the last, so the motion eases in or out. Every piece is an ordinary clip (preview, trim, render and
+ * captions all keep working). The timeline length changes, so later clips on the same track move to follow. One undo step.
+ */
+export function rampSpeed(tl: Timeline, id: string, to: number, steps = RAMP_STEPS): Timeline {
+  const f = findClip(tl, id);
+  if (!f || f.track.locked || f.clip.text || f.clip.reverse || f.clip.freeze) return tl;
+  const c = f.clip, s0 = c.speed || 1, s1 = Math.min(4, Math.max(0.25, to));
+  if (Math.abs(s1 - s0) < 0.01 || c.duration < steps * MIN_CLIP * 2) return tl;
+  const trackIds = (x: Timeline) => x.tracks.find(t => t.id === f.track.id)!.clips.map(k => k.id);
+  let cur = tl; const pieces = [id];
+  for (let k = 1; k < steps; k++) {
+    const before = new Set(trackIds(cur));
+    const next = splitAt(cur, pieces[pieces.length - 1], c.start + (k * c.duration) / steps);
+    if (next === cur) return tl;
+    const added = trackIds(next).find(x => !before.has(x));
+    if (!added) return tl;
+    cur = next; pieces.push(added);
+  }
+  const r3 = (x: number) => Math.round(x * 1000) / 1000;
+  const spec = new Map<string, { speed: number; start: number; duration: number }>();
+  let at = c.start;
+  pieces.forEach((pid, i) => {
+    const p = findClip(cur, pid)!.clip;
+    const v = Math.min(4, Math.max(0.25, Math.round((s0 + ((s1 - s0) * (i + 0.5)) / steps) * 10000) / 10000));
+    const nd = r3((p.duration * (p.speed || 1)) / v);
+    spec.set(pid, { speed: v, start: r3(at), duration: nd });
+    at += nd;
+  });
+  const delta = at - (c.start + c.duration);
+  if (at > MAX_SECONDS) return tl;
+  return { ...cur, tracks: cur.tracks.map(t => (t.id !== f.track.id ? t : { ...t, clips: t.clips.map(k => {
+    const sp = spec.get(k.id);
+    if (sp) {
+      const q = k.duration ? sp.duration / k.duration : 1;
+      return fit({ ...k, ...sp, keys: k.keys?.map(x => ({ ...x, t: x.t * q })), vol_keys: k.vol_keys?.map(x => ({ ...x, t: x.t * q })) });
+    }
+    return k.start >= c.start + c.duration - 0.01 ? { ...k, start: Math.max(0, r3(k.start + delta)) } : k;
+  }) })) };
+}
