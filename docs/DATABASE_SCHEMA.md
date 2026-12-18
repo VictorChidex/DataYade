@@ -1,0 +1,341 @@
+# Database Schema
+
+Generated from the SQLAlchemy models in `apps/api/app/models.py` (the source of truth; Alembic migrations in `apps/api/migrations/versions` create it). SQLite in local development, PostgreSQL-compatible SQL only (no SQLite-specific features), so the same migrations run on PostgreSQL. Media files are never stored in the database: rows hold metadata and a storage key; the bytes live in the storage adapter (local filesystem now, S3-compatible later).
+
+## Relationships
+
+```mermaid
+erDiagram
+    workspaces ||--o{ assets : "workspace_id"
+    users ||--o{ assets : "uploader_id"
+    studios ||--o{ broadcasts : "studio_id"
+    users ||--o{ email_tokens : "user_id"
+    workspaces ||--o{ jobs : "workspace_id"
+    workspaces ||--o{ memberships : "workspace_id"
+    users ||--o{ memberships : "user_id"
+    workspaces ||--o{ projects : "workspace_id"
+    studios ||--o{ recordings : "studio_id"
+    users ||--o{ refresh_tokens : "user_id"
+    workspaces ||--o{ stream_destinations : "workspace_id"
+    studios ||--o{ studio_invites : "studio_id"
+    workspaces ||--o{ studios : "workspace_id"
+    workspaces ||--o{ workspace_invites : "workspace_id"
+    plans ||--o{ workspaces : "plan_key"
+```
+
+## Tables
+
+### `assets`
+
+| Column | Type | Null | Key / constraint |
+|---|---|---|---|
+| id | varchar(32) | no | PK |
+| workspace_id | varchar(32) | no | FK → workspaces.id, indexed |
+| uploader_id | varchar(32) | no | FK → users.id |
+| filename | varchar(255) | no |  |
+| media_type | varchar(16) | no |  |
+| mime | varchar(64) | no |  |
+| size | bigint | no |  |
+| sha256 | varchar(64) | no |  |
+| storage_key | varchar(128) | no |  |
+| meta | json | no |  |
+| source | varchar(16) | no |  |
+| tags | json | no |  |
+| folder | varchar(80) | no |  |
+| created_at | datetime | no |  |
+
+unique(workspace_id, sha256)
+
+### `audit_log`
+
+| Column | Type | Null | Key / constraint |
+|---|---|---|---|
+| id | varchar(32) | no | PK |
+| actor_id | varchar(32) | yes |  |
+| action | varchar(64) | no |  |
+| detail | json | no |  |
+| created_at | datetime | no |  |
+
+### `broadcasts`
+
+| Column | Type | Null | Key / constraint |
+|---|---|---|---|
+| id | varchar(32) | no | PK |
+| studio_id | varchar(32) | no | FK → studios.id, indexed |
+| egress_id | varchar(64) | no |  |
+| status | varchar(16) | no |  |
+| layout | varchar(16) | no |  |
+| quality | varchar(16) | no |  |
+| restarts | integer | no |  |
+| retry_at | datetime | yes |  |
+| destination_ids | json | no |  |
+| error | varchar(300) | no |  |
+| started_by | varchar(32) | no |  |
+| started_at | datetime | no |  |
+| ended_at | datetime | yes |  |
+
+### `email_tokens`
+
+| Column | Type | Null | Key / constraint |
+|---|---|---|---|
+| id | varchar(32) | no | PK |
+| user_id | varchar(32) | no | FK → users.id, indexed |
+| purpose | varchar(16) | no |  |
+| data | varchar(255) | no |  |
+| token_hash | varchar(64) | no | unique |
+| expires_at | datetime | no |  |
+| used_at | datetime | yes |  |
+| created_at | datetime | no |  |
+
+unique(token_hash)
+
+### `jobs`
+
+| Column | Type | Null | Key / constraint |
+|---|---|---|---|
+| id | varchar(32) | no | PK |
+| workspace_id | varchar(32) | no | FK → workspaces.id, indexed |
+| user_id | varchar(32) | no |  |
+| project_id | varchar(32) | yes |  |
+| kind | varchar(24) | no |  |
+| status | varchar(16) | no |  |
+| progress | double | no |  |
+| params | json | no |  |
+| result_asset_id | varchar(32) | yes |  |
+| error | varchar(2000) | no |  |
+| idempotency_key | varchar(64) | yes |  |
+| created_at | datetime | no |  |
+| finished_at | datetime | yes |  |
+
+### `login_throttle`
+
+| Column | Type | Null | Key / constraint |
+|---|---|---|---|
+| key | varchar(64) | no | PK |
+| failures | integer | no |  |
+| locked_until | datetime | yes |  |
+| updated_at | datetime | no |  |
+
+### `memberships`
+
+| Column | Type | Null | Key / constraint |
+|---|---|---|---|
+| id | varchar(32) | no | PK |
+| user_id | varchar(32) | no | FK → users.id, indexed |
+| workspace_id | varchar(32) | no | FK → workspaces.id, indexed |
+| role | varchar(16) | no |  |
+
+unique(user_id, workspace_id)
+
+### `plans`
+
+| Column | Type | Null | Key / constraint |
+|---|---|---|---|
+| key | varchar(32) | no | PK |
+| name | varchar(64) | no |  |
+| limits | json | no |  |
+
+### `projects`
+
+| Column | Type | Null | Key / constraint |
+|---|---|---|---|
+| id | varchar(32) | no | PK |
+| workspace_id | varchar(32) | no | FK → workspaces.id, indexed |
+| name | varchar(160) | no |  |
+| kind | varchar(24) | no |  |
+| revision | integer | no |  |
+| folder | varchar(80) | no |  |
+| is_template | boolean | no |  |
+| document | json | no |  |
+| created_at | datetime | no |  |
+| updated_at | datetime | no |  |
+| deleted_at | datetime | yes |  |
+
+### `recordings`
+
+| Column | Type | Null | Key / constraint |
+|---|---|---|---|
+| id | varchar(32) | no | PK |
+| studio_id | varchar(32) | no | FK → studios.id, indexed |
+| workspace_id | varchar(32) | no | indexed |
+| egress_id | varchar(64) | no |  |
+| status | varchar(16) | no |  |
+| quality | varchar(8) | no |  |
+| asset_id | varchar(32) | yes |  |
+| error | varchar(300) | no |  |
+| started_by | varchar(32) | no |  |
+| started_at | datetime | no |  |
+| ended_at | datetime | yes |  |
+
+### `refresh_tokens`
+
+| Column | Type | Null | Key / constraint |
+|---|---|---|---|
+| id | varchar(32) | no | PK |
+| user_id | varchar(32) | no | FK → users.id, indexed |
+| family_id | varchar(32) | no | indexed |
+| token_hash | varchar(64) | no | unique |
+| family_started_at | datetime | no |  |
+| created_at | datetime | no |  |
+| expires_at | datetime | no |  |
+| rotated_at | datetime | yes |  |
+| revoked_at | datetime | yes |  |
+| user_agent | varchar(200) | no |  |
+| ip | varchar(64) | no |  |
+
+unique(token_hash)
+
+### `stream_destinations`
+
+| Column | Type | Null | Key / constraint |
+|---|---|---|---|
+| id | varchar(32) | no | PK |
+| workspace_id | varchar(32) | no | FK → workspaces.id, indexed |
+| name | varchar(80) | no |  |
+| platform | varchar(20) | no |  |
+| rtmp_url | varchar(300) | no |  |
+| key_encrypted | varchar(600) | no |  |
+| key_hint | varchar(8) | no |  |
+| created_by | varchar(32) | no |  |
+| created_at | datetime | no |  |
+
+### `studio_invites`
+
+| Column | Type | Null | Key / constraint |
+|---|---|---|---|
+| id | varchar(32) | no | PK |
+| studio_id | varchar(32) | no | FK → studios.id, indexed |
+| token_hash | varchar(64) | no | unique, indexed |
+| label | varchar(80) | no |  |
+| allow_video | boolean | no |  |
+| allow_audio | boolean | no |  |
+| allow_screen | boolean | no |  |
+| max_uses | integer | no |  |
+| uses | integer | no |  |
+| expires_at | datetime | no |  |
+| revoked | boolean | no |  |
+| created_by | varchar(32) | no |  |
+| created_at | datetime | no |  |
+
+### `studios`
+
+| Column | Type | Null | Key / constraint |
+|---|---|---|---|
+| id | varchar(32) | no | PK |
+| workspace_id | varchar(32) | no | FK → workspaces.id, indexed |
+| name | varchar(120) | no |  |
+| room_name | varchar(64) | no | unique |
+| created_by | varchar(32) | no |  |
+| created_at | datetime | no |  |
+| stage | json | no |  |
+| scenes | json | no |  |
+
+unique(room_name)
+
+### `transcripts`
+
+| Column | Type | Null | Key / constraint |
+|---|---|---|---|
+| id | varchar(32) | no | PK |
+| asset_id | varchar(32) | no | unique, indexed |
+| workspace_id | varchar(32) | no | indexed |
+| status | varchar(16) | no |  |
+| progress | double | no |  |
+| language | varchar(8) | no |  |
+| engine | varchar(40) | no |  |
+| duration | double | no |  |
+| segments | json | no |  |
+| words | json | no |  |
+| edited | boolean | no |  |
+| error | varchar(300) | no |  |
+| requested_by | varchar(32) | no |  |
+| created_at | datetime | no |  |
+| updated_at | datetime | no |  |
+
+### `upload_sessions`
+
+| Column | Type | Null | Key / constraint |
+|---|---|---|---|
+| id | varchar(32) | no | PK |
+| workspace_id | varchar(32) | no | indexed |
+| user_id | varchar(32) | no | indexed |
+| filename | varchar(255) | no |  |
+| size | bigint | no |  |
+| received | bigint | no |  |
+| created_at | datetime | no |  |
+| updated_at | datetime | no |  |
+
+### `usage_events`
+
+| Column | Type | Null | Key / constraint |
+|---|---|---|---|
+| id | varchar(32) | no | PK |
+| workspace_id | varchar(32) | no | indexed |
+| user_id | varchar(32) | no |  |
+| kind | varchar(32) | no |  |
+| quantity | bigint | no |  |
+| meta | json | no |  |
+| created_at | datetime | no |  |
+
+### `users`
+
+| Column | Type | Null | Key / constraint |
+|---|---|---|---|
+| id | varchar(32) | no | PK |
+| email | varchar(255) | no | unique, indexed |
+| name | varchar(120) | no |  |
+| password_hash | varchar(255) | no |  |
+| is_admin | boolean | no |  |
+| email_verified_at | datetime | yes |  |
+| password_changed_at | datetime | yes |  |
+| totp_secret | varchar(400) | yes |  |
+| totp_enabled_at | datetime | yes |  |
+| totp_last_step | bigint | no |  |
+| recovery_hashes | json | no |  |
+| created_at | datetime | no |  |
+
+### `workspace_invites`
+
+| Column | Type | Null | Key / constraint |
+|---|---|---|---|
+| id | varchar(32) | no | PK |
+| workspace_id | varchar(32) | no | FK → workspaces.id, indexed |
+| email | varchar(255) | no | indexed |
+| role | varchar(16) | no |  |
+| token_hash | varchar(64) | no | unique |
+| invited_by | varchar(32) | no |  |
+| expires_at | datetime | no |  |
+| accepted_at | datetime | yes |  |
+| revoked | boolean | no |  |
+| created_at | datetime | no |  |
+
+unique(token_hash)
+
+### `workspaces`
+
+| Column | Type | Null | Key / constraint |
+|---|---|---|---|
+| id | varchar(32) | no | PK |
+| name | varchar(120) | no |  |
+| kind | varchar(16) | no |  |
+| plan_key | varchar(32) | no | FK → plans.key |
+| auto_captions | boolean | no |  |
+| created_at | datetime | no |  |
+
+## Spec entities and where they live
+
+| Spec entity | Table(s) |
+|---|---|
+| Users, Workspaces, WorkspaceMembers | `users`, `workspaces`, `memberships`, `workspace_invites` |
+| Projects, VideoProjects, TimelineTracks, TimelineClips | `projects`: the timeline is a validated JSON document (`apps/api/app/timeline.py`), versioned with the row. Tracks and clips are not separate tables on purpose: the editor saves whole documents with optimistic concurrency, and the renderer and preview read the same document. Splitting them into tables is only worth it for real-time co-editing. |
+| MediaAssets, GeneratedAssets, Thumbnails, Recordings (files) | `assets` (kind in `media_type`, tags, folder, SHA-256 for duplicate detection) |
+| Recordings, RecordingTracks | `recordings` (one mixed track per recording today; per-participant tracks are not built: see FEATURE_PARITY.md) |
+| Participants | not stored: LiveKit holds the live room; invites are `studio_invites` |
+| Broadcasts, BroadcastDestinations | `broadcasts`, `stream_destinations` (stream keys encrypted at rest) |
+| StudioScenes, SceneSources | `studios` (the stage and saved scenes as validated JSON: layout, logo, lower third, banner, backstage) |
+| Transcripts, Captions | `transcripts` (segments and word timings; captions are timeline text clips) |
+| AIJobs | `jobs` (render, transcription and proxy work, with progress and errors) |
+| Templates, TemplateCategories | `projects` flagged as templates plus built-in starters (`app/starters.py`) |
+| Analytics, usage | `usage_events` (exports, transcription and broadcast minutes), `audit_logs` |
+| Plans | `plans` (config-driven limits) |
+| BrandKits, Webinars, WebinarRegistrations, SocialAccounts, ScheduledPosts, Notifications, AIProviders | not built yet: see DEVELOPMENT_ROADMAP.md |

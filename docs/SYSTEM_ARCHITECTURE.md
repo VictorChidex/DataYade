@@ -1,5 +1,7 @@
 # System Architecture
 
+> Superseded by [ARCHITECTURE.md](ARCHITECTURE.md), which describes the system as built. Kept for the original plan.
+
 ## Shape: modular monolith + workers
 ```
  Web (Next.js) ─┐

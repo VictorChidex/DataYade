@@ -51,6 +51,13 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Phase 0 documents for the master build prompt (docs only)
+The owner sent a new master build prompt (17 modules, phases 0-10). Phase 0's documents were written against the code as it stands, not as a plan from scratch:
+- `docs/PRD.md`, `docs/ARCHITECTURE.md` (as built, with deviations from the prompt's default stack and why), `docs/DATABASE_SCHEMA.md` (generated from the models: 20 tables and a relationship diagram), `docs/FEATURE_PARITY.md` (StreamYard checklist A, each row with status and availability), `docs/PRODUCT_DIFFERENTIATION.md` (checklist B, each with a workflow and acceptance criterion), `docs/DEVELOPMENT_ROADMAP.md` (phases 0-10 with state and the next build order), `docs/TECHNICAL_RISKS.md`, `docs/TESTING_STRATEGY.md`.
+- Phases 1 and 5 meet their acceptance criteria; phase 2 mostly; 3 and 4 partly; 6 blocked on owner decisions (paid provider or GPU, model downloads); 7, 8 and 9 (webinars) not started.
+- The build loop now follows the roadmap's order: studio device controls, waiting room and co-hosts, scene management, studio branding media, brand kits, local per-participant recording, then the AI director and repurposing.
+- Correction found while auditing: guest mute exists only as a server helper (`livekit.mute_track`), not as a feature.
+
 ## Highlight the spoken word in full-line captions too (v1.122.0)
 - **What it does:** "Highlight spoken word" now works with "Full lines" as well as word by word.
   - Full lines with a highlight are built from the transcript's timed words (as corrected): one caption per transcript line, split at 60 characters like plain full lines.

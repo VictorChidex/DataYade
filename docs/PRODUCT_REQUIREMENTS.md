@@ -1,5 +1,7 @@
 # Product Requirements — "DataYade" (working name)
 
+> Superseded by [PRD.md](PRD.md) (v1.122.0 review against the code). Kept for the original planning notes.
+
 Source: the Master Product Development Prompt (11 modules, 5 client surfaces). This file is the condensed, decision-ready breakdown. Per-feature detail lives in `FEATURE_REGISTER.md`.
 
 ## Vision

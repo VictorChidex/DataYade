@@ -1,22 +1,37 @@
-# Development Roadmap & Effort Estimate
+# Development Roadmap
 
-Estimates are for a small senior team (≈4–6 engineers); a solo developer with an AI pair should multiply by ~3–5×. They are rough, not commitments.
+Mapped onto the master build prompt's phases 0–10, with where each one stands at v1.122.0. Every phase ends with tests, a real check, updated docs (FEATURE_REGISTER.md, FEATURE_PARITY.md, PRODUCT_DIFFERENTIATION.md, PROJECT_STATUS.md, CHANGELOG.md, KNOWN_ISSUES.md), a commit and a push.
 
-| Phase | Scope | Team est. | Exit criteria |
+| Phase | Scope | State | What closes it |
 |---|---|---|---|
-| 0 | Discovery + docs | 1 wk | Docs reviewed ← **done (this commit)** |
-| 1 | Monorepo, auth, workspaces, projects, media upload, quotas, dashboard | 3–4 wk | Local app runs, API tests green ← **in progress** |
-| 2 | FFmpeg engine, import, playback, timeline foundation, export | 6–8 wk | Real media renders to MP4 |
-| 3 | LiveKit studio, guests, scenes, RTMP, recording | 8–10 wk | Multi-device test passes |
-| 4 | Advanced editor (keyframes, effects, captions, color) | 10–14 wk | Perf budget met on 1080p |
-| 5 | AI studio, voice, transcription, repurposing, director | 10–12 wk | Cost controls verified |
-| 6 | Templates + graphics | 6 wk | Template authoring + 20 originals |
-| 7 | Desktop (Win/mac) | 6 wk | Signed installers (needs paid code-signing certs / Apple Developer — **requires your approval**) |
-| 8 | Mobile (Android/iOS) | 8–10 wk | iOS builds need a Mac + Apple Developer account ($99/yr — **approval needed**) |
-| 9 | Publishing + billing | 6 wk | OAuth app reviews (YouTube/Facebook) can take weeks |
-| 10 | Hardening, load, beta | 6 wk | Security review, backups tested |
+| 0 | Discovery and planning documents | **Done**: PRD, FEATURE_PARITY, PRODUCT_DIFFERENTIATION, ARCHITECTURE, DATABASE_SCHEMA, this roadmap, TECHNICAL_RISKS, TESTING_STRATEGY | — |
+| 1 | Foundation: auth, workspaces, projects, media library, storage, settings | **Done** (acceptance met: runs locally, sign-up, workspaces, projects) | Remaining: notifications, user-facing activity history, project types |
+| 2 | Live studio | **Mostly done**: LiveKit studio, guest links, backstage, layouts, scenes, chat, polls, Q&A, screen share | Device controls (speaker, level meter, noise suppression, mirror), waiting room, co-hosts, scene duplicate/rename/reorder, custom layouts. Guests across networks need a public server (cloud step) |
+| 3 | Recording and multistreaming | **Partly done**: cloud recording, multistream RTMP with reconnect | Local per-participant recording with chunked upload and recovery, separate tracks, pause/resume, scheduled broadcasts. Platform OAuth adapters wait for developer accounts (owner decision) |
+| 4 | Branding and templates | **Started**: logo, lower third, banner, project templates | Brand kits, background images, overlays, intro/outro clips, countdown, QR codes, studio scene templates, template editor |
+| 5 | Professional video editor | **Done** (acceptance met: import a recording, edit, export without another tool) | Remaining extras: LUTs, motion tracking, GPU effects |
+| 6 | AI studio | **Blocked** for generation (needs a paid provider or a GPU: owner decision). Transcription done | Provider layer with a capability registry and a clearly labelled "not configured" state can be built at $0; TTS waits for a model-download go-ahead |
+| 7 | AI production director | **Not started** | Rule-based command interpreter over the stage (no paid model), assistant and automation modes, undo |
+| 8 | Content repurposing | **Building blocks done** (transcripts, captions, vertical export) | Highlight finder, clip generation into projects, titles/descriptions, approval stage |
+| 9 | Webinars, analytics, collaboration | **Teams done**; webinars and analytics not started | Webinar registration and event pages, per-broadcast analytics, publishing calendar |
+| 10 | Hardening and cloud readiness | **Ongoing** (security hardening, migrations, sweep) | Postgres run, S3 storage adapter, containerised API, deployment docs, backup strategy |
 
-Total: roughly 70–85 engineer-weeks of calendar time for team-parallelized MVP across all surfaces; true feature parity with the named competitors is considerably more.
+## Order of the next work (the build loop follows this)
+Chosen to close the largest StreamYard gaps first while costing $0 and needing no new accounts or downloads:
 
-## Beta-gating
-Ship a **narrow beta first** (accounts + library + editor + render + basic live RTMP) rather than waiting for all 11 modules.
+1. **Studio device controls**: speaker choice, mic level meter, noise suppression / echo cancellation / auto gain switches, camera mirror. Browser APIs only.
+2. **Waiting room and co-host role**: guests wait until admitted; a co-host can run the stage.
+3. **Scene management**: duplicate, rename, reorder scenes.
+4. **Studio branding media**: background images, full-frame overlays, countdown, QR codes (QR needs a library or a small encoder: decide when there).
+5. **Brand kits**: saved colours, logo and lower-third styles applied to a studio in one step.
+6. **Local per-participant recording**: MediaRecorder in each browser, chunks through the existing resumable upload, recovery after a reload, tracks aligned on the server.
+7. **AI production director** (rule-based first), then **repurposing** (highlight finder from transcripts).
+8. **Webinars** (registration, event page, replay).
+
+## Waiting on the owner
+- Platform developer accounts / OAuth apps (YouTube, Facebook, LinkedIn, Twitch) for destinations, comments and publishing.
+- A paid AI generation provider, or a GPU, for text/image-to-video.
+- Model downloads: a TTS model (Piper or Kokoro), a background-segmentation model for blur.
+- Payment provider for billing.
+- Cloud hosting (public LiveKit + TURN for guests on other networks).
+- Multilingual work (postponed by the owner).

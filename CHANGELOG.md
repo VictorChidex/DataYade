@@ -1,4 +1,7 @@
 # Changelog
+
+## Docs — Phase 0 documents for the master build prompt
+- Added PRD, ARCHITECTURE, DATABASE_SCHEMA, FEATURE_PARITY, PRODUCT_DIFFERENTIATION, TECHNICAL_RISKS and TESTING_STRATEGY; rewrote DEVELOPMENT_ROADMAP against phases 0-10.
 ## 1.122.0 — Spoken-word highlight for full-line captions
 ## 1.121.0 — Change a caption's spoken-word highlight after adding it
 ## 1.120.0 — Captions highlight the word being spoken
