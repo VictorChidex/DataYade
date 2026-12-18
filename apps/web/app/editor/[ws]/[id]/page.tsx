@@ -10,7 +10,7 @@ import ProxyBadge from "@/components/ProxyBadge";
 import FolderChips from "@/components/FolderChips";
 import { loadClipboard, saveClipboard } from "@/lib/clipboard";
 import { ALL_FOLDERS, inFolder, loadFolder, saveFolder, validFolder } from "@/lib/projects";
-import { applyKey } from "@/lib/chromakey";
+import { applyKey, edgeColour } from "@/lib/chromakey";
 import { noMatchText, captionBadge, captionsPending, proxyWaiting, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagQuery , MEDIA_DRAG, pickDropped } from "@/lib/media";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -731,6 +731,7 @@ export default function Editor() {
                 ? <CaptionsPanel onStatus={loadAssets} ws={ws} asset={a} clip={selInfo.clip} pieces={selInfo.track.clips.filter(c => c.asset_id === a.id && !c.text)} btn={btn} onCut={r => commit(T.cutRanges(h.present, selInfo.clip.id, r))} onAdd={(caps, style) => { const r = addCaptionTrack(h.present, caps, style); commit(r.tl); return r.added; }} /> : null; })()}
               {selInfo.track.kind !== "text" && <ReverseToggle clip={selInfo.clip} onToggle={() => commit(T.toggleReverse(h.present, selInfo.clip.id))} />}
               {selInfo.track.kind === "video" && !selInfo.clip.text && <FxPanel clip={selInfo.clip} playheadLocal={t - selInfo.clip.start} btn={btn}
+                onDetect={() => detectKeyColour(selInfo.clip, assetMap.get(selInfo.clip.asset_id), mediaUrl(selInfo.clip.asset_id), srcTime(selInfo.clip, Math.min(Math.max(t, selInfo.clip.start), selInfo.clip.start + selInfo.clip.duration - 0.05)))}
                 onFx={p => commit(T.setFx(h.present, selInfo.clip.id, p))} onCrop={i => commit(T.setCrop(h.present, selInfo.clip.id, i))}
                 onKey={() => commit(T.addKeyframe(h.present, selInfo.clip.id, t - selInfo.clip.start))}
                 onKeyEdit={(i, p) => commit(T.updateKeyframe(h.present, selInfo.clip.id, i, p))} onKeyDel={i => commit(T.deleteKeyframe(h.present, selInfo.clip.id, i))}
@@ -985,6 +986,31 @@ function Wave({ peaks, c, pps }: { peaks: number[]; c: T.Clip; pps: number }) {
 }
 
 /** Source-media time shown at timeline time t (the preview mirror of the exporter's trim/reverse/freeze). */
+/** Reads one frame of a clip (video at source time `at`, or the image) and returns its backdrop colour (edgeColour). */
+async function detectKeyColour(clip: T.Clip, asset: Asset | undefined, src: string, at: number): Promise<string | null> {
+  if (!asset) throw new Error("media not loaded");
+  const done = (el: HTMLElement, ev: string) => new Promise<void>((ok, bad) => {
+    const t = setTimeout(() => bad(new Error("timed out")), 15000);
+    el.addEventListener(ev, () => { clearTimeout(t); ok(); }, { once: true }); el.addEventListener("error", () => { clearTimeout(t); bad(new Error("the media did not load")); }, { once: true });
+  });
+  let source: HTMLVideoElement | HTMLImageElement, w0: number, h0: number;
+  if (asset.media_type === "image") {
+    const img = new Image(); img.crossOrigin = "anonymous"; const ready = done(img, "load"); img.src = src; await ready;
+    source = img; w0 = img.naturalWidth; h0 = img.naturalHeight;
+  } else {
+    const v = document.createElement("video"); v.crossOrigin = "anonymous"; v.muted = true; v.preload = "auto";
+    const loaded = done(v, "loadeddata"); v.src = src; await loaded;
+    const seeked = done(v, "seeked"); v.currentTime = Math.max(0, at); await seeked;
+    source = v; w0 = v.videoWidth; h0 = v.videoHeight;
+  }
+  const k = Math.min(1, 320 / Math.max(1, w0)), w = Math.max(1, Math.round(w0 * k)), h = Math.max(1, Math.round(h0 * k));
+  const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+  const ctx = cv.getContext("2d", { willReadFrequently: true }); if (!ctx) throw new Error("no canvas");
+  ctx.drawImage(source, 0, 0, w, h);
+  if (source instanceof HTMLVideoElement) source.removeAttribute("src");
+  return edgeColour(ctx.getImageData(0, 0, w, h).data, w, h);
+}
+
 function srcTime(c: T.Clip, t: number) {
   if (c.freeze) return c.in_point;
   const local = t - c.start;
@@ -1001,8 +1027,15 @@ function ReverseToggle({ clip, onToggle }: { clip: T.Clip; onToggle: () => void 
 }
 
 function FxPanel(p: { clip: T.Clip; playheadLocal: number; btn: string; onFx: (x: Partial<T.Fx>) => void; onCrop: (i: { left: number; top: number; right: number; bottom: number }) => void;
-  onKey: () => void; onKeyEdit: (i: number, k: Partial<T.Keyframe>) => void; onKeyDel: (i: number) => void; onPreset: (x: T.Preset) => void; onFreeze: () => void }) {
+  onKey: () => void; onKeyEdit: (i: number, k: Partial<T.Keyframe>) => void; onKeyDel: (i: number) => void; onPreset: (x: T.Preset) => void; onFreeze: () => void;
+  onDetect: () => Promise<string | null> }) {
   const fx = { ...T.DEFAULT_FX, ...p.clip.fx }, ins = T.cropInsets(p.clip.fx);
+  const [detect, setDetect] = useState<{ busy: boolean; msg: string }>({ busy: false, msg: "" });
+  async function runDetect() {
+    setDetect({ busy: true, msg: "" });
+    try { const c = await p.onDetect(); if (c) { p.onFx({ key_color: c }); setDetect({ busy: false, msg: `Found ${c} around the edges of the frame at the playhead.` }); } else setDetect({ busy: false, msg: "No single backdrop colour around the edges of this frame. Pick the colour by hand." }); }
+    catch (e) { setDetect({ busy: false, msg: `Couldn't read the frame: ${(e as Error).message}` }); }
+  }
   const slider = (label: string, v: number, min: number, max: number, step: number, on: (n: number) => void, fmtv = (n: number) => n.toFixed(2)) => (
     <label className="block">{label} <span className="text-mute">{fmtv(v)}</span>
       <input aria-label={label} type="range" min={min} max={max} step={step} value={v} className="w-full" onChange={e => on(+e.target.value)} /></label>);
@@ -1044,11 +1077,13 @@ function FxPanel(p: { clip: T.Clip; playheadLocal: number; btn: string; onFx: (x
         {fx.key_color && <input type="color" aria-label="Key colour" value={fx.key_color} onChange={e => p.onFx({ key_color: e.target.value })} className="h-6 w-8 cursor-pointer border border-line bg-raised" />}
         {fx.key_color && <button className={p.btn} onClick={() => p.onFx({ key_color: "#00ff00" })}>Green</button>}
         {fx.key_color && <button className={p.btn} onClick={() => p.onFx({ key_color: "#0000ff" })}>Blue</button>}
+        {fx.key_color && <button className={p.btn} onClick={runDetect} disabled={detect.busy} title="Find the backdrop colour around the edges of this clip's frame at the playhead">{detect.busy ? "Detecting…" : "Detect"}</button>}
       </div>
+      {fx.key_color && detect.msg && <div className="text-mute" role="status" data-testid="detect-msg">{detect.msg}</div>}
       {fx.key_color && <>
         {slider("Key strength", fx.key_similarity, 0.01, 0.6, 0.01, n => p.onFx({ key_similarity: n }))}
         {slider("Edge softness", fx.key_blend, 0, 0.5, 0.01, n => p.onFx({ key_blend: n }))}
-        <div className="text-mute">The preview shows the clip unkeyed. Export applies the key; use Thumbnail to see the exact result. Put this clip on a track above the background.</div>
+        <div className="text-mute">The preview shows the key closely; edges can differ slightly in export (use Thumbnail for the exact result). Put this clip on a track above the background.</div>
       </>}
       <button className={p.btn + " w-full"} onClick={p.onFreeze} disabled={!inside} title="Splits here and holds this frame for 2 seconds">Freeze frame at playhead</button>
       <div className="uppercase tracking-wide text-mute pt-2">Animation</div>

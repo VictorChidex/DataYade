@@ -35,3 +35,26 @@ export function applyKey(data: Uint8ClampedArray, hex: string, similarity: numbe
   }
   return true;
 }
+
+/** The backdrop colour of a frame, for "Detect": the most common colour around the edges (the outer 12% of each side),
+ * where a green screen usually is, averaged within its bucket. Returns null when the edges have no clear main colour
+ * (under 30% of edge pixels share it) or the image is empty. */
+export function edgeColour(data: Uint8ClampedArray, w: number, h: number): string | null {
+  const bw = Math.max(1, Math.round(w * 0.12)), bh = Math.max(1, Math.round(h * 0.12));
+  const buckets = new Map<number, { n: number; r: number; g: number; b: number }>();
+  let total = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (x >= bw && x < w - bw && y >= bh && y < h - bh) continue;
+    const i = (y * w + x) * 4;
+    if (data[i + 3] < 128) continue;
+    const r = data[i], g = data[i + 1], b = data[i + 2];
+    const k = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);   // 16 levels a channel
+    const e = buckets.get(k) ?? { n: 0, r: 0, g: 0, b: 0 };
+    e.n++; e.r += r; e.g += g; e.b += b; buckets.set(k, e); total++;
+  }
+  let best: { n: number; r: number; g: number; b: number } | null = null;
+  for (const e of buckets.values()) if (!best || e.n > best.n) best = e;
+  if (!best || best.n < total * 0.3) return null;
+  const hx = (v: number) => Math.round(v / best!.n).toString(16).padStart(2, "0");
+  return `#${hx(best.r)}${hx(best.g)}${hx(best.b)}`;
+}

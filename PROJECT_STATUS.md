@@ -51,6 +51,20 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Detect the green-screen colour (v1.99.0)
+- **What it does:** next to Green and Blue in the clip's green-screen settings there is now **Detect**.
+  - It reads the selected clip's frame at the playhead (or the picture, for an image) and finds the main colour around the edges of the frame, where the screen usually is.
+  - It sets that as the key colour and says what it found ("Found #21a0a1 around the edges of the frame at the playhead.").
+  - If the edges have no clear main colour (under 30% of edge pixels share one), it says so and leaves the colour alone.
+  - This helps with real backdrops that aren't pure #00ff00: dull, teal or unevenly lit greens.
+- **How it works:** the frame is read at up to 320 px wide from a separate, muted copy of the clip (it doesn't disturb playback). It looks at the outer 12% of each side, groups the colours (16 levels a channel) and averages the biggest group.
+- **Also fixed:** the panel still said "The preview shows the clip unkeyed", which became wrong in v1.98.0. It now says the preview shows the key closely.
+- **Verified:** 2 new editor tests (an uneven, dull green with a person in the middle gives the backdrop's colour, and keying with it removes the backdrop but keeps the person; a frame with no main edge colour, and an empty one, give nothing). 155 editor tests, tsc/build clean; no API change. In the browser, a red square on a teal (#20a0a0) backdrop, which the default green key leaves untouched:
+  - I selected the clip and clicked Detect.
+  - Within 0.8 s it reported #21a0a1 and set it as the key colour.
+  - The preview then showed the teal removed (transparent corner pixel) and the red square kept.
+- **Not built / limits:** looks only at the frame edges, so a backdrop that doesn't reach them needs the colour picked by hand; no eyedropper on the preview itself; still no spill suppression; tested on synthetic backdrops only.
+
 ## Green screen in the preview (v1.98.0)
 - **What it does:** a clip with **Remove colour** on (chroma key) now shows keyed in the editor preview, both paused and while playing, so you see the person over the background beneath, as in the export. Before, the preview showed the clip unkeyed. Changing the colour, similarity or blend updates the preview straight away.
 - **How it works:**

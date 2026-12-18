@@ -1,4 +1,5 @@
 # Changelog
+## 1.99.0 — Detect the green-screen colour from the frame
 ## 1.98.0 — Green screen in the editor preview
 ## 1.97.0 — The preview draws every visible video layer
 ## 1.96.0 — Muting a guest's chat also stops their questions

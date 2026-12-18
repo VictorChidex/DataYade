@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyKey, hexToRgb, keyAlpha, rgbToUV } from "./chromakey.ts";
+import { applyKey, edgeColour, hexToRgb, keyAlpha, rgbToUV } from "./chromakey.ts";
 
 const px = (...rgbs: [number, number, number][]) => new Uint8ClampedArray(rgbs.flatMap(([r, g, b]) => [r, g, b, 255]));
 const alphas = (d: Uint8ClampedArray) => Array.from({ length: d.length / 4 }, (_, i) => d[i * 4 + 3]);
@@ -31,4 +31,27 @@ test("colour parsing", () => {
   assert.equal(applyKey(px([0, 255, 0]), "", 0.15, 0.05), false, "no colour: nothing keyed");
   const [u, v] = rgbToUV(128, 128, 128);
   assert.ok(Math.abs(u - 128) < 1 && Math.abs(v - 128) < 1, "grey sits at the centre of the colour plane");
+});
+
+test("Detect finds the backdrop colour from the edges", () => {
+  const w = 50, h = 30, d = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4, inner = x > 12 && x < 38 && y > 6 && y < 24;
+    const [r, g, b] = inner ? [200, 150, 120] : [40 + ((x + y) % 3), 170 + (x % 2), 60];   // a person on a slightly uneven, dull green
+    d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = 255;
+  }
+  const c = edgeColour(d, w, h)!;
+  const [r, g, b] = [1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16));
+  assert.ok(Math.abs(r - 41) <= 2 && Math.abs(g - 170) <= 2 && b === 60, c);
+  // the detected colour then keys that backdrop but keeps the person
+  const k = new Uint8ClampedArray(d); applyKey(k, c, 0.15, 0.05);
+  assert.equal(k[3], 0, "backdrop removed");
+  assert.equal(k[((15 * w) + 25) * 4 + 3], 255, "person kept");
+});
+
+test("Detect gives up when the edges have no main colour", () => {
+  const w = 20, h = 20, d = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) { d[i * 4] = (i * 37) % 256; d[i * 4 + 1] = (i * 91) % 256; d[i * 4 + 2] = (i * 53) % 256; d[i * 4 + 3] = 255; }
+  assert.equal(edgeColour(d, w, h), null);
+  assert.equal(edgeColour(new Uint8ClampedArray(0), 0, 0), null);
 });
