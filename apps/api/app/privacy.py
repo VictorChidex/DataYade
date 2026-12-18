@@ -209,7 +209,7 @@ def _drop_uploads(db: Session, *conds) -> int:
 
 
 def purge(db: Session, now: datetime | None = None) -> dict:
-    """Delete operational records past their retention. User content (media, projects) is never touched here."""
+    """Delete operational records past their retention. User content (media, live projects) is never touched here; only projects that have sat in the trash past their retention are removed."""
     now = now or _now()
     day = timedelta(days=1)
     tok = now - settings.retention_token_days * day
@@ -227,6 +227,7 @@ def purge(db: Session, now: datetime | None = None) -> dict:
         _delete_job_files(j.id)
         db.delete(j)
     r["jobs"] = len(old_jobs)
+    r["trashed_projects"] = db.execute(delete(Project).where(Project.deleted_at.is_not(None), Project.deleted_at < now - settings.retention_trash_days * day)).rowcount
     r["upload_sessions"] = _drop_uploads(db, UploadSession.updated_at < now - day)
     db.commit()
     # stale export files that a crashed request left behind

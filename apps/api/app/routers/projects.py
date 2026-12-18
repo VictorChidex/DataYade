@@ -2,9 +2,12 @@ import copy
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from datetime import datetime, timezone
+
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from ..config import settings
 from ..db import get_db
 from ..deps import current_user, require_role
 from ..models import Project, User
@@ -17,8 +20,31 @@ router = APIRouter(prefix="/workspaces/{workspace_id}/projects", tags=["projects
 @router.get("", response_model=list[ProjectOut])
 def list_projects(workspace_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
     require_role(db, user, workspace_id, "viewer")
-    return db.scalars(select(Project).where(Project.workspace_id == workspace_id)
+    return db.scalars(select(Project).where(Project.workspace_id == workspace_id, Project.deleted_at.is_(None))
                       .order_by(Project.updated_at.desc())).all()
+
+
+class TrashedOut(BaseModel):
+    id: str
+    name: str
+    kind: str
+    deleted_at: datetime
+    days_left: int
+
+
+@router.get("/trash", response_model=list[TrashedOut])
+def list_trash(workspace_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Deleted projects that can still be restored (newest deletion first)."""
+    require_role(db, user, workspace_id, "editor")
+    rows = db.scalars(select(Project).where(Project.workspace_id == workspace_id, Project.deleted_at.is_not(None))
+                      .order_by(Project.deleted_at.desc())).all()
+    now = datetime.now(timezone.utc)
+    out = []
+    for p in rows:
+        d = p.deleted_at if p.deleted_at.tzinfo else p.deleted_at.replace(tzinfo=timezone.utc)
+        left = max(0, settings.retention_trash_days - (now - d).days)
+        out.append(TrashedOut(id=p.id, name=p.name, kind=p.kind, deleted_at=d, days_left=left))
+    return out
 
 
 @router.post("", response_model=ProjectOut, status_code=201)
@@ -31,10 +57,11 @@ def create_project(workspace_id: str, body: ProjectIn, user: User = Depends(curr
     return p
 
 
-def _get(db, user, workspace_id, project_id, minimum) -> Project:
+def _get(db, user, workspace_id, project_id, minimum, trashed: bool = False) -> Project:
+    """A project of this workspace. Trashed projects count as not found unless `trashed=True` (restore / delete for good)."""
     require_role(db, user, workspace_id, minimum)
     p = db.get(Project, project_id)
-    if not p or p.workspace_id != workspace_id:
+    if not p or p.workspace_id != workspace_id or (p.deleted_at is not None) != trashed:
         raise HTTPException(404, "Project not found")
     return p
 
@@ -88,6 +115,23 @@ def duplicate_project(workspace_id: str, project_id: str, body: DuplicateIn | No
 @router.delete("/{project_id}", status_code=204)
 def delete_project(workspace_id: str, project_id: str, user: User = Depends(current_user),
                    db: Session = Depends(get_db)):
+    """Moves the project to the trash (restorable for `retention_trash_days`); media in the library is not affected."""
     p = _get(db, user, workspace_id, project_id, "admin")
+    p.deleted_at = datetime.now(timezone.utc)
+    db.commit()
+
+
+@router.post("/{project_id}/restore", response_model=ProjectOut)
+def restore_project(workspace_id: str, project_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    p = _get(db, user, workspace_id, project_id, "admin", trashed=True)
+    p.deleted_at = None
+    db.commit()
+    return p
+
+
+@router.delete("/{project_id}/permanent", status_code=204)
+def delete_project_for_good(workspace_id: str, project_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Removes a project that is already in the trash. Cannot be undone."""
+    p = _get(db, user, workspace_id, project_id, "admin", trashed=True)
     db.delete(p)
     db.commit()

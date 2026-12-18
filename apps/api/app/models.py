@@ -70,6 +70,7 @@ class Project(Base):
     document: Mapped[dict] = mapped_column(JSON, default=dict)  # timeline JSON (Phase 2)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)  # set = in the trash
 
 
 class Asset(Base):

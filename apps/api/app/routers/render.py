@@ -48,7 +48,7 @@ def render(workspace_id: str, project_id: str, body: RenderIn, user: User = Depe
     if not mediatools.available():
         raise HTTPException(503, "FFmpeg is not installed on the server")
     p = db.get(Project, project_id)
-    if not p or p.workspace_id != workspace_id:
+    if not p or p.workspace_id != workspace_id or p.deleted_at is not None:
         raise HTTPException(404, "Project not found")
     if idempotency_key:
         dup = db.scalar(select(Job).where(Job.workspace_id == workspace_id,
@@ -143,7 +143,7 @@ async def make_thumbnail(workspace_id: str, project_id: str, body: ThumbIn, user
         raise HTTPException(503, "FFmpeg is not installed on the server")
     ratelimit.hit(f"thumb:{user.id}", 20, 60, "Too many thumbnails; wait a moment")
     p = db.get(Project, project_id)
-    if not p or p.workspace_id != workspace_id:
+    if not p or p.workspace_id != workspace_id or p.deleted_at is not None:
         raise HTTPException(404, "Project not found")
     if body.preset is not None and body.preset not in PRESETS:
         raise HTTPException(422, f"Unknown preset; choose from {sorted(PRESETS)}")

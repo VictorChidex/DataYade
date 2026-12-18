@@ -27,7 +27,7 @@ export default function Privacy() {
 
       <h2 className="font-medium">How long we keep things</h2>
       <ul className="list-disc space-y-1 pl-5">
-        <li>Your content: until you delete it or your account.</li>
+        <li>Your content: until you delete it or your account. A deleted project stays in the trash for 30 days so you can restore it, then is removed for good (or sooner if you choose &quot;Delete for good&quot;).</li>
         <li>Expired or used sign-in and email tokens, expired invitations: 30 days.</li>
         <li>Activity log and usage records: 365 days. Finished render job records: 90 days.</li>
         <li>These are purged automatically once a day.</li>

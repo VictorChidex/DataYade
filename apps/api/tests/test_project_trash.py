@@ -1,0 +1,102 @@
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import privacy
+from app.db import SessionLocal
+from app.main import app
+from app.models import Project
+
+PW = "correct-horse-1"
+
+
+@pytest.fixture(scope="module")
+def c():
+    with TestClient(app) as client:
+        yield client
+
+
+def reg(c, email):
+    r = c.post("/api/v1/auth/register", json={"email": email, "password": PW})
+    h = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    return h, c.get("/api/v1/workspaces", headers=h).json()[0]["id"]
+
+
+def test_delete_moves_to_trash_and_restore_brings_it_back(c):
+    h, w = reg(c, "trash1@x.com")
+    base = f"/api/v1/workspaces/{w}/projects"
+    keep = c.post(base, json={"name": "Keep"}, headers=h).json()
+    p = c.post(base, json={"name": "Doomed"}, headers=h).json()
+    doc = {"width": 1280, "height": 720, "fps": 30, "tracks": [{"id": "V1", "kind": "video", "clips": []}]}
+    c.patch(f"{base}/{p['id']}", json={"document": doc, "base_revision": p["revision"]}, headers=h)
+
+    assert c.delete(f"{base}/{p['id']}", headers=h).status_code == 204
+    assert [x["id"] for x in c.get(base, headers=h).json()] == [keep["id"]], "gone from the project list"
+    assert c.get(f"{base}/{p['id']}", headers=h).status_code == 404, "cannot be opened while trashed"
+    assert c.patch(f"{base}/{p['id']}", json={"name": "x", "base_revision": 2}, headers=h).status_code == 404
+    assert c.post(f"{base}/{p['id']}/duplicate", headers=h).status_code == 404
+    presets = c.get(f"/api/v1/workspaces/{w}/presets", headers=h).json()
+    preset = presets[0]["id"] if isinstance(presets, list) else next(iter(presets))
+    assert c.post(f"/api/v1/workspaces/{w}/projects/{p['id']}/render", json={"preset": preset}, headers=h).status_code == 404, "a trashed project cannot be exported"
+    assert c.post(f"/api/v1/workspaces/{w}/projects/{p['id']}/thumbnail", json={"at": 0}, headers=h).status_code == 404, "nor thumbnailed"
+    t = c.get(f"{base}/trash", headers=h).json()
+    assert [x["id"] for x in t] == [p["id"]] and t[0]["name"] == "Doomed" and t[0]["days_left"] == 30
+
+    r = c.post(f"{base}/{p['id']}/restore", headers=h)
+    assert r.status_code == 200 and r.json()["document"] == doc, "restored with its timeline intact"
+    assert {x["id"] for x in c.get(base, headers=h).json()} == {keep["id"], p["id"]}
+    assert c.get(f"{base}/trash", headers=h).json() == []
+    assert c.post(f"{base}/{p['id']}/restore", headers=h).status_code == 404, "a live project cannot be 'restored'"
+
+
+def test_delete_for_good_only_works_from_the_trash(c):
+    h, w = reg(c, "trash2@x.com")
+    base = f"/api/v1/workspaces/{w}/projects"
+    p = c.post(base, json={"name": "P"}, headers=h).json()
+    assert c.delete(f"{base}/{p['id']}/permanent", headers=h).status_code == 404, "a live project must go to the trash first"
+    c.delete(f"{base}/{p['id']}", headers=h)
+    assert c.delete(f"{base}/{p['id']}/permanent", headers=h).status_code == 204
+    assert c.get(f"{base}/trash", headers=h).json() == []
+    assert c.post(f"{base}/{p['id']}/restore", headers=h).status_code == 404
+    assert c.delete(f"{base}/{p['id']}", headers=h).status_code == 404, "deleting twice is not found"
+
+
+def test_trash_is_private_to_the_workspace_and_needs_the_right_role(c):
+    h1, w1 = reg(c, "trash3@x.com")
+    h2, w2 = reg(c, "trash4@x.com")
+    p = c.post(f"/api/v1/workspaces/{w1}/projects", json={"name": "Mine"}, headers=h1).json()
+    c.delete(f"/api/v1/workspaces/{w1}/projects/{p['id']}", headers=h1)
+    assert c.get(f"/api/v1/workspaces/{w1}/projects/trash", headers=h2).status_code in (403, 404), "another account cannot see it"
+    assert c.post(f"/api/v1/workspaces/{w1}/projects/{p['id']}/restore", headers=h2).status_code in (403, 404)
+    assert c.post(f"/api/v1/workspaces/{w2}/projects/{p['id']}/restore", headers=h2).status_code == 404, "wrong workspace"
+    assert c.delete(f"/api/v1/workspaces/{w1}/projects/{p['id']}/permanent", headers=h2).status_code in (403, 404)
+
+
+def test_the_purge_removes_only_projects_trashed_longer_than_the_retention(c):
+    h, w = reg(c, "trash5@x.com")
+    base = f"/api/v1/workspaces/{w}/projects"
+    ids = {n: c.post(base, json={"name": n}, headers=h).json()["id"] for n in ("live", "fresh", "old")}
+    c.delete(f"{base}/{ids['fresh']}", headers=h)
+    c.delete(f"{base}/{ids['old']}", headers=h)
+    with SessionLocal() as db:
+        db.get(Project, ids["old"]).deleted_at = datetime.now(timezone.utc) - timedelta(days=31)
+        db.commit()
+        res = privacy.purge(db)
+        assert res["trashed_projects"] >= 1
+        assert db.get(Project, ids["old"]) is None, "past 30 days: gone for good"
+        assert db.get(Project, ids["fresh"]) is not None and db.get(Project, ids["live"]) is not None
+    t = c.get(f"{base}/trash", headers=h).json()
+    assert [x["id"] for x in t] == [ids["fresh"]]
+    assert [x["id"] for x in c.get(base, headers=h).json()] == [ids["live"]]
+
+
+def test_days_left_counts_down(c):
+    h, w = reg(c, "trash6@x.com")
+    base = f"/api/v1/workspaces/{w}/projects"
+    p = c.post(base, json={"name": "P"}, headers=h).json()
+    c.delete(f"{base}/{p['id']}", headers=h)
+    with SessionLocal() as db:
+        db.get(Project, p["id"]).deleted_at = datetime.now(timezone.utc) - timedelta(days=10, hours=1)
+        db.commit()
+    assert c.get(f"{base}/trash", headers=h).json()[0]["days_left"] == 20

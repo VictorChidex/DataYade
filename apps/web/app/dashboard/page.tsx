@@ -27,6 +27,8 @@ export default function Dashboard() {
   const [err, setErr] = useState("");
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
+  const [trash, setTrash] = useState<{ id: string; name: string; days_left: number }[]>([]);
+  const [confirmGone, setConfirmGone] = useState<string | null>(null);
   const [me, setMe] = useState<{ id: string; email: string; email_verified: boolean } | null>(null);
   const [resent, setResent] = useState("");
   const loadWs = useCallback(() => api<Workspace[]>("/workspaces").then(w => { setWs(w); return w; }), []);
@@ -39,6 +41,7 @@ export default function Dashboard() {
         api<Usage>(`/workspaces/${id}/usage`),
       ]);
       setProjects(p); setAssets(a); setUsage(u);
+      setTrash(await api<{ id: string; name: string; days_left: number }[]>(`/workspaces/${id}/projects/trash`).catch(() => []));
       setStudios(await api<{ id: string; name: string }[]>(`/workspaces/${id}/studios`).catch(() => []));
     } catch (e) { setErr((e as Error).message); }
   }, []);
@@ -65,6 +68,14 @@ export default function Dashboard() {
   async function duplicateProject(id: string) {
     setErr("");
     try { await api(`/workspaces/${cur}/projects/${id}/duplicate`, { method: "POST" }); load(cur); } catch (x) { setErr((x as Error).message); }
+  }
+  async function restoreProject(id: string) {
+    setErr("");
+    try { await api(`/workspaces/${cur}/projects/${id}/restore`, { method: "POST" }); load(cur); } catch (x) { setErr((x as Error).message); }
+  }
+  async function deleteForGood(id: string) {
+    setErr("");
+    try { await api(`/workspaces/${cur}/projects/${id}/permanent`, { method: "DELETE" }); setConfirmGone(null); load(cur); } catch (x) { setErr((x as Error).message); setConfirmGone(null); }
   }
   async function deleteProject(id: string) {
     setErr("");
@@ -136,8 +147,8 @@ export default function Dashboard() {
                 )}
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-3 text-xs text-mute [&_button]:whitespace-nowrap">
                   {confirmDel === p.id ? <>
-                    <span className="text-accent">Delete this project? Its media stays in the library.</span>
-                    <button className="text-accent underline" onClick={() => deleteProject(p.id)}>Yes, delete</button>
+                    <span className="text-accent">Move this project to the trash? You can restore it for 30 days. Its media stays in the library.</span>
+                    <button className="text-accent underline" onClick={() => deleteProject(p.id)}>Yes, move to trash</button>
                     <button className="underline" onClick={() => setConfirmDel(null)}>Keep</button>
                   </> : <>
                     <button className="hover:text-ink" onClick={() => setRenaming({ id: p.id, name: p.name })}>Rename</button>
@@ -162,6 +173,23 @@ export default function Dashboard() {
             {!studios.length && <li className="text-sm text-mute">No studios yet.</li>}
           </ul>
         </section>
+        {!!trash.length && (<section data-testid="trash">
+          <h2 className="mb-3 text-sm font-medium text-mute uppercase tracking-wide">Trash</h2>
+          <ul className="space-y-1 text-sm">
+            {trash.map(t => (<li key={t.id} className="flex flex-wrap items-center gap-x-3 border-b border-line py-1.5">
+              <span className="min-w-0 flex-1 truncate">{t.name}</span>
+              <span className="text-xs text-mute">{t.days_left} day{t.days_left === 1 ? "" : "s"} left</span>
+              {confirmGone === t.id ? <>
+                <span className="text-xs text-accent">Delete for good? This cannot be undone.</span>
+                <button className="text-xs text-accent underline" onClick={() => deleteForGood(t.id)}>Yes, delete for good</button>
+                <button className="text-xs underline" onClick={() => setConfirmGone(null)}>Keep</button>
+              </> : <>
+                <button className="text-xs underline hover:text-ink" onClick={() => restoreProject(t.id)}>Restore</button>
+                <button className="text-xs text-mute hover:text-accent" onClick={() => setConfirmGone(t.id)}>Delete for good</button>
+              </>}
+            </li>))}
+          </ul>
+        </section>)}
         <section>
           <h2 className="mb-3 text-sm font-medium text-mute uppercase tracking-wide">Media library</h2>
           <input type="file" accept="video/*,audio/*,image/*" onChange={upload} className="mb-4 text-sm" />

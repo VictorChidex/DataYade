@@ -52,6 +52,7 @@ class Settings(BaseSettings):
     retention_usage_days: int = 365
     retention_jobs_days: int = 90
     retention_token_days: int = 30
+    retention_trash_days: int = 30  # a deleted project stays restorable this long, then is removed for good
     retention_purge_hours: int = 24
 
 
