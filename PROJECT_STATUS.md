@@ -51,6 +51,14 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Preview mixes every audio track (v1.91.0)
+- **What it does:** the editor preview plays the clip on **every** visible audio track at once (voice, music, sound effects), as the export does. Before, it played only the top audio track. Each track has its own player, so tracks don't cut each other off, and volume, fades, the volume envelope and mute all apply per clip as before. Clips set to **Duck** dip to 35% while anything else is audible (another audio clip that isn't ducked, or a video clip with sound), then come back up. That is a fixed stand-in for the export's compressor, which lowers music by about that much under ordinary speech. The hint under the player now says what the preview does.
+- **Verified:** 1 new editor test (`previewAudio`: every visible track, hidden tracks left out, music ducked under a voice clip and under a video clip with sound, back to full after, a muted clip doesn't duck). 138 editor tests, tsc/build clean; no API change. In the browser, with voice on A1 (2–7 s) and ducked music on A2 (0–10 s), playing from the start:
+  - At 1.2 s, only the music played, at full volume.
+  - At 3.4 s, both played; the voice was at full volume and the music dipped to 0.35, still in sync.
+  - At 8.4 s, after the voice ended, the music was back at full volume.
+- **Not built / limits:** the preview still shows only the top two video layers and plays only their sound (the export mixes the sound of every video clip); the ducking dip is fixed, not driven by how loud the voice is.
+
 ## Cost dashboard (v1.90.0)
 - **What it does:** the admin page opens with **Running costs**.
   - A line says what this month is expected to cost at the current pace against the monthly budget ($20 by default), with a bar that is green, yellow (over 80%), or red (over budget). Below it: the fixed, storage and activity parts.

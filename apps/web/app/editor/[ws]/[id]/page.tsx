@@ -613,7 +613,7 @@ export default function Editor() {
             <button className={btn + " w-16"} onClick={() => { if (t >= total) setT(0); setRate(1); stopAt.current = null; setPlaying(p => !p); }}>{playing ? "Pause" : "Play"}</button>
             <span className="font-mono">{T.fmt(t)} / {T.fmt(total)}</span>
             {playing && rate !== 1 && <span className="rounded bg-raised px-1 font-mono" data-testid="shuttle">{rate}×</span>}
-            <span className="text-mute">Preview plays the top video clip + top audio clip; export mixes all tracks.</span>
+            <span className="text-mute">Preview mixes every audio track (ducking is approximate) and shows the top two video layers; export uses everything.</span>
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs" data-testid="range-bar">
             <span className="text-mute">Range (I / O / X):</span>
@@ -863,17 +863,24 @@ export default function Editor() {
 }
 
 function Player({ tl, t, playing, rate, url, assets, ready }: { tl: T.Timeline; t: number; playing: boolean; rate: number; url: (id: string) => string; assets: Map<string, Asset>; ready: boolean }) {
-  const aRef = useRef<HTMLAudioElement>(null);
-  const ac = T.activeAudioClip(tl, t);
-  useSync(aRef, ac, t, playing, ac && ready ? url(ac.asset_id) : "", rate);
+  // Every audio track plays at once, as in the export; a ducked clip dips while anything else is audible.
+  const hasAudio = (id: string) => { const a = assets.get(id); return a?.media_type === "video" && a.meta?.has_audio !== false; };
+  const mix = T.previewAudio(tl, t, hasAudio);
   // Show the top two visible clips so a fading/animated top clip blends with what is beneath it (as in the export).
   const stack = T.activeVideoClips(tl, t).slice(-2);
   return (
     <div className="h-full w-full">
       {stack.map(c => <Layer key={c.id} clip={c} asset={assets.get(c.asset_id)} tl={tl} t={t} playing={playing} rate={rate} url={url} ready={ready} />)}
-      <audio ref={aRef} />
+      {mix.map(m => <AudioTrack key={m.trackId} trackId={m.trackId} clip={m.clip} gain={m.ducked ? T.PREVIEW_DUCK_GAIN : 1} t={t} playing={playing} rate={rate} src={ready ? url(m.clip.asset_id) : ""} />)}
     </div>
   );
+}
+
+/** One audio track in the preview mix: its own element, kept while the track plays, so tracks don't cut each other off. */
+function AudioTrack({ trackId, clip, gain, t, playing, rate, src }: { trackId: string; clip: T.Clip; gain: number; t: number; playing: boolean; rate: number; src: string }) {
+  const ref = useRef<HTMLAudioElement>(null);
+  useSync(ref, clip, t, playing, src, rate, gain);
+  return <audio ref={ref} data-testid="preview-audio" data-track={trackId} data-clip={clip.id} data-gain={gain} />;
 }
 
 function Layer({ clip, asset, tl, t, playing, rate, url, ready }: { clip: T.Clip; asset?: Asset; tl: T.Timeline; t: number; playing: boolean; rate: number; url: (id: string) => string; ready: boolean }) {
@@ -900,7 +907,7 @@ function Layer({ clip, asset, tl, t, playing, rate, url, ready }: { clip: T.Clip
   );
 }
 
-function useSync(ref: React.RefObject<HTMLMediaElement | null>, clip: T.Clip | null, t: number, playing: boolean, src: string, rate = 1) {
+function useSync(ref: React.RefObject<HTMLMediaElement | null>, clip: T.Clip | null, t: number, playing: boolean, src: string, rate = 1, gain = 1) {
   const clipId = clip?.id;
   useEffect(() => { // clip or source changed
     const m = ref.current; if (!m) return;
@@ -912,13 +919,13 @@ function useSync(ref: React.RefObject<HTMLMediaElement | null>, clip: T.Clip | n
   }, [clipId, src]);
   useEffect(() => { // play/pause + rate + volume
     const m = ref.current; if (!m || !clip) return;
-    m.playbackRate = Math.min(16, Math.max(0.0625, clip.speed * rate)); m.volume = Math.min(1, clip.volume * T.fadeFactor(clip, t) * T.evalVol(clip.vol_keys, t - clip.start)); m.muted = clip.muted;
+    m.playbackRate = Math.min(16, Math.max(0.0625, clip.speed * rate)); m.volume = Math.min(1, gain * clip.volume * T.fadeFactor(clip, t) * T.evalVol(clip.vol_keys, t - clip.start)); m.muted = clip.muted;
     if (playing && !clip.freeze && !clip.reverse) m.play().catch(() => {}); else m.pause();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing, clip, ref, rate]);
-  useEffect(() => { // fade gain follows the playhead
-    const m = ref.current; if (m && clip) m.volume = Math.min(1, clip.volume * T.fadeFactor(clip, t) * T.evalVol(clip.vol_keys, t - clip.start));
-  }, [t, clip, ref]);
+  useEffect(() => { // fade and ducking gain follow the playhead
+    const m = ref.current; if (m && clip) m.volume = Math.min(1, gain * clip.volume * T.fadeFactor(clip, t) * T.evalVol(clip.vol_keys, t - clip.start));
+  }, [t, clip, ref, gain]);
   useEffect(() => { // scrub while paused / drift correction while playing
     const m = ref.current; if (!m || !clip || m.readyState < 1) return;
     const want = srcTime(clip, t), stepped = clip.freeze || clip.reverse;  // these can't play natively: seek instead

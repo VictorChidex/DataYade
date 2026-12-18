@@ -356,7 +356,23 @@ export function activeVideoClip(tl: Timeline, t: number) {
   return null;
 }
 
-/** Topmost audio-track clip at t (preview plays only this; export mixes everything). */
+/** How far the preview lowers a ducked clip while something else is audible: a fixed stand-in for the exporter's
+ * compressor (ratio 6), which lowers it by about this much under ordinary speech. */
+export const PREVIEW_DUCK_GAIN = 0.35;
+
+/** What the preview mixes at t: the clip playing on every visible audio track (bottom to top), each with whether it is
+ * ducked right now. A ducked clip dips while another audio clip, or a video clip with sound, is audible: as in the
+ * export, where everything not ducked drives the ducking. `hasAudio` tells whether a video asset has a sound track. */
+export function previewAudio(tl: Timeline, t: number, hasAudio: (assetId: string) => boolean): { trackId: string; clip: Clip; ducked: boolean }[] {
+  const at = (c: Clip) => t >= c.start - EPS && t < c.start + c.duration - EPS;
+  const playing = tl.tracks.filter(tr => tr.kind === "audio" && !tr.hidden)
+    .map(tr => ({ trackId: tr.id, clip: tr.clips.find(at) })).filter((x): x is { trackId: string; clip: Clip } => !!x.clip);
+  const audible = (c: Clip) => !c.muted && c.volume > 0;
+  const voice = playing.some(x => !x.clip.duck && audible(x.clip)) || activeVideoClips(tl, t).some(c => audible(c) && hasAudio(c.asset_id));
+  return playing.map(x => ({ ...x, ducked: !!x.clip.duck && voice }));
+}
+
+/** Topmost audio-track clip at t. */
 export function activeAudioClip(tl: Timeline, t: number) {
   for (let i = tl.tracks.length - 1; i >= 0; i--) {
     const tr = tl.tracks[i];

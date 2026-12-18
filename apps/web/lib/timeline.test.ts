@@ -984,3 +984,22 @@ test("thumbnail sizes match the server's presets", async () => {
   assert.deepEqual(T.thumbSize("vertical-1080", 1920, 1080), { w: 1080, h: 1920 });
   assert.deepEqual(T.thumbSize("nope", 1920, 1080), { w: 1280, h: 720 });
 });
+
+test("the preview mixes every audio track and ducks music under the rest", () => {
+  const c = (id: string, o: Partial<T.Clip> = {}) => ({ ...clip(o), id }) as T.Clip;
+  const tl: T.Timeline = { ...T.emptyTimeline(), tracks: [
+    { id: "V1", kind: "video", clips: [c("v", { asset_id: "cam", start: 0, duration: 4 })] },
+    { id: "A1", kind: "audio", clips: [c("voice", { asset_id: "mic", start: 2, duration: 2 })] },
+    { id: "A2", kind: "audio", clips: [c("music", { asset_id: "song", start: 0, duration: 10, duck: true })] },
+    { id: "A3", kind: "audio", hidden: true, clips: [c("hidden", { start: 0, duration: 10 })] },
+  ] };
+  const silentCam = (_id: string): boolean => false, soundCam = (id: string): boolean => id === "cam";
+  const at = (t: number, has: (id: string) => boolean = silentCam) => T.previewAudio(tl, t, has).map(x => `${x.trackId}:${x.clip.id}${x.ducked ? " ducked" : ""}`);
+  assert.deepEqual(at(1), ["A2:music"], "music alone (camera has no sound) plays at full level; hidden tracks are left out");
+  assert.deepEqual(at(3), ["A1:voice", "A2:music ducked"], "both tracks play; the music dips under the voice");
+  assert.deepEqual(at(1, soundCam), ["A2:music ducked"], "a video clip with sound also ducks the music");
+  assert.deepEqual(at(5, soundCam), ["A2:music"], "after the video and voice end, the music comes back up");
+  const mutedVoice: T.Timeline = { ...tl, tracks: tl.tracks.map(tr => tr.id === "A1" ? { ...tr, clips: [{ ...tr.clips[0], muted: true }] } : tr) };
+  assert.deepEqual(T.previewAudio(mutedVoice, 3, silentCam).map(x => x.ducked), [false, false], "a muted clip doesn't duck anything");
+  assert.ok(T.PREVIEW_DUCK_GAIN > 0 && T.PREVIEW_DUCK_GAIN < 1);
+});
