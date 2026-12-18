@@ -1,0 +1,37 @@
+/** The editor's keyboard shortcuts, for the help panel (press ? in the editor). Keep in step with the key handler in the editor page. */
+export type Shortcut = { keys: string; does: string };
+export const SHORTCUT_GROUPS: { title: string; items: Shortcut[] }[] = [
+  { title: "Playback", items: [
+    { keys: "Space", does: "Play / pause" },
+    { keys: "J  K  L", does: "Shuttle back / stop / forward (press again for faster)" },
+    { keys: "← →", does: "One frame back / forward" },
+    { keys: "Shift + ← →", does: "One second back / forward" },
+    { keys: "Home  End", does: "Jump to the start / end" },
+  ] },
+  { title: "Range", items: [
+    { keys: "I  O", does: "Set the range start / end at the playhead" },
+    { keys: "X", does: "Clear the range" },
+  ] },
+  { title: "Editing", items: [
+    { keys: "S", does: "Split the selected clip(s) at the playhead" },
+    { keys: "Shift + S", does: "Split every clip on every unlocked track" },
+    { keys: "[  ]", does: "Trim the selected clip's start / end to the playhead" },
+    { keys: "Delete", does: "Delete the selected clip(s)" },
+    { keys: "Shift + Delete", does: "Delete and close the gap (ripple)" },
+    { keys: "N", does: "Turn snapping on / off" },
+  ] },
+  { title: "Selection", items: [
+    { keys: "Click", does: "Select a clip" },
+    { keys: "Shift / Ctrl + click", does: "Add or remove a clip from the selection" },
+    { keys: "Shift + drag", does: "Draw a box to select the clips it touches" },
+    { keys: "Ctrl + A", does: "Select every clip" },
+    { keys: "Esc", does: "Clear the selection" },
+  ] },
+  { title: "Clipboard and history", items: [
+    { keys: "Ctrl + C  Ctrl + V", does: "Copy / paste the selected clip(s) at the playhead" },
+    { keys: "Ctrl + Z", does: "Undo" },
+    { keys: "Ctrl + Y  or  Ctrl + Shift + Z", does: "Redo" },
+    { keys: "Ctrl + S", does: "Save now" },
+    { keys: "?", does: "Show or hide this list" },
+  ] },
+];

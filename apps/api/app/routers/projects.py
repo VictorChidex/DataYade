@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from datetime import datetime, timezone
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from ..config import settings
@@ -30,6 +30,15 @@ class TrashedOut(BaseModel):
     kind: str
     deleted_at: datetime
     days_left: int
+
+
+@router.delete("/trash")
+def empty_trash(workspace_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Removes every project in the trash for good. Cannot be undone."""
+    require_role(db, user, workspace_id, "admin")
+    n = db.execute(delete(Project).where(Project.workspace_id == workspace_id, Project.deleted_at.is_not(None))).rowcount or 0
+    db.commit()
+    return {"deleted": n}
 
 
 @router.get("/trash", response_model=list[TrashedOut])

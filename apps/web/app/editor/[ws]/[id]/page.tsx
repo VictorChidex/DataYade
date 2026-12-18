@@ -4,6 +4,7 @@ import SilencePanel from "@/components/SilencePanel";
 import { uploadFile } from "@/lib/upload";
 import { addCaptionTrack, CAPTION_STYLES } from "@/lib/captions";
 import { loadPrefs, savePrefs } from "@/lib/prefs";
+import { SHORTCUT_GROUPS } from "@/lib/shortcuts";
 import { filterAssets, isMediaFilter, MEDIA_FILTER_LABELS, MediaFilter } from "@/lib/media";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -209,6 +210,8 @@ export default function Editor() {
       else if (mod && e.key === "y") { e.preventDefault(); act.redo(); }
       else if (mod && e.key === "s") { e.preventDefault(); save(); }
       else if (mod && (e.key === "a" || e.key === "A")) { const all = T.allClipIds(h.present); if (all.length) { e.preventDefault(); setSel(all[0]); setMore(all.slice(1)); setMsg(`Selected ${all.length} clips`); } }
+      else if (e.key === "?") { e.preventDefault(); setKeysOpen(o => !o); }
+      else if (e.key === "Escape" && keysOpen) setKeysOpen(false);
       else if (e.key === "Escape" && selIds.length) { setSel(null); setMore([]); }
       else if (mod && (e.key === "c" || e.key === "C")) { const it = selIds.length > 1 ? T.copyGroup(h.present, selIds) : T.copyClip(h.present, sel); if (it) { e.preventDefault(); clipboard.current = it; setMsg(selIds.length > 1 ? `Copied ${selIds.length} clips` : "Copied"); } }
       else if (mod && (e.key === "v" || e.key === "V")) {
@@ -296,6 +299,7 @@ export default function Editor() {
     const to = T.followScroll(el.scrollLeft, el.clientWidth, LABEL_W, LABEL_W + t * pps, el.scrollWidth - el.clientWidth);
     if (to !== null) el.scrollLeft = to;
   }, [t, pps]);
+  const [keysOpen, setKeysOpen] = useState(false);
   const [mq, setMq] = useState(""); const [mk, setMk] = useState<MediaFilter>("all");
   const [snapOn, setSnapOn] = useState(true);
   // Remember snap and zoom in this browser: read once after the first render (so the server and client markup match), then save on change.
@@ -385,6 +389,20 @@ export default function Editor() {
           {["queued", "running"].includes(job.status) && <button className="underline" onClick={() => api(`/workspaces/${ws}/jobs/${job.id}/cancel`, { method: "POST" })}>Cancel</button>}
           {job.status === "failed" && <span className="text-accent">{job.error.slice(0, 160)}</span>}
           {job.status === "done" && job.result_asset_id && <a className="text-ok underline" href={downloadUrl(job.result_asset_id)} download target="_blank">Download render</a>}
+        </div>
+      )}
+
+      {keysOpen && (
+        <div role="dialog" aria-label="Keyboard shortcuts" data-testid="keys-help" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setKeysOpen(false)}>
+          <div className="max-h-full w-full max-w-xl overflow-y-auto rounded-lg border border-line bg-panel p-5 text-sm" onClick={e => e.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between"><h2 className="text-base font-semibold">Keyboard shortcuts</h2>
+              <button className={btn} onClick={() => setKeysOpen(false)}>Close (Esc)</button></div>
+            {SHORTCUT_GROUPS.map(g => (<section key={g.title} className="mb-3">
+              <h3 className="mb-1 text-xs uppercase tracking-wide text-mute">{g.title}</h3>
+              <dl className="grid grid-cols-[11rem_1fr] gap-x-3 gap-y-1">
+                {g.items.map(s => (<div key={s.keys} className="contents"><dt className="font-mono text-xs text-accent">{s.keys}</dt><dd>{s.does}</dd></div>))}
+              </dl></section>))}
+          </div>
         </div>
       )}
 
@@ -541,7 +559,7 @@ export default function Editor() {
                 onKeyEdit={(i, p) => commit(T.updateKeyframe(h.present, selInfo.clip.id, i, p))} onKeyDel={i => commit(T.deleteKeyframe(h.present, selInfo.clip.id, i))}
                 onPreset={p => commit(T.applyPreset(h.present, selInfo.clip.id, p))}
                 onFreeze={() => commit(T.freezeAt(h.present, selInfo.clip.id, t))} />}
-            </div>) : <p className="text-mute">Select a clip.<br /><br />Keys: Space play · J K L shuttle · I O X range · Shift+click, Shift+drag a box, or Ctrl+A multi-select · S split (Shift+S all tracks) · N snap · Del delete · Ctrl+Z/Y undo/redo · Ctrl+S save · Ctrl+C/V copy/paste clip · ←/→ one frame (Shift: 1 s) · Home/End · [ ] trim start/end to playhead</p>}
+            </div>) : <p className="text-mute">Select a clip.<br /><br />Press <b>?</b> (or the Keys button) for every keyboard shortcut.</p>}
         </aside>
       </div>
 
@@ -550,6 +568,7 @@ export default function Editor() {
           <button className={btn} onClick={() => commit(T.addTrack(h.present, "video"))}>+ Video track</button>
           <button className={btn} onClick={() => commit(T.addTrack(h.present, "audio"))}>+ Audio track</button>
           <button className={btn} onClick={() => commit(T.addTrack(h.present, "text"))}>+ Text track</button>
+          <button className={btn} onClick={() => setKeysOpen(true)} title="Keyboard shortcuts (?)">Keys</button>
           <button className={`${btn} ${snapOn ? "" : "opacity-60"}`} aria-pressed={snapOn} title="Snap clips to the playhead, other clips and the start (N)" onClick={() => setSnapOn(v => !v)}>Snap: {snapOn ? "on" : "off"}</button>
           <span className="ml-auto text-mute">Zoom</span>
           <input type="range" min={10} max={240} value={pps} onChange={e => setPps(+e.target.value)} />

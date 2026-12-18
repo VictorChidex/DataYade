@@ -1,4 +1,5 @@
 # Changelog
+## 1.42.0 — Keyboard shortcuts list (?) and Empty trash
 ## 1.41.0 — Project trash: delete is restorable for 30 days (migration 0010)
 ## 1.40.0 — Dashboard sort and media filter are remembered
 ## 1.39.0 — Media search and kind filter in the editor and on the dashboard

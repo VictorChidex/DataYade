@@ -100,3 +100,21 @@ def test_days_left_counts_down(c):
         db.get(Project, p["id"]).deleted_at = datetime.now(timezone.utc) - timedelta(days=10, hours=1)
         db.commit()
     assert c.get(f"{base}/trash", headers=h).json()[0]["days_left"] == 20
+
+
+def test_empty_trash_removes_only_trashed_projects_of_this_workspace(c):
+    h, w = reg(c, "trash7@x.com")
+    h2, w2 = reg(c, "trash8@x.com")
+    base = f"/api/v1/workspaces/{w}/projects"
+    live = c.post(base, json={"name": "Live"}, headers=h).json()
+    a = c.post(base, json={"name": "A"}, headers=h).json()
+    b = c.post(base, json={"name": "B"}, headers=h).json()
+    other = c.post(f"/api/v1/workspaces/{w2}/projects", json={"name": "Other"}, headers=h2).json()
+    c.delete(f"{base}/{a['id']}", headers=h); c.delete(f"{base}/{b['id']}", headers=h); c.delete(f"/api/v1/workspaces/{w2}/projects/{other['id']}", headers=h2)
+    assert c.delete(f"{base}/trash", headers=h2).status_code in (403, 404), "another account cannot empty this trash"
+    r = c.delete(f"{base}/trash", headers=h)
+    assert r.status_code == 200 and r.json() == {"deleted": 2}
+    assert c.get(f"{base}/trash", headers=h).json() == []
+    assert [x["id"] for x in c.get(base, headers=h).json()] == [live["id"]]
+    assert [x["id"] for x in c.get(f"/api/v1/workspaces/{w2}/projects/trash", headers=h2).json()] == [other["id"]], "the other workspace's trash is untouched"
+    assert c.delete(f"{base}/trash", headers=h).json() == {"deleted": 0}, "emptying an empty trash is fine"

@@ -73,6 +73,11 @@ export default function Dashboard() {
     setErr("");
     try { await api(`/workspaces/${cur}/projects/${id}/restore`, { method: "POST" }); load(cur); } catch (x) { setErr((x as Error).message); }
   }
+  const [confirmEmpty, setConfirmEmpty] = useState(false);
+  async function emptyTrash() {
+    setErr("");
+    try { await api(`/workspaces/${cur}/projects/trash`, { method: "DELETE" }); setConfirmEmpty(false); load(cur); } catch (x) { setErr((x as Error).message); setConfirmEmpty(false); }
+  }
   async function deleteForGood(id: string) {
     setErr("");
     try { await api(`/workspaces/${cur}/projects/${id}/permanent`, { method: "DELETE" }); setConfirmGone(null); load(cur); } catch (x) { setErr((x as Error).message); setConfirmGone(null); }
@@ -174,7 +179,14 @@ export default function Dashboard() {
           </ul>
         </section>
         {!!trash.length && (<section data-testid="trash">
-          <h2 className="mb-3 text-sm font-medium text-mute uppercase tracking-wide">Trash</h2>
+          <div className="mb-3 flex flex-wrap items-center gap-3">
+            <h2 className="text-sm font-medium text-mute uppercase tracking-wide">Trash</h2>
+            {trash.length > 1 && (confirmEmpty ? <>
+              <span className="text-xs text-accent">Delete all {trash.length} for good? This cannot be undone.</span>
+              <button className="text-xs text-accent underline" onClick={emptyTrash}>Yes, empty the trash</button>
+              <button className="text-xs underline" onClick={() => setConfirmEmpty(false)}>Keep</button>
+            </> : <button className="text-xs text-mute hover:text-accent" onClick={() => setConfirmEmpty(true)}>Empty trash</button>)}
+          </div>
           <ul className="space-y-1 text-sm">
             {trash.map(t => (<li key={t.id} className="flex flex-wrap items-center gap-x-3 border-b border-line py-1.5">
               <span className="min-w-0 flex-1 truncate">{t.name}</span>
