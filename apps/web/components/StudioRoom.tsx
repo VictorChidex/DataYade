@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import StudioChat from "@/components/StudioChat";
 import StudioPoll from "@/components/StudioPoll";
 import StudioQA from "@/components/StudioQA";
+import { leaveNotice } from "@/lib/leave";
 
 export type RoomInfo = { url: string; token: string; identity: string; studio_name: string };
 type Props = { info: RoomInfo; role: "host" | "guest"; onRemove?: (identity: string) => void; onInvite?: () => void; inviteLink?: string; onLeave?: () => void; panel?: React.ReactNode | ((ctx: { room: Room | null; tick: number }) => React.ReactNode) };
@@ -32,6 +33,7 @@ export default function StudioRoom({ info, role, onRemove, onInvite, inviteLink,
   const patternStop = useRef<(() => void) | null>(null);
   const [tick, bump] = useState(0);
   const [status, setStatus] = useState<"idle" | "connecting" | "live" | "error">("idle");
+  const [notice, setNotice] = useState("");   // why the last session ended, if not on purpose
   const [err, setErr] = useState("");
   const [cams, setCams] = useState<MediaDeviceInfo[]>([]);
   const [mics, setMics] = useState<MediaDeviceInfo[]>([]);
@@ -45,13 +47,13 @@ export default function StudioRoom({ info, role, onRemove, onInvite, inviteLink,
   }, []);
 
   async function join() {
-    setStatus("connecting"); setErr("");
+    setStatus("connecting"); setErr(""); setNotice("");
     const room = new Room({ adaptiveStream: true, dynacast: true });
     roomRef.current = room;
     for (const ev of [RoomEvent.ParticipantConnected, RoomEvent.ParticipantDisconnected, RoomEvent.TrackSubscribed, RoomEvent.TrackUnsubscribed,
       RoomEvent.TrackMuted, RoomEvent.TrackUnmuted, RoomEvent.LocalTrackPublished, RoomEvent.LocalTrackUnpublished, RoomEvent.ConnectionQualityChanged, RoomEvent.TrackPublished, RoomEvent.RecordingStatusChanged])
       room.on(ev, refresh);
-    room.on(RoomEvent.Disconnected, () => { setStatus("idle"); refresh(); });
+    room.on(RoomEvent.Disconnected, reason => { patternStop.current?.(); setNotice(leaveNotice(reason, role)); setStatus("idle"); refresh(); });
     try {
       await room.connect(info.url, info.token);
       setStatus("live");
@@ -98,6 +100,7 @@ export default function StudioRoom({ info, role, onRemove, onInvite, inviteLink,
 
       {status !== "live" && (
         <div className="mx-auto mt-10 w-full max-w-md space-y-4 rounded-xl border border-line bg-panel p-6 text-sm">
+          {notice && <p role="status" data-testid="leave-notice" className="rounded border border-accent/60 bg-raised p-2 text-ink">{notice}</p>}
           <h2 className="text-lg font-semibold">Pre-broadcast check</h2>
           <label className="block">Video source
             <select aria-label="Video source" className="mt-1 w-full rounded border border-line bg-raised p-2" value={source} onChange={e => setSource(e.target.value as typeof source)}>

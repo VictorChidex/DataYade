@@ -18,7 +18,7 @@
 - Keyframe moves are linear or eased (smoothstep, per keyframe); there are no custom curves or bezier handles. Opacity animation uses `geq`, slow on long high-resolution clips.
 - Preview approximates crop/rotate/blur with CSS and steps (not plays) reversed/frozen clips.
 - Hardware-encoder path was only validated for plain timelines on QSV; effect-heavy timelines were tested with libx264.
-- Live studio: a guest removed by the host silently returns to the pre-join screen (no 'you were removed' message); in-memory rate limiter is per-process; screen share has no UI yet; test pattern uses a timer so hidden tabs still stream at a reduced rate.
+- Live studio: in-memory rate limiter is per-process; screen share has no UI yet; test pattern uses a timer so hidden tabs still stream at a reduced rate.
 - Live studio media only tested on localhost; guests on other networks need a public LiveKit URL and likely TURN.
 - Live output: `DY_NODE_IP` is machine/network specific (must be updated when the PC's IP changes); a studio room must exist (host joined) before going live; Egress hasn't been exercised against a real platform; no reconnect/auto-restart of a dropped stream; room layouts are LiveKit's built-in grid/speaker only.
 - Auth: registration reveals whether an email exists (409); targeted lockout can temporarily block a victim's login; no CAPTCHA or admin console; SMTP backend untested; rate limiter is in-process; CSP allows inline scripts; live studio untested under production CSP.

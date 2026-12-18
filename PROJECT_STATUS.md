@@ -51,6 +51,19 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Why you left the studio (v1.95.0)
+- **What it does:** when someone drops out of the live studio without pressing Leave, the pre-join screen now says why, above "Pre-broadcast check". Before, they were silently put back there.
+  - "The host removed you from the studio."
+  - "The host closed the studio."
+  - "You joined this studio from another tab or device, so this one was disconnected."
+  - "The live server restarted. Join again in a moment."
+  - Anything else: "The connection to the studio was lost. Check your network and join again."
+- Pressing Leave shows nothing, and the notice clears on the next join. A dropped connection now also stops the test pattern.
+- **Verified:** 1 new editor test (every reason, leaving on purpose, unknown reasons). 149 editor tests, tsc/build clean; no API change. In the browser with a host tab and a guest tab:
+  - The guest pressed Leave and saw no notice, then rejoined.
+  - The host clicked Remove: the guest was back on the pre-join screen within 2 s with "The host removed you from the studio."
+- **Not built / limits:** the removed guest can still rejoin with the same link while it is valid (revoke the invite to stop that); only the removal and leaving cases were exercised live, and the other messages are checked by the test only.
+
 ## Studio Q&A (v1.94.0)
 - **What it does:** a **Q&A** panel under the poll in the live studio.
   - Anyone in the room types a question and presses Ask.

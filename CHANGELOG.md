@@ -1,4 +1,5 @@
 # Changelog
+## 1.95.0 — The studio says why you were disconnected
 ## 1.94.0 — Q&A with upvotes in the studio
 ## 1.93.0 — The host can delete chat messages and mute guests
 ## 1.92.0 — Live polls in the studio
