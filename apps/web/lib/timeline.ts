@@ -43,7 +43,7 @@ export function textShadowCss(tx: Pick<TextSpec, "outline" | "outline_color" | "
   if (d > 0) parts.push(`${unit(d)} ${unit(d)} 0 #000c`);
   return parts.length ? parts.join(", ") : undefined;
 }
-export type Keyframe = { t: number; opacity: number; scale: number; x: number; y: number };
+export type Keyframe = { t: number; opacity: number; scale: number; x: number; y: number; ease?: boolean };
 export type Fx = { brightness: number; contrast: number; saturation: number; blur: number; rotate: 0 | 90 | 180 | 270; flip_h: boolean; flip_v: boolean; crop_x: number; crop_y: number; crop_w: number; crop_h: number; key_color: string; key_similarity: number; key_blend: number; fit: "contain" | "cover" | "blur"; focus_x: number; focus_y: number };
 export const DEFAULT_FX: Fx = { brightness: 0, contrast: 1, saturation: 1, blur: 0, rotate: 0, flip_h: false, flip_v: false, crop_x: 0, crop_y: 0, crop_w: 1, crop_h: 1, key_color: "", key_similarity: 0.15, key_blend: 0.05, fit: "contain", focus_x: 0.5, focus_y: 0.5 };
 export const MAX_REVERSE_SECONDS = 10;
@@ -387,16 +387,20 @@ export const setCrop = (tl: Timeline, id: string, ins: { left: number; top: numb
 export const cropInsets = (fx?: Fx) => { const f = { ...DEFAULT_FX, ...fx }; return { left: f.crop_x, top: f.crop_y, right: 1 - f.crop_x - f.crop_w, bottom: 1 - f.crop_y - f.crop_h }; };
 
 const KEYDEF = { opacity: 1, scale: 1, x: 0, y: 0 };
-/** Linear interpolation of the keyframes at clip-local time (same maths as the exporter; ends are held). */
-export function evalKeys(c: Clip, tl: number): Omit<Keyframe, "t"> {
+/** Smoothstep: 0→0, 1→1, slow at both ends (the "Ease" curve between keyframes). */
+export const easeInOut = (u: number) => u * u * (3 - 2 * u);
+const look = (k: Keyframe) => ({ opacity: k.opacity, scale: k.scale, x: k.x, y: k.y });
+/** The keyframes' values at clip-local time: each move is linear, or eased when the keyframe it starts from has `ease`
+ * (same maths as the exporter; ends are held). */
+export function evalKeys(c: Clip, tl: number): Omit<Keyframe, "t" | "ease"> {
   const ks = c.keys ?? [];
   if (!ks.length) return { ...KEYDEF };
-  if (tl <= ks[0].t) return { ...ks[0] };
+  if (tl <= ks[0].t) return look(ks[0]);
   for (let i = 0; i < ks.length - 1; i++) {
     const a = ks[i], b = ks[i + 1];
-    if (tl < b.t) { const u = (tl - a.t) / (b.t - a.t); const L = (p: number, q: number) => p + (q - p) * u; return { opacity: L(a.opacity, b.opacity), scale: L(a.scale, b.scale), x: L(a.x, b.x), y: L(a.y, b.y) }; }
+    if (tl < b.t) { const lin = (tl - a.t) / (b.t - a.t), u = a.ease ? easeInOut(lin) : lin; const L = (p: number, q: number) => p + (q - p) * u; return { opacity: L(a.opacity, b.opacity), scale: L(a.scale, b.scale), x: L(a.x, b.x), y: L(a.y, b.y) }; }
   }
-  return { ...ks[ks.length - 1] };
+  return look(ks[ks.length - 1]);
 }
 
 /** Capture the current animated values as a keyframe at clip-local time `tl` (replaces one within 50 ms). */
@@ -464,7 +468,7 @@ export function applyPreset(tl: Timeline, id: string, p: Preset): Timeline {
   const d = f.clip.duration, k = (t: number, o: Partial<Keyframe>): Keyframe => ({ t, ...KEYDEF, ...o });
   const keys: Keyframe[] = p === "zoom-in" ? [k(0, {}), k(d, { scale: 1.25 })]
     : p === "zoom-out" ? [k(0, { scale: 1.25 }), k(d, {})]
-    : p === "slide-in-left" ? [k(0, { x: -1 }), k(Math.min(1, d / 2), {})] : [];
+    : p === "slide-in-left" ? [k(0, { x: -1, ease: true }), k(Math.min(1, d / 2), {})] : []; // a slide that glides to a stop
   return mapClip(tl, id, c => ({ ...c, keys }));
 }
 

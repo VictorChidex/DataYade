@@ -908,3 +908,18 @@ test("several dropped files go on one after another as one change", () => {
   assert.deepEqual(none.skipped, ["a.wav"]); assert.equal(none.tl.tracks[0].clips.length, 0, "nothing placed");
   assert.equal(none.ids.length, 0);
 });
+
+test("eased keyframes start and stop slowly, the same curve as the exporter", () => {
+  const k = (t: number, opacity: number, ease?: boolean): T.Keyframe => ({ t, opacity, scale: 1, x: 0, y: 0, ...(ease ? { ease } : {}) });
+  const clip = (keys: T.Keyframe[]) => ({ id: "c", asset_id: "a", start: 0, duration: 2, in_point: 0, speed: 1, volume: 1, muted: false, keys });
+  const lin = clip([k(0, 1), k(2, 0)]), eased = clip([k(0, 1, true), k(2, 0)]);
+  assert.equal(T.evalKeys(lin, 0.5).opacity, 0.75);
+  assert.ok(Math.abs(T.evalKeys(eased, 0.5).opacity - (1 - T.easeInOut(0.25))) < 1e-9);
+  assert.ok(T.evalKeys(eased, 0.5).opacity > 0.84 && T.evalKeys(eased, 1.5).opacity < 0.16, "slower at both ends");
+  assert.equal(T.evalKeys(eased, 1).opacity, 0.5, "half way at the midpoint");
+  assert.equal("ease" in T.evalKeys(eased, 0), false, "the look has no ease flag");
+  const tl: T.Timeline = { version: 1, width: 1280, height: 720, fps: 30, tracks: [{ id: "V1", kind: "video", clips: [lin] }] };
+  const on = T.updateKeyframe(tl, "c", 0, { ease: true });
+  assert.equal(on.tracks[0].clips[0].keys![0].ease, true);
+  assert.equal(T.applyPreset(tl, "c", "slide-in-left").tracks[0].clips[0].keys![0].ease, true, "the slide-in preset glides to a stop");
+});

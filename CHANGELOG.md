@@ -1,4 +1,6 @@
 # Changelog
+## 1.77.0 — Eased keyframes (slow start and stop), in preview and export
+- Fix: deleting media or an account no longer fails on Windows while a background job still has the file open.
 ## 1.76.0 — One undo per file drop; drop files on the dashboard's media library
 ## 1.75.0 — Drop files from the computer onto the timeline or media panel
 ## 1.74.0 — Drag media from the panel onto the timeline or a folder

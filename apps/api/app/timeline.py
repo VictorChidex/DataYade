@@ -23,6 +23,7 @@ class Keyframe(BaseModel):
     scale: float = Field(default=1.0, ge=0.05, le=5)
     x: float = Field(default=0.0, ge=-2, le=2, description="Horizontal offset, fraction of canvas width")
     y: float = Field(default=0.0, ge=-2, le=2, description="Vertical offset, fraction of canvas height")
+    ease: bool = Field(default=False, description="Ease the move to the next keyframe (slow start and stop) instead of a constant speed")
 
 
 class VolKey(BaseModel):

@@ -21,13 +21,17 @@ class AssetRef:
     has_audio: bool
 
 
-def _interp(points: list[tuple[float, float]], var: str) -> str:
-    """Piecewise-linear FFmpeg expression of `var` through (time, value) points; holds the ends."""
+def _interp(points: list[tuple[float, float]], var: str, eases: list[bool] | None = None) -> str:
+    """FFmpeg expression of `var` through (time, value) points; holds the ends. Each segment is linear, or eased (smoothstep:
+    slow start and stop) when `eases[i]` is set for the point it starts from. Same maths as the editor preview."""
     if len(points) == 1:
         return f"{points[0][1]:.5f}"
     expr = f"{points[-1][1]:.5f}"
-    for (t0, v0), (t1, v1) in reversed(list(zip(points, points[1:]))):
-        expr = f"if(lt({var},{t1:.4f}),{v0:.5f}+({v1 - v0:.5f})*({var}-{t0:.4f})/{t1 - t0:.4f},{expr})"
+    for i, ((t0, v0), (t1, v1)) in reversed(list(enumerate(zip(points, points[1:])))):
+        u = f"({var}-{t0:.4f})/{t1 - t0:.4f}"
+        if eases and eases[i]:
+            u = f"({u})*({u})*(3-2*({u}))"
+        expr = f"if(lt({var},{t1:.4f}),{v0:.5f}+({v1 - v0:.5f})*{u},{expr})"
     return f"if(lte({var},{points[0][0]:.4f}),{points[0][1]:.5f},{expr})"
 
 
@@ -256,14 +260,15 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                           f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:{'black@0' if keyed else 'black'},setsar=1,fps={FPS},format={pix}{fade}")
             ox, oy = "(main_w-overlay_w)/2", "(main_h-overlay_h)/2"
             if animated:
-                sc = _interp([(k.t, k.scale) for k in ks], "t")
+                ez = [k.ease for k in ks]
+                sc = _interp([(k.t, k.scale) for k in ks], "t", ez)
                 chain += f",scale=w='trunc({W}*max(0.05,{sc})/2)*2':h='trunc({H}*max(0.05,{sc})/2)*2':eval=frame"
                 if anim_opacity:
-                    op = _interp([(k.t, k.opacity) for k in ks], "T")
+                    op = _interp([(k.t, k.opacity) for k in ks], "T", ez)
                     chain += f",geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='alpha(X,Y)*({op})'"
                 lt = f"(t-{c.start:.3f})"
-                ox += f"+({_interp([(k.t, k.x) for k in ks], lt)})*main_w"
-                oy += f"+({_interp([(k.t, k.y) for k in ks], lt)})*main_h"
+                ox += f"+({_interp([(k.t, k.x) for k in ks], lt, ez)})*main_w"
+                oy += f"+({_interp([(k.t, k.y) for k in ks], lt, ez)})*main_h"
             chain += f",setpts=PTS+{c.start:.3f}/TB"
             f.append(f"{inlabel}{chain}[c{n}]")
             f.append(f"[{last}][c{n}]overlay=x='{ox}':y='{oy}':eof_action=pass:repeatlast=0[v{n}]")

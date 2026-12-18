@@ -21,7 +21,7 @@ from . import livekit
 from .config import settings
 from .models import (UploadSession, Asset, AuditLog, Broadcast, EmailToken, Job, Membership, Project, Recording, Transcript, RefreshToken, Studio,
                      StreamDestination, StudioInvite, UsageEvent, User, Workspace, WorkspaceInvite, LoginThrottle)
-from .storage import storage
+from .storage import remove_file, storage
 
 log = logging.getLogger("dy.privacy")
 CACHE_SUFFIXES = ("thumb.jpg", "peaks.json", "proxy.mp4")
@@ -45,11 +45,11 @@ def delete_asset_files(a: Asset) -> None:
     except ValueError:
         log.warning("skipping unsafe storage key on asset %s", a.id)
     for suf in CACHE_SUFFIXES:
-        (settings.cache_dir / f"{stem}.{suf}").unlink(missing_ok=True)
+        remove_file(settings.cache_dir / f"{stem}.{suf}")
 
 
 def _delete_job_files(job_id: str) -> None:
-    (settings.render_dir / f"{job_id}.mp4").unlink(missing_ok=True)
+    remove_file(settings.render_dir / f"{job_id}.mp4")
     shutil.rmtree(settings.render_dir / f"{job_id}-work", ignore_errors=True)
 
 
@@ -66,7 +66,7 @@ def delete_workspace_data(db: Session, ws_id: str) -> dict:
                 log.warning("could not stop egress for studio %s", s.id)
         livekit.delete_room(s.room_name)
         for rid in db.scalars(select(Recording.id).where(Recording.studio_id == s.id)).all():
-            (settings.recordings_dir / f"{rid}.mp4").unlink(missing_ok=True)
+            remove_file(settings.recordings_dir / f"{rid}.mp4")
         db.execute(delete(Recording).where(Recording.studio_id == s.id))
         db.execute(delete(Broadcast).where(Broadcast.studio_id == s.id))
         db.execute(delete(StudioInvite).where(StudioInvite.studio_id == s.id))

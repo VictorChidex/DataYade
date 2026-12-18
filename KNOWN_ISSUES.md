@@ -15,7 +15,7 @@
 - Preview proxies: one automatic retry, then a manual Retry in the media lists (editors); the editor plays the full file meanwhile. One encode at a time; at startup the server re-queues every large video still without a proxy, which can keep the CPU busy for a while on a big library.
 - Preview of a fading clip blends with black, not with the clip beneath it.
 - Reverse is capped at 10 s of source (memory); longer clips must be split first.
-- Keyframe interpolation is linear only; opacity animation uses `geq`, slow on long high-resolution clips.
+- Keyframe moves are linear or eased (smoothstep, per keyframe); there are no custom curves or bezier handles. Opacity animation uses `geq`, slow on long high-resolution clips.
 - Preview approximates crop/rotate/blur with CSS and steps (not plays) reversed/frozen clips.
 - Hardware-encoder path was only validated for plain timelines on QSV; effect-heavy timelines were tested with libx264.
 - Live studio: a guest removed by the host silently returns to the pre-join screen (no 'you were removed' message); in-memory rate limiter is per-process; screen share has no UI yet; test pattern uses a timer so hidden tabs still stream at a reduced rate.

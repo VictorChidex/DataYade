@@ -966,7 +966,10 @@ function FxPanel(p: { clip: T.Clip; playheadLocal: number; btn: string; onFx: (x
       <button className={p.btn + " w-full"} onClick={p.onKey} disabled={!inside} title="Records the current look at the playhead">+ Keyframe at playhead</button>
       {p.clip.keys?.map((k, i) => (
         <div key={i} className="rounded border border-line bg-raised p-1.5" data-testid="keyframe">
-          <div className="mb-1 flex items-center justify-between"><span>◆ {k.t.toFixed(2)}s</span><button aria-label={`Delete keyframe ${i + 1}`} className="text-accent" onClick={() => p.onKeyDel(i)}>✕</button></div>
+          <div className="mb-1 flex items-center justify-between"><span>◆ {k.t.toFixed(2)}s</span>
+            {i < (p.clip.keys?.length ?? 0) - 1 && <label className="flex items-center gap-1 text-mute" title="Slow start and stop on the way to the next keyframe, instead of a constant speed">
+              <input type="checkbox" aria-label={`Ease keyframe ${i + 1} to the next`} checked={!!k.ease} onChange={e => p.onKeyEdit(i, { ease: e.target.checked || undefined })} />Ease</label>}
+            <button aria-label={`Delete keyframe ${i + 1}`} className="text-accent" onClick={() => p.onKeyDel(i)}>✕</button></div>
           <div className="grid grid-cols-2 gap-1">
             {(["opacity", "scale", "x", "y"] as const).map(f => (
               <label key={f} className="flex items-center justify-between gap-1">{f}

@@ -147,6 +147,30 @@ def test_keyframes_scale_position_opacity(c, media):
     assert 70 < mid < 190, f"linear interpolation should be about half way, got {mid}"
 
 
+
+def test_eased_keyframes_start_and_stop_slowly(c, media):
+    ws = Ws(c, media, 40)
+    keys = [{"t": 0, "opacity": 1}, {"t": 2, "opacity": 0}]
+    lin = ws.render([clip(ws.ids["red"], muted=True, keys=keys)])
+    ease = ws.render([clip(ws.ids["red"], muted=True, keys=[{**keys[0], "ease": True}, keys[1]])])
+    r = lambda f, t: px(f, t, 320, 180)[0]
+    # smoothstep: a quarter of the way in, an eased fade has done about 16% of its change, a linear one 25%
+    assert r(ease, 0.5) > r(lin, 0.5) + 10, (r(ease, 0.5), r(lin, 0.5))
+    assert r(ease, 1.5) < r(lin, 1.5) - 10, (r(ease, 1.5), r(lin, 1.5))
+    assert abs(r(ease, 1.0) - r(lin, 1.0)) < 25, "both are half way at the midpoint"
+
+
+def test_ease_expression_matches_smoothstep():
+    from app.renderer import _interp
+    e = _interp([(0, 0.0), (2, 1.0)], "t", [True, False])
+    val = lambda t: eval(e.replace("if(", "_if(").replace("lte(", "_lte(").replace("lt(", "_lt("), {
+        "_if": lambda c, a, b: a if c else b, "_lt": lambda a, b: a < b, "_lte": lambda a, b: a <= b, "t": t})
+    for t in (0, 0.5, 1, 1.5, 2, 3):
+        u = min(max(t / 2, 0), 1)
+        assert abs(val(t) - u * u * (3 - 2 * u)) < 1e-4, t
+    assert "3-2*" not in _interp([(0, 0.0), (2, 1.0)], "t"), "linear unless asked"
+
+
 def test_reverse_and_freeze(c, media):
     ws = Ws(c, media, 5)
     fwd = ws.render([clip(ws.ids["seq"], muted=True)])
