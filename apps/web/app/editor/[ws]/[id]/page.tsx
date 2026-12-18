@@ -342,6 +342,28 @@ export default function Editor() {
     window.addEventListener("mousemove", move); window.addEventListener("mouseup", up);
   };
 
+  // Drag a title up or down on the preview: changes its nudge (one undo step; a click without moving only selects it).
+  const onTitleDown = (e: React.MouseEvent, c: T.Clip) => {
+    if (!c.text || e.button !== 0) return;
+    const f = T.findClip(h.present, c.id); if (!f || f.track.locked) { setSel(c.id); setMore([]); return; }
+    e.preventDefault(); e.stopPropagation(); setPlaying(false); setSel(c.id); setMore([]);
+    const box = (e.currentTarget as HTMLElement).parentElement!.getBoundingClientRect();
+    const base = h.present, y0 = e.clientY, start = c.text.offset_y ?? 0, pos = c.text.position;
+    let moved = false;
+    const move = (ev: MouseEvent) => {
+      if (!moved && Math.abs(ev.clientY - y0) < 3) return;
+      moved = true;
+      const v = T.dragNudge(pos, start, (ev.clientY - y0) / box.height);
+      setNudgeTip(T.nudgeLabel(v)); setDraft(T.setText(base, c.id, { offset_y: v }));
+    };
+    const up = () => {
+      window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up); setNudgeTip(null);
+      setDraft(cur => { if (cur && moved) commit(cur); return null; });
+    };
+    window.addEventListener("mousemove", move); window.addEventListener("mouseup", up);
+  };
+  const [nudgeTip, setNudgeTip] = useState<string | null>(null);
+
   // Keep the playhead in view while it moves (playback, shuttle, step keys); a manual scroll while paused is left alone because t does not change.
   const [followOn, setFollowOn] = useState(true);
   useEffect(() => {
@@ -501,8 +523,11 @@ export default function Editor() {
             <Player tl={tl} t={t} playing={playing && rate > 0} rate={Math.max(1, rate)} url={mediaUrl} assets={assetMap} ready={!!mtoken} />
             <div className="pointer-events-none absolute inset-0">
               {T.activeTexts(tl, t).map(c => c.text && (
-                <div key={c.id} className="absolute left-0 right-0 whitespace-pre-wrap text-center leading-tight" style={{ top: `${T.textCentre(c.text) * 100}%`, transform: "translateY(-50%)", fontSize: `${(c.text.size / ch) * 100}cqh`, color: c.text.color, fontFamily: "Arial, sans-serif", textShadow: T.textShadowCss(c.text, px => `${(px / ch) * 100}cqh`) }}>
+                <div key={c.id} data-testid="preview-title" data-clip-id={c.id} title="Drag up or down to move this title"
+                  onMouseDown={e => onTitleDown(e, c)}
+                  className={`pointer-events-auto absolute left-0 right-0 cursor-ns-resize select-none whitespace-pre-wrap text-center leading-tight ${sel === c.id ? "outline outline-1 outline-dashed outline-white/60" : ""}`} style={{ top: `${T.textCentre(c.text) * 100}%`, transform: "translateY(-50%)", fontSize: `${(c.text.size / ch) * 100}cqh`, color: c.text.color, fontFamily: "Arial, sans-serif", textShadow: T.textShadowCss(c.text, px => `${(px / ch) * 100}cqh`) }}>
                   <span style={c.text.box ? { background: "#0008", padding: "0.1em 0.3em" } : undefined}>{c.text.content}</span></div>))}
+              {nudgeTip && <div data-testid="nudge-tip" className="absolute right-2 top-2 rounded bg-black/80 px-1.5 py-0.5 text-[11px] text-white">Nudge {nudgeTip}</div>}
             </div>
           </div>
           <div className="mt-2 flex items-center gap-3 text-xs">

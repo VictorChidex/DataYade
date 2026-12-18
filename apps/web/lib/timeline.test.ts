@@ -872,3 +872,13 @@ test("text nudge: centre, clamping, labels and restyle", () => {
   assert.equal(r.tracks[0].clips[1].text!.offset_y, -0.2, "Match style copies the nudge too");
   assert.equal(r.tracks[0].clips[1].text!.content, "B");
 });
+
+test("dragging a title on the preview", () => {
+  assert.equal(T.dragNudge("bottom", 0, -0.2), -0.2);
+  assert.equal(T.dragNudge("bottom", -0.2, 0.19), 0, "snaps back onto the line within 1.5%");
+  assert.equal(T.dragNudge("bottom", 0, 0.5), 0.09, "the centre stays inside the picture (97%)");
+  assert.equal(T.dragNudge("top", 0, -0.5), -0.09, "and above 3%");
+  assert.equal(T.dragNudge("center", 0, -0.9), -0.47);
+  assert.equal(T.dragNudge("center", 0.1, 0.004), 0.1, "small moves are kept, rounded to 1%");
+  assert.equal(T.dragNudge("top", 0, 0.123), 0.12);
+});

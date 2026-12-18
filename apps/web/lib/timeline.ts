@@ -15,6 +15,16 @@ export function clampNudge(v: number): number {
   return Math.round(Math.max(-MAX_TEXT_NUDGE, Math.min(MAX_TEXT_NUDGE, v || 0)) * 100) / 100;
 }
 
+/** The nudge after dragging a title on the preview by `dy` (fraction of the picture height, + is down), starting from `start`.
+ * The title's centre stays inside the picture (3%–97%) and snaps back onto its position line within 1.5%. */
+export function dragNudge(position: TextSpec["position"], start: number, dy: number): number {
+  const line = TEXT_LINE[position];
+  let v = (start || 0) + dy;
+  v = Math.max(0.03 - line, Math.min(0.97 - line, v));
+  if (Math.abs(v) < 0.015) v = 0;
+  return clampNudge(v);
+}
+
 /** "Up 5%", "Down 12%" or "None" for the nudge control's label. */
 export function nudgeLabel(v: number | undefined): string {
   const p = Math.round(clampNudge(v ?? 0) * 100);

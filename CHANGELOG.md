@@ -1,4 +1,5 @@
 # Changelog
+## 1.66.0 — Drag titles up or down on the preview
 ## 1.65.0 — Nudge titles up or down in the editor (preview matches export)
 ## 1.64.0 — Thumbnail subtitle line, text position and colour
 ## 1.63.0 — Waveforms built in the background (202 while pending), faster peak maths

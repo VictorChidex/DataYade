@@ -29,6 +29,7 @@ export const SHORTCUT_GROUPS: { title: string; items: Shortcut[] }[] = [
     { keys: "Double-click a selected clip", does: "Add a volume point there (height sets the level)" },
     { keys: "Drag a volume point", does: "Change its time and level (selected clip)" },
     { keys: "Double-click a volume point", does: "Remove it" },
+    { keys: "Drag a title in the preview", does: "Move it up or down (snaps back onto its line)" },
     { keys: "Ctrl + A", does: "Select every clip" },
     { keys: "Esc", does: "Clear the selection" },
   ] },
