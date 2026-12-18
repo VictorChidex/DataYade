@@ -51,6 +51,32 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## A dropped live stream reconnects by itself (v1.118.0)
+- **What it does:** when a live stream drops (the platform closes the connection, a network blip, the output service restarts), DataYade starts it again to the same destinations, layout and quality, up to **3 times per broadcast**.
+  - While it reconnects, the studio's Go live badge says "Reconnecting…" with "attempt n of 3".
+  - Once back on air, it says the stream dropped and was reconnected n times, so the host knows viewers saw a gap.
+  - After a fourth drop, or if the output service refuses the restart, the broadcast ends as failed, with a plain reason.
+  - A stream that ends normally (the room emptied) is not restarted. Stopping by hand clears the note.
+- **How it works:**
+  - Egress's FAILED/ABORTED status (seen by the studio's status poll or the background check every few seconds) triggers `_reconnect` in `routers/broadcast.py`.
+  - It claims the restart with a conditional update on the broadcast row, so the two checkers can't both restart the same drop.
+  - It re-reads the sealed stream keys and starts Egress again. The key never appears in errors or the audit log.
+  - Each attempt is audited (`broadcast.reconnect`, `broadcast.failed`). The broadcast row now stores its quality and a restart count (migration 0015). The broadcast-minutes limit still applies.
+- **Verified:**
+  - 3 new API tests (a 4th was updated):
+    - three reconnects with the same room, destinations, layout and 1080p quality, then giving up on the 4th drop without leaking the key, with the audit trail;
+    - a refused restart ends the stream;
+    - the background check and the status poll together restart one drop once;
+    - a normal end is not restarted;
+    - a manual stop clears the note.
+  - The migration test now expects head 0015. Full API suite: 256 pass (a first run caught that pinned head).
+  - **For real** with the local stack (LiveKit + Egress + MediaMTX as the platform): from the studio, Go live to the local receiver (ffprobe: H.264 1280×720 + AAC). Then the receiver was restarted mid-stream. Egress logged "connection closed remotely", the panel went to "Reconnecting… (attempt 1 of 3)", then back On air with "dropped and was reconnected (1 time)", and ffprobe saw the stream again. Stopping ended it.
+  - The test containers were stopped afterwards; a "Local test receiver" destination remains in the test account.
+- **Not built / limits:**
+  - Not tried against YouTube/Twitch, which may treat the reconnect as a new session.
+  - Viewers see a gap of several seconds (Egress restarts headless Chrome).
+  - There is no backoff between attempts beyond the check interval, so a destination that is down for long uses the 3 attempts quickly.
+
 ## Search the transcript word list (v1.117.0)
 - **What it does:** "Cut single words…" now has a **Find a word or phrase** box.
   - Matches are tinted and counted (for example "1/3").

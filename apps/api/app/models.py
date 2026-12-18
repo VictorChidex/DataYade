@@ -185,6 +185,8 @@ class Broadcast(Base):
     egress_id: Mapped[str] = mapped_column(String(64), default="")
     status: Mapped[str] = mapped_column(String(16), default="starting")  # starting|live|ended|failed
     layout: Mapped[str] = mapped_column(String(16), default="grid")
+    quality: Mapped[str] = mapped_column(String(16), default="720p", server_default="720p")
+    restarts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # automatic reconnects after a drop
     destination_ids: Mapped[list] = mapped_column(JSON, default=list)
     error: Mapped[str] = mapped_column(String(300), default="")
     started_by: Mapped[str] = mapped_column(String(32))

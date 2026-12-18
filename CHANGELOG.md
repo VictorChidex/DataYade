@@ -1,4 +1,5 @@
 # Changelog
+## 1.118.0 — A dropped live stream reconnects by itself
 ## 1.117.0 — Search the transcript word list
 ## 1.116.0 — The transcript word list follows the playhead
 ## 1.115.0 — Cut single words from the transcript

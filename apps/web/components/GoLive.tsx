@@ -4,7 +4,7 @@ import { api } from "@/lib/api";
 import { liveLeftText, type UsageInfo } from "@/lib/usage";
 
 type Dest = { id: string; name: string; platform: string; rtmp_url: string; key_hint: string };
-type Cast = { id: string; status: "starting" | "live" | "ended" | "failed"; layout: string; error: string; started_at: string } | null;
+type Cast = { id: string; status: "starting" | "live" | "ended" | "failed"; layout: string; error: string; restarts?: number; started_at: string } | null;
 
 export default function GoLive({ ws, studio }: { ws: string; studio: string }) {
   const [dests, setDests] = useState<Dest[]>([]);
@@ -52,8 +52,11 @@ export default function GoLive({ ws, studio }: { ws: string; studio: string }) {
       <div className="uppercase tracking-wide text-mute">Go live</div>
       {active ? (
         <div className="space-y-2">
-          <div className="flex items-center gap-2"><span className="rounded bg-accent px-2 py-0.5 text-[10px] font-bold uppercase text-black">{cast!.status === "live" ? "● On air" : "Starting…"}</span>
+          <div className="flex items-center gap-2"><span className="rounded bg-accent px-2 py-0.5 text-[10px] font-bold uppercase text-black">{cast!.status === "live" ? "● On air" : cast!.restarts ? "Reconnecting…" : "Starting…"}</span>
             <span className="font-mono">{String(Math.floor(secs / 60)).padStart(2, "0")}:{String(secs % 60).padStart(2, "0")}</span></div>
+          {!!cast!.restarts && <p role="status" className="text-mute" data-testid="live-reconnects">{cast!.status === "live"
+            ? `The stream dropped and was reconnected (${cast!.restarts} time${cast!.restarts > 1 ? "s" : ""}). Viewers may have seen a short gap.`
+            : cast!.error}</p>}
           <button disabled={busy} onClick={stop} className="w-full rounded border border-accent py-1.5 text-accent disabled:opacity-50">Stop broadcast</button>
         </div>
       ) : (

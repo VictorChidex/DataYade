@@ -7,7 +7,7 @@ from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from .. import livekit, secretbox, usage
@@ -24,6 +24,7 @@ PLATFORM_URLS = {"youtube": "rtmp://a.rtmp.youtube.com/live2", "twitch": "rtmp:/
                  "facebook": "rtmps://live-api-s.facebook.com:443/rtmp/"}
 PRESETS = {"720p": "H264_720P_30", "1080p": "H264_1080P_30"}
 LAYOUTS = {"grid", "speaker"}
+MAX_RESTARTS = 3  # a stream that drops is started again this many times before we give up
 
 
 class DestIn(BaseModel):
@@ -102,6 +103,7 @@ class BroadcastOut(BaseModel):
     status: str
     layout: str
     error: str = ""
+    restarts: int = 0
     started_at: datetime
     model_config = {"from_attributes": True}
 
@@ -142,11 +144,55 @@ def _sync(db: Session, studio: Studio, b: Broadcast) -> Broadcast:
         b.status = "live"
     elif st == "EGRESS_COMPLETE":
         b.status, b.ended_at = "ended", datetime.now(timezone.utc)
-    elif st in ("EGRESS_FAILED", "EGRESS_ABORTED", "EGRESS_LIMIT_REACHED"):
+    elif st in ("EGRESS_FAILED", "EGRESS_ABORTED"):
+        _reconnect(db, studio, b)
+    elif st == "EGRESS_LIMIT_REACHED":
         b.status, b.ended_at = "failed", datetime.now(timezone.utc)
         b.error = "The stream ended unexpectedly (check the destination and your stream key)"
     db.commit()
     return b
+
+
+def _launch(studio: Studio, urls: list[str], layout: str, quality: str) -> str:
+    """Start Egress for the room; returns its id. Raises like livekit.start_stream."""
+    if settings.egress_layout_url:
+        stage_router.push(studio)  # make sure the stream page boots with the current scene
+        res = livekit.start_stream(studio.room_name, urls, "scene", PRESETS[quality], custom_base_url=settings.egress_layout_url)
+    else:  # no custom page configured: fall back to LiveKit's built-in grid/speaker layouts
+        res = livekit.start_stream(studio.room_name, urls, layout, PRESETS[quality])
+    return res.get("egress_id", "")
+
+
+def _reconnect(db: Session, studio: Studio, b: Broadcast) -> None:
+    """The stream dropped (the platform closed the connection, a network blip, the output service restarted): start it
+    again to the same destinations, up to MAX_RESTARTS times. The stream key is read again from the sealed store."""
+    now = datetime.now(timezone.utc)
+    gave_up = "The stream dropped and could not be restarted (check the destination and your stream key)"
+    if b.restarts >= MAX_RESTARTS or usage.broadcast_left(db, studio.workspace_id) < 60:
+        b.status, b.ended_at = "failed", now
+        b.error = f"The stream dropped {b.restarts + 1} times; stopped trying (check the destination and your stream key)" if b.restarts else gave_up
+        db.add(AuditLog(actor_id=b.started_by, action="broadcast.failed", detail={"studio": studio.id, "broadcast": b.id, "restarts": b.restarts}))
+        return
+    # claim this restart: the studio's status poll and the background check can both notice the same drop
+    claimed = db.execute(update(Broadcast).where(Broadcast.id == b.id, Broadcast.restarts == b.restarts, Broadcast.egress_id == b.egress_id)
+                         .values(restarts=b.restarts + 1)).rowcount
+    db.commit()
+    db.refresh(b)
+    if claimed != 1:
+        return  # the other one is restarting it
+    try:
+        dests = [db.get(StreamDestination, i) for i in b.destination_ids]
+        urls = [f"{d.rtmp_url}/{secretbox.unseal(d.key_encrypted)}" for d in dests if d is not None]
+        if not urls:
+            raise ValueError("no destinations left")
+        b.egress_id = _launch(studio, urls, b.layout, b.quality if b.quality in PRESETS else "720p")
+        b.status = "starting"
+        b.error = f"Reconnecting after a drop (attempt {b.restarts} of {MAX_RESTARTS})"
+    except Exception:  # noqa: BLE001  any refusal ends it: the reason goes to the log, never the key
+        log.exception("broadcast %s: restart failed", b.id)
+        b.status, b.ended_at, b.error = "failed", now, gave_up
+    db.add(AuditLog(actor_id=b.started_by, action="broadcast.reconnect",
+                    detail={"studio": studio.id, "broadcast": b.id, "attempt": b.restarts, "status": b.status}))
 
 
 @router.post("/studios/{studio_id}/broadcast/start", response_model=BroadcastOut, status_code=201)
@@ -167,16 +213,11 @@ def start(workspace_id: str, studio_id: str, body: StartIn, user: User = Depends
         urls = [f"{d.rtmp_url}/{secretbox.unseal(d.key_encrypted)}" for d in dests]
     except ValueError:
         raise HTTPException(409, "A stored stream key can no longer be read; re-add that destination")
-    b = Broadcast(studio_id=s.id, layout=body.layout, destination_ids=[d.id for d in dests], started_by=user.id)
+    b = Broadcast(studio_id=s.id, layout=body.layout, quality=body.quality, destination_ids=[d.id for d in dests], started_by=user.id)
     db.add(b)
     db.commit()
     try:
-        if settings.egress_layout_url:
-            stage_router.push(s)  # make sure the stream page boots with the current scene
-            res = livekit.start_stream(s.room_name, urls, "scene", PRESETS[body.quality], custom_base_url=settings.egress_layout_url)
-        else:  # no custom page configured: fall back to LiveKit's built-in grid/speaker layouts
-            res = livekit.start_stream(s.room_name, urls, body.layout, PRESETS[body.quality])
-        b.egress_id = res.get("egress_id", "")
+        b.egress_id = _launch(s, urls, body.layout, body.quality)
     except livekit.LiveKitNotConfigured as e:
         b.status, b.error = "failed", str(e)[:200]
     except livekit.EgressError as e:
@@ -213,6 +254,7 @@ def stop(workspace_id: str, studio_id: str, user: User = Depends(current_user), 
     except Exception:
         raise HTTPException(502, "Could not reach the live output service; try again")
     b.status, b.ended_at = "ended", datetime.now(timezone.utc)
+    b.error = ""  # stopped on purpose: a "reconnecting" note from earlier no longer applies
     db.add(AuditLog(actor_id=user.id, action="broadcast.stop", detail={"studio": s.id, "broadcast": b.id}))
     db.commit()
     return b

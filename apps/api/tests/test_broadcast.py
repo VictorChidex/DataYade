@@ -22,6 +22,7 @@ class FakeEgress:
     """Stands in for LiveKit Egress so these tests need no Docker."""
     def __init__(self):
         self.started, self.stopped, self.status, self.fail = [], [], "EGRESS_ACTIVE", None
+        self.per = {}  # status of one egress id, when it differs from self.status
 
     def start(self, room, urls, layout, preset, custom_base_url=""):
         self.base_url = custom_base_url
@@ -34,7 +35,7 @@ class FakeEgress:
         self.stopped.append(eid)
 
     def lst(self, room, eid):
-        return [{"egress_id": eid, "status": self.status}]
+        return [{"egress_id": eid, "status": self.per.get(eid, self.status)}]
 
 
 @pytest.fixture()
@@ -99,9 +100,9 @@ def test_status_reconciles_when_egress_ends_by_itself(c, fake):
     base = f"/api/v1/workspaces/{w}/studios/{s['id']}/broadcast"
     c.post(base + "/start", json={"destination_ids": [d["id"]]}, headers=h)
     assert c.get(base, headers=h).json()["status"] == "live"
-    fake.status = "EGRESS_FAILED"
+    fake.status = "EGRESS_COMPLETE"   # ended normally (e.g. the room emptied): no restart
     st = c.get(base, headers=h).json()
-    assert st["status"] == "failed" and "unexpectedly" in st["error"]
+    assert st["status"] == "ended" and len(fake.started) == 1
     fake.status = "EGRESS_ACTIVE"
     assert c.post(base + "/start", json={"destination_ids": [d["id"]]}, headers=h).status_code == 201
 
@@ -307,3 +308,62 @@ def test_server_check_runs_on_a_timer(c, fake, monkeypatch):
     assert n >= 2
     time.sleep(0.2)
     assert len(calls) <= n + 1, "stops when asked"
+
+
+def test_a_dropped_stream_reconnects_up_to_three_times(c, fake):
+    h, w, s = setup(c, "b-drop@x.com")
+    d = dest(c, h, w).json()
+    base = f"/api/v1/workspaces/{w}/studios/{s['id']}/broadcast"
+    c.post(base + "/start", json={"destination_ids": [d["id"]], "quality": "1080p", "layout": "speaker"}, headers=h)
+    assert c.get(base, headers=h).json()["status"] == "live"
+    fake.status = "EGRESS_FAILED"                       # the platform dropped the connection
+    st = c.get(base, headers=h).json()
+    assert st["status"] == "starting" and st["restarts"] == 1 and "attempt 1 of 3" in st["error"], st
+    assert len(fake.started) == 2 and fake.started[1] == fake.started[0], "same room, destinations (with the key), layout and quality"
+    assert fake.started[1][3] == "H264_1080P_30"
+    fake.status = "EGRESS_ACTIVE"                       # back on air: the note stays so the host knows it happened
+    st = c.get(base, headers=h).json()
+    assert st["status"] == "live" and st["restarts"] == 1
+    fake.status = "EGRESS_ABORTED"
+    for n in (2, 3):
+        st = c.get(base, headers=h).json()
+        assert st["status"] == "starting" and st["restarts"] == n, st
+    st = c.get(base, headers=h).json()                   # a fourth drop: give up
+    assert st["status"] == "failed" and "dropped 4 times" in st["error"] and KEY not in str(st), st
+    assert len(fake.started) == 4
+    with SessionLocal() as db:
+        acts = [a.action for a in db.scalars(select(AuditLog).where(AuditLog.action.in_(("broadcast.reconnect", "broadcast.failed")))).all()
+                if a.detail.get("studio") == s["id"]]
+    assert acts.count("broadcast.reconnect") == 3 and acts.count("broadcast.failed") == 1
+    fake.status = "EGRESS_ACTIVE"
+
+
+def test_a_restart_that_is_refused_ends_the_stream_and_one_drop_restarts_once(c, fake):
+    h, w, s = setup(c, "b-drop2@x.com")
+    d = dest(c, h, w).json()
+    base = f"/api/v1/workspaces/{w}/studios/{s['id']}/broadcast"
+    c.post(base + "/start", json={"destination_ids": [d["id"]]}, headers=h)
+    room, first = fake.started[-1][0], f"EG_{len(fake.started)}"
+    mine = lambda: [x for x in fake.started if x[0] == room]
+    fake.per[first] = "EGRESS_FAILED"                    # only this stream dropped; its replacement stays up
+    with SessionLocal() as db:                           # the background check and the studio's poll see the same drop
+        bc.check_all(db)
+    st = c.get(base, headers=h).json()
+    assert len(mine()) == 2 and st["restarts"] == 1, "one drop, one restart"
+    fake.per[f"EG_{len(fake.started)}"] = "EGRESS_FAILED"
+    fake.fail = livekit.EgressError(500)                 # the output service refuses the next restart
+    st = c.get(base, headers=h).json()
+    assert st["status"] == "failed" and "could not be restarted" in st["error"] and KEY not in str(st), st
+    fake.fail, fake.status = None, "EGRESS_ACTIVE"
+
+
+def test_stopping_by_hand_clears_the_reconnect_note(c, fake):
+    h, w, s = setup(c, "b-drop3@x.com")
+    d = dest(c, h, w).json()
+    base = f"/api/v1/workspaces/{w}/studios/{s['id']}/broadcast"
+    c.post(base + "/start", json={"destination_ids": [d["id"]]}, headers=h)
+    fake.per[f"EG_{len(fake.started)}"] = "EGRESS_FAILED"
+    assert c.get(base, headers=h).json()["restarts"] == 1
+    st = c.post(base + "/stop", headers=h).json()
+    assert st["status"] == "ended" and st["error"] == "" and st["restarts"] == 1
+
