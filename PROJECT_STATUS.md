@@ -51,6 +51,19 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Per-unit costs and cost per workspace (v1.126.0)
+Cost control item 0a: the admin cost dashboard now says what one unit costs this month and which workspaces drive the cost.
+- **Per unit:**
+  - Per registered user and per monthly active user: this month's expected total, fixed costs included, divided by the count. "Active" means signed in, refreshed a session, or used something metered this month.
+  - Per export: export work only.
+  - Per recording minute: recordings run an Egress like a live stream, so the live rate, plus the storage the recordings take.
+  - Per minute live, per minute transcribed, per GB-month (the configured rates).
+  - Per AI generation shows "not built yet". Where there is nothing to divide by it says "nothing yet" instead of $0.
+- **Per workspace:** each workspace's usage-driven cost this month (export work, transcription, live and recording minutes, storage; fixed costs are not shared out), shown in a "most expensive workspaces" table and as a Cost column in the admin workspace list.
+- Small amounts keep up to four decimals, so a rate of $0.015 shows as set instead of rounding to $0.01. Found in the browser check and fixed.
+
+How it was checked: 2 new API tests (`test_unit_costs.py`: rates and activity give the expected per-unit figures and a workspace's cost matches its usage by hand; dividing by zero is safe) and 1 web test (`unitText`, `unitRows`). Full suites: 283 API, 183 web. In the browser, the API was started with example rates set only for that process (fixed $6, export $0.05/min, live $0.02/min, transcription $0.005/min, storage $0.015/GB-month), and the test account was made admin and then revoked. The figures matched by hand: $12.89 ÷ 4 accounts = $3.22 a user; 1.2 export minutes × $0.05 ÷ 18 exports ≈ $0.0032; the top workspace's 187.9 live minutes ≈ $3.77.
+
 ## Spending guard: spending limit and emergency stop (v1.125.0)
 First cost control from the roadmap (item 0b): no single user, and no runaway month, can run up uncontrolled cost.
 - **Spending limit** (on by default). Once this month's projected cost (the cost dashboard's figure at the configured rates) passes the budget, new heavy work is refused with a 503 that says why: exports, transcription (including automatic captions), live broadcasts and recordings. Work already running continues. Uploads, editing and playback are never paused. With no rates set (a local $0 machine) it never triggers. The projection is cached for 60 seconds, so checking it on every start stays cheap.

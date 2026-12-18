@@ -4,12 +4,13 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api, ensureSession } from "@/lib/api";
 import SpendingGuard from "@/components/SpendingGuard";
-import { budgetText, LIMIT_LABELS, limitChanges, mbText, Projection, usd } from "@/lib/admin";
+import { budgetText, LIMIT_LABELS, limitChanges, mbText, Projection, unitRows, Units, usd } from "@/lib/admin";
 
 type CostMonth = { month: string; exports: number; render_minutes: number; transcription_minutes: number; broadcast_minutes: number; uploaded_gb: number; cost: number; current: boolean };
-type Costs = { rates: Record<string, number>; budget: number; now: { users: number; workspaces: number; library_gb: number; media_on_disk_gb: number; database_mb: number }; this_month: Projection; months: CostMonth[] };
+type Costs = { rates: Record<string, number>; budget: number; now: { users: number; workspaces: number; library_gb: number; media_on_disk_gb: number; database_mb: number }; this_month: Projection; months: CostMonth[]; units: Units; top_workspaces: TopWs[] };
+type TopWs = { id: string; name: string; plan_key: string; cost: number; render_minutes: number; transcription_minutes: number; live_minutes: number; storage_gb: number };
 type PlanRow = { key: string; name: string; limits: Record<string, number>; workspaces: number };
-type WsRow = { id: string; name: string; kind: string; plan_key: string; owner: string; members: number; created_at: string; storage_mb: number; exports: number; transcription_minutes: number; broadcast_minutes: number };
+type WsRow = { id: string; name: string; kind: string; plan_key: string; owner: string; members: number; created_at: string; storage_mb: number; exports: number; transcription_minutes: number; broadcast_minutes: number; cost_usd: number };
 
 const card = "space-y-3 rounded-xl border border-line bg-panel p-5";
 
@@ -83,6 +84,20 @@ export default function Admin() {
             <td className="py-1.5 pr-3">{m.month}{m.current && <span className="text-mute"> (so far)</span>}</td><td className="pr-3">{m.exports}</td><td className="pr-3">{m.render_minutes} min</td>
             <td className="pr-3">{m.transcription_minutes} min</td><td className="pr-3">{m.broadcast_minutes} min</td><td className="pr-3">{mbText(Math.round(m.uploaded_gb * 1024))}</td><td className="pr-3">{usd(m.cost)}</td></tr>)}</tbody>
         </table></div>
+        <h3 className="pt-2 font-medium">What one unit costs this month</h3>
+        <div className="overflow-x-auto"><table className="w-full text-left text-xs" data-testid="unit-costs">
+          <tbody>{unitRows(costs.units).map(r => <tr key={r.label} className="border-t border-line tabular-nums">
+            <td className="py-1.5 pr-3">{r.label}</td><td className="pr-3 font-medium">{r.value}</td><td className="text-mute">{r.basis}</td></tr>)}</tbody>
+        </table></div>
+        <p className="text-xs text-mute">Per user figures divide this month&apos;s expected total (fixed costs included) by the accounts or the active users (signed in or used something metered this month). Per export is the export work only. A recording minute is priced at the live rate plus the storage it takes.</p>
+        <h3 className="pt-2 font-medium">Most expensive workspaces this month</h3>
+        <div className="overflow-x-auto"><table className="w-full text-left text-xs" data-testid="top-workspaces">
+          <thead className="text-mute"><tr><th className="py-1 pr-3">Workspace</th><th className="pr-3">Plan</th><th className="pr-3">Export work</th><th className="pr-3">Transcription</th><th className="pr-3">Live and recording</th><th className="pr-3">Stored</th><th className="pr-3">Cost</th></tr></thead>
+          <tbody>{costs.top_workspaces.map(t => <tr key={t.id} className="border-t border-line tabular-nums">
+            <td className="py-1.5 pr-3">{t.name}</td><td className="pr-3">{t.plan_key}</td><td className="pr-3">{t.render_minutes} min</td><td className="pr-3">{t.transcription_minutes} min</td>
+            <td className="pr-3">{t.live_minutes} min</td><td className="pr-3">{mbText(Math.round(t.storage_gb * 1024))}</td><td className="pr-3">{usd(t.cost)}</td></tr>)}</tbody>
+        </table></div>
+        <p className="text-xs text-mute">Usage-driven cost only; fixed costs (server, domain) are not shared out between workspaces.</p>
         <p className="text-xs text-mute">Rates (from .env): fixed {usd(costs.rates.fixed_month)}/month · storage {usd(costs.rates.storage_gb_month)}/GB-month · export {usd(costs.rates.render_minute)}/min · transcription {usd(costs.rates.transcription_minute)}/min · live {usd(costs.rates.broadcast_minute)}/min. Storage counts in the current month only.</p>
       </section>}
 
@@ -115,7 +130,7 @@ export default function Admin() {
           <input type="search" aria-label="Search workspaces" placeholder="Search by name or owner email" value={q} onChange={e => setQ(e.target.value)} className="w-72 rounded border border-line bg-raised px-2 py-1" />
           <span className="text-xs text-mute">{rows.length}{rows.length >= 500 ? "+" : ""} shown · usage is this month</span></div>
         <div className="overflow-x-auto"><table className="w-full text-left text-xs" data-testid="workspaces">
-          <thead className="text-mute"><tr><th className="py-1 pr-3">Workspace</th><th className="pr-3">Owner</th><th className="pr-3">Members</th><th className="pr-3">Storage</th><th className="pr-3">Exports</th><th className="pr-3">Transcription</th><th className="pr-3">Live</th><th className="pr-3">Plan</th></tr></thead>
+          <thead className="text-mute"><tr><th className="py-1 pr-3">Workspace</th><th className="pr-3">Owner</th><th className="pr-3">Members</th><th className="pr-3">Storage</th><th className="pr-3">Exports</th><th className="pr-3">Transcription</th><th className="pr-3">Live</th><th className="pr-3">Cost</th><th className="pr-3">Plan</th></tr></thead>
           <tbody>{rows.map(w => { const lim = plans.find(p => p.key === w.plan_key)?.limits ?? {}; const over = (used: number, k: string) => lim[k] !== undefined && used >= lim[k] ? "text-accent" : "";
             return <tr key={w.id} className="border-t border-line" data-testid="ws-row">
               <td className="py-1.5 pr-3"><span className="font-medium">{w.name}</span> <span className="text-mute">{w.kind}</span></td>
@@ -125,10 +140,11 @@ export default function Admin() {
               <td className={`pr-3 tabular-nums ${over(w.exports, "exports")}`}>{w.exports} / {lim.exports ?? "?"}</td>
               <td className={`pr-3 tabular-nums ${over(w.transcription_minutes, "transcription_minutes")}`}>{w.transcription_minutes} / {lim.transcription_minutes ?? "?"} min</td>
               <td className={`pr-3 tabular-nums ${over(w.broadcast_minutes, "broadcast_minutes")}`}>{w.broadcast_minutes} / {lim.broadcast_minutes ?? "?"} min</td>
+              <td className="pr-3 tabular-nums">{usd(w.cost_usd)}</td>
               <td className="pr-3"><select aria-label={`Plan of ${w.name}`} value={w.plan_key} onChange={e => changePlan(w, e.target.value)} className="rounded border border-line bg-raised px-1 py-0.5">
                 {plans.map(p => <option key={p.key} value={p.key}>{p.name}</option>)}</select></td>
             </tr>; })}
-            {!rows.length && <tr><td colSpan={8} className="py-2 text-mute">{q ? "No workspace matches." : "No workspaces."}</td></tr>}</tbody>
+            {!rows.length && <tr><td colSpan={9} className="py-2 text-mute">{q ? "No workspace matches." : "No workspaces."}</td></tr>}</tbody>
         </table></div>
       </section>
     </main>

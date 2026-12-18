@@ -71,6 +71,8 @@ def list_workspaces(q: str = "", admin: User = Depends(admin_user), db: Session 
     members = dict(db.execute(select(Membership.workspace_id, func.count()).group_by(Membership.workspace_id)).all())
     storage = dict(db.execute(select(Asset.workspace_id, func.coalesce(func.sum(Asset.size), 0)).group_by(Asset.workspace_id)).all())
     needle = q.strip().lower()
+    from datetime import datetime, timezone
+    cost = {x["id"]: x["cost"] for x in costs.workspace_costs(db, costs.rates(), datetime.now(timezone.utc))}
     out = []
     for w in db.scalars(select(Workspace).order_by(Workspace.created_at.desc())):
         owner = owners.get(w.id, "")
@@ -81,7 +83,8 @@ def list_workspaces(q: str = "", admin: User = Depends(admin_user), db: Session 
                     "storage_mb": round(storage.get(w.id, 0) / 1048576, 1),
                     "exports": usage_mod.exports_used(db, w.id),
                     "transcription_minutes": round(usage_mod.transcription_seconds(db, w.id) / 60, 1),
-                    "broadcast_minutes": round(usage_mod.broadcast_seconds(db, w.id) / 60, 1)})
+                    "broadcast_minutes": round(usage_mod.broadcast_seconds(db, w.id) / 60, 1),
+                    "cost_usd": cost.get(w.id, 0.0)})
         if len(out) >= 500:
             break
     return out

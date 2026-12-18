@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { limitChanges, LIMIT_MAX, mbText } from "./admin.ts";
+import { limitChanges, LIMIT_MAX, mbText, unitRows, unitText } from "./admin.ts";
 
 const saved = { storage_mb: 2048, exports: 10, max_export_height: 1080 };
 
@@ -36,4 +36,22 @@ test("cost text", async () => {
   assert.match(budgetText({ ...p, projected: 17, state: "near" }), /close to the budget\.$/);
   assert.match(budgetText({ ...p, projected: 3, state: "ok" }), /\$20\.00 budget\.$/);
   assert.match(budgetText({ ...p, state: "no_rates" }), /^No cost rates are set/);
+});
+
+test("unit costs: nothing to divide by, sub-cent rates and AI not built", () => {
+  assert.equal(unitText(null), "nothing yet");
+  assert.equal(unitText(0), "$0.00");
+  assert.equal(unitText(0.0035), "$0.0035");
+  assert.equal(unitText(0.015), "$0.015", "a rate is shown as set, not rounded down");
+  assert.equal(unitText(0.02), "$0.02");
+  assert.equal(unitText(0.5), "$0.50");
+  assert.equal(unitText(1.234), "$1.23");
+  const rows = unitRows({ registered_users: 4, active_users: 2, exports: 0, recording_minutes: 0, per_registered_user: 2.5, per_active_user: 5,
+    per_export: null, per_recording_minute: null, per_transcription_minute: 0.002, per_broadcast_minute: 0.05, per_storage_gb_month: 0.015, per_ai_generation: null });
+  const by = Object.fromEntries(rows.map(r => [r.label, r]));
+  assert.equal(by["Per registered user"].value, "$2.50");
+  assert.equal(by["Per monthly active user"].basis, "2 active this month");
+  assert.equal(by["Per export"].value, "nothing yet");
+  assert.equal(by["Per AI generation"].value, "not built yet");
+  assert.equal(by["Per minute transcribed"].value, "$0.002");
 });

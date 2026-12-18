@@ -45,3 +45,31 @@ export function budgetText(p: Projection): string {
   const head = `${usd(p.projected)} expected this month at the current pace (${pct}% of the month gone), against a ${usd(p.budget)} budget`;
   return p.state === "over" ? `${head}: over budget by ${usd(p.projected - p.budget)}.` : p.state === "near" ? `${head}: close to the budget.` : `${head}.`;
 }
+
+export type Units = {
+  registered_users: number; active_users: number; exports: number; recording_minutes: number;
+  per_registered_user: number | null; per_active_user: number | null; per_export: number | null; per_recording_minute: number | null;
+  per_transcription_minute: number; per_broadcast_minute: number; per_storage_gb_month: number; per_ai_generation: number | null;
+};
+
+/** A unit cost: "nothing yet" when there is no count to divide by. Under a dollar, up to four decimals (trailing
+ *  zeros dropped, at least cents) so small rates show as set: $0.015, $0.0032, $0.02. */
+export function unitText(v: number | null, none = "nothing yet"): string {
+  if (v === null || v === undefined) return none;
+  if (v > 0 && v < 1) return `$${v.toFixed(4).replace(/0{1,2}$/, "")}`;
+  return `$${v.toFixed(2)}`;
+}
+
+/** The rows of the "what one unit costs" table, in reading order. */
+export function unitRows(u: Units): { label: string; value: string; basis: string }[] {
+  return [
+    { label: "Per registered user", value: unitText(u.per_registered_user), basis: `${u.registered_users} accounts` },
+    { label: "Per monthly active user", value: unitText(u.per_active_user), basis: `${u.active_users} active this month` },
+    { label: "Per export", value: unitText(u.per_export), basis: `${u.exports} exports this month` },
+    { label: "Per recording minute", value: unitText(u.per_recording_minute), basis: `${u.recording_minutes} min recorded` },
+    { label: "Per minute live", value: unitText(u.per_broadcast_minute), basis: "rate" },
+    { label: "Per minute transcribed", value: unitText(u.per_transcription_minute), basis: "rate" },
+    { label: "Per GB stored a month", value: unitText(u.per_storage_gb_month), basis: "rate" },
+    { label: "Per AI generation", value: unitText(u.per_ai_generation, "not built yet"), basis: "" },
+  ];
+}

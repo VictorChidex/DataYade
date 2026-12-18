@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.126.0 — Per-unit costs
+- Admin cost dashboard: cost per registered user, per active user, per export, per recording minute and per rate unit this month.
+- Each workspace's usage-driven cost: a most-expensive table and a Cost column in the workspace list.
+
 ## 1.125.0 — Spending guard
 - New heavy work (exports, transcription, broadcasts, recordings) pauses once the month's projected cost passes the budget; admins can switch the limit off.
 - Admin emergency stop: ends broadcasts, stops recordings, cancels exports and queued transcriptions, and refuses new ones until resumed.
