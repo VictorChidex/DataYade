@@ -8,6 +8,7 @@ import { SHORTCUT_GROUPS } from "@/lib/shortcuts";
 import { TagEditor } from "@/components/TagEditor";
 import ProxyBadge from "@/components/ProxyBadge";
 import FolderChips from "@/components/FolderChips";
+import { loadClipboard, saveClipboard } from "@/lib/clipboard";
 import { ALL_FOLDERS, inFolder, loadFolder, saveFolder, validFolder } from "@/lib/projects";
 import { noMatchText, captionBadge, captionsPending, proxyWaiting, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagQuery } from "@/lib/media";
 import Link from "next/link";
@@ -227,11 +228,18 @@ export default function Editor() {
       else if (!mod && (e.key === "," || e.key === ".")) { const to = T.jumpMarker(h.present, t, e.key === "." ? 1 : -1); if (to !== null) { setPlaying(false); setT(to); } else setMsg(e.key === "." ? "No later marker" : "No earlier marker"); }
       else if (e.key === "Escape" && keysOpen) setKeysOpen(false);
       else if (e.key === "Escape" && selIds.length) { setSel(null); setMore([]); }
-      else if (mod && (e.key === "c" || e.key === "C")) { const it = selIds.length > 1 ? T.copyGroup(h.present, selIds) : T.copyClip(h.present, sel); if (it) { e.preventDefault(); clipboard.current = it; setMsg(selIds.length > 1 ? `Copied ${selIds.length} clips` : "Copied"); } }
+      else if (mod && (e.key === "c" || e.key === "C")) { const it = selIds.length > 1 ? T.copyGroup(h.present, selIds) : T.copyClip(h.present, sel); if (it) { e.preventDefault(); clipboard.current = it; saveClipboard(localStorage, ws, it); setMsg(selIds.length > 1 ? `Copied ${selIds.length} clips` : "Copied"); } }
       else if (mod && (e.key === "v" || e.key === "V")) {
-        if (!clipboard.current) return;
+        // the browser-wide clipboard first (copied in another project or tab), else what this page copied
+        const got = loadClipboard(localStorage, ws, aid => assetMap.has(aid));
+        if ("error" in got && got.error !== "empty") {
+          e.preventDefault();
+          setMsg(got.error === "other-workspace" ? "The copied clips are from another workspace, so their media is not here" : "Cannot paste: a copied clip's media has been deleted from the library");
+          return;
+        }
+        const cb = "item" in got ? got.item : clipboard.current;
+        if (!cb) return;
         e.preventDefault();
-        const cb = clipboard.current;
         if ("items" in cb) {
           const g = T.pasteGroup(h.present, cb, t);
           if (g) { commit(g.tl); setSel(g.ids[0]); setMore(g.ids.slice(1)); setMsg(`Pasted ${g.ids.length} clips at the playhead`); }

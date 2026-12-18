@@ -34,7 +34,7 @@ export const SHORTCUT_GROUPS: { title: string; items: Shortcut[] }[] = [
     { keys: "Esc", does: "Clear the selection" },
   ] },
   { title: "Clipboard and history", items: [
-    { keys: "Ctrl + C  Ctrl + V", does: "Copy / paste the selected clip(s) at the playhead" },
+    { keys: "Ctrl + C  Ctrl + V", does: "Copy / paste the selected clip(s) at the playhead (also into another project or tab of this workspace)" },
     { keys: "Ctrl + Z", does: "Undo" },
     { keys: "Ctrl + Y  or  Ctrl + Shift + Z", does: "Redo" },
     { keys: "Ctrl + S", does: "Save now" },

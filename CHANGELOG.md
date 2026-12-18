@@ -1,4 +1,5 @@
 # Changelog
+## 1.72.0 — Copy clips in one project and paste them into another (same workspace)
 ## 1.71.0 — Media folders on the dashboard and in the editor's media panel
 ## 1.70.0 — Range exports open only the clips the range needs (about 30× faster on long timelines)
 ## 1.69.0 — Drag projects onto folders; the chosen folder is remembered

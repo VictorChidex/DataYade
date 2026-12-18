@@ -41,7 +41,7 @@
 - Audio export: MP3 192k / WAV only; no tags or cover art, no whole-file loudness target; counts toward the monthly export limit.
 - Project management: deleted projects go to a 30-day trash (viewers cannot see it, no email reminder before it expires, media/studios still delete at once); folders are one level deep (no sub-folders), the chosen folder is remembered per workspace in this browser only, drag-to-file needs a mouse (touch uses Move to folder), and viewers see folders but cannot file projects; search covers names only (the sort choice is remembered per browser).
 - Test suite: once, the second of two back-to-back full API runs stalled for over 20 minutes with almost no CPU use and had to be killed; three later full runs (one with a 4-minute hang detector) passed in about 2 minutes each. Cause not found; if it recurs, run `pytest -o faulthandler_timeout=240` to capture where it blocks.
-- Editor shortcuts: the clipboard is per page load (not shared between projects or tabs).
+- Editor clipboard: shared between projects and tabs of the same workspace in this browser only (kept in localStorage, so a copy is visible to anyone using this browser profile); not the system clipboard; pasting into another workspace is refused because the media is not there.
 - Fill frame: fixed focus point per clip (no subject tracking, no blurred-background fill).
 - Blurred-background fit: preview blur is an approximation; fixed blur strength.
 - Caption styles: eight fixed presets (outline and shadow now supported; no shadow blur/colour, no word highlight, no custom fonts).
