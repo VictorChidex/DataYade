@@ -203,35 +203,31 @@ export default function Editor() {
   /** Put a media file on the timeline at `at` (the playhead for the + button, the drop point when dragged) and select it.
    * Works on the latest timeline, so it is safe to call after an upload finishes. Returns where the clip ends (or null). */
   const presentRef = useRef(h.present); presentRef.current = h.present;
-  const addAsset = (a: Asset, at = t, overTrack: string | null = null): number | null => {
-    const base = presentRef.current;
-    const trackId = T.dropTrack(base, a.media_type, overTrack);
-    if (!trackId) { setMsg(`No unlocked ${a.media_type === "audio" ? "audio" : "video"} track to put ${a.filename} on`); return null; }
-    const dur = a.media_type === "image" ? 5 : a.meta?.duration ?? 5;
-    const before = new Set(base.tracks.flatMap(x => x.clips.map(c => c.id)));
-    const next = T.addClip(base, trackId, { asset_id: a.id, start: Math.max(0, at), duration: dur, in_point: 0, speed: 1, volume: 1, muted: false });
-    presentRef.current = next; commit(next);
-    const added = next.tracks.flatMap(x => x.clips).find(c => !before.has(c.id));
-    if (added) { setSel(added.id); setMore([]); return added.start + added.duration; }
-    return null;
+  const addAssets = (list: Asset[], at = t, overTrack: string | null = null) => {
+    const r = T.placeMedia(presentRef.current, list.map(a => ({ id: a.id, media_type: a.media_type, duration: a.meta?.duration, name: a.filename })), at, overTrack);
+    if (r.ids.length) { presentRef.current = r.tl; commit(r.tl); setSel(r.ids[0]); setMore(r.ids.slice(1)); }
+    if (r.skipped.length) setMsg(`No unlocked track for ${r.skipped.join(", ")}`);
+    return r;
   };
+  const addAsset = (a: Asset, at = t, overTrack: string | null = null) => { addAssets([a], at, overTrack); };
   /** Upload files dropped from the computer; with `place`, each one is then put on the timeline, one after another from the drop point. */
   const [dropBusy, setDropBusy] = useState(false);
   const uploadDropped = async (list: FileList, place?: { at: number; track: string }) => {
     const { ok, skipped } = pickDropped([...list]);
     if (!ok.length) { setMsg(skipped.length ? `Not a video, sound or image file: ${skipped.join(", ")}` : "Nothing to upload"); return; }
     setDropBusy(true); setPlaying(false);
-    let at = place?.at ?? 0, done = 0;
-    try {
-      for (const [i, f] of ok.entries()) {
-        const a = await uploadFile(ws, f, p => setMsg(`Uploading ${i + 1} of ${ok.length}: ${f.name} ${Math.round(p * 100)}%`));
-        done++;
-        if (place) { const end = addAsset(a, at, place.track); if (end !== null) at = end; }
-      }
-      await loadAssets();
-      setMsg(`Uploaded ${done} file${done === 1 ? "" : "s"}${place ? " onto the timeline" : ""}${skipped.length ? ` (skipped ${skipped.join(", ")})` : ""}`);
-    } catch (x) { await loadAssets(); setMsg(`${(x as Error).message}${done ? ` (${done} of ${ok.length} uploaded)` : ""}`); }
-    finally { setDropBusy(false); }
+    const up: Asset[] = [];
+    let failed = "";
+    for (const [i, f] of ok.entries()) {
+      try { up.push(await uploadFile(ws, f, p => setMsg(`Uploading ${i + 1} of ${ok.length}: ${f.name} ${Math.round(p * 100)}%`))); }
+      catch (x) { failed = `${f.name}: ${(x as Error).message}`; break; }
+    }
+    await loadAssets();
+    // everything that uploaded goes on in one change, so a single Undo takes the whole drop back
+    const placed = place && up.length ? addAssets(up, place.at, place.track) : null;
+    setMsg(failed ? `${failed} (${up.length} of ${ok.length} uploaded${placed?.ids.length ? " and placed" : ""})`
+      : `Uploaded ${up.length} file${up.length === 1 ? "" : "s"}${placed?.ids.length ? " onto the timeline" : ""}${skipped.length ? ` (skipped ${skipped.join(", ")})` : ""}`);
+    setDropBusy(false);
   };
   // a media file dragged from the panel over a track: where it would land (snapped like a clip move), shown as a guide line
   const dropAt = (e: React.DragEvent<HTMLElement>) => {

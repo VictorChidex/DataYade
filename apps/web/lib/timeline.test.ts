@@ -895,3 +895,16 @@ test("dropping a media file on the timeline picks a suitable track", () => {
   assert.equal(T.dropTrack(tl, "video", null), "V2");
   assert.equal(T.dropTrack({ ...tl, tracks: tl.tracks.filter(x => x.kind !== "audio") }, "audio", null), null);
 });
+
+test("several dropped files go on one after another as one change", () => {
+  const tl: T.Timeline = { version: 1, width: 1280, height: 720, fps: 30, tracks: [
+    { id: "V1", kind: "video", clips: [] }, { id: "A1", kind: "audio", clips: [{ id: "x", asset_id: "s", start: 4, duration: 1, in_point: 0, speed: 1, volume: 1, muted: false }] }] };
+  const r = T.placeMedia(tl, [{ id: "a", media_type: "audio", duration: 2 }, { id: "b", media_type: "audio", duration: 3 }, { id: "i", media_type: "image" }], 1, "A1");
+  const a1 = r.tl.tracks[1].clips, v1 = r.tl.tracks[0].clips;
+  assert.deepEqual(a1.filter(c => c.id !== "x").map(c => [c.asset_id, c.start, c.duration]), [["a", 1, 2], ["b", 5, 3]], "an audio clip in the way pushes the next one after it");
+  assert.deepEqual(v1.map(c => [c.asset_id, c.start, c.duration]), [["i", 8, 5]], "an image goes on the video track, after the last placed file");
+  assert.equal(r.ids.length, 3);
+  const none = T.placeMedia({ ...tl, tracks: [tl.tracks[0]] }, [{ id: "a", media_type: "audio", duration: 2, name: "a.wav" }], 0, null);
+  assert.deepEqual(none.skipped, ["a.wav"]); assert.equal(none.tl.tracks[0].clips.length, 0, "nothing placed");
+  assert.equal(none.ids.length, 0);
+});

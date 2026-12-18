@@ -10,7 +10,7 @@ import { resetText, usageMeters } from "@/lib/usage";
 import UsageHistory from "@/components/UsageHistory";
 import ProxyBadge from "@/components/ProxyBadge";
 import FolderChips from "@/components/FolderChips";
-import { MEDIA_DRAG, noMatchText, captionBadge, captionsPending, proxyWaiting, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagCounts, tagQuery } from "@/lib/media";
+import { MEDIA_DRAG, pickDropped, noMatchText, captionBadge, captionsPending, proxyWaiting, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagCounts, tagQuery } from "@/lib/media";
 import { ALL_FOLDERS, cleanFolder, filterSortProjects, folderList, inFolder, isSortKey, loadFolder, NO_FOLDER, PROJECT_DRAG, saveFolder, SORT_LABELS, SortKey, validFolder } from "@/lib/projects";
 import { api, Asset, ensureSession, Project, signOut, Usage, Workspace } from "@/lib/api";
 
@@ -110,6 +110,17 @@ export default function Dashboard() {
     e.preventDefault(); setErr("");
     try { await api(`/workspaces/${cur}/studios`, { method: "POST", body: JSON.stringify({ name: sname }) }); setSname(""); load(cur); }
     catch (x) { setErr((x as Error).message); }
+  }
+  // files dropped on the media library from the computer: uploaded one by one
+  const [dropping, setDropping] = useState(false);
+  async function uploadDropped(list: FileList) {
+    const { ok, skipped } = pickDropped([...list]);
+    if (!ok.length) { setErr(`Not a video, sound or image file: ${skipped.join(", ")}`); return; }
+    setDropping(true); let done = 0;
+    try { for (const [i, f] of ok.entries()) { await uploadFile(cur, f, p => setErr(`Uploading ${i + 1} of ${ok.length}: ${f.name} ${Math.round(p * 100)}%`)); done++; }
+      setErr(`Uploaded ${done} file${done === 1 ? "" : "s"}${skipped.length ? ` (skipped ${skipped.join(", ")})` : ""}`); }
+    catch (x) { setErr(`${(x as Error).message} (${done} of ${ok.length} uploaded)`); }
+    finally { setDropping(false); load(cur); }
   }
   async function upload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]; if (!file) return;
@@ -256,8 +267,9 @@ export default function Dashboard() {
             </li>))}
           </ul>
         </section>)}
-        <section>
-          <h2 className="mb-3 text-sm font-medium text-mute uppercase tracking-wide">Media library</h2>
+        <section data-testid="media-library" onDragOver={e => { if (canEdit && e.dataTransfer.types.includes("Files")) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } }}
+          onDrop={e => { if (!canEdit || !e.dataTransfer.files.length || e.dataTransfer.types.includes(MEDIA_DRAG)) return; e.preventDefault(); if (!dropping) uploadDropped(e.dataTransfer.files); }}>
+          <h2 className="mb-3 text-sm font-medium text-mute uppercase tracking-wide">Media library {canEdit && <span className="ml-2 normal-case tracking-normal text-mute/70">· drop files here to upload</span>}</h2>
           <input type="file" accept="video/*,audio/*,image/*" onChange={upload} className="mb-4 text-sm" />
           <datalist id="dy-mfolders">{folderList(assets).folders.map(f => <option key={f.name} value={f.name} />)}</datalist>
           <FolderChips label="Media folders" items={assets} value={validFolder(assets, mf)} onChange={chooseMf} dragType={MEDIA_DRAG}

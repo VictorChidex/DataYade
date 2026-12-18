@@ -908,3 +908,20 @@ export function dropTrack(tl: Timeline, mediaType: string, overTrackId: string |
   const ok = (t: Track) => t.kind === kind && !t.locked;
   return (tl.tracks.find(t => t.id === overTrackId && ok(t)) ?? tl.tracks.find(ok))?.id ?? null;
 }
+
+/** Put media files on the timeline one after another from `at` (each on the track `dropTrack` picks), as one change.
+ * Files with no suitable track are left out and named in `skipped`. Returns the new timeline and the new clips' ids. */
+export function placeMedia(tl: Timeline, files: { id: string; media_type: string; duration?: number; name?: string }[], at: number, overTrackId: string | null):
+  { tl: Timeline; ids: string[]; skipped: string[] } {
+  let cur = tl, t = Math.max(0, at); const ids: string[] = [], skipped: string[] = [];
+  for (const f of files) {
+    const trackId = dropTrack(cur, f.media_type, overTrackId);
+    if (!trackId) { skipped.push(f.name ?? f.id); continue; }
+    const before = new Set(cur.tracks.flatMap(x => x.clips.map(c => c.id)));
+    const dur = f.media_type === "image" ? 5 : f.duration && f.duration > 0 ? f.duration : 5;
+    cur = addClip(cur, trackId, { asset_id: f.id, start: t, duration: dur, in_point: 0, speed: 1, volume: 1, muted: false });
+    const added = cur.tracks.flatMap(x => x.clips).find(c => !before.has(c.id));
+    if (added) { ids.push(added.id); t = added.start + added.duration; }
+  }
+  return { tl: cur, ids, skipped };
+}
