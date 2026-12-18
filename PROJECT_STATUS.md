@@ -51,6 +51,24 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## The studio host keeps chat settings and Q&A across a reload (v1.105.0)
+- **What it does:** a host who reloads the studio page, or drops out and rejoins from the same browser, gets back what they had set up:
+  - chat mutes, slow mode and blocked words;
+  - the Q&A list, with answered marks and vote counts.
+
+  On re-entering, the host's browser sends these to everyone in the room again, so guests who stayed see the same state. Before, all of it was lost when the host left.
+- **How it works:**
+  - `lib/hostmemory.ts` keeps one entry per room in the host's localStorage (`dy_host_<room>`), saved on every change.
+  - It is forgotten 12 hours after the last change. Nothing goes to the server.
+  - Reading it back checks every field: malformed entries are dropped, host identities can't be muted, slow mode is clamped, the word list is re-cleaned, and votes for questions that are gone are dropped.
+  - Who upvoted what is kept too, so nobody can vote twice after a host reload.
+- **Verified:** 2 new editor tests (round trip and expiry; malformed data dropped). 164 editor tests, tsc/build clean; no API change. Live, with the host and a guest tab:
+  - The host set slow mode to 10 s, blocked "spam", upvoted the guest's question and muted the guest.
+  - After a full reload and re-entering, the host panel showed slow mode 10 s, "Blocked words (1)", "Chat off for Guest Ada" and the question with 1 vote.
+  - The guest was still muted with the slow-mode note. Their upvote then made it 2, so the host's restored vote counted once.
+  - The test entry was then cleared.
+- **Not built / limits:** same browser only (not another device or a co-host); while the host is away nothing is enforced for newcomers and questions can't be asked; polls are not remembered; guests' names and votes stay in the host's browser storage for up to 12 hours.
+
 ## Blocked words in studio chat (v1.104.0)
 - **What it does:** the host's chat panel has a **Blocked words** button. The host types words or phrases separated by commas and saves.
   - Everyone in the room then sees those words as asterisks of the same length ("Total **** here"), including in messages already sent.

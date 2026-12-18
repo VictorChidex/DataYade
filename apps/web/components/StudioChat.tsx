@@ -1,6 +1,7 @@
 "use client";
 import { Participant, Room, RoomEvent } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { loadHostMemory, saveHostMemory } from "@/lib/hostmemory";
 import { addChat, CHAT_TOPIC, ChatMsg, chatTime, cleanChat, MAX_CHAT, MOD_TOPIC, readMod, removeChat, sameSender, showFrom, SLOW_CHOICES, slowOk, slowWait, cleanWords, maskWords } from "@/lib/chat";
 
 /** Text chat for everyone in the live room. Messages go over the room's data channel; nothing is stored, so people
@@ -75,6 +76,15 @@ export default function StudioChat({ room, role = "guest", onMuted }: { room: Ro
     return () => { room.unregisterTextStreamHandler(CHAT_TOPIC); room.unregisterTextStreamHandler(MOD_TOPIC); room.off(RoomEvent.ParticipantConnected, joined); };
   }, [room, host, sendMod, applyMuted]);
 
+  // a host who reloads or rejoins gets back their mutes, slow mode and blocked words, and tells the room again
+  useEffect(() => {
+    if (!host || !room.name) return;
+    const m = loadHostMemory(room.name);
+    if (m.muted.length) { applyMuted(new Set(m.muted)); sendMod({ type: "muted", identities: m.muted }); }
+    if (m.slow) { slowRef.current = m.slow; setSlow(m.slow); sendMod({ type: "slow", seconds: m.slow }); }
+    if (m.words.length) { wordsRef.current = m.words; setWords(m.words); sendMod({ type: "words", words: m.words }); }
+  }, [room, host, applyMuted, sendMod]);
+
   useEffect(() => { const el = listRef.current; if (el) el.scrollTop = el.scrollHeight; }, [msgs]);
 
   async function send(e: React.FormEvent) {
@@ -93,17 +103,17 @@ export default function StudioChat({ room, role = "guest", onMuted }: { room: Ro
   async function saveWords(e: React.FormEvent) {
     e.preventDefault();
     const list = cleanWords(wordsDraft);
-    wordsRef.current = list; setWords(list); setWordsDraft(list.join(", ")); setWordsOpen(false);
+    wordsRef.current = list; setWords(list); setWordsDraft(list.join(", ")); setWordsOpen(false); saveHostMemory(room.name, { words: list });
     await sendMod({ type: "words", words: list });
   }
 
-  async function changeSlow(seconds: number) { slowRef.current = seconds; setSlow(seconds); await sendMod({ type: "slow", seconds }); }
+  async function changeSlow(seconds: number) { slowRef.current = seconds; setSlow(seconds); saveHostMemory(room.name, { slow: seconds }); await sendMod({ type: "slow", seconds }); }
 
   async function del(m: ChatMsg) { setMsgs(l => removeChat(l, m.id)); await sendMod({ type: "delete", id: m.id }); }
   async function toggleMute(identity: string) {
     const next = new Set(mutedRef.current);
     if (next.has(identity)) next.delete(identity); else next.add(identity);
-    applyMuted(next); await sendMod({ type: "muted", identities: [...next] });
+    applyMuted(next); saveHostMemory(room.name, { muted: [...next] }); await sendMod({ type: "muted", identities: [...next] });
   }
 
   const nameOf = (id: string) => room.remoteParticipants.get(id)?.name || msgs.find(m => m.from === id)?.name || id;

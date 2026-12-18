@@ -1,4 +1,5 @@
 # Changelog
+## 1.105.0 — The studio host keeps chat settings and Q&A across a reload
 ## 1.104.0 — Blocked words in studio chat
 ## 1.103.0 — Chat slow mode in the studio
 ## 1.102.0 — The preview plays clips above 100% volume

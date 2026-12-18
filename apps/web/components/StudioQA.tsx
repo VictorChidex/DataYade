@@ -2,10 +2,11 @@
 import { Participant, Room, RoomEvent } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { showFrom } from "@/lib/chat";
+import { loadHostMemory, saveHostMemory } from "@/lib/hostmemory";
 import { ask, cleanQuestion, emptyQa, MAX_QUESTION_TEXT, QA_TOPIC, QaState, Question, readQa, removeQuestion, setAnswered, sortQuestions, upvote } from "@/lib/qa";
 
-/** Questions from the room. Anyone asks and upvotes; the host's browser keeps the list, marks questions answered and
- * removes them. Nothing is stored. */
+/** Questions from the room. Anyone asks and upvotes; the host's browser keeps the list (and remembers it for 12 hours,
+ * lib/hostmemory), marks questions answered and removes them. Nothing goes to the server. */
 /** muted: guests the host turned the chat off for; they can still upvote but not ask. */
 export default function StudioQA({ room, role, muted = new Set() }: { room: Room; role: "host" | "guest"; muted?: ReadonlySet<string> }) {
   const host = role === "host";
@@ -26,7 +27,20 @@ export default function StudioQA({ room, role, muted = new Set() }: { room: Room
   const apply = useCallback((next: QaState) => {
     if (next === state.current) return;
     state.current = next; setQuestions(next.questions); broadcast();
-  }, [broadcast]);
+    saveHostMemory(room.name, { questions: next.questions, voters: [...next.voters].map(([id, who]) => [id, [...who]]) });
+  }, [broadcast, room]);
+
+  // a host who reloads or rejoins gets the question list back and sends it to the room again
+  useEffect(() => {
+    if (!host || !room.name) return;
+    const m = loadHostMemory(room.name);
+    if (!m.questions.length) return;
+    const voters = new Map(m.voters.map(([id, who]) => [id, new Set(who)]));
+    state.current = { questions: m.questions, voters }; setQuestions(m.questions);
+    const me = room.localParticipant.identity;
+    setMineUp(new Set([...voters].filter(([, who]) => who.has(me)).map(([id]) => id)));
+    broadcast();
+  }, [room, host, broadcast]);
 
   useEffect(() => {
     room.registerTextStreamHandler(QA_TOPIC, async (reader, { identity }) => {

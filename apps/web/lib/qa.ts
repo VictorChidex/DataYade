@@ -1,7 +1,7 @@
 /** Studio Q&A: anyone in the room asks a question, everyone can upvote (once each), the host marks questions answered
  * or removes them. The host's browser keeps the list and sends it to the room (topic QA_TOPIC); only a list from a host
- * identity ("host-…", set by the server in the room token) is shown. Who upvoted is not sent, only the count. Nothing is
- * stored. */
+ * identity ("host-…", set by the server in the room token) is shown. Who upvoted is not sent, only the count. Nothing goes
+ * to the server; the host's browser remembers the list for a while (lib/hostmemory). */
 export const QA_TOPIC = "dy.qa";
 export const MAX_QUESTION_TEXT = 280;
 export const MAX_QUESTIONS = 100;
