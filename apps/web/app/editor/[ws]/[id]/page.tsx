@@ -3,7 +3,7 @@ import CaptionsPanel from "@/components/CaptionsPanel";
 import SilencePanel from "@/components/SilencePanel";
 import { uploadFile } from "@/lib/upload";
 import { addCaptionTrack, CAPTION_STYLES } from "@/lib/captions";
-import { loadPrefs, savePrefs } from "@/lib/prefs";
+import { DEFAULT_PREFS, loadPrefs, savePrefs, SNAP_DISTANCES } from "@/lib/prefs";
 import { SHORTCUT_GROUPS } from "@/lib/shortcuts";
 import { TagEditor } from "@/components/TagEditor";
 import ProxyBadge from "@/components/ProxyBadge";
@@ -235,7 +235,7 @@ export default function Editor() {
   // a media file dragged from the panel over a track: where it would land (snapped like a clip move), shown as a guide line
   const dropAt = (e: React.DragEvent<HTMLElement>) => {
     const raw = Math.max(0, (e.clientX - e.currentTarget.getBoundingClientRect().left) / pps);
-    return snapRef.current ? T.snapPoint(h.present, raw, 8 / pps, t).t : raw;
+    return snapRef.current ? T.snapPoint(h.present, raw, snapPxRef.current / pps, t).t : raw;
   };
   const onLaneDragOver = (e: React.DragEvent<HTMLElement>) => {
     if (!e.dataTransfer.types.includes(MEDIA_DRAG) && !e.dataTransfer.types.includes("Files")) return;
@@ -341,7 +341,7 @@ export default function Editor() {
     drag.current = { mode, id: c.id, x0: e.clientX, sx0: tlBox()?.scrollLeft ?? 0, start0: c.start, base: h.present, group };
     const move = (ev: MouseEvent) => {
       const d = drag.current; if (!d) return;
-      const dt = (ev.clientX - d.x0 + ((tlBox()?.scrollLeft ?? 0) - d.sx0)) / pps, tol = 8 / pps, f = T.findClip(d.base, d.id)!; // scrolling during the drag counts as movement
+      const dt = (ev.clientX - d.x0 + ((tlBox()?.scrollLeft ?? 0) - d.sx0)) / pps, tol = snapPxRef.current / pps, f = T.findClip(d.base, d.id)!; // scrolling during the drag counts as movement
       let next: T.Timeline;
       const ign = d.group ?? d.id, want = d.start0 + dt, tolS = snapRef.current ? tol : -1; // a negative tolerance means snapping is off
       const sn = (x: number) => T.snapPoint(d.base, x, tolS, t, ign);
@@ -443,10 +443,12 @@ export default function Editor() {
   const chooseMf = (f: string) => { setMf(f); saveFolder(localStorage, ws, f, "media"); };
   const [mq, setMq] = useState(""); const [mk, setMk] = useState<MediaFilter>("all"); const [ms, setMs] = useState<MediaSort>("newest"); const [tagEdit, setTagEdit] = useState<string | null>(null); const [canTag, setCanTag] = useState(false);
   const [snapOn, setSnapOn] = useState(true);
+  const [snapPx, setSnapPx] = useState(DEFAULT_PREFS.snapPx);   // how close (screen pixels) counts as near a snap point
   // Remember snap and zoom in this browser: read once after the first render (so the server and client markup match), then save on change.
-  useEffect(() => { const p = loadPrefs(Object.keys(CAPTION_STYLES)); setSnapOn(p.snap); setPps(p.pps); setFollowOn(p.follow); setFollowCentre(p.follow && p.followCentre); setWithChapters(p.chapters); if (isMediaSort(p.mediaSort)) setMs(p.mediaSort); if (isMediaFilter(p.mediaFilter)) setMk(p.mediaFilter); setPrefsLoaded(true); }, []);
-  useEffect(() => { if (prefsLoaded) savePrefs({ snap: snapOn, pps, follow: followOn, followCentre, chapters: withChapters }, Object.keys(CAPTION_STYLES)); }, [prefsLoaded, snapOn, pps, followOn, followCentre, withChapters]);
+  useEffect(() => { const p = loadPrefs(Object.keys(CAPTION_STYLES)); setSnapOn(p.snap); setSnapPx(p.snapPx); setPps(p.pps); setFollowOn(p.follow); setFollowCentre(p.follow && p.followCentre); setWithChapters(p.chapters); if (isMediaSort(p.mediaSort)) setMs(p.mediaSort); if (isMediaFilter(p.mediaFilter)) setMk(p.mediaFilter); setPrefsLoaded(true); }, []);
+  useEffect(() => { if (prefsLoaded) savePrefs({ snap: snapOn, snapPx, pps, follow: followOn, followCentre, chapters: withChapters }, Object.keys(CAPTION_STYLES)); }, [prefsLoaded, snapOn, snapPx, pps, followOn, followCentre, withChapters]);
   const snapRef = useRef(true); snapRef.current = snapOn;
+  const snapPxRef = useRef(snapPx); snapPxRef.current = snapPx;
   const [guide, setGuide] = useState<number | null>(null);
   const [box, setBox] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   /** Shift+drag on an empty part of the timeline: draw a box and select every clip it touches. */
@@ -793,6 +795,9 @@ export default function Editor() {
             onClick={() => { if (!followOn) { setFollowOn(true); setFollowCentre(false); } else if (!followCentre) setFollowCentre(true); else { setFollowOn(false); setFollowCentre(false); } }}>
             Follow: {!followOn ? "off" : followCentre ? "centre" : "page"}</button>
           <button className={`${btn} ${snapOn ? "" : "opacity-60"}`} aria-pressed={snapOn} title="Snap clips to the playhead, other clips and the start (N)" onClick={() => setSnapOn(v => !v)}>Snap: {snapOn ? "on" : "off"}</button>
+          <select aria-label="Snap distance" title="How close a dragged clip must come to snap" disabled={!snapOn} value={snapPx} onChange={e => setSnapPx(+e.target.value)}
+            className="rounded border border-line bg-raised px-1 disabled:opacity-50">
+            {SNAP_DISTANCES.map(px => <option key={px} value={px}>{({ 4: "Tight", 8: "Normal", 16: "Loose", 24: "Very loose" } as Record<number, string>)[px] ?? `${px} px`} ({px} px)</option>)}</select>
           <span className="ml-auto text-mute">Zoom</span>
           <input type="range" min={10} max={240} value={pps} onChange={e => setPps(+e.target.value)} />
         </div>

@@ -51,6 +51,17 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Choose the editor's snap distance (v1.109.0)
+- **What it does:** next to the editor's **Snap** button there is now a distance choice: **Tight (4 px)**, **Normal (8 px**, as before**)**, **Loose (16 px)** or **Very loose (24 px)**. It sets how close, on screen, a dragged clip (or media dropped from the panel) must come to the playhead, a clip edge or the start before it jumps there.
+  - The choice is greyed out while Snap is off.
+  - It is remembered in this browser with the other editor preferences.
+- **How it works:** a new `snapPx` preference (one of `SNAP_DISTANCES`, anything else falls back to 8) in `lib/prefs.ts`. The editor's drag and drop maths uses it instead of the fixed 8 px.
+- **Verified:** 1 new editor test (an offered distance is kept; 7 or "16" fall back to 8), and the existing preference tests now cover the new field. 168 editor tests, tsc/build clean; no API change. In the browser, the voice clip (starting at 2.00 s, 60 px a second) was dragged with a real mouse so its start landed 12 px after 0 s:
+  - With Normal it stayed at 0.20 s.
+  - After undo and switching to Loose, the same drag snapped it to 0.00 s.
+  - After a reload the choice was still Loose. It was then set back to Normal and the move undone.
+- **Not built / limits:** one distance for every kind of snap point; no per-point priority.
+
 ## Switch studio scenes with the number keys (v1.108.0)
 - **What it does:** in the studio, the host can press **1–9** to switch to the first nine saved scenes, in their saved order. Each scene row shows its key number, and the list says "press 1–2 to switch".
   - Keys do nothing while typing in chat, a question, a name or any other text box, list or editable area, so digits stay text there.

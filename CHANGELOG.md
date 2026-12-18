@@ -1,4 +1,5 @@
 # Changelog
+## 1.109.0 — Choose the editor's snap distance
 ## 1.108.0 — Switch studio scenes with the number keys
 ## 1.107.0 — Saved studio scenes show a thumbnail
 ## 1.106.0 — The studio poll survives a host reload
