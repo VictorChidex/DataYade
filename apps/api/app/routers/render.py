@@ -23,6 +23,7 @@ class RenderIn(BaseModel):
     format: Literal["mp4", "mp3", "wav"] = Field(default="mp4", description="mp4 = video; mp3 / wav = sound only (the timeline's mixed audio)")
     start: float | None = Field(default=None, ge=0, le=3600, description="Export only from this second of the timeline (needs end)")
     end: float | None = Field(default=None, ge=0, le=3600, description="... up to this second")
+    chapters: bool = Field(default=True, description="MP4 only: write the timeline's markers into the file as chapters")
 
 
 class JobOut(BaseModel):
@@ -91,7 +92,7 @@ def render(workspace_id: str, project_id: str, body: RenderIn, user: User = Depe
 
     job = Job(workspace_id=workspace_id, user_id=user.id, project_id=p.id, kind="render",
               idempotency_key=idempotency_key,
-              params={"timeline": tl.model_dump(), "hardware": body.hardware, "format": body.format,
+              params={"timeline": tl.model_dump(), "hardware": body.hardware, "format": body.format, "chapters": body.chapters,
                               **({"start": body.start, "end": body.end} if body.start is not None else {})})
     db.add(job)
     db.commit()

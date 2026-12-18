@@ -87,7 +87,8 @@ def _run(job_id: str) -> None:
             workdir.mkdir(exist_ok=True)
             cmd, total = build_command(tl, refs, str(tmp), enc, enc_args, find_bin("ffmpeg"),
                                        find_font(), str(workdir), graph_file_flag(), "" if fmt == "mp4" else fmt,
-                                       window=(job.params["start"], job.params["end"]) if job.params.get("end") is not None else None)
+                                       window=(job.params["start"], job.params["end"]) if job.params.get("end") is not None else None,
+                                       chapters=bool(job.params.get("chapters", True)))
             p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                  creationflags=_NOWIN)
             with _lock:

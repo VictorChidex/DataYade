@@ -54,4 +54,4 @@
 - Timeline follow: page-turn jump (not smooth), no on/off switch.
 - Media library: search is by file name only; no sort or folders (the kind filter is remembered per browser).
 - Shortcut list is hand-written (`lib/shortcuts.ts`); a changed key in the editor must be updated there too. No key rebinding.
-- Markers: exported as MP4 chapters only (not MP3/WAV, no per-export switch), five fixed colours (editor-only), the list shows only when no clip is selected.
+- Markers: exported as MP4 chapters only (not MP3/WAV; the per-export Chapters switch is not remembered), five fixed colours (editor-only), the list shows only when no clip is selected.

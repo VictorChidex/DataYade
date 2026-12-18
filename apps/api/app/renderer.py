@@ -119,7 +119,7 @@ def chapters_ffmetadata(markers, start: float, end: float) -> str | None:
 def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, encoder: str,
                   enc_args: list[str], ffmpeg: str = "ffmpeg", font: str | None = None,
                   workdir: str | None = None, graph_flag: str | None = None, audio_only: str = "",
-                  window: tuple[float, float] | None = None) -> tuple[list[str], float]:
+                  window: tuple[float, float] | None = None, chapters: bool = True) -> tuple[list[str], float]:
     """audio_only: \"\" for a video file, or \"mp3\" / \"wav\" for a sound-only file (no picture is built at all).
     window: (start, end) seconds of the timeline to keep. The whole timeline is composed as usual and the output is cut to the window,
     so reverse, animation and ducking inside the range are exactly as in a full export. Returns the length of what is written."""
@@ -153,7 +153,7 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
             inputs.append((t, c, a, idx))
 
     chapter_idx = None
-    if not audio_only and workdir:
+    if chapters and not audio_only and workdir:
         meta = chapters_ffmetadata(tl.markers, float(seek or 0), float(seek or 0) + out_dur)
         if meta:
             mp = os.path.join(workdir, "chapters.txt")

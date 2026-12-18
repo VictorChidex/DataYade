@@ -57,10 +57,10 @@ def test_special_characters_in_labels_cannot_break_the_file():
 needs_ff = pytest.mark.skipif(not (mediatools.available() and mediatools.find_font()), reason="FFmpeg or a font is not available")
 
 
-def export(tmp_path, markers, window=None):
+def export(tmp_path, markers, window=None, chapters=True):
     tl = Timeline(width=320, height=180, tracks=[Track(id="T1", kind="text", clips=[Clip(id="t", start=0, duration=6, text=TextSpec(content="x"))])], markers=markers)
     out = tmp_path / "o.mp4"
-    cmd, _ = build_command(tl, {}, str(out), "libx264", ["-preset", "ultrafast"], mediatools.find_bin("ffmpeg"), mediatools.find_font(), str(tmp_path), None, window=window)
+    cmd, _ = build_command(tl, {}, str(out), "libx264", ["-preset", "ultrafast"], mediatools.find_bin("ffmpeg"), mediatools.find_font(), str(tmp_path), None, window=window, chapters=chapters)
     r = subprocess.run(cmd, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-600:]
     p = subprocess.run([mediatools.find_bin("ffprobe"), "-v", "error", "-show_chapters", "-of", "json", str(out)], capture_output=True, text=True, check=True)
@@ -78,3 +78,9 @@ def test_a_project_without_markers_has_no_chapters_and_a_range_export_is_shifted
     assert export(tmp_path, []) == []
     ch = export(tmp_path, M((1, "early"), (4, "late")), window=(3, 6))
     assert [(c["tags"]["title"], round(float(c["start_time"]), 2)) for c in ch] == [("Start", 0.0), ("late", 1.0)]
+
+
+@needs_ff
+def test_chapters_can_be_switched_off_for_one_export(tmp_path):
+    assert len(export(tmp_path, M((2, "Intro")), chapters=True)) == 2
+    assert export(tmp_path, M((2, "Intro")), chapters=False) == [], "the markers stay in the project, the file just has no chapter list"

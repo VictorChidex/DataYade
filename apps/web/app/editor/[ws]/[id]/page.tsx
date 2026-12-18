@@ -47,6 +47,7 @@ export default function Editor() {
   const [msg, setMsg] = useState("");
   const [job, setJob] = useState<Job | null>(null);
   const clipboard = useRef<T.ClipboardItem | T.GroupClipboard | null>(null);
+  const [withChapters, setWithChapters] = useState(true);
   const [exportFmt, setExportFmt] = useState<"mp4" | "mp3" | "wav">("mp4");
   const [thumbOpen, setThumbOpen] = useState(false);
   const [thumbTitle, setThumbTitle] = useState("");
@@ -137,7 +138,7 @@ export default function Editor() {
     setMsg(""); setJob(null);
     if (dirty && !(await save())) return;
     try {
-      const j = await api<Job>(`/workspaces/${ws}/projects/${id}/render`, { method: "POST", body: JSON.stringify({ format: exportFmt, ...(range ? { start: range[0], end: range[1] } : {}) }), headers: { "Idempotency-Key": crypto.randomUUID() } });
+      const j = await api<Job>(`/workspaces/${ws}/projects/${id}/render`, { method: "POST", body: JSON.stringify({ format: exportFmt, chapters: withChapters, ...(range ? { start: range[0], end: range[1] } : {}) }), headers: { "Idempotency-Key": crypto.randomUUID() } });
       setJob(j);
     } catch (e) { setMsg((e as Error).message); }
   }
@@ -381,6 +382,7 @@ export default function Editor() {
         <select aria-label="Export format" className={btn} value={exportFmt} onChange={e => setExportFmt(e.target.value as "mp4" | "mp3" | "wav")} title="MP3 and WAV export only the sound">
           <option value="mp4">MP4 video</option><option value="mp3">MP3 audio</option><option value="wav">WAV audio</option>
         </select>
+        {exportFmt === "mp4" && (tl.markers?.length ?? 0) > 0 && <label className="flex items-center gap-1 text-xs text-mute" title="Write your markers into the MP4 as chapters"><input aria-label="Include chapters" type="checkbox" checked={withChapters} onChange={e => setWithChapters(e.target.checked)} />Chapters</label>}
         <button className="rounded bg-accent px-3 py-1 text-xs font-medium text-black disabled:opacity-40" onClick={() => render()} disabled={total <= 0 || (!!job && ["queued", "running"].includes(job.status))}>Export {exportFmt.toUpperCase()}</button>
       </header>
 

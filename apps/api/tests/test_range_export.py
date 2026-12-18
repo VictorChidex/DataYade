@@ -116,3 +116,18 @@ def test_a_clip_that_starts_late_keeps_its_sound_to_the_end(c, ctx):
         x = np.frombuffer(raw, dtype="<i2").astype(float) / 32768
         db = 20 * np.log10(np.sqrt(np.mean(x[int(4.5 * 8000):int(5.8 * 8000)] ** 2)) + 1e-9)
         assert db > -40, f"{fmt}: the tone is still playing at 4.5-5.8 s ({db:.1f} dB)"
+
+
+def chapter_titles(f):
+    r = subprocess.run([FP, "-v", "error", "-show_chapters", "-of", "json", str(f)], capture_output=True, text=True, check=True)
+    return [ch["tags"]["title"] for ch in json.loads(r.stdout)["chapters"]]
+
+
+def test_export_job_writes_chapters_by_default_and_the_flag_turns_them_off(c, ctx):
+    _, _, ids, _ = ctx
+    from app.timeline import Marker
+    tl = tl_two(ids).model_copy(update={"markers": [Marker(t=1, label="Alpha"), Marker(t=3, label="Beta")]})
+    assert chapter_titles(run(c, ctx, tl, {})) == ["Start", "Alpha", "Beta"], "on by default"
+    assert chapter_titles(run(c, ctx, tl, {"chapters": False})) == [], "off when asked"
+    assert chapter_titles(run(c, ctx, tl, {"start": 2, "end": 5})) == ["Start", "Beta"], "range export keeps the marker inside the range"
+    assert run(c, ctx, tl, {"chapters": "maybe"}, expect=422)

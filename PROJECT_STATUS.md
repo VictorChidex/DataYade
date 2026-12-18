@@ -51,6 +51,12 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Per-export chapters switch (v1.46.0)
+- **What it does:** when a project has markers and the export format is MP4, a **Chapters** checkbox appears next to the Export button (ticked by default). Untick it to export a file without a chapter list; the markers stay in the project. Hidden for MP3/WAV and for projects without markers.
+- **API:** `POST /projects/{id}/render` accepts `chapters` (boolean, default true); the job keeps it and the renderer skips the chapter list when false.
+- **Verified:** 1 new renderer test (the same markers give 2 chapters with the switch on and none with it off) and 1 new end-to-end API test (real render jobs: chapters by default, none with `chapters: false`, a range export keeps only the marker inside it, a non-boolean value is rejected): 192 API tests, 95 editor tests, tsc/build clean. In the browser: no checkbox without markers; after adding one it appeared ticked, disappeared for MP3, came back for MP4; unticked, the editor's MP4 export read back with ffprobe as 0 chapters in a 14 s file.
+- **Not built / limits:** the choice is per editor visit (not remembered); MP4 only.
+
 ## Marker colours (v1.45.0)
 - **What it does:** each marker has a colour (yellow, red, green, blue or purple), chosen from a menu next to its label in the marker list. The ruler flag and its label use that colour, so different kinds of notes (fix, keep, b-roll...) are easy to tell apart. New markers are yellow; relabelling or removing other markers keeps the colour.
 - **API:** `Marker` gained `color` (`#rrggbb`, default yellow); anything else is rejected with 422. Projects saved before this simply show yellow.
