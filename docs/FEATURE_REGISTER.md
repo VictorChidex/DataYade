@@ -2,7 +2,7 @@
 
 Status values: `not-started` · `partial` · `done` (implemented AND covered by automated tests, plus a browser check where there is UI) · `blocked`.
 Evidence points at the tests (in `apps/api/tests/` and `apps/web/lib/*.test.ts`) and the PROJECT_STATUS.md section that records how it was checked.
-Last reviewed against the code: v1.97.0 (252 API tests, 150 editor tests).
+Last reviewed against the code: v1.98.0 (252 API tests, 153 editor tests).
 
 ## Module 1: Accounts and workspaces
 | ID | Feature | Status | Evidence / notes |
@@ -40,7 +40,7 @@ Last reviewed against the code: v1.97.0 (252 API tests, 150 editor tests).
 | M3-03 | Transitions (crossfade, fades), smooth audio joins | done | `test_render.py`, `test_join_fades.py` |
 | M3-04 | Effects: crop/rotate/flip, colour, keyframes, reverse, freeze, speed and speed ramps | done | `test_fx.py`, `timeline.test.ts` |
 | M3-05 | Fill frame, blurred-background fit | done | `test_fill_frame.py` |
-| M3-06 | Green screen | done | `test_chromakey.py` (synthetic green only) |
+| M3-06 | Green screen | done | `test_chromakey.py`, preview keying `lib/chromakey.test.ts` (v1.98.0; synthetic green only) |
 | M3-07 | Titles with outline and shadow | done | `test_text_style.py`, `test_render.py::test_text_clip_burned_in` |
 | M3-08 | Audio: volume points, enhance, ducking | done | `test_volume_keys.py`, `test_render.py::test_enhance_audio_only_when_asked`, `test_ducking_graph` |
 | M3-09 | Multi-select, group edit, copy/paste, box select | done | `timeline.test.ts` |

@@ -51,6 +51,18 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Green screen in the preview (v1.98.0)
+- **What it does:** a clip with **Remove colour** on (chroma key) now shows keyed in the editor preview, both paused and while playing, so you see the person over the background beneath, as in the export. Before, the preview showed the clip unkeyed. Changing the colour, similarity or blend updates the preview straight away.
+- **How it works:**
+  - The preview uses the same maths as the export's FFmpeg `chromakey` filter: distance from the key colour in the colour (U/V) plane, with similarity and blend.
+  - Keyed clips are drawn through a canvas, at up to 640 px wide, and the original video stays hidden underneath for playback.
+  - Keyed clips are loaded with `crossOrigin="anonymous"`, which the API's existing CORS settings allow, so the browser lets the preview read the pixels.
+  - If reading the pixels is ever refused, the preview falls back to showing the clip unkeyed instead of a blank.
+- **Verified:** 3 new editor tests (green removed and darker green too, while red, blue, white, grey and skin tone are kept; similarity and blend; colour parsing). 153 editor tests, tsc/build clean; no API change. In the browser, with a red square on pure green keyed with #00ff00 over a blue background clip:
+  - The canvas pixels were transparent in the green corner and opaque red in the centre, both paused and while playing.
+  - The screenshot showed the red square on blue.
+- **Not built / limits:** per-pixel keying (the export averages a 3×3 neighbourhood), so soft edges can differ slightly; still no spill suppression, eyedropper or garbage mask; tested on synthetic green only; a keyed 4K clip is drawn at 640 px in the preview.
+
 ## The preview draws every visible video layer (v1.97.0)
 - **What it does:** the editor preview now draws layers from the top down until it reaches one that covers the whole frame, up to 4. Before, it always drew exactly the top two. So, for example, a picture-in-picture over a half-transparent overlay over a background shows all three, as the export does. A plain full-frame clip on top still shows alone, so the browser doesn't decode videos nobody can see.
 - **How it decides:** a clip covers the frame when, at that moment, it has:

@@ -10,6 +10,7 @@ import ProxyBadge from "@/components/ProxyBadge";
 import FolderChips from "@/components/FolderChips";
 import { loadClipboard, saveClipboard } from "@/lib/clipboard";
 import { ALL_FOLDERS, inFolder, loadFolder, saveFolder, validFolder } from "@/lib/projects";
+import { applyKey } from "@/lib/chromakey";
 import { noMatchText, captionBadge, captionsPending, proxyWaiting, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagQuery , MEDIA_DRAG, pickDropped } from "@/lib/media";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -888,6 +889,8 @@ function Layer({ clip, asset, tl, t, playing, rate, url, ready }: { clip: T.Clip
   const isVideo = asset?.media_type === "video";
   const fx = { ...T.DEFAULT_FX, ...clip.fx };
   const blurBg = fx.fit === "blur";                           // whole picture over a blurred, enlarged copy of itself
+  const keyed = !!fx.key_color;                               // green screen: drawn through a keyed canvas (KeyCanvas)
+  const imgRef = useRef<HTMLImageElement>(null);
   const bgRef = useRef<HTMLVideoElement>(null);
   useSync(vRef, isVideo ? clip : null, t, playing, ready ? url(clip.asset_id) : "", rate);
   useSync(bgRef, isVideo && blurBg ? clip : null, t, playing, ready ? url(clip.asset_id) : "", rate);
@@ -900,11 +903,41 @@ function Layer({ clip, asset, tl, t, playing, rate, url, ready }: { clip: T.Clip
       <div className="h-full w-full" style={{ transform: ps.transform, filter: ps.filter, clipPath: ps.clipPath }}>
         {blurBg && asset?.media_type === "image" && ready && /* eslint-disable-next-line @next/next/no-img-element */ <img src={url(clip.asset_id)} alt="" className="absolute inset-0 h-full w-full" style={bgStyle} data-testid="blur-bg" />}
         {blurBg && isVideo && <video ref={bgRef} muted playsInline className="absolute inset-0 h-full w-full" style={bgStyle} data-testid="blur-bg" />}
-        {asset?.media_type === "image" && ready && /* eslint-disable-next-line @next/next/no-img-element */ <img src={url(clip.asset_id)} alt="" className="relative h-full w-full" style={fit} />}
-        <video ref={vRef} playsInline className={`relative h-full w-full ${isVideo ? "" : "hidden"}`} style={fit} />
+        {asset?.media_type === "image" && ready && /* eslint-disable-next-line @next/next/no-img-element */ <img ref={imgRef} src={url(clip.asset_id)} alt="" crossOrigin={keyed ? "anonymous" : undefined} className={`relative h-full w-full ${keyed ? "opacity-0" : ""}`} style={fit} />}
+        <video ref={vRef} playsInline crossOrigin={keyed ? "anonymous" : undefined} className={`relative h-full w-full ${isVideo ? "" : "hidden"} ${keyed ? "opacity-0" : ""}`} style={fit} />
+        {keyed && (isVideo || asset?.media_type === "image") && <KeyCanvas source={isVideo ? vRef : imgRef} color={fx.key_color} similarity={fx.key_similarity} blend={fx.key_blend} playing={playing} t={t} style={fit} />}
       </div>
     </div>
   );
+}
+
+/** Draws a video or image with its key colour removed (the same maths as the export's chromakey filter), each frame
+ * while playing and whenever the playhead or the key settings change. Works at up to 640 px wide to stay fast; the
+ * picture is scaled to fit like the clip itself. */
+function KeyCanvas({ source, color, similarity, blend, playing, t, style }: { source: React.RefObject<HTMLVideoElement | HTMLImageElement | null>; color: string; similarity: number; blend: number; playing: boolean; t: number; style: React.CSSProperties }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const [failed, setFailed] = useState(false);
+  const draw = useCallback(() => {
+    const cv = ref.current, src = source.current;
+    if (!cv || !src) return;
+    const w0 = src instanceof HTMLVideoElement ? src.videoWidth : src.naturalWidth, h0 = src instanceof HTMLVideoElement ? src.videoHeight : src.naturalHeight;
+    if (!w0 || !h0) return;
+    const k = Math.min(1, 640 / w0), w = Math.max(1, Math.round(w0 * k)), h = Math.max(1, Math.round(h0 * k));
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    const ctx = cv.getContext("2d", { willReadFrequently: true }); if (!ctx) return;
+    ctx.clearRect(0, 0, w, h); ctx.drawImage(src, 0, 0, w, h);
+    try { const img = ctx.getImageData(0, 0, w, h); applyKey(img.data, color, similarity, blend); ctx.putImageData(img, 0, 0); setFailed(false); }
+    catch { setFailed(true); }   // the media server didn't allow reading the pixels: show the clip unkeyed
+  }, [source, color, similarity, blend]);
+  useEffect(() => {   // every frame while playing; otherwise when the picture changes
+    const src = source.current;
+    if (playing) { let id = 0; const loop = () => { draw(); id = requestAnimationFrame(loop); }; id = requestAnimationFrame(loop); return () => cancelAnimationFrame(id); }
+    draw();
+    const ev = src instanceof HTMLVideoElement ? ["seeked", "loadeddata"] : ["load"];
+    ev.forEach(e => src?.addEventListener(e, draw)); return () => ev.forEach(e => src?.removeEventListener(e, draw));
+  }, [playing, t, draw, source]);
+  useEffect(() => { const s = source.current; if (s) s.style.opacity = failed ? "1" : ""; }, [failed, source]);
+  return <canvas ref={ref} data-testid="key-canvas" data-failed={failed} className={`absolute inset-0 h-full w-full ${failed ? "hidden" : ""}`} style={style} />;
 }
 
 function useSync(ref: React.RefObject<HTMLMediaElement | null>, clip: T.Clip | null, t: number, playing: boolean, src: string, rate = 1, gain = 1) {
