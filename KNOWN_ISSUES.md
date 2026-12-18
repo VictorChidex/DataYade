@@ -46,7 +46,7 @@
 - Test suite: once, the second of two back-to-back full API runs stalled for over 20 minutes with almost no CPU use and had to be killed; three later full runs (one with a 4-minute hang detector) passed in about 2 minutes each. Cause not found; if it recurs, run `pytest -o faulthandler_timeout=240` to capture where it blocks.
 - Editor shortcuts: single-clip clipboard (per page load); no multi-select, shuttle keys or in/out marks.
 - Fill frame: fixed focus point per clip (no subject tracking, no blurred-background fill).
-- Blurred-background fit: preview shows plain fit; fixed blur strength.
+- Blurred-background fit: preview blur is an approximation; fixed blur strength.
 - Caption styles: six fixed presets (no outline/shadow/word highlight, no custom fonts); no remembered default.
 - Smooth joins: fixed 12 ms de-click, not an adjustable crossfade.
 - Multi-select: group move/delete only; split/copy/duplicate/effects act on the main clip; no rubber-band.

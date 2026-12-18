@@ -519,15 +519,22 @@ function Player({ tl, t, playing, url, assets, ready }: { tl: T.Timeline; t: num
 function Layer({ clip, asset, tl, t, playing, url, ready }: { clip: T.Clip; asset?: Asset; tl: T.Timeline; t: number; playing: boolean; url: (id: string) => string; ready: boolean }) {
   const vRef = useRef<HTMLVideoElement>(null);
   const isVideo = asset?.media_type === "video";
-  useSync(vRef, isVideo ? clip : null, t, playing, ready ? url(clip.asset_id) : "");
-  const ps = T.previewStyle(clip, t - clip.start, tl.height);
   const fx = { ...T.DEFAULT_FX, ...clip.fx };
+  const blurBg = fx.fit === "blur";                           // whole picture over a blurred, enlarged copy of itself
+  const bgRef = useRef<HTMLVideoElement>(null);
+  useSync(vRef, isVideo ? clip : null, t, playing, ready ? url(clip.asset_id) : "");
+  useSync(bgRef, isVideo && blurBg ? clip : null, t, playing, ready ? url(clip.asset_id) : "");
+  useEffect(() => { const m = bgRef.current; if (m) { m.muted = true; m.volume = 0; } }); // the backdrop copy must never add sound (runs after useSync's own setup, every render)
+  const ps = T.previewStyle(clip, t - clip.start, tl.height);
+  const bgStyle = { objectFit: "cover", filter: "blur(28px)", transform: "scale(1.15)" } as const;
   const fit = { objectFit: fx.fit === "cover" ? "cover" : "contain", objectPosition: `${fx.focus_x * 100}% ${fx.focus_y * 100}%` } as const;
   return (
     <div className="absolute inset-0" style={{ opacity: T.fadeFactor(clip, t) * ps.opacity }}>
       <div className="h-full w-full" style={{ transform: ps.transform, filter: ps.filter, clipPath: ps.clipPath }}>
-        {asset?.media_type === "image" && ready && /* eslint-disable-next-line @next/next/no-img-element */ <img src={url(clip.asset_id)} alt="" className="h-full w-full" style={fit} />}
-        <video ref={vRef} playsInline className={`h-full w-full ${isVideo ? "" : "hidden"}`} style={fit} />
+        {blurBg && asset?.media_type === "image" && ready && /* eslint-disable-next-line @next/next/no-img-element */ <img src={url(clip.asset_id)} alt="" className="absolute inset-0 h-full w-full" style={bgStyle} data-testid="blur-bg" />}
+        {blurBg && isVideo && <video ref={bgRef} muted playsInline className="absolute inset-0 h-full w-full" style={bgStyle} data-testid="blur-bg" />}
+        {asset?.media_type === "image" && ready && /* eslint-disable-next-line @next/next/no-img-element */ <img src={url(clip.asset_id)} alt="" className="relative h-full w-full" style={fit} />}
+        <video ref={vRef} playsInline className={`relative h-full w-full ${isVideo ? "" : "hidden"}`} style={fit} />
       </div>
     </div>
   );
@@ -630,7 +637,7 @@ function FxPanel(p: { clip: T.Clip; playheadLocal: number; btn: string; onFx: (x
         {slider("Focus top ↔ bottom", fx.focus_y, 0, 1, 0.01, n => p.onFx({ focus_y: n }))}
         <div className="text-mute">Choose which part of the picture stays in view. Only has an effect when the clip's shape differs from the canvas.</div>
       </>}
-      {fx.fit === "blur" && <div className="text-mute">The preview shows the plain fit. Export applies the blurred background; use Thumbnail to see it exactly.</div>}
+      {fx.fit === "blur" && <div className="text-mute">The preview shows the blur approximately (its strength is fixed in export; use Thumbnail to see the exact result).</div>}
       <div className="text-mute">Green screen (chroma key)</div>
       <div className="flex items-center gap-2">
         <label className="flex items-center gap-1"><input type="checkbox" aria-label="Remove a colour" checked={!!fx.key_color} onChange={e => p.onFx({ key_color: e.target.checked ? "#00ff00" : "" })} />Remove colour</label>

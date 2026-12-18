@@ -51,6 +51,11 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Blurred background in the preview (v1.25.0)
+- **What it does:** a clip set to *Whole picture over a blurred copy* now shows that look in the editor preview (a second, silent copy of the video or image sits behind, enlarged and blurred), so the preview matches the export instead of showing plain black bars. The backdrop follows the same playback position as the main picture and never adds sound.
+- **Verified:** tsc and build clean, 68 editor tests; no API change. In the browser on a 9:16 project the bars filled with the enlarged blurred copy (green from the middle of the footage) around the sharp red-green-blue picture.
+- **Not built / limits:** the preview blur strength is an approximation of the export's; the backdrop doubles the video decoding while previewing such a clip; no automated test covers the look (checked by eye in the browser).
+
 ## Speed ramp (v1.24.0)
 - **What it does:** the clip panel has **Ramp to [speed] / Ramp**: it eases the clip's speed from its current speed to the chosen one. The clip is cut into 10 pieces that use equal amounts of the source, each a little faster (or slower) than the last; the pieces keep their own trims, fades and volume points, and later clips on the same track move to follow the new length. One Undo reverses the whole ramp. Not offered for images, reversed or frozen clips.
 - **Why pieces:** every piece is an ordinary clip, so preview, trimming, captions, rendering and the audio joins all keep working unchanged. Joins inside a ramp are not de-clicked, because the source carries straight on (the de-click rule now looks at source continuity, not just equal speed).
