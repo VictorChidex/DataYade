@@ -1,4 +1,5 @@
 # Changelog
+## 1.31.0 — Group settings: volume, mute, speed, picture fit and copy effects for several selected clips
 ## 1.30.0 — Group split (S) and split-all-tracks (Shift+S)
 ## 1.29.0 — Group copy, paste and duplicate for multi-selected clips
 ## 1.28.0 — Speed ramp: ease in/out curve and a 20-step option

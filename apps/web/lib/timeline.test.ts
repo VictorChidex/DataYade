@@ -661,3 +661,31 @@ test("splitGroup cuts only spanning, unlocked clips; null means every track", ()
   assert.equal(T.splitGroup(locked, null, 5).count, 1, "locked tracks are left alone");
   assert.equal(T.splitGroup(tl, null, 15).tl, tl, "nothing at 15 s: same timeline object");
 });
+
+test("group settings: volume/mute/speed on clips, fx on video clips, copy fx from the first", () => {
+  const base = { in_point: 0, speed: 1, volume: 1, muted: false };
+  let tl = T.emptyTimeline();
+  tl = T.addClip(tl, "V1", { asset_id: "x", start: 0, duration: 4, ...base });
+  tl = T.addClip(tl, "V1", { asset_id: "y", start: 5, duration: 4, ...base });
+  tl = T.addClip(tl, "A1", { asset_id: "x", start: 0, duration: 4, ...base });
+  const ids = T.allClipIds(tl);
+  const title = T.addText(tl, 1); const withTitle = title.tl;
+  const all = T.allClipIds(withTitle);
+  const v = T.setClips(withTitle, all, { volume: 0.5, muted: true });
+  const clips = v.tracks.flatMap(t => t.clips);
+  assert.ok(clips.filter(c => !c.text).every(c => c.volume === 0.5 && c.muted), "every media clip changed");
+  assert.equal(clips.find(c => c.text)!.volume, 1, "the title is left alone");
+  const sp = T.setClips(tl, ids, { speed: 2 });
+  assert.ok(sp.tracks.flatMap(t => t.clips).every(c => c.speed === 2 && Math.abs(c.duration - 2) < 1e-9), "speed 2 halves each duration");
+  const fx = T.setFxClips(tl, ids, { brightness: 0.2 });
+  const vids = fx.tracks.filter(t => t.kind === "video").flatMap(t => t.clips);
+  assert.ok(vids.every(c => c.fx?.brightness === 0.2));
+  assert.equal(fx.tracks.find(t => t.kind === "audio")!.clips[0].fx, undefined, "audio clips cannot take picture effects");
+  const first = vids[0].id;
+  const pre = T.setFx(tl, tl.tracks[0].clips[0].id, { contrast: 1.4, fit: "cover" });
+  const copied = T.copyFxToClips(pre, pre.tracks[0].clips[0].id, ids);
+  const cv = copied.tracks.find(t => t.kind === "video")!.clips;
+  assert.ok(cv.every(c => c.fx?.contrast === 1.4 && c.fx?.fit === "cover"), "the second video clip got the same look");
+  assert.equal(T.copyFxToClips(pre, "nope", ids), pre);
+  assert.ok(first);
+});

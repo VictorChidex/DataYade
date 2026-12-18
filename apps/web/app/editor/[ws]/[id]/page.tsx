@@ -399,6 +399,27 @@ export default function Editor() {
             <div className="space-y-3" data-testid="group-panel">
               <div className="text-sm">{selIds.length} clips selected</div>
               <p className="text-mute">Drag any selected clip to move them all together (each stays on its own track). Del deletes them all; Ctrl+C / Ctrl+V and Duplicate copy the whole group. Click one clip, or the ruler, to select less; Esc clears.</p>
+              {(() => {
+                const media = selIds.filter(i => { const f = T.findClip(tl, i); return f && !f.clip.text; });
+                const vids = selIds.filter(i => T.findClip(tl, i)?.track.kind === "video");
+                const main = selInfo?.clip;
+                if (!main || !media.length) return null;
+                return (<div className="space-y-2 border-t border-line pt-2" data-testid="group-settings">
+                  <div className="text-mute">Applies to all {media.length} media clips (titles are skipped)</div>
+                  <label className="block">Volume {Math.round((main.volume ?? 1) * 100)}%
+                    <input aria-label="Group volume" type="range" min={0} max={2} step={0.05} value={main.volume} className="w-full" onChange={e => commit(T.setClips(h.present, selIds, { volume: +e.target.value }))} /></label>
+                  <label className="flex items-center gap-2"><input aria-label="Group mute" type="checkbox" checked={!!main.muted} onChange={e => commit(T.setClips(h.present, selIds, { muted: e.target.checked }))} />Mute</label>
+                  <label className="block">Speed
+                    <select aria-label="Group speed" className="mt-1 w-full rounded border border-line bg-raised p-1" value={main.speed} onChange={e => commit(T.setClips(h.present, selIds, { speed: +e.target.value }))}>
+                      {[0.25, 0.5, 1, 1.5, 2, 4].map(x => <option key={x} value={x}>{x}×</option>)}</select></label>
+                  {!!vids.length && <>
+                    <label className="block">Picture fit
+                      <select aria-label="Group picture fit" className="mt-1 w-full rounded border border-line bg-raised p-1" value={{ ...T.DEFAULT_FX, ...main.fx }.fit} onChange={e => commit(T.setFxClips(h.present, selIds, { fit: e.target.value as T.Fx["fit"] }))}>
+                        <option value="contain">Fit whole picture</option><option value="cover">Fill frame</option><option value="blur">Whole picture over a blurred copy</option></select></label>
+                    {vids.length > 1 && <button className={btn + " w-full"} title="Gives every other selected video clip the same effects as the main clip (brightness, fit, crop, green screen...)" onClick={() => { commit(T.copyFxToClips(h.present, main.id, selIds)); setMsg("Copied the main clip's effects to the group"); }}>Copy main clip's effects to the group</button>}
+                  </>}
+                </div>);
+              })()}
               <button className={btn + " w-full"} onClick={act.dup}>Duplicate {selIds.length} clips</button>
               <button className={btn + " w-full"} onClick={act.del}>Delete {selIds.length} clips</button>
             </div>

@@ -705,3 +705,31 @@ export function splitGroup(tl: Timeline, ids: string[] | null, t: number): { tl:
   for (const id of targets) { const next = splitAt(cur, id, t); if (next !== cur) { cur = next; count++; } }
   return { tl: cur, count };
 }
+
+
+// ---- settings for a whole selection ----
+type ClipPatch = Parameters<typeof setClip>[2];
+
+/** Apply the same clip settings (volume, mute, speed, fades, enhance, duck) to several clips. Titles are skipped; a speed change that would overlap on an audio track is skipped for that clip. */
+export function setClips(tl: Timeline, ids: string[], patch: ClipPatch): Timeline {
+  let out = tl;
+  for (const id of ids) { const f = findClip(out, id); if (f && !f.clip.text) out = setClip(out, id, patch); }
+  return out;
+}
+
+/** Apply the same picture settings (setFx patch) to every selected video clip. */
+export function setFxClips(tl: Timeline, ids: string[], patch: Partial<Fx>): Timeline {
+  let out = tl;
+  for (const id of ids) out = setFx(out, id, patch);
+  return out;
+}
+
+/** Give every other selected video clip the same picture settings as clip `fromId` (brightness, fit, crop, green screen...). */
+export function copyFxToClips(tl: Timeline, fromId: string, ids: string[]): Timeline {
+  const src = findClip(tl, fromId);
+  if (!src) return tl;
+  const fx: Fx = { ...DEFAULT_FX, ...src.clip.fx };
+  let out = tl;
+  for (const id of ids) if (id !== fromId) out = setFx(out, id, fx);
+  return out;
+}
