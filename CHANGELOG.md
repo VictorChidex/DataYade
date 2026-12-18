@@ -1,4 +1,5 @@
 # Changelog
+## 1.97.0 — The preview draws every visible video layer
 ## 1.96.0 — Muting a guest's chat also stops their questions
 ## 1.95.0 — The studio says why you were disconnected
 ## 1.94.0 — Q&A with upvotes in the studio

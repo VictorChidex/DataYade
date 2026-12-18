@@ -9,11 +9,10 @@
 - Disk sweep (with the daily purge, or `python -m app.sweep`): leaves files younger than 60 minutes; checks only the media, cache and renders folders (not recordings or models); a cache above `DY_CACHE_LIMIT_MB` is trimmed oldest-first by file time, not by last use; proxies are never trimmed.
 - Render worker is in-process (1 at a time); server restart marks in-flight jobs failed.
 - Uploaded media is trusted by ffprobe only; no decode-level sanitisation of hostile files.
-- Editor preview mixes every audio track, but shows only the top two video layers and plays only their sound; ducking in the preview is a fixed dip (to 35%), not the export's compressor; long clips load whole files via range requests, no proxies yet.
+- Editor preview mixes every audio track and draws up to 4 video layers (down to the first one that covers the frame), but plays only those layers' sound; ducking in the preview is a fixed dip (to 35%), not the export's compressor; long clips load whole files via range requests, no proxies yet.
 - Media token is passed in the URL query (30 min, media-read-only scope); it can appear in server/proxy logs.
 - Waveforms: built in the background, one file at a time, so after a bulk upload the editor may wait a few seconds per file before they appear; a failed build is retried after 60 s (the failure is remembered in memory only); Remove silences still builds inline when the waveform is not ready.
 - Preview proxies: one automatic retry, then a manual Retry in the media lists (editors); the editor plays the full file meanwhile. One encode at a time; at startup the server re-queues every large video still without a proxy, which can keep the CPU busy for a while on a big library.
-- Preview of a fading clip blends with black, not with the clip beneath it.
 - Reverse is capped at 10 s of source (memory); longer clips must be split first.
 - Keyframe moves are linear or eased (smoothstep, per keyframe); there are no custom curves or bezier handles. Opacity animation uses `geq`, slow on long high-resolution clips.
 - Preview approximates crop/rotate/blur with CSS and steps (not plays) reversed/frozen clips.

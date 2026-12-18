@@ -51,6 +51,21 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## The preview draws every visible video layer (v1.97.0)
+- **What it does:** the editor preview now draws layers from the top down until it reaches one that covers the whole frame, up to 4. Before, it always drew exactly the top two. So, for example, a picture-in-picture over a half-transparent overlay over a background shows all three, as the export does. A plain full-frame clip on top still shows alone, so the browser doesn't decode videos nobody can see.
+- **How it decides:** a clip covers the frame when, at that moment, it has:
+  - no fade and full opacity;
+  - no chroma key;
+  - no shrink or move keyframe;
+  - no quarter-turn and no crop.
+  Letterboxed clips count as covering, because the exporter pads them with opaque black. When unsure, the rule assumes a clip doesn't cover, so it shows more layers rather than fewer.
+- **Verified:** 1 new editor test (full-frame top hides the rest; picture-in-picture + half-transparent show all three; a fading clip shows the layer beneath only while fading; keyed, cropped and turned clips don't cover; letterboxed ones do; the 4-layer cap). 150 editor tests, tsc/build clean; no API change. In the browser, a timeline with a background on V1, a 50% overlay on V2, a picture-in-picture on V3 (2–6 s) and a full-frame clip on V4 (9–11 s), playing from 0:
+  - At 1.0 s, 2 layers (the background, plus the overlay at 0.50).
+  - At 3.2 s, 3 layers (background, overlay and the picture-in-picture). The old preview would have dropped the background.
+  - At 8.5 s, 1 layer.
+  - At 9.5 s, only the V4 clip.
+- **Not built / limits:** beyond 4 layers the lowest are left out of the preview; only the drawn layers' sound plays (the export mixes every video clip's sound); the cover test ignores brightness/blur and how a "blur" fit looks, which don't change what is hidden.
+
 ## Muting also stops questions (v1.96.0)
 - **What it does:** when the host turns a guest's chat off, the guest can no longer ask Q&A questions either.
   - Their question box is replaced by "The host has turned off your chat, so you can't ask questions right now. You can still upvote."

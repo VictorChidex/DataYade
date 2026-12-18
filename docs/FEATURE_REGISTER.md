@@ -2,7 +2,7 @@
 
 Status values: `not-started` · `partial` · `done` (implemented AND covered by automated tests, plus a browser check where there is UI) · `blocked`.
 Evidence points at the tests (in `apps/api/tests/` and `apps/web/lib/*.test.ts`) and the PROJECT_STATUS.md section that records how it was checked.
-Last reviewed against the code: v1.96.0 (252 API tests, 149 editor tests).
+Last reviewed against the code: v1.97.0 (252 API tests, 150 editor tests).
 
 ## Module 1: Accounts and workspaces
 | ID | Feature | Status | Evidence / notes |
@@ -46,7 +46,7 @@ Last reviewed against the code: v1.96.0 (252 API tests, 149 editor tests).
 | M3-09 | Multi-select, group edit, copy/paste, box select | done | `timeline.test.ts` |
 | M3-10 | Markers and MP4/MP3 chapters | done | `test_chapters.py`, `test_range_export.py`, `timeline.test.ts` |
 | M3-11 | Project management: duplicate, rename, trash and restore, search/sort | done | `test_projects_manage.py`, `test_project_trash.py`, `projects.test.ts` |
-| M3-12 | Live compositing in the preview (all layers mixed) | partial | the preview mixes every audio track, with ducking approximated (v1.91.0, `previewAudio` test); video shows the top two layers; only those two layers' own sound plays |
+| M3-12 | Live compositing in the preview (all layers mixed) | partial | the preview mixes every audio track, with ducking approximated (v1.91.0, `previewAudio` test); video draws up to 4 layers, down to the first that covers the frame (v1.97.0, `previewLayers` test); only those layers' own sound plays |
 | M3-13 | Colour grading LUTs, motion tracking | not-started | |
 
 ## Module 2: Live studio

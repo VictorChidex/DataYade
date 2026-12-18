@@ -613,7 +613,7 @@ export default function Editor() {
             <button className={btn + " w-16"} onClick={() => { if (t >= total) setT(0); setRate(1); stopAt.current = null; setPlaying(p => !p); }}>{playing ? "Pause" : "Play"}</button>
             <span className="font-mono">{T.fmt(t)} / {T.fmt(total)}</span>
             {playing && rate !== 1 && <span className="rounded bg-raised px-1 font-mono" data-testid="shuttle">{rate}×</span>}
-            <span className="text-mute">Preview mixes every audio track (ducking is approximate) and shows the top two video layers; export uses everything.</span>
+            <span className="text-mute">Preview mixes every audio track (ducking is approximate) and shows up to 4 video layers; export uses everything.</span>
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs" data-testid="range-bar">
             <span className="text-mute">Range (I / O / X):</span>
@@ -866,8 +866,8 @@ function Player({ tl, t, playing, rate, url, assets, ready }: { tl: T.Timeline; 
   // Every audio track plays at once, as in the export; a ducked clip dips while anything else is audible.
   const hasAudio = (id: string) => { const a = assets.get(id); return a?.media_type === "video" && a.meta?.has_audio !== false; };
   const mix = T.previewAudio(tl, t, hasAudio);
-  // Show the top two visible clips so a fading/animated top clip blends with what is beneath it (as in the export).
-  const stack = T.activeVideoClips(tl, t).slice(-2);
+  // Draw the layers that can be seen: from the top down to the first clip that covers the frame (up to 4), as in the export.
+  const stack = T.previewLayers(tl, t);
   return (
     <div className="h-full w-full">
       {stack.map(c => <Layer key={c.id} clip={c} asset={assets.get(c.asset_id)} tl={tl} t={t} playing={playing} rate={rate} url={url} ready={ready} />)}

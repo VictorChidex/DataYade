@@ -1003,3 +1003,26 @@ test("the preview mixes every audio track and ducks music under the rest", () =>
   assert.deepEqual(T.previewAudio(mutedVoice, 3, silentCam).map(x => x.ducked), [false, false], "a muted clip doesn't duck anything");
   assert.ok(T.PREVIEW_DUCK_GAIN > 0 && T.PREVIEW_DUCK_GAIN < 1);
 });
+
+test("the preview draws layers down to the first one that covers the frame", () => {
+  const v = (id: string, o: Partial<T.Clip> = {}) => ({ id, ...clip(o) }) as T.Clip;
+  const tl = (...tracks: T.Clip[][]) => ({ version: 1, width: 1920, height: 1080, fps: 30, tracks: tracks.map((clips, i) => ({ id: `V${i}`, kind: "video" as const, clips })) }) as T.Timeline;
+  const ids = (cs: T.Clip[]) => cs.map(c => c.id);
+  // a plain full-frame clip on top hides the rest
+  assert.deepEqual(ids(T.previewLayers(tl([v("bg")], [v("mid")], [v("top")]), 1)), ["top"]);
+  // a picture-in-picture (scaled) top clip and a half-transparent middle one: all three show
+  const pip = v("pip", { keys: [{ t: 0, opacity: 1, scale: 0.3, x: 0.3, y: 0.3 }] as T.Keyframe[] });
+  const half = v("half", { keys: [{ t: 0, opacity: 0.5, scale: 1, x: 0, y: 0 }] as T.Keyframe[] });
+  assert.deepEqual(ids(T.previewLayers(tl([v("bg")], [half], [pip]), 1)), ["bg", "half", "pip"]);
+  // a fading top clip shows what is beneath it only while fading
+  const fading = v("fade", { fade_in: 2 });
+  assert.deepEqual(ids(T.previewLayers(tl([v("bg")], [fading]), 1)), ["bg", "fade"]);
+  assert.deepEqual(ids(T.previewLayers(tl([v("bg")], [fading]), 3)), ["fade"]);
+  // keyed, cropped or quarter-turned clips don't cover
+  for (const fx of [{ key_color: "#00ff00" }, { crop_w: 0.5 }, { rotate: 90 as const }] as Partial<T.Fx>[])
+    assert.equal(T.coversFrame(v("x", { fx: { ...T.DEFAULT_FX, ...fx } }), 1), false, JSON.stringify(fx));
+  assert.equal(T.coversFrame(v("x", { fx: { ...T.DEFAULT_FX, fit: "contain" } }), 1), true, "letterboxed clips are padded with black in the export");
+  // never more than the cap
+  const many = tl(...Array.from({ length: 6 }, (_, i) => [v(`p${i}`, { keys: [{ t: 0, opacity: 0.5, scale: 1, x: 0, y: 0 }] as T.Keyframe[] })]));
+  assert.deepEqual(ids(T.previewLayers(many, 1)), ["p2", "p3", "p4", "p5"]);
+});

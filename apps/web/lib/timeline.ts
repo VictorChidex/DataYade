@@ -344,6 +344,28 @@ export function activeVideoClips(tl: Timeline, t: number): Clip[] {
   return out;
 }
 
+export const PREVIEW_MAX_LAYERS = 4;
+
+/** Whether a clip, at time t, hides everything beneath it in the export: fully opaque (no fade, no opacity key), not
+ * chroma-keyed, and filling the frame (no move, shrink, quarter-turn or crop). The exporter pads every clip to the full
+ * frame in opaque black, so letterboxed ("fit") clips still cover. Anything unsure counts as not covering. */
+export function coversFrame(c: Clip, t: number): boolean {
+  const fx = { ...DEFAULT_FX, ...c.fx }, k = evalKeys(c, t - c.start);
+  return fadeFactor(c, t) >= 0.999 && k.opacity >= 0.999 && !fx.key_color && k.scale >= 0.999 && Math.abs(k.x) < 1e-3 && Math.abs(k.y) < 1e-3 &&
+    (fx.rotate === 0 || fx.rotate === 180) && fx.crop_x <= 1e-3 && fx.crop_y <= 1e-3 && fx.crop_w >= 0.999 && fx.crop_h >= 0.999;
+}
+
+/** The video layers the preview draws at t, bottom to top: from the top down to (and including) the first clip that
+ * covers the frame, at most PREVIEW_MAX_LAYERS (the browser decodes each one live). */
+export function previewLayers(tl: Timeline, t: number, max = PREVIEW_MAX_LAYERS): Clip[] {
+  const all = activeVideoClips(tl, t), out: Clip[] = [];
+  for (let i = all.length - 1; i >= 0 && out.length < max; i--) {
+    out.unshift(all[i]);
+    if (coversFrame(all[i], t)) break;
+  }
+  return out;
+}
+
 /** Topmost video/image clip at time t (later tracks draw above earlier ones, as in the renderer). */
 export function activeVideoClip(tl: Timeline, t: number) {
   for (let i = tl.tracks.length - 1; i >= 0; i--) {
