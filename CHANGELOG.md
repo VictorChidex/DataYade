@@ -1,4 +1,5 @@
 # Changelog
+## 1.37.0 — Timeline follows the playhead during playback
 ## 1.36.0 — Editor remembers snap, zoom and caption style
 ## 1.35.0 — Snap guide line, snap on/off (N) and group-aware snapping
 ## 1.34.0 — Shift+drag box selection on the timeline

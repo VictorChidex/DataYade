@@ -731,3 +731,14 @@ test("snapPoint reports what it snapped to, ignores a whole group's own edges, a
   assert.deepEqual(T.snapPoint(tl, 4.05, -1, 99), { t: 4.05, at: null }, "a negative tolerance is 'off'");
   assert.equal(T.snap(tl, 7.98, 0.1, 99), 8, "snap still works as before");
 });
+
+test("followScroll keeps the playhead visible and turns the page when it leaves", () => {
+  // 1000 px wide view, 56 px label column
+  assert.equal(T.followScroll(0, 1000, 56, 500), null, "visible: no scroll");
+  assert.equal(T.followScroll(0, 1000, 56, 1200), 1200 - 56 - (1000 - 56) * 0.15, "off the right edge: playhead lands 15% in");
+  assert.equal(T.followScroll(0, 1000, 56, 990), 990 - 56 - (1000 - 56) * 0.15, "inside the right-edge margin counts as leaving");
+  assert.equal(T.followScroll(800, 1000, 56, 300), 300 - 56 - (1000 - 56) * 0.15, "scrolled away to the left of the view");
+  assert.equal(T.followScroll(800, 1000, 56, 70), 0, "never scrolls below 0");
+  assert.equal(T.followScroll(0, 1000, 56, 5000, 1500), 1500, "never past the end of the content");
+  assert.equal(T.followScroll(0, 1000, 56, 5000, 0), null, "content fits: nothing to scroll");
+});

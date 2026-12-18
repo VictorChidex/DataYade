@@ -288,6 +288,13 @@ export default function Editor() {
     window.addEventListener("mousemove", move); window.addEventListener("mouseup", up);
   };
 
+  // Keep the playhead in view while it moves (playback, shuttle, step keys); a manual scroll while paused is left alone because t does not change.
+  useEffect(() => {
+    const el = document.querySelector<HTMLElement>("[data-testid=timeline]");
+    if (!el) return;
+    const to = T.followScroll(el.scrollLeft, el.clientWidth, LABEL_W, LABEL_W + t * pps, el.scrollWidth - el.clientWidth);
+    if (to !== null) el.scrollLeft = to;
+  }, [t, pps]);
   const [snapOn, setSnapOn] = useState(true);
   // Remember snap and zoom in this browser: read once after the first render (so the server and client markup match), then save on change.
   useEffect(() => { const p = loadPrefs(Object.keys(CAPTION_STYLES)); setSnapOn(p.snap); setPps(p.pps); setPrefsLoaded(true); }, []);
