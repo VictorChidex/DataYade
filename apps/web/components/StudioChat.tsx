@@ -1,7 +1,7 @@
 "use client";
 import { Participant, Room, RoomEvent } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { addChat, CHAT_TOPIC, ChatMsg, chatTime, cleanChat, MAX_CHAT, MOD_TOPIC, readMod, removeChat, sameSender, showFrom, SLOW_CHOICES, slowOk, slowWait } from "@/lib/chat";
+import { addChat, CHAT_TOPIC, ChatMsg, chatTime, cleanChat, MAX_CHAT, MOD_TOPIC, readMod, removeChat, sameSender, showFrom, SLOW_CHOICES, slowOk, slowWait, cleanWords, maskWords } from "@/lib/chat";
 
 /** Text chat for everyone in the live room. Messages go over the room's data channel; nothing is stored, so people
  * see only what is sent while they are in the room. The host can delete any message, turn a guest's chat off and set
@@ -15,6 +15,10 @@ export default function StudioChat({ room, role = "guest", onMuted }: { room: Ro
   const mutedRef = useRef<ReadonlySet<string>>(muted);
   const [slow, setSlow] = useState(0);                      // slow mode: seconds between a guest's messages (0 = off)
   const slowRef = useRef(0);
+  const [words, setWords] = useState<string[]>([]);         // blocked words, masked with asterisks in every browser
+  const wordsRef = useRef<string[]>([]);
+  const [wordsOpen, setWordsOpen] = useState(false);
+  const [wordsDraft, setWordsDraft] = useState("");
   const lastFrom = useRef(new Map<string, number>());       // when each guest's last shown message arrived here
   const [lastSent, setLastSent] = useState<number | undefined>();
   const [now, setNow] = useState(() => Date.now());
@@ -58,12 +62,14 @@ export default function StudioChat({ room, role = "guest", onMuted }: { room: Ro
       if (!m) return;
       if (m.type === "delete") setMsgs(l => removeChat(l, m.id));
       else if (m.type === "slow") { slowRef.current = m.seconds; setSlow(m.seconds); }
+      else if (m.type === "words") { wordsRef.current = m.words; setWords(m.words); }
       else applyMuted(new Set(m.identities));
     });
     // someone joining gets the host's mute list, so a muted guest who rejoins is still muted
     const joined = (p: Participant) => {
       if (host && mutedRef.current.size) sendMod({ type: "muted", identities: [...mutedRef.current] }, [p.identity]);
       if (host && slowRef.current) sendMod({ type: "slow", seconds: slowRef.current }, [p.identity]);   // and the slow-mode setting
+      if (host && wordsRef.current.length) sendMod({ type: "words", words: wordsRef.current }, [p.identity]);   // and the blocked words
     };
     room.on(RoomEvent.ParticipantConnected, joined);
     return () => { room.unregisterTextStreamHandler(CHAT_TOPIC); room.unregisterTextStreamHandler(MOD_TOPIC); room.off(RoomEvent.ParticipantConnected, joined); };
@@ -84,6 +90,13 @@ export default function StudioChat({ room, role = "guest", onMuted }: { room: Ro
     } catch (x) { setErr(`Not sent: ${(x as Error).message}`); }
   }
 
+  async function saveWords(e: React.FormEvent) {
+    e.preventDefault();
+    const list = cleanWords(wordsDraft);
+    wordsRef.current = list; setWords(list); setWordsDraft(list.join(", ")); setWordsOpen(false);
+    await sendMod({ type: "words", words: list });
+  }
+
   async function changeSlow(seconds: number) { slowRef.current = seconds; setSlow(seconds); await sendMod({ type: "slow", seconds }); }
 
   async function del(m: ChatMsg) { setMsgs(l => removeChat(l, m.id)); await sendMod({ type: "delete", id: m.id }); }
@@ -98,10 +111,17 @@ export default function StudioChat({ room, role = "guest", onMuted }: { room: Ro
   return (
     <section className="flex flex-col gap-2" data-testid="studio-chat" aria-label="Chat">
       <div className="flex items-center gap-2"><span className="uppercase tracking-wide text-mute">Chat</span>
-        {host ? <label className="ml-auto flex items-center gap-1 text-mute" title="Guests can send one message every so often. Hosts are not slowed.">Slow mode
+        {host && <label className="ml-auto flex items-center gap-1 text-mute" title="Guests can send one message every so often. Hosts are not slowed.">Slow mode
           <select aria-label="Slow mode" value={slow} onChange={e => changeSlow(+e.target.value)} className="rounded border border-line bg-raised px-1">
-            {SLOW_CHOICES.map(s => <option key={s} value={s}>{s ? `${s} s` : "Off"}</option>)}</select></label>
-          : slow > 0 && <span className="ml-auto text-mute" data-testid="slow-note">Slow mode: one message every {slow} s</span>}</div>
+            {SLOW_CHOICES.map(s => <option key={s} value={s}>{s ? `${s} s` : "Off"}</option>)}</select></label>}
+        {host && <button type="button" className="text-mute underline hover:text-ink" aria-expanded={wordsOpen} data-testid="words-toggle"
+          onClick={() => { setWordsDraft(words.join(", ")); setWordsOpen(o => !o); }}>Blocked words{words.length ? ` (${words.length})` : ""}</button>}
+        {!host && slow > 0 && <span className="ml-auto text-mute" data-testid="slow-note">Slow mode: one message every {slow} s</span>}</div>
+      {host && wordsOpen && <form onSubmit={saveWords} className="flex flex-col gap-1 rounded border border-line bg-raised p-2">
+        <label className="text-mute" htmlFor="chat-words">Words or phrases to hide, separated by commas. Everyone sees them as ***, in messages already sent too.</label>
+        <textarea id="chat-words" aria-label="Blocked words" rows={2} value={wordsDraft} onChange={e => setWordsDraft(e.target.value)} className="resize-none rounded border border-line bg-panel p-1.5" />
+        <div className="flex gap-2"><button className="rounded bg-accent px-3 font-medium text-black">Save</button>
+          <button type="button" className="text-mute underline" onClick={() => setWordsOpen(false)}>Cancel</button></div></form>}
       <ol ref={listRef} className="max-h-72 min-h-16 space-y-1 overflow-y-auto rounded border border-line bg-raised p-2" aria-live="polite" data-testid="chat-list">
         {!msgs.length && <li className="text-mute">No messages yet. Everyone in the room sees what you send here; messages are not saved.</li>}
         {msgs.map((m, i) => (
@@ -113,7 +133,7 @@ export default function StudioChat({ room, role = "guest", onMuted }: { room: Ro
               {host && !m.host && <button className="ml-auto text-[10px] text-mute underline opacity-0 hover:text-accent focus:opacity-100 group-hover:opacity-100" onClick={() => toggleMute(m.from)}
                 aria-label={`Turn off chat for ${m.name}`}>Mute</button>}</div>}
             <div className="flex items-start gap-1">
-              <p className="min-w-0 flex-1 whitespace-pre-wrap break-words">{m.text}</p>
+              <p className="min-w-0 flex-1 whitespace-pre-wrap break-words">{maskWords(m.text, words)}</p>
               {host && <button className="text-[10px] text-mute underline opacity-0 hover:text-accent focus:opacity-100 group-hover:opacity-100" onClick={() => del(m)}
                 aria-label={`Delete message: ${m.text.slice(0, 40)}`}>Delete</button>}</div>
           </li>))}

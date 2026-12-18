@@ -30,7 +30,7 @@ export function chatTime(at: number): string {
  * come from a host identity ("host-…", set by the server in the room token); every browser in the room drops chat
  * from people the host has muted, and a muted guest's own send box is turned off. */
 export const MOD_TOPIC = "dy.chatmod";
-export type ModMsg = { type: "delete"; id: string } | { type: "muted"; identities: string[] } | { type: "slow"; seconds: number };
+export type ModMsg = { type: "delete"; id: string } | { type: "muted"; identities: string[] } | { type: "slow"; seconds: number } | { type: "words"; words: string[] };
 
 /** Slow mode: guests may send one message every this many seconds (0 = off). Hosts are never slowed. */
 export const SLOW_CHOICES = [0, 5, 10, 30, 60] as const;
@@ -49,6 +49,8 @@ export function readMod(text: string, from: string): ModMsg | null {
     return { type: "muted", identities: o.identities.filter((x): x is string => typeof x === "string" && !x.startsWith("host-")).slice(0, 500).map(x => x.slice(0, 128)) };
   if (o.type === "slow" && typeof o.seconds === "number" && Number.isFinite(o.seconds))
     return { type: "slow", seconds: Math.round(Math.min(SLOW_MAX, Math.max(0, o.seconds))) };
+  if (o.type === "words" && Array.isArray(o.words))
+    return { type: "words", words: cleanWords(o.words.filter((x): x is string => typeof x === "string").join(",")) };
   return null;
 }
 
@@ -74,4 +76,27 @@ export function slowOk(identity: string, now: number, last: number | undefined, 
 export function slowWait(now: number, lastSent: number | undefined, seconds: number): number {
   if (!seconds || lastSent === undefined) return 0;
   return Math.max(0, Math.ceil((lastSent + seconds * 1000 - now) / 1000));
+}
+
+// ---------------- word filter (host sets, every browser masks) ----------------
+export const MAX_WORDS = 100;
+/** The host's blocked-word list from what they typed: split on commas and new lines, trimmed, lower-cased, no duplicates,
+ * each at most 40 characters, at most MAX_WORDS. Phrases ("two words") are allowed. */
+export function cleanWords(text: string): string[] {
+  const out: string[] = [];
+  for (const w of text.split(/[,\n]/)) {
+    const x = w.trim().replace(/\s+/g, " ").toLowerCase().slice(0, 40);
+    if (x && !out.includes(x)) out.push(x);
+    if (out.length >= MAX_WORDS) break;
+  }
+  return out;
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** Replaces each blocked word or phrase, as a whole word in any letter case, with asterisks of the same length.
+ * "class" does not mask "classic"; host messages are masked too, so everyone sees the same chat. */
+export function maskWords(text: string, words: readonly string[]): string {
+  if (!words.length) return text;
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])(?:${[...words].sort((a, b) => b.length - a.length).map(w => escapeRe(w).replace(/ /g, "\\s+")).join("|")})(?![\\p{L}\\p{N}])`, "giu");
+  return text.replace(re, m => "*".repeat(m.length));
 }

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addChat, chatTime, cleanChat, KEEP_CHAT, MAX_CHAT, readMod, removeChat, sameSender, showFrom, slowOk, slowWait } from "./chat.ts";
+import { addChat, chatTime, cleanChat, KEEP_CHAT, MAX_CHAT, readMod, removeChat, sameSender, showFrom, slowOk, slowWait, cleanWords, maskWords } from "./chat.ts";
 import type { ChatMsg } from "./chat.ts";
 
 test("only the host can moderate, and bad messages are dropped", () => {
@@ -70,4 +70,17 @@ test("slow mode: hosts set it, every browser enforces it on guests", () => {
   assert.equal(slowWait(t0 + 2500, t0, 10), 8);
   assert.equal(slowWait(t0 + 10_000, t0, 10), 0);
   assert.equal(slowWait(t0, undefined, 10), 0);
+});
+
+test("word filter: the host's list is cleaned and every browser masks whole words", () => {
+  assert.deepEqual(cleanWords(" Spam, scam\nSPAM ,, buy  now "), ["spam", "scam", "buy now"]);
+  assert.equal(cleanWords(Array.from({ length: 150 }, (_, i) => `w${i}`).join(",")).length, 100);
+  assert.deepEqual(readMod(JSON.stringify({ type: "words", words: ["Spam", 3, " scam "] }), "host-a"), { type: "words", words: ["spam", "scam"] });
+  assert.equal(readMod(JSON.stringify({ type: "words", words: ["spam"] }), "guest-b"), null, "only a host can set it");
+  const w = cleanWords("spam, buy now, c++");
+  assert.equal(maskWords("SPAM here, spammy there", w), "**** here, spammy there", "whole words only, any case");
+  assert.equal(maskWords("Buy   now!", w), "*********!", "phrases, with any spacing");
+  assert.equal(maskWords("I like c++ a lot", w), "I like *** a lot", "regex characters are literal");
+  assert.equal(maskWords("Spam", []), "Spam");
+  assert.equal(maskWords("éspam spamé spam", w), "éspam spamé ****", "accented letters count as word letters");
 });

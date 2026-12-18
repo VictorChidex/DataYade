@@ -51,6 +51,29 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Blocked words in studio chat (v1.104.0)
+- **What it does:** the host's chat panel has a **Blocked words** button. The host types words or phrases separated by commas and saves.
+  - Everyone in the room then sees those words as asterisks of the same length ("Total **** here"), including in messages already sent.
+  - Matching ignores letter case and whole words only: blocking "spam" leaves "spammy" alone. A phrase matches with any spacing ("Buy  NOW").
+  - The host's own messages are masked too, so everyone sees the same chat.
+  - The button shows how many are blocked ("Blocked words (2)").
+  - Someone who joins or rejoins gets the list from the host.
+- **How it works:**
+  - The list travels on the host-only moderation channel (`{type: "words", words}`; ignored unless sent by a `host-` identity).
+  - It is cleaned with `cleanWords`: lower-cased, no duplicates, at most 100 entries of 40 characters each.
+  - Each browser masks at display time with `maskWords`: a Unicode-aware whole-word match, with regex characters treated literally.
+- **Verified:** 1 new editor test covering:
+  - list cleaning and the 100 cap;
+  - only a host can set the list;
+  - whole words in any case, phrases with any spacing, "c++" taken literally, and accented letters.
+
+  162 editor tests, tsc/build clean; no API change. Live, with the host tab and a guest tab:
+  - A guest message sent before the list existed was masked for the host once "Spam, buy now" was saved.
+  - The guest's "Buy  NOW, cheap!" showed as "********, cheap!", and the host's "host says spam" showed masked.
+  - Guests had no Blocked words control.
+  - A guest who rejoined had their new message masked straight away.
+- **Not built / limits:** whole-word matching only (misspellings, "s p a m" and look-alike letters get through); no built-in list; masking hides words on screen rather than refusing to send; the list lives in the host's browser and ends when they leave.
+
 ## Chat slow mode in the studio (v1.103.0)
 - **What it does:** the host's chat panel has a **Slow mode** choice: Off, 5, 10, 30 or 60 s.
   - When it is on, each guest can send one message per that many seconds. Their Send button counts down ("9s", "8s"…), and their typed message stays in the box until they can send it.
