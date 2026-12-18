@@ -3,7 +3,7 @@ import { Room } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import SceneStage, { partsFromRoom } from "@/components/SceneStage";
 import { api, Asset, BASE } from "@/lib/api";
-import { DEFAULT_STAGE, H, Layout, onStage, sceneThumb, StageState, W } from "@/lib/stage";
+import { DEFAULT_STAGE, H, Layout, onStage, sceneForKey, sceneThumb, StageState, W } from "@/lib/stage";
 
 type Scene = { id: string; name: string; state: StageState };
 const LAYOUTS: [Layout, string][] = [["grid", "Grid"], ["speaker", "Speaker"], ["side", "Side by side"], ["solo", "Solo"], ["screen", "Screen"]];
@@ -72,6 +72,21 @@ export default function ScenesPanel({ ws, studio, room, tick }: { ws: string; st
   async function sceneCall(fn: () => Promise<{ state?: StageState; scenes: Scene[] }>) {
     try { const r = await fn(); if (r.state) setState(r.state); setScenes(r.scenes); setErr(""); } catch (e) { setErr((e as Error).message); }
   }
+  const applyScene = (sc: Scene) => sceneCall(() => api(`${base}/scenes/${sc.id}/apply`, { method: "POST" }));
+  // keys 1-9 switch to the first nine saved scenes (not while typing, not with Ctrl/Alt/Cmd)
+  const applyRef = useRef(applyScene); applyRef.current = applyScene;
+  const scenesRef = useRef(scenes); scenesRef.current = scenes;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const i = sceneForKey(e, scenesRef.current.length);
+      if (i === null) return;
+      e.preventDefault();
+      applyRef.current(scenesRef.current[i]);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   function showLowerThird(seconds?: number) {
     if (hideTimer.current) clearTimeout(hideTimer.current);
     change(s => ({ ...s, lower_third: { ...s.lower_third, visible: true } }), true);
@@ -137,11 +152,13 @@ export default function ScenesPanel({ ws, studio, room, tick }: { ws: string; st
       </div>
 
       <div className={sec}>
-        <div className={lbl}>Saved scenes</div>
-        {scenes.map(sc => (
+        <div className="flex items-baseline gap-2"><span className={lbl}>Saved scenes</span>
+          {scenes.length > 0 && <span className="text-[10px] text-mute" data-testid="scene-keys-hint">press {scenes.length > 1 ? `1–${Math.min(9, scenes.length)}` : "1"} to switch</span>}</div>
+        {scenes.map((sc, i) => (
           <div key={sc.id} className="flex items-center gap-2">
             <button className="flex min-w-0 flex-1 items-center gap-2 rounded border border-line px-1.5 py-1 text-left hover:border-accent" title={`Switch to "${sc.name}"`}
-              onClick={() => sceneCall(() => api(`${base}/scenes/${sc.id}/apply`, { method: "POST" }))}>
+              onClick={() => applyScene(sc)} aria-keyshortcuts={i < 9 ? String(i + 1) : undefined}>
+              {i < 9 && <kbd className="w-3 shrink-0 text-center text-[10px] text-mute" data-testid="scene-key">{i + 1}</kbd>}
               <SceneThumb state={sc.state} people={parts} /><span className="truncate">{sc.name} <span className="text-mute">· {sc.state.layout}</span></span></button>
             <button aria-label={`Delete scene ${sc.name}`} className="text-accent" onClick={() => confirm(`Delete scene "${sc.name}"?`) && sceneCall(async () => { await api(`${base}/scenes/${sc.id}`, { method: "DELETE" }); return { scenes: scenes.filter(x => x.id !== sc.id) }; })}>✕</button>
           </div>))}

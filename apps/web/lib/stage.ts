@@ -118,3 +118,22 @@ export function sceneThumb(state: StageState, people: PartLite[]): ThumbRect[] {
   if (state.banner.visible) out.push({ kind: "banner", fill: state.banner.color, x: 0, y: H - 64, w: W, h: 64 });
   return out;
 }
+
+// ---------------- scene hotkeys ----------------
+export type KeyLike = { key: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; repeat?: boolean; target?: unknown };
+/** Whether a key press happened while typing (a text box, list box or editable area), where digits are text, not hotkeys. */
+export function typingIn(target: unknown): boolean {
+  const t = target as { tagName?: string; isContentEditable?: boolean; type?: string } | null;
+  if (!t || typeof t.tagName !== "string") return false;
+  if (t.isContentEditable) return true;
+  if (t.tagName === "TEXTAREA" || t.tagName === "SELECT") return true;
+  return t.tagName === "INPUT" && !["button", "checkbox", "radio", "range", "color", "submit", "reset"].includes(t.type ?? "text");
+}
+/** The saved scene a key switches to: 1–9 pick the first nine scenes in list order. No modifier keys, no held-down
+ * repeats, never while typing; null when the key does nothing. */
+export function sceneForKey(e: KeyLike, count: number): number | null {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || typingIn(e.target)) return null;
+  if (!/^[1-9]$/.test(e.key)) return null;
+  const i = Number(e.key) - 1;
+  return i < count ? i : null;
+}

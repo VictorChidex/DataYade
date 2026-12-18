@@ -85,3 +85,19 @@ test("scene thumbnails show the layout, overlays and colours", () => {
   assert.ok(k("logo").x + k("logo").w <= S.W && k("logo").x > S.W / 2 && k("logo").y > S.H / 2, "bottom-right logo");
   assert.equal(S.sceneThumb(st({ logo: { ...S.DEFAULT_STAGE.logo, url: null } }), []).some(r => r.kind === "logo"), false, "no logo image: none drawn");
 });
+
+test("scene hotkeys: 1-9 pick saved scenes, but not while typing or with modifiers", () => {
+  const k = (key: string, o: Partial<S.KeyLike> = {}) => S.sceneForKey({ key, ...o }, 3);
+  assert.equal(k("1"), 0); assert.equal(k("3"), 2);
+  assert.equal(k("4"), null, "only as many as there are scenes");
+  assert.equal(k("0"), null); assert.equal(k("a"), null);
+  assert.equal(k("1", { ctrlKey: true }), null); assert.equal(k("1", { altKey: true }), null); assert.equal(k("1", { metaKey: true }), null);
+  assert.equal(k("1", { repeat: true }), null, "holding a key switches once");
+  assert.equal(k("2", { target: { tagName: "TEXTAREA" } }), null, "typing in chat");
+  assert.equal(k("2", { target: { tagName: "INPUT", type: "text" } }), null);
+  assert.equal(k("2", { target: { tagName: "INPUT" } }), null, "an input with no type is a text box");
+  assert.equal(k("2", { target: { tagName: "SELECT" } }), null);
+  assert.equal(k("2", { target: { tagName: "DIV", isContentEditable: true } }), null);
+  assert.equal(k("2", { target: { tagName: "INPUT", type: "checkbox" } }), 1, "a ticked box is not typing");
+  assert.equal(k("2", { target: { tagName: "BUTTON" } }), 1);
+});

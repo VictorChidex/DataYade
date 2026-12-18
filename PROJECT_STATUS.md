@@ -51,6 +51,25 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Switch studio scenes with the number keys (v1.108.0)
+- **What it does:** in the studio, the host can press **1–9** to switch to the first nine saved scenes, in their saved order. Each scene row shows its key number, and the list says "press 1–2 to switch".
+  - Keys do nothing while typing in chat, a question, a name or any other text box, list or editable area, so digits stay text there.
+  - Ctrl, Alt and Cmd combinations are left to the browser.
+  - Holding a key down switches once.
+- **How it works:** `sceneForKey` and `typingIn` in `lib/stage.ts` decide whether a key press picks a scene. The scenes panel listens for key presses on the page and applies the scene through the same request as clicking it.
+- **Verified:** 1 new editor test covering:
+  - the digits picked and only as many as there are scenes;
+  - 0 and letters ignored;
+  - each modifier and held-down repeats;
+  - text boxes, including an input with no type, lists and editable areas;
+  - a checkbox and a button not counting as typing.
+
+  167 editor tests, tsc/build clean; no API change. In the browser with real key presses and two saved scenes (1 Panel/grid, 2 Talk/solo):
+  - "2" switched the stage to solo.
+  - "1" typed into the chat box went into the draft and left the stage alone.
+  - "1" outside it switched back to grid.
+- **Not built / limits:** fixed keys (no rebinding, no 10th scene by key); only while the studio page has focus (not a global hotkey); no animated transition between scenes.
+
 ## Saved studio scenes show a thumbnail (v1.107.0)
 - **What it does:** each saved scene in the studio's Scenes panel now has a small drawing of its look next to its name: the scene's background colour, the people placed as its layout places them, and its logo position. Grid, Speaker, Side by side, Solo and Screen can now be told apart at a glance. Clicking the row still switches to the scene.
 - **How it works:**

@@ -1,4 +1,5 @@
 # Changelog
+## 1.108.0 — Switch studio scenes with the number keys
 ## 1.107.0 — Saved studio scenes show a thumbnail
 ## 1.106.0 — The studio poll survives a host reload
 ## 1.105.0 — The studio host keeps chat settings and Q&A across a reload
