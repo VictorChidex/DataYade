@@ -50,3 +50,18 @@ export function sortAssets<A extends { filename: string; size?: number; meta?: {
   if (key === "duration") return list.sort((a, b) => (b.meta?.duration ?? 0) - (a.meta?.duration ?? 0) || tie(a, b));
   return list;
 }
+
+export type CaptionInfo = { status: string; progress: number; count: number } | null | undefined;
+
+/** The small caption badge for a file in the media lists, or null when it has no transcript. */
+export function captionBadge(c: CaptionInfo): { label: string; tone: "busy" | "ok" | "bad"; title: string } | null {
+  if (!c) return null;
+  if (c.status === "queued") return { label: "CC queued", tone: "busy", title: "Captions are waiting their turn" };
+  if (c.status === "running") return { label: `CC ${Math.round(Math.min(1, Math.max(0, c.progress)) * 100)}%`, tone: "busy", title: "Transcribing speech" };
+  if (c.status === "ready") return { label: "CC", tone: "ok", title: `${c.count} caption${c.count === 1 ? "" : "s"} ready` };
+  if (c.status === "failed") return { label: "CC failed", tone: "bad", title: "Transcription failed: open the file's clip in the editor to retry" };
+  return null;
+}
+
+/** True while any file's captions are still being made (the lists refresh until they finish). */
+export const captionsPending = (assets: { captions?: CaptionInfo }[]) => assets.some(a => a.captions?.status === "queued" || a.captions?.status === "running");

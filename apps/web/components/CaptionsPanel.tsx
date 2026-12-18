@@ -7,7 +7,7 @@ import type { Clip, TextSpec } from "@/lib/timeline";
 
 type Tr = { status: "queued" | "running" | "ready" | "failed"; progress: number; segments: (Seg & { id: number })[]; error: string; edited: boolean; language: string };
 
-export default function CaptionsPanel({ ws, asset, clip, pieces, btn, onAdd, onCut }: { ws: string; asset: Asset; clip: Clip; pieces: Clip[]; btn: string; onAdd: (caps: CaptionClip[], style: Partial<TextSpec>) => number; onCut: (ranges: [number, number][]) => void }) {
+export default function CaptionsPanel({ ws, asset, clip, pieces, btn, onAdd, onCut, onStatus }: { onStatus?: () => void; ws: string; asset: Asset; clip: Clip; pieces: Clip[]; btn: string; onAdd: (caps: CaptionClip[], style: Partial<TextSpec>) => number; onCut: (ranges: [number, number][]) => void }) {
   const url = `/workspaces/${ws}/assets/${asset.id}/transcript`;
   const [tr, setTr] = useState<Tr | null>(null);
   const [draft, setDraft] = useState<Seg[] | null>(null);
@@ -16,13 +16,19 @@ export default function CaptionsPanel({ ws, asset, clip, pieces, btn, onAdd, onC
   const [styleKey, setStyleKey] = useState("classic");
   useEffect(() => { setStyleKey(loadPrefs(Object.keys(CAPTION_STYLES)).captionStyle); }, []);
 
-  const load = useCallback(async () => {
+  const listed = asset.captions === undefined ? "unknown" : asset.captions?.status ?? "none";
+  const load = useCallback(async (skipIfNone = false) => {
+    if (skipIfNone && listed === "none") { setTr(null); setDraft(null); return; }  // the media list says there is none: no request, no 404
     try { const t = await api<Tr>(url); setTr(t); setDraft(d => (d && t.status === "ready" ? d : t.status === "ready" ? t.segments : null)); }
     catch { setTr(null); setDraft(null); }
-  }, [url]);
-  useEffect(() => { setTr(null); setDraft(null); setPick(new Set()); setMsg(""); setErr(""); load(); }, [load]);
+  }, [url, listed]);
+  useEffect(() => { setTr(null); setDraft(null); setPick(new Set()); setMsg(""); setErr(""); }, [url]);
+  useEffect(() => { load(true); }, [load]);
   const running = tr?.status === "queued" || tr?.status === "running";
-  useEffect(() => { if (!running) return; const t = setInterval(load, 1500); return () => clearInterval(t); }, [running, load]);
+  // tell the editor when this file's caption state changes so the media list badge follows
+  const st = tr?.status ?? "none";
+  useEffect(() => { if (st !== listed && !(st === "none" && listed === "unknown")) onStatus?.(); }, [st]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!running) return; const t = setInterval(() => load(), 1500); return () => clearInterval(t); }, [running, load]);
 
   const run = async (fn: () => Promise<void>) => { setBusy(true); setErr(""); setMsg(""); try { await fn(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
   const dirty = !!(tr && draft && JSON.stringify(draft.map(s => [s.start, s.end, s.text])) !== JSON.stringify(tr.segments.map(s => [s.start, s.end, s.text])));

@@ -5,7 +5,7 @@ import { uploadFile } from "@/lib/upload";
 import { addCaptionTrack, CAPTION_STYLES } from "@/lib/captions";
 import { loadPrefs, savePrefs } from "@/lib/prefs";
 import { SHORTCUT_GROUPS } from "@/lib/shortcuts";
-import { filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagQuery } from "@/lib/media";
+import { captionBadge, captionsPending, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagQuery } from "@/lib/media";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -88,7 +88,8 @@ export default function Editor() {
   }, [ws, id, router, loadAssets]);
 
   const proxyPending = assets.some(a => a.media_type === "video" && (a.meta?.height ?? 0) > 720 && !a.meta?.proxy);
-  useEffect(() => { if (!proxyPending) return; const iv = setInterval(loadAssets, 4000); return () => clearInterval(iv); }, [proxyPending, loadAssets]);
+  const ccBusy = captionsPending(assets);
+  useEffect(() => { if (!proxyPending && !ccBusy) return; const iv = setInterval(loadAssets, ccBusy ? 3000 : 4000); return () => clearInterval(iv); }, [proxyPending, ccBusy, loadAssets]);
 
   // ---- waveforms (fetched lazily for audio-bearing assets in use) ----
   const requested = useRef(new Set<string>());
@@ -426,7 +427,7 @@ export default function Editor() {
             {sortAssets(filterAssets(assets, mq, mk), ms).map(a => (
               <li key={a.id} className="flex items-center gap-2 rounded border border-line bg-raised px-2 py-1.5">
                 {a.media_type !== "audio" && mtoken && /* eslint-disable-next-line @next/next/no-img-element */ <img src={`${BASE}/workspaces/${ws}/assets/${a.id}/thumb?t=${mtoken}`} alt="" className="h-8 w-12 shrink-0 rounded object-cover" />}
-                <div className="min-w-0 flex-1"><div className="truncate text-xs">{a.filename}</div>
+                <div className="min-w-0 flex-1"><div className="flex items-center gap-1"><span className="truncate text-xs">{a.filename}</span>{(() => { const b = captionBadge(a.captions); return b && <span data-testid="cc-badge" title={b.title} className={`rounded px-1 text-[10px] font-semibold ${b.tone === "ok" ? "bg-emerald-500/20 text-emerald-300" : b.tone === "bad" ? "bg-red-500/20 text-red-300" : "bg-amber-500/20 text-amber-300"}`}>{b.label}</span>; })()}</div>
                   <div className="text-[10px] text-mute">{a.media_type}{a.media_type !== "image" && a.meta?.duration ? ` · ${a.meta.duration.toFixed(1)}s` : ""}{a.source === "render" ? " · render" : ""}</div>
                   {!!a.tags?.length && <div className="mt-0.5 flex flex-wrap gap-1">{a.tags.map(t => <button key={t} className="rounded-full bg-panel px-1.5 text-[10px] text-mute hover:text-fg" title="Show files with this tag" onClick={() => setMq(tagQuery(t))}>{t}</button>)}</div>}</div>
                 <button className="rounded bg-accent/20 px-1.5 text-accent hover:bg-accent hover:text-black" title="Add at playhead" onClick={() => addAsset(a)}>+</button>
@@ -561,7 +562,7 @@ export default function Editor() {
               {!selInfo.clip.text && selInfo.track.kind !== "text" && (() => { const a = assetMap.get(selInfo.clip.asset_id); return a && a.media_type !== "image" && a.meta?.has_audio !== false
                 ? <SilencePanel ws={ws} asset={a} clip={selInfo.clip} btn={btn} onCut={r => commit(T.cutRanges(h.present, selInfo.clip.id, r))} /> : null; })()}
               {!selInfo.clip.text && selInfo.track.kind !== "text" && (() => { const a = assetMap.get(selInfo.clip.asset_id); return a && a.media_type !== "image" && a.meta?.has_audio !== false
-                ? <CaptionsPanel ws={ws} asset={a} clip={selInfo.clip} pieces={selInfo.track.clips.filter(c => c.asset_id === a.id && !c.text)} btn={btn} onCut={r => commit(T.cutRanges(h.present, selInfo.clip.id, r))} onAdd={(caps, style) => { const r = addCaptionTrack(h.present, caps, style); commit(r.tl); return r.added; }} /> : null; })()}
+                ? <CaptionsPanel onStatus={loadAssets} ws={ws} asset={a} clip={selInfo.clip} pieces={selInfo.track.clips.filter(c => c.asset_id === a.id && !c.text)} btn={btn} onCut={r => commit(T.cutRanges(h.present, selInfo.clip.id, r))} onAdd={(caps, style) => { const r = addCaptionTrack(h.present, caps, style); commit(r.tl); return r.added; }} /> : null; })()}
               {selInfo.track.kind !== "text" && <ReverseToggle clip={selInfo.clip} onToggle={() => commit(T.toggleReverse(h.present, selInfo.clip.id))} />}
               {selInfo.track.kind === "video" && !selInfo.clip.text && <FxPanel clip={selInfo.clip} playheadLocal={t - selInfo.clip.start} btn={btn}
                 onFx={p => commit(T.setFx(h.present, selInfo.clip.id, p))} onCrop={i => commit(T.setCrop(h.present, selInfo.clip.id, i))}

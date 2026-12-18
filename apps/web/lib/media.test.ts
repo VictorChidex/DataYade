@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { filterAssets, isMediaFilter, isMediaSort, parseTagInput, sortAssets, tagCounts, tagQuery } from "./media.ts";
+import { captionBadge, captionsPending, filterAssets, isMediaFilter, isMediaSort, parseTagInput, sortAssets, tagCounts, tagQuery } from "./media.ts";
 
 const as = [
   { filename: "Interview Take 1.mp4", media_type: "video" },
@@ -60,4 +60,19 @@ test("tags: search matches tags, #tag matches a whole tag, counts and typed inpu
   assert.deepEqual(tagCounts([...xs, { tags: ["city", "city"] }]), [["city", 2], ["b roll", 1], ["city night", 1]]);
   assert.deepEqual(parseTagInput(" B-Roll, intro   shot,, b-roll ,"), ["b-roll", "intro shot"]);
   assert.deepEqual(parseTagInput(""), []);
+});
+
+test("caption badges and pending check", () => {
+  assert.equal(captionBadge(null), null);
+  assert.equal(captionBadge(undefined), null);
+  assert.equal(captionBadge({ status: "queued", progress: 0, count: 0 })!.label, "CC queued");
+  assert.equal(captionBadge({ status: "running", progress: 0.426, count: 0 })!.label, "CC 43%");
+  assert.equal(captionBadge({ status: "running", progress: 7, count: 0 })!.label, "CC 100%", "clamped");
+  const ok = captionBadge({ status: "ready", progress: 1, count: 1 })!;
+  assert.deepEqual([ok.label, ok.tone, ok.title], ["CC", "ok", "1 caption ready"]);
+  assert.equal(captionBadge({ status: "ready", progress: 1, count: 12 })!.title, "12 captions ready");
+  assert.equal(captionBadge({ status: "failed", progress: 0, count: 0 })!.tone, "bad");
+  assert.equal(captionBadge({ status: "weird", progress: 0, count: 0 }), null);
+  assert.equal(captionsPending([{ captions: null }, {}, { captions: { status: "ready", progress: 1, count: 2 } }]), false);
+  assert.equal(captionsPending([{ captions: { status: "running", progress: 0.1, count: 0 } }]), true);
 });

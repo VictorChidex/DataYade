@@ -1,4 +1,5 @@
 # Changelog
+## 1.51.0 — Caption status badges in the media lists; no 404 for missing transcripts
 ## 1.50.0 — Disk sweep for orphaned files and a cache size cap; stale known issues corrected
 ## 1.49.0 — Media tags (migration 0011), tag search and #tag filtering
 ## Docs — feature register brought up to date with evidence (no code change)

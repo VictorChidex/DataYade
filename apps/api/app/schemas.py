@@ -79,6 +79,7 @@ class AssetOut(ORM):
     meta: dict[str, Any] = {}
     source: str = "upload"
     tags: list[str] = []
+    captions: dict[str, Any] | None = None  # {"status", "progress", "count"} when the file has a transcript (lists only)
 
     @field_validator("tags", mode="before")
     @classmethod

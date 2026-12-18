@@ -366,3 +366,19 @@ def test_words_are_stored_and_fillers_endpoint(c, eng):
     g = c.get(f"/api/v1/workspaces/{w}/assets/{other}/transcript/fillers", headers=h).json()
     assert g == {"fillers": [], "has_word_timings": False, "removable_seconds": 0}
     assert c.get(f"/api/v1/workspaces/{w}/assets/{upload_wav(c, h, w, 'none.wav', 5)}/transcript/fillers", headers=h).status_code == 404
+
+
+def test_asset_list_carries_caption_status(c, eng):
+    import threading
+    h, w, aid, url = setup(c, "trlist@x.com")
+    lst = lambda: {a["id"]: a for a in c.get(f"/api/v1/workspaces/{w}/assets", headers=h).json()}  # noqa: E731
+    assert lst()[aid]["captions"] is None, "no transcript yet: nothing to show"
+    eng.gate = threading.Event()
+    assert c.post(url, headers=h).status_code == 202
+    assert lst()[aid]["captions"]["status"] in ("queued", "running")
+    eng.gate.set()
+    wait(c, h, url)
+    assert lst()[aid]["captions"] == {"status": "ready", "progress": 1.0, "count": 2}
+    assert c.delete(url, headers=h).status_code == 204 and lst()[aid]["captions"] is None
+    other, _, oid, _ = setup(c, "trlist2@x.com")
+    assert c.get(f"/api/v1/workspaces/{w}/assets", headers=other).status_code in (403, 404), "never across workspaces"

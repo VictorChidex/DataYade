@@ -30,8 +30,11 @@ CHUNK = 1024 * 1024
 @router.get("", response_model=list[AssetOut])
 def list_assets(workspace_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
     require_role(db, user, workspace_id, "viewer")
-    return db.scalars(select(Asset).where(Asset.workspace_id == workspace_id)
-                      .order_by(Asset.created_at.desc())).all()
+    assets = db.scalars(select(Asset).where(Asset.workspace_id == workspace_id).order_by(Asset.created_at.desc())).all()
+    rows = db.execute(select(Transcript.asset_id, Transcript.status, Transcript.progress, Transcript.segments)
+                      .where(Transcript.workspace_id == workspace_id)).all()
+    caps = {r.asset_id: {"status": r.status, "progress": round(r.progress or 0, 2), "count": len(r.segments or [])} for r in rows}
+    return [AssetOut.model_validate(a).model_copy(update={"captions": caps.get(a.id)}) for a in assets]
 
 
 @router.post("", response_model=AssetOut, status_code=201)
