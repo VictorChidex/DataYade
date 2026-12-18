@@ -146,3 +146,50 @@ def test_mp3_export_jobs_carry_chapters_and_wav_does_not(c, ctx):
     assert chapter_titles(run(c, mine, tl, {"format": "mp3"})) == ["Start", "Alpha", "Beta"], "MP3 exports carry them too"
     assert chapter_titles(run(c, mine, tl, {"format": "mp3", "chapters": False})) == []
     assert chapter_titles(run(c, mine, tl, {"format": "wav"})) == [], "WAV cannot hold chapters"
+
+
+def test_a_range_export_only_opens_the_clips_it_needs(c, ctx, tmp_path):
+    """Clips that cannot be seen or heard in the range are not opened, and the result matches the old full-then-trim way."""
+    from sqlalchemy import select
+    from app import renderer
+    from app.db import SessionLocal
+    from app.models import Asset
+    from app.renderer import AssetRef, build_command
+    from app.storage import storage
+    ids = ctx[2]
+    with SessionLocal() as db:
+        refs = {a.id: AssetRef(path=str(storage.path(a.storage_key)), media_type=a.media_type, has_audio=bool((a.meta or {}).get("has_audio", True)))
+                for a in db.scalars(select(Asset).where(Asset.id.in_(list(ids.values()))))}
+    tl = Timeline(width=320, height=180, tracks=[
+        Track(id="V1", kind="video", clips=[Clip(id=f"c{k}", asset_id=ids["mute" if k % 2 == 0 else "av"], start=k * 2, duration=2) for k in range(6)]),
+        Track(id="T1", kind="text", clips=[Clip(id="t0", start=0, duration=2, text={"content": "early"}), Clip(id="t1", start=6, duration=2, text={"content": "mid"})])])
+    inputs = lambda cmd: sum(1 for x in cmd if x == "-i")
+    full, _ = build_command(tl, refs, "x.mp4", "libx264", [], font=mediatools.find_font(), workdir=str(tmp_path), chapters=False)
+    win, dur = build_command(tl, refs, "x.mp4", "libx264", [], font=mediatools.find_font(), workdir=str(tmp_path), chapters=False, window=(7.2, 7.8))
+    assert inputs(full) == 6 and abs(dur - 0.6) < 1e-9
+    assert inputs(win) == 1, "only the clip at 6-8 s; the one ending at 6 s is more than the 1 s ducking tail before 7.2 s"
+    graph = win[win.index("-filter_complex") + 1]
+    assert graph.count("drawtext") == 1, "the title outside the range is not drawn"
+    edge, _ = build_command(tl, refs, "x.mp4", "libx264", [], font=mediatools.find_font(), workdir=str(tmp_path), chapters=False, window=(7.2, 8.5))
+    assert inputs(edge) == 2, "6-8 s and 8-10 s"
+    near, _ = build_command(tl, refs, "x.mp4", "libx264", [], font=mediatools.find_font(), workdir=str(tmp_path), chapters=False, window=(6.4, 7.0))
+    assert inputs(near) == 2, "a clip that ended 0.4 s before the range is kept for its ducking tail"
+    assert renderer.WINDOW_TAIL >= 0.3
+
+    # same pixels as before: compare against the old way (whole timeline, then trim). This module has used the free plan's exports.
+    from app.models import Plan, Workspace
+    with SessionLocal() as db:
+        if not db.get(Plan, "rg-more"):
+            db.add(Plan(key="rg-more", name="More", limits={**db.get(Plan, "free").limits, "exports": 1000}))
+        db.get(Workspace, ctx[1]).plan_key = "rg-more"
+        db.commit()
+    new = run(c, ctx, tl, {"start": 6.5, "end": 9.5})
+    monkey = renderer._touches_window
+    renderer._touches_window = lambda *a: True
+    try:
+        old = run(c, ctx, tl, {"start": 6.5, "end": 9.5})
+    finally:
+        renderer._touches_window = monkey
+    assert abs(probe_duration(new) - probe_duration(old)) < 0.05
+    for t in (0.2, 1.2, 2.5):
+        assert all(abs(x - y) < 12 for x, y in zip(pixel_at(new, t), pixel_at(old, t))), t

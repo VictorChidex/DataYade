@@ -116,13 +116,23 @@ def chapters_ffmetadata(markers, start: float, end: float) -> str | None:
     return "\n".join(lines) + "\n"
 
 
+# A clip that ends this long before a range starts can still be heard in it: the ducking compressor lets go over 300 ms.
+WINDOW_TAIL = 1.0
+
+
+def _touches_window(c, start: float, end: float) -> bool:
+    """Whether a clip can affect the output of a range export of [start, end): everything a clip draws or plays stays
+    inside its own span on the timeline, except the ducking release just after it ends."""
+    return c.start < end and c.start + c.duration > start - WINDOW_TAIL
+
+
 def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, encoder: str,
                   enc_args: list[str], ffmpeg: str = "ffmpeg", font: str | None = None,
                   workdir: str | None = None, graph_flag: str | None = None, audio_only: str = "",
                   window: tuple[float, float] | None = None, chapters: bool = True) -> tuple[list[str], float]:
     """audio_only: \"\" for a video file, or \"mp3\" / \"wav\" for a sound-only file (no picture is built at all).
-    window: (start, end) seconds of the timeline to keep. The whole timeline is composed as usual and the output is cut to the window,
-    so reverse, animation and ducking inside the range are exactly as in a full export. Returns the length of what is written."""
+    window: (start, end) seconds of the timeline to keep. Clips that cannot reach the window are left out; the rest is composed on the
+    timeline's own clock and the output is cut to the window, so reverse, animation and ducking inside the range are exactly as in a full export. Returns the length of what is written."""
     W, H, FPS = tl.width, tl.height, tl.fps
     dur = tl.total_duration()
     if dur <= 0:
@@ -140,6 +150,8 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
         if t.kind == "text" or t.hidden:
             continue
         for c in sorted(t.clips, key=lambda c: c.start):  # later start = drawn on top
+            if window and not _touches_window(c, float(seek), float(seek) + out_dur):
+                continue  # cannot be seen or heard in the range: not opened or decoded at all
             a = assets[c.asset_id]
             if t.kind == "video" and a.media_type == "audio":
                 raise ValueError("Audio asset placed on a video track")
@@ -251,7 +263,8 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                      f"aformat=channel_layouts=stereo,adelay={delay}|{delay}[{lbl}]")
             (duck_labels if c.duck and t.kind == "audio" else audio_labels).append(lbl)
     # Burned-in text: content goes through a file (no filtergraph escaping of user text).
-    texts = [] if audio_only else [c for t in tl.tracks if t.kind == "text" and not t.hidden for c in t.clips]
+    texts = [] if audio_only else [c for t in tl.tracks if t.kind == "text" and not t.hidden for c in t.clips
+                                   if not window or _touches_window(c, float(seek), float(seek) + out_dur)]
     if texts:
         if not font or not workdir:
             raise ValueError("Text clips need a font file and a work directory")
