@@ -3,11 +3,22 @@ import { Room } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import SceneStage, { partsFromRoom } from "@/components/SceneStage";
 import { api, Asset, BASE } from "@/lib/api";
-import { DEFAULT_STAGE, Layout, onStage, StageState } from "@/lib/stage";
+import { DEFAULT_STAGE, H, Layout, onStage, sceneThumb, StageState, W } from "@/lib/stage";
 
 type Scene = { id: string; name: string; state: StageState };
 const LAYOUTS: [Layout, string][] = [["grid", "Grid"], ["speaker", "Speaker"], ["side", "Side by side"], ["solo", "Solo"], ["screen", "Screen"]];
 const LOGO_MIMES = ["image/png", "image/jpeg", "image/webp"];
+
+/** A small drawing of a saved scene: its background, the people as the layout places them (the people on stage now,
+ * or three stand-ins when there are fewer than two), and its logo, lower third and banner. */
+function SceneThumb({ state, people }: { state: StageState; people: { identity: string; hasScreen: boolean }[] }) {
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} width={64} height={36} className="shrink-0 rounded-sm border border-line" aria-hidden data-testid="scene-thumb" data-layout={state.layout}>
+      <rect width={W} height={H} fill={state.background} />
+      {sceneThumb(state, people).map((r, i) => <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} fill={r.fill} rx={r.kind === "camera" || r.kind === "screen" ? 12 : 0}
+        opacity={r.kind === "lower_third" ? 0.9 : 1} data-kind={r.kind} />)}
+    </svg>);
+}
 
 export default function ScenesPanel({ ws, studio, room, tick }: { ws: string; studio: string; room: Room | null; tick: number }) {
   const [state, setState] = useState<StageState>(DEFAULT_STAGE);
@@ -129,7 +140,9 @@ export default function ScenesPanel({ ws, studio, room, tick }: { ws: string; st
         <div className={lbl}>Saved scenes</div>
         {scenes.map(sc => (
           <div key={sc.id} className="flex items-center gap-2">
-            <button className="flex-1 truncate rounded border border-line px-2 py-1 text-left hover:border-accent" onClick={() => sceneCall(() => api(`${base}/scenes/${sc.id}/apply`, { method: "POST" }))}>▶ {sc.name} <span className="text-mute">· {sc.state.layout}</span></button>
+            <button className="flex min-w-0 flex-1 items-center gap-2 rounded border border-line px-1.5 py-1 text-left hover:border-accent" title={`Switch to "${sc.name}"`}
+              onClick={() => sceneCall(() => api(`${base}/scenes/${sc.id}/apply`, { method: "POST" }))}>
+              <SceneThumb state={sc.state} people={parts} /><span className="truncate">{sc.name} <span className="text-mute">· {sc.state.layout}</span></span></button>
             <button aria-label={`Delete scene ${sc.name}`} className="text-accent" onClick={() => confirm(`Delete scene "${sc.name}"?`) && sceneCall(async () => { await api(`${base}/scenes/${sc.id}`, { method: "DELETE" }); return { scenes: scenes.filter(x => x.id !== sc.id) }; })}>✕</button>
           </div>))}
         <form className="flex gap-2" onSubmit={e => { e.preventDefault(); if (timer.current) { clearTimeout(timer.current); } flush().then(() => sceneCall(() => api(`${base}/scenes`, { method: "POST", body: JSON.stringify({ name }) }))).then(() => setName("")); }}>

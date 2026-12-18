@@ -51,6 +51,17 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Saved studio scenes show a thumbnail (v1.107.0)
+- **What it does:** each saved scene in the studio's Scenes panel now has a small drawing of its look next to its name: the scene's background colour, the people placed as its layout places them, and its logo position. Grid, Speaker, Side by side, Solo and Screen can now be told apart at a glance. Clicking the row still switches to the scene.
+- **How it works:**
+  - `sceneThumb` in `lib/stage.ts` uses the same layout maths as the live stage (`computeTiles`) to give the boxes, drawn as a small SVG.
+  - It uses the people on stage now. With fewer than two, it uses three stand-ins (one sharing a screen), because a single person makes every layout look the same.
+  - The logo is a pale box where the logo goes. The lower third and banner are drawn when a scene has them showing, but saved scenes always store them hidden (the server does that on purpose, as they are turned on live), so in practice they don't appear.
+- **Verified:** 1 new editor test (stand-ins with an empty room or one person; the room's people otherwise; a stand-in sharing a screen; overlays only when shown, with their colours; the lower third above the banner; bottom-right logo; no logo without an image). 166 editor tests, tsc/build clean; no API change. In the browser, with the host alone in the room:
+  - The scenes "Panel" (Grid) and "Talk" (Solo, dark-blue background) showed 3 boxes and 1 full-frame box, with their backgrounds. A zoomed screenshot confirmed they look different.
+  - Clicking each switched the stage to solo, then grid.
+- **Not built / limits:** a drawing, not a picture of the cameras; the stand-ins don't show names.
+
 ## The studio poll survives a host reload (v1.106.0)
 - **What it does:** a host who reloads or rejoins mid-poll gets the poll back: the question, the answers, open or ended, every vote counted so far, and their own tick. The poll is shown to the room again. Guests who change their vote afterwards are still counted once.
 - **How it works:**

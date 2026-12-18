@@ -94,3 +94,27 @@ export function logoBox(pos: StageState["logo"]["pos"], sizePct: number) {
   const w = (W * sizePct) / 100, m = 28;
   return { width: w, left: pos.endsWith("l") ? m : undefined, right: pos.endsWith("r") ? m : undefined, top: pos.startsWith("t") ? m : undefined, bottom: pos.startsWith("b") ? m : undefined };
 }
+
+// ---------------- scene thumbnails ----------------
+export type ThumbRect = { x: number; y: number; w: number; h: number; fill: string; kind: "camera" | "screen" | "logo" | "lower_third" | "lower_third_bar" | "banner" };
+/** Stand-ins when fewer than two people are on stage (one person makes every layout look alike): three people, the first sharing a screen, so every layout shows its shape. */
+export const THUMB_PEOPLE: PartLite[] = [{ identity: "thumb-a", hasScreen: true }, { identity: "thumb-b", hasScreen: false }, { identity: "thumb-c", hasScreen: false }];
+
+/** The boxes of a small drawing of a saved scene, in stage pixels (W×H): the people on stage now (or the stand-ins),
+ * plus the logo, lower third and banner where the stage puts them. Draw them over the scene's background colour. */
+export function sceneThumb(state: StageState, people: PartLite[]): ThumbRect[] {
+  let who = onStage(state, people);
+  if (who.length < 2) who = THUMB_PEOPLE;                      // too few on stage to tell layouts apart: show the shape
+  const out: ThumbRect[] = computeTiles({ ...state, offstage: [] }, who).map(t => ({ x: t.x, y: t.y, w: t.w, h: t.h, kind: t.kind, fill: t.kind === "screen" ? "#3a4150" : "#5b6170" }));
+  const lg = state.logo;
+  if (lg.visible && lg.url) {
+    const b = logoBox(lg.pos, lg.size), h = b.width * 0.5;
+    out.push({ kind: "logo", fill: "#d8dbe2", w: b.width, h, x: b.left ?? W - (b.right ?? 0) - b.width, y: b.top ?? H - (b.bottom ?? 0) - h });
+  }
+  if (state.lower_third.visible) {
+    const y = H - (state.banner.visible ? 112 : 64) - 110;
+    out.push({ kind: "lower_third", fill: "#0a0b0e", x: 56, y, w: 520, h: 110 }, { kind: "lower_third_bar", fill: state.lower_third.color, x: 56, y, w: 10, h: 110 });
+  }
+  if (state.banner.visible) out.push({ kind: "banner", fill: state.banner.color, x: 0, y: H - 64, w: W, h: 64 });
+  return out;
+}

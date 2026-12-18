@@ -64,3 +64,24 @@ test("a visible banner reserves its height: no tile (except full-bleed solo) run
   assert.equal(S.computeTiles(st({ layout: "solo", banner }), P("a"))[0].h, S.H);
   assert.equal(S.computeTiles(st({ layout: "grid" }), P("a"))[0].h > 0, true);
 });
+
+test("scene thumbnails show the layout, overlays and colours", () => {
+  const st = (o: Partial<S.StageState>): S.StageState => ({ ...S.DEFAULT_STAGE, ...o });
+  const cams = (r: S.ThumbRect[]) => r.filter(x => x.kind === "camera" || x.kind === "screen");
+  assert.equal(cams(S.sceneThumb(st({ layout: "grid" }), [])).length, 3, "empty room: three stand-ins");
+  assert.equal(cams(S.sceneThumb(st({ layout: "solo" }), P("a", "b"))).length, 1);
+  assert.equal(cams(S.sceneThumb(st({ layout: "grid" }), P("a"))).length, 3, "one person: stand-ins, so grid and solo differ");
+  assert.equal(cams(S.sceneThumb(st({ layout: "grid" }), P("a", "b"))).length, 2, "the people in the room");
+  assert.equal(cams(S.sceneThumb(st({ layout: "grid", offstage: ["a", "b"] }), P("a", "b"))).length, 3, "nobody left on stage: stand-ins");
+  assert.equal(S.sceneThumb(st({ layout: "screen" }), [])[0].kind, "screen", "a stand-in shares a screen");
+  const plain = S.sceneThumb(st({}), []);
+  assert.ok(plain.every(r => r.kind === "camera"), "no overlays unless shown");
+  const all = S.sceneThumb(st({ banner: { visible: true, text: "x", color: "#112233" }, lower_third: { visible: true, title: "t", subtitle: "", color: "#ff0000" },
+    logo: { ...S.DEFAULT_STAGE.logo, url: "/overlay/a/b", pos: "br" } }), []);
+  const k = (kind: string) => all.find(r => r.kind === kind)!;
+  assert.equal(k("banner").fill, "#112233"); assert.equal(k("banner").y + k("banner").h, S.H);
+  assert.equal(k("lower_third_bar").fill, "#ff0000");
+  assert.ok(k("lower_third").y + k("lower_third").h <= k("banner").y, "the lower third sits above the banner");
+  assert.ok(k("logo").x + k("logo").w <= S.W && k("logo").x > S.W / 2 && k("logo").y > S.H / 2, "bottom-right logo");
+  assert.equal(S.sceneThumb(st({ logo: { ...S.DEFAULT_STAGE.logo, url: null } }), []).some(r => r.kind === "logo"), false, "no logo image: none drawn");
+});
