@@ -1,0 +1,8123 @@
+{
+ "components": {
+  "schemas": {
+   "AcceptIn": {
+    "properties": {
+     "token": {
+      "maxLength": 200,
+      "minLength": 20,
+      "title": "Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "token"
+    ],
+    "title": "AcceptIn",
+    "type": "object"
+   },
+   "AssetOut": {
+    "properties": {
+     "captions": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Captions"
+     },
+     "filename": {
+      "title": "Filename",
+      "type": "string"
+     },
+     "folder": {
+      "default": "",
+      "title": "Folder",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "media_type": {
+      "title": "Media Type",
+      "type": "string"
+     },
+     "meta": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Meta",
+      "type": "object"
+     },
+     "mime": {
+      "title": "Mime",
+      "type": "string"
+     },
+     "sha256": {
+      "title": "Sha256",
+      "type": "string"
+     },
+     "size": {
+      "title": "Size",
+      "type": "integer"
+     },
+     "source": {
+      "default": "upload",
+      "title": "Source",
+      "type": "string"
+     },
+     "tags": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Tags",
+      "type": "array"
+     },
+     "workspace_id": {
+      "title": "Workspace Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "workspace_id",
+     "filename",
+     "media_type",
+     "mime",
+     "size",
+     "sha256"
+    ],
+    "title": "AssetOut",
+    "type": "object"
+   },
+   "Banner": {
+    "properties": {
+     "color": {
+      "default": "#111318",
+      "pattern": "^#[0-9a-fA-F]{6}$",
+      "title": "Color",
+      "type": "string"
+     },
+     "text": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Text",
+      "type": "string"
+     },
+     "visible": {
+      "default": false,
+      "title": "Visible",
+      "type": "boolean"
+     }
+    },
+    "title": "Banner",
+    "type": "object"
+   },
+   "Body_upload_api_v1_workspaces__workspace_id__assets_post": {
+    "properties": {
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "format": "binary",
+      "title": "File",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_upload_api_v1_workspaces__workspace_id__assets_post",
+    "type": "object"
+   },
+   "BroadcastOut": {
+    "properties": {
+     "error": {
+      "default": "",
+      "title": "Error",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "layout": {
+      "title": "Layout",
+      "type": "string"
+     },
+     "restarts": {
+      "default": 0,
+      "title": "Restarts",
+      "type": "integer"
+     },
+     "retry_in": {
+      "default": 0,
+      "title": "Retry In",
+      "type": "integer"
+     },
+     "started_at": {
+      "format": "date-time",
+      "title": "Started At",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "status",
+     "layout",
+     "started_at"
+    ],
+    "title": "BroadcastOut",
+    "type": "object"
+   },
+   "ChangeIn": {
+    "properties": {
+     "code": {
+      "default": "",
+      "maxLength": 64,
+      "title": "Code",
+      "type": "string"
+     },
+     "current_password": {
+      "maxLength": 200,
+      "title": "Current Password",
+      "type": "string"
+     },
+     "new_password": {
+      "maxLength": 200,
+      "minLength": 10,
+      "title": "New Password",
+      "type": "string"
+     }
+    },
+    "required": [
+     "current_password",
+     "new_password"
+    ],
+    "title": "ChangeIn",
+    "type": "object"
+   },
+   "CodeIn": {
+    "properties": {
+     "code": {
+      "maxLength": 64,
+      "title": "Code",
+      "type": "string"
+     }
+    },
+    "required": [
+     "code"
+    ],
+    "title": "CodeIn",
+    "type": "object"
+   },
+   "ConfirmIn": {
+    "properties": {
+     "token": {
+      "maxLength": 200,
+      "title": "Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "token"
+    ],
+    "title": "ConfirmIn",
+    "type": "object"
+   },
+   "DeleteAccountIn": {
+    "properties": {
+     "code": {
+      "default": "",
+      "maxLength": 64,
+      "title": "Code",
+      "type": "string"
+     },
+     "confirm": {
+      "maxLength": 255,
+      "title": "Confirm",
+      "type": "string"
+     },
+     "password": {
+      "maxLength": 200,
+      "title": "Password",
+      "type": "string"
+     }
+    },
+    "required": [
+     "password",
+     "confirm"
+    ],
+    "title": "DeleteAccountIn",
+    "type": "object"
+   },
+   "DeleteTeamIn": {
+    "properties": {
+     "code": {
+      "default": "",
+      "maxLength": 64,
+      "title": "Code",
+      "type": "string"
+     },
+     "confirm": {
+      "maxLength": 120,
+      "title": "Confirm",
+      "type": "string"
+     },
+     "password": {
+      "maxLength": 200,
+      "title": "Password",
+      "type": "string"
+     }
+    },
+    "required": [
+     "password",
+     "confirm"
+    ],
+    "title": "DeleteTeamIn",
+    "type": "object"
+   },
+   "DestIn": {
+    "properties": {
+     "name": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "platform": {
+      "pattern": "^(youtube|twitch|facebook|custom)$",
+      "title": "Platform",
+      "type": "string"
+     },
+     "rtmp_url": {
+      "default": "",
+      "maxLength": 300,
+      "title": "Rtmp Url",
+      "type": "string"
+     },
+     "stream_key": {
+      "maxLength": 400,
+      "minLength": 1,
+      "title": "Stream Key",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "platform",
+     "stream_key"
+    ],
+    "title": "DestIn",
+    "type": "object"
+   },
+   "DestOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "key_hint": {
+      "title": "Key Hint",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "platform": {
+      "title": "Platform",
+      "type": "string"
+     },
+     "rtmp_url": {
+      "title": "Rtmp Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "platform",
+     "rtmp_url",
+     "key_hint"
+    ],
+    "title": "DestOut",
+    "type": "object"
+   },
+   "DuplicateIn": {
+    "properties": {
+     "name": {
+      "anyOf": [
+       {
+        "maxLength": 160,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "template": {
+      "default": false,
+      "description": "Make the copy a template (a starting point for new projects) instead of a project",
+      "title": "Template",
+      "type": "boolean"
+     }
+    },
+    "title": "DuplicateIn",
+    "type": "object"
+   },
+   "EmailChangeIn": {
+    "properties": {
+     "code": {
+      "default": "",
+      "maxLength": 64,
+      "title": "Code",
+      "type": "string"
+     },
+     "new_email": {
+      "maxLength": 255,
+      "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+      "title": "New Email",
+      "type": "string"
+     },
+     "password": {
+      "maxLength": 200,
+      "title": "Password",
+      "type": "string"
+     }
+    },
+    "required": [
+     "new_email",
+     "password"
+    ],
+    "title": "EmailChangeIn",
+    "type": "object"
+   },
+   "FolderIn": {
+    "properties": {
+     "folder": {
+      "maxLength": 80,
+      "title": "Folder",
+      "type": "string"
+     }
+    },
+    "required": [
+     "folder"
+    ],
+    "title": "FolderIn",
+    "type": "object"
+   },
+   "FolderRenameIn": {
+    "properties": {
+     "new": {
+      "maxLength": 80,
+      "title": "New",
+      "type": "string"
+     },
+     "old": {
+      "maxLength": 80,
+      "title": "Old",
+      "type": "string"
+     }
+    },
+    "required": [
+     "old",
+     "new"
+    ],
+    "title": "FolderRenameIn",
+    "type": "object"
+   },
+   "ForgotIn": {
+    "properties": {
+     "email": {
+      "maxLength": 255,
+      "title": "Email",
+      "type": "string"
+     }
+    },
+    "required": [
+     "email"
+    ],
+    "title": "ForgotIn",
+    "type": "object"
+   },
+   "GuestJoinIn": {
+    "properties": {
+     "name": {
+      "maxLength": 60,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "token": {
+      "maxLength": 200,
+      "minLength": 20,
+      "title": "Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "token",
+     "name"
+    ],
+    "title": "GuestJoinIn",
+    "type": "object"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "title": "Detail",
+      "type": "array"
+     }
+    },
+    "title": "HTTPValidationError",
+    "type": "object"
+   },
+   "InitIn": {
+    "properties": {
+     "filename": {
+      "maxLength": 255,
+      "minLength": 1,
+      "title": "Filename",
+      "type": "string"
+     },
+     "size": {
+      "exclusiveMinimum": 0.0,
+      "title": "Size",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "filename",
+     "size"
+    ],
+    "title": "InitIn",
+    "type": "object"
+   },
+   "JobOut": {
+    "properties": {
+     "error": {
+      "title": "Error",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "progress": {
+      "title": "Progress",
+      "type": "number"
+     },
+     "result_asset_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Result Asset Id"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "kind",
+     "status",
+     "progress",
+     "error",
+     "result_asset_id"
+    ],
+    "title": "JobOut",
+    "type": "object"
+   },
+   "JoinOut": {
+    "properties": {
+     "identity": {
+      "title": "Identity",
+      "type": "string"
+     },
+     "room": {
+      "title": "Room",
+      "type": "string"
+     },
+     "studio_name": {
+      "title": "Studio Name",
+      "type": "string"
+     },
+     "token": {
+      "title": "Token",
+      "type": "string"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "url",
+     "token",
+     "room",
+     "identity",
+     "studio_name"
+    ],
+    "title": "JoinOut",
+    "type": "object"
+   },
+   "Login2In": {
+    "properties": {
+     "code": {
+      "maxLength": 64,
+      "title": "Code",
+      "type": "string"
+     },
+     "mfa_token": {
+      "maxLength": 2000,
+      "title": "Mfa Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "mfa_token",
+     "code"
+    ],
+    "title": "Login2In",
+    "type": "object"
+   },
+   "LoginIn": {
+    "properties": {
+     "email": {
+      "title": "Email",
+      "type": "string"
+     },
+     "password": {
+      "title": "Password",
+      "type": "string"
+     }
+    },
+    "required": [
+     "email",
+     "password"
+    ],
+    "title": "LoginIn",
+    "type": "object"
+   },
+   "Logo": {
+    "properties": {
+     "asset_id": {
+      "anyOf": [
+       {
+        "maxLength": 32,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Asset Id"
+     },
+     "pos": {
+      "default": "tr",
+      "enum": [
+       "tl",
+       "tr",
+       "bl",
+       "br"
+      ],
+      "title": "Pos",
+      "type": "string"
+     },
+     "size": {
+      "default": 12,
+      "maximum": 40.0,
+      "minimum": 4.0,
+      "title": "Size",
+      "type": "integer"
+     },
+     "url": {
+      "anyOf": [
+       {
+        "maxLength": 120,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Url"
+     },
+     "visible": {
+      "default": true,
+      "title": "Visible",
+      "type": "boolean"
+     }
+    },
+    "title": "Logo",
+    "type": "object"
+   },
+   "LowerThird": {
+    "properties": {
+     "color": {
+      "default": "#e5484d",
+      "pattern": "^#[0-9a-fA-F]{6}$",
+      "title": "Color",
+      "type": "string"
+     },
+     "subtitle": {
+      "default": "",
+      "maxLength": 120,
+      "title": "Subtitle",
+      "type": "string"
+     },
+     "title": {
+      "default": "",
+      "maxLength": 80,
+      "title": "Title",
+      "type": "string"
+     },
+     "visible": {
+      "default": false,
+      "title": "Visible",
+      "type": "boolean"
+     }
+    },
+    "title": "LowerThird",
+    "type": "object"
+   },
+   "MfaRequired": {
+    "properties": {
+     "mfa_required": {
+      "default": true,
+      "title": "Mfa Required",
+      "type": "boolean"
+     },
+     "mfa_token": {
+      "title": "Mfa Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "mfa_token"
+    ],
+    "title": "MfaRequired",
+    "type": "object"
+   },
+   "PasswordCodeIn": {
+    "properties": {
+     "code": {
+      "default": "",
+      "maxLength": 64,
+      "title": "Code",
+      "type": "string"
+     },
+     "password": {
+      "maxLength": 200,
+      "title": "Password",
+      "type": "string"
+     }
+    },
+    "required": [
+     "password"
+    ],
+    "title": "PasswordCodeIn",
+    "type": "object"
+   },
+   "PasswordIn": {
+    "properties": {
+     "password": {
+      "maxLength": 200,
+      "title": "Password",
+      "type": "string"
+     }
+    },
+    "required": [
+     "password"
+    ],
+    "title": "PasswordIn",
+    "type": "object"
+   },
+   "PlanChange": {
+    "properties": {
+     "plan_key": {
+      "maxLength": 32,
+      "minLength": 1,
+      "title": "Plan Key",
+      "type": "string"
+     }
+    },
+    "required": [
+     "plan_key"
+    ],
+    "title": "PlanChange",
+    "type": "object"
+   },
+   "PlanEdit": {
+    "properties": {
+     "limits": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Limits",
+      "type": "object"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     }
+    },
+    "title": "PlanEdit",
+    "type": "object"
+   },
+   "ProfileIn": {
+    "properties": {
+     "name": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "ProfileIn",
+    "type": "object"
+   },
+   "ProjectIn": {
+    "properties": {
+     "folder": {
+      "default": "",
+      "maxLength": 80,
+      "title": "Folder",
+      "type": "string"
+     },
+     "kind": {
+      "default": "video",
+      "pattern": "^(video|broadcast|audio|design)$",
+      "title": "Kind",
+      "type": "string"
+     },
+     "name": {
+      "maxLength": 160,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "starter": {
+      "default": "",
+      "description": "Key of a built-in starter template (GET /starters); empty = a blank project",
+      "maxLength": 32,
+      "title": "Starter",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "ProjectIn",
+    "type": "object"
+   },
+   "ProjectOut": {
+    "properties": {
+     "document": {
+      "additionalProperties": true,
+      "title": "Document",
+      "type": "object"
+     },
+     "folder": {
+      "default": "",
+      "title": "Folder",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "is_template": {
+      "default": false,
+      "title": "Is Template",
+      "type": "boolean"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "revision": {
+      "title": "Revision",
+      "type": "integer"
+     },
+     "workspace_id": {
+      "title": "Workspace Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "workspace_id",
+     "name",
+     "kind",
+     "revision",
+     "document"
+    ],
+    "title": "ProjectOut",
+    "type": "object"
+   },
+   "ProjectUpdate": {
+    "properties": {
+     "base_revision": {
+      "title": "Base Revision",
+      "type": "integer"
+     },
+     "document": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Document"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "maxLength": 160,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     }
+    },
+    "required": [
+     "base_revision"
+    ],
+    "title": "ProjectUpdate",
+    "type": "object"
+   },
+   "RecIn": {
+    "properties": {
+     "quality": {
+      "default": "720p",
+      "title": "Quality",
+      "type": "string"
+     }
+    },
+    "title": "RecIn",
+    "type": "object"
+   },
+   "RecOut": {
+    "properties": {
+     "asset_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Asset Id"
+     },
+     "ended_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ended At"
+     },
+     "error": {
+      "default": "",
+      "title": "Error",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "quality": {
+      "title": "Quality",
+      "type": "string"
+     },
+     "started_at": {
+      "format": "date-time",
+      "title": "Started At",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "status",
+     "quality",
+     "started_at"
+    ],
+    "title": "RecOut",
+    "type": "object"
+   },
+   "RegisterIn": {
+    "properties": {
+     "email": {
+      "maxLength": 255,
+      "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+      "title": "Email",
+      "type": "string"
+     },
+     "name": {
+      "default": "",
+      "maxLength": 120,
+      "title": "Name",
+      "type": "string"
+     },
+     "password": {
+      "maxLength": 200,
+      "minLength": 10,
+      "title": "Password",
+      "type": "string"
+     }
+    },
+    "required": [
+     "email",
+     "password"
+    ],
+    "title": "RegisterIn",
+    "type": "object"
+   },
+   "RenderIn": {
+    "properties": {
+     "chapters": {
+      "default": true,
+      "description": "MP4 only: write the timeline's markers into the file as chapters",
+      "title": "Chapters",
+      "type": "boolean"
+     },
+     "end": {
+      "anyOf": [
+       {
+        "maximum": 3600.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "... up to this second",
+      "title": "End"
+     },
+     "format": {
+      "default": "mp4",
+      "description": "mp4 = video; mp3 / wav = sound only (the timeline's mixed audio)",
+      "enum": [
+       "mp4",
+       "mp3",
+       "wav"
+      ],
+      "title": "Format",
+      "type": "string"
+     },
+     "hardware": {
+      "default": true,
+      "title": "Hardware",
+      "type": "boolean"
+     },
+     "preset": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Overrides timeline size, e.g. 720p, vertical-1080",
+      "title": "Preset"
+     },
+     "start": {
+      "anyOf": [
+       {
+        "maximum": 3600.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Export only from this second of the timeline (needs end)",
+      "title": "Start"
+     }
+    },
+    "title": "RenderIn",
+    "type": "object"
+   },
+   "ResetIn": {
+    "properties": {
+     "password": {
+      "maxLength": 200,
+      "minLength": 10,
+      "title": "Password",
+      "type": "string"
+     },
+     "token": {
+      "maxLength": 200,
+      "minLength": 20,
+      "title": "Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "token",
+     "password"
+    ],
+    "title": "ResetIn",
+    "type": "object"
+   },
+   "RoleIn": {
+    "properties": {
+     "role": {
+      "pattern": "^(viewer|editor|admin|owner)$",
+      "title": "Role",
+      "type": "string"
+     }
+    },
+    "required": [
+     "role"
+    ],
+    "title": "RoleIn",
+    "type": "object"
+   },
+   "SceneIn": {
+    "properties": {
+     "name": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "SceneIn",
+    "type": "object"
+   },
+   "SegIn": {
+    "properties": {
+     "end": {
+      "minimum": 0.0,
+      "title": "End",
+      "type": "number"
+     },
+     "start": {
+      "minimum": 0.0,
+      "title": "Start",
+      "type": "number"
+     },
+     "text": {
+      "maxLength": 500,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "start",
+     "end",
+     "text"
+    ],
+    "title": "SegIn",
+    "type": "object"
+   },
+   "SegmentsIn": {
+    "properties": {
+     "segments": {
+      "items": {
+       "$ref": "#/components/schemas/SegIn"
+      },
+      "maxItems": 5000,
+      "title": "Segments",
+      "type": "array"
+     }
+    },
+    "required": [
+     "segments"
+    ],
+    "title": "SegmentsIn",
+    "type": "object"
+   },
+   "SettingsIn": {
+    "properties": {
+     "auto_captions": {
+      "title": "Auto Captions",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "auto_captions"
+    ],
+    "title": "SettingsIn",
+    "type": "object"
+   },
+   "Stage": {
+    "properties": {
+     "background": {
+      "default": "#0b0c0f",
+      "pattern": "^#[0-9a-fA-F]{6}$",
+      "title": "Background",
+      "type": "string"
+     },
+     "banner": {
+      "$ref": "#/components/schemas/Banner"
+     },
+     "focus": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Focus"
+     },
+     "layout": {
+      "default": "grid",
+      "enum": [
+       "grid",
+       "speaker",
+       "side",
+       "solo",
+       "screen"
+      ],
+      "title": "Layout",
+      "type": "string"
+     },
+     "logo": {
+      "$ref": "#/components/schemas/Logo"
+     },
+     "lower_third": {
+      "$ref": "#/components/schemas/LowerThird"
+     },
+     "names": {
+      "default": true,
+      "title": "Names",
+      "type": "boolean"
+     },
+     "offstage": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 50,
+      "title": "Offstage",
+      "type": "array"
+     }
+    },
+    "title": "Stage",
+    "type": "object"
+   },
+   "StartIn": {
+    "properties": {
+     "destination_ids": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 3,
+      "minItems": 1,
+      "title": "Destination Ids",
+      "type": "array"
+     },
+     "layout": {
+      "default": "grid",
+      "title": "Layout",
+      "type": "string"
+     },
+     "quality": {
+      "default": "720p",
+      "title": "Quality",
+      "type": "string"
+     }
+    },
+    "required": [
+     "destination_ids"
+    ],
+    "title": "StartIn",
+    "type": "object"
+   },
+   "StudioIn": {
+    "properties": {
+     "name": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "StudioIn",
+    "type": "object"
+   },
+   "StudioOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "room_name": {
+      "title": "Room Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "room_name"
+    ],
+    "title": "StudioOut",
+    "type": "object"
+   },
+   "TagRenameIn": {
+    "properties": {
+     "new": {
+      "default": "",
+      "maxLength": 64,
+      "title": "New",
+      "type": "string"
+     },
+     "old": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Old",
+      "type": "string"
+     }
+    },
+    "required": [
+     "old"
+    ],
+    "title": "TagRenameIn",
+    "type": "object"
+   },
+   "TagsIn": {
+    "properties": {
+     "tags": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 100,
+      "title": "Tags",
+      "type": "array"
+     }
+    },
+    "required": [
+     "tags"
+    ],
+    "title": "TagsIn",
+    "type": "object"
+   },
+   "ThumbIn": {
+    "properties": {
+     "at": {
+      "description": "Seconds into the timeline",
+      "maximum": 3600.0,
+      "minimum": 0.0,
+      "title": "At",
+      "type": "number"
+     },
+     "color": {
+      "default": "#ffffff",
+      "pattern": "^#[0-9a-fA-F]{6}$",
+      "title": "Color",
+      "type": "string"
+     },
+     "position": {
+      "default": "bottom",
+      "enum": [
+       "top",
+       "center",
+       "bottom"
+      ],
+      "title": "Position",
+      "type": "string"
+     },
+     "preset": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Picture size, e.g. 720p or vertical-1080. Default: the project's own shape, scaled so the short side is at most 720 px",
+      "title": "Preset"
+     },
+     "subtitle": {
+      "default": "",
+      "maxLength": 160,
+      "title": "Subtitle",
+      "type": "string"
+     },
+     "title": {
+      "default": "",
+      "maxLength": 120,
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "at"
+    ],
+    "title": "ThumbIn",
+    "type": "object"
+   },
+   "TokenIn": {
+    "properties": {
+     "token": {
+      "maxLength": 200,
+      "minLength": 20,
+      "title": "Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "token"
+    ],
+    "title": "TokenIn",
+    "type": "object"
+   },
+   "TokenOut": {
+    "properties": {
+     "access_token": {
+      "title": "Access Token",
+      "type": "string"
+     },
+     "refresh_token": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Refresh Token"
+     },
+     "token_type": {
+      "default": "bearer",
+      "title": "Token Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "access_token"
+    ],
+    "title": "TokenOut",
+    "type": "object"
+   },
+   "TrashedOut": {
+    "properties": {
+     "days_left": {
+      "title": "Days Left",
+      "type": "integer"
+     },
+     "deleted_at": {
+      "format": "date-time",
+      "title": "Deleted At",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "kind",
+     "deleted_at",
+     "days_left"
+    ],
+    "title": "TrashedOut",
+    "type": "object"
+   },
+   "UsageOut": {
+    "properties": {
+     "broadcast_minutes_limit": {
+      "default": 0,
+      "title": "Broadcast Minutes Limit",
+      "type": "integer"
+     },
+     "broadcast_minutes_used": {
+      "default": 0,
+      "title": "Broadcast Minutes Used",
+      "type": "number"
+     },
+     "exports_limit": {
+      "default": 0,
+      "title": "Exports Limit",
+      "type": "integer"
+     },
+     "exports_used": {
+      "default": 0,
+      "title": "Exports Used",
+      "type": "integer"
+     },
+     "limits": {
+      "additionalProperties": true,
+      "title": "Limits",
+      "type": "object"
+     },
+     "period_start": {
+      "default": "",
+      "title": "Period Start",
+      "type": "string"
+     },
+     "plan": {
+      "title": "Plan",
+      "type": "string"
+     },
+     "resets_on": {
+      "default": "",
+      "title": "Resets On",
+      "type": "string"
+     },
+     "storage_limit_mb": {
+      "title": "Storage Limit Mb",
+      "type": "integer"
+     },
+     "storage_used_mb": {
+      "title": "Storage Used Mb",
+      "type": "number"
+     },
+     "transcription_minutes_limit": {
+      "default": 0,
+      "title": "Transcription Minutes Limit",
+      "type": "integer"
+     },
+     "transcription_minutes_used": {
+      "default": 0,
+      "title": "Transcription Minutes Used",
+      "type": "number"
+     }
+    },
+    "required": [
+     "plan",
+     "storage_used_mb",
+     "storage_limit_mb",
+     "limits"
+    ],
+    "title": "UsageOut",
+    "type": "object"
+   },
+   "UserOut": {
+    "properties": {
+     "email": {
+      "title": "Email",
+      "type": "string"
+     },
+     "email_verified": {
+      "default": false,
+      "title": "Email Verified",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "is_admin": {
+      "default": false,
+      "title": "Is Admin",
+      "type": "boolean"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "two_factor": {
+      "default": false,
+      "title": "Two Factor",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id",
+     "email",
+     "name"
+    ],
+    "title": "UserOut",
+    "type": "object"
+   },
+   "ValidationError": {
+    "properties": {
+     "ctx": {
+      "title": "Context",
+      "type": "object"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "title": "Location",
+      "type": "array"
+     },
+     "msg": {
+      "title": "Message",
+      "type": "string"
+     },
+     "type": {
+      "title": "Error Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError",
+    "type": "object"
+   },
+   "WorkspaceIn": {
+    "properties": {
+     "name": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "WorkspaceIn",
+    "type": "object"
+   },
+   "WorkspaceOut": {
+    "properties": {
+     "auto_captions": {
+      "default": false,
+      "title": "Auto Captions",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "plan_key": {
+      "title": "Plan Key",
+      "type": "string"
+     },
+     "role": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Role"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "kind",
+     "plan_key"
+    ],
+    "title": "WorkspaceOut",
+    "type": "object"
+   },
+   "app__routers__members__InviteIn": {
+    "properties": {
+     "email": {
+      "maxLength": 255,
+      "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+      "title": "Email",
+      "type": "string"
+     },
+     "role": {
+      "default": "editor",
+      "pattern": "^(viewer|editor|admin)$",
+      "title": "Role",
+      "type": "string"
+     }
+    },
+    "required": [
+     "email"
+    ],
+    "title": "InviteIn",
+    "type": "object"
+   },
+   "app__routers__studio__InviteIn": {
+    "properties": {
+     "allow_audio": {
+      "default": true,
+      "title": "Allow Audio",
+      "type": "boolean"
+     },
+     "allow_screen": {
+      "default": false,
+      "title": "Allow Screen",
+      "type": "boolean"
+     },
+     "allow_video": {
+      "default": true,
+      "title": "Allow Video",
+      "type": "boolean"
+     },
+     "expires_minutes": {
+      "default": 120,
+      "maximum": 10080.0,
+      "minimum": 5.0,
+      "title": "Expires Minutes",
+      "type": "integer"
+     },
+     "label": {
+      "default": "",
+      "maxLength": 80,
+      "title": "Label",
+      "type": "string"
+     },
+     "max_uses": {
+      "default": 5,
+      "maximum": 50.0,
+      "minimum": 1.0,
+      "title": "Max Uses",
+      "type": "integer"
+     }
+    },
+    "title": "InviteIn",
+    "type": "object"
+   }
+  }
+ },
+ "info": {
+  "title": "DataYade API",
+  "version": "0.1.0"
+ },
+ "openapi": "3.1.0",
+ "paths": {
+  "/api/v1/account/delete": {
+   "post": {
+    "operationId": "delete_account_api_v1_account_delete_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DeleteAccountIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Account",
+    "tags": [
+     "account"
+    ]
+   }
+  },
+  "/api/v1/account/deletion-check": {
+   "get": {
+    "description": "What deleting the account would do, so the UI can say it in plain words before asking for a password.",
+    "operationId": "deletion_check_api_v1_account_deletion_check_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Deletion Check",
+    "tags": [
+     "account"
+    ]
+   }
+  },
+  "/api/v1/account/email": {
+   "post": {
+    "description": "Ask to move the account to a new address. The change only happens when the link sent to the NEW address is opened,\nand the answer is the same whether or not that address is already taken (so this can't be used to probe for accounts).",
+    "operationId": "request_email_change_api_v1_account_email_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EmailChangeIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Request Email Change",
+    "tags": [
+     "account"
+    ]
+   }
+  },
+  "/api/v1/account/export": {
+   "get": {
+    "operationId": "export_api_v1_account_export_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "media",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Media",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Export",
+    "tags": [
+     "account"
+    ]
+   }
+  },
+  "/api/v1/account/profile": {
+   "patch": {
+    "operationId": "update_profile_api_v1_account_profile_patch",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ProfileIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Update Profile",
+    "tags": [
+     "account"
+    ]
+   }
+  },
+  "/api/v1/account/workspaces/{workspace_id}/delete": {
+   "post": {
+    "operationId": "delete_team_api_v1_account_workspaces__workspace_id__delete_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DeleteTeamIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Team",
+    "tags": [
+     "account"
+    ]
+   }
+  },
+  "/api/v1/admin/costs": {
+   "get": {
+    "description": "Platform-wide use by month (newest first) and its cost at the configured rates, against the monthly budget.",
+    "operationId": "cost_report_api_v1_admin_costs_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "months",
+      "required": false,
+      "schema": {
+       "default": 6,
+       "title": "Months",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Cost Report",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/api/v1/admin/plans": {
+   "get": {
+    "operationId": "list_plans_api_v1_admin_plans_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Plans",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/api/v1/admin/plans/{key}": {
+   "put": {
+    "operationId": "edit_plan_api_v1_admin_plans__key__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "key",
+      "required": true,
+      "schema": {
+       "title": "Key",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PlanEdit"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Edit Plan",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/api/v1/admin/workspaces": {
+   "get": {
+    "description": "Every workspace with its owner, plan, member count and this month's usage (newest first, at most 500).",
+    "operationId": "list_workspaces_api_v1_admin_workspaces_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Q",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Workspaces",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/api/v1/admin/workspaces/{workspace_id}/plan": {
+   "put": {
+    "operationId": "change_plan_api_v1_admin_workspaces__workspace_id__plan_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PlanChange"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Change Plan",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/api/v1/auth/2fa/disable": {
+   "post": {
+    "operationId": "disable_api_v1_auth_2fa_disable_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PasswordCodeIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Disable",
+    "tags": [
+     "two-factor"
+    ]
+   }
+  },
+  "/api/v1/auth/2fa/enable": {
+   "post": {
+    "operationId": "enable_api_v1_auth_2fa_enable_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CodeIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Enable",
+    "tags": [
+     "two-factor"
+    ]
+   }
+  },
+  "/api/v1/auth/2fa/recovery-codes": {
+   "post": {
+    "operationId": "new_codes_api_v1_auth_2fa_recovery_codes_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PasswordCodeIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "New Codes",
+    "tags": [
+     "two-factor"
+    ]
+   }
+  },
+  "/api/v1/auth/2fa/setup": {
+   "post": {
+    "description": "Start enrolment: a fresh secret is stored (encrypted) but does nothing until a code from the app confirms it.",
+    "operationId": "setup_api_v1_auth_2fa_setup_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PasswordIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Setup",
+    "tags": [
+     "two-factor"
+    ]
+   }
+  },
+  "/api/v1/auth/2fa/status": {
+   "get": {
+    "operationId": "status_api_v1_auth_2fa_status_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Status",
+    "tags": [
+     "two-factor"
+    ]
+   }
+  },
+  "/api/v1/auth/change-password": {
+   "post": {
+    "operationId": "change_password_api_v1_auth_change_password_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChangeIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TokenOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Change Password",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/v1/auth/confirm-email-change": {
+   "post": {
+    "operationId": "confirm_email_change_api_v1_auth_confirm_email_change_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ConfirmIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Confirm Email Change",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/v1/auth/forgot-password": {
+   "post": {
+    "operationId": "forgot_password_api_v1_auth_forgot_password_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ForgotIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Forgot Password",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/v1/auth/login": {
+   "post": {
+    "operationId": "login_api_v1_auth_login_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LoginIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/TokenOut"
+          },
+          {
+           "$ref": "#/components/schemas/MfaRequired"
+          }
+         ],
+         "title": "Response Login Api V1 Auth Login Post"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Login",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/v1/auth/login/2fa": {
+   "post": {
+    "operationId": "login_second_step_api_v1_auth_login_2fa_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Login2In"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TokenOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Login Second Step",
+    "tags": [
+     "two-factor"
+    ]
+   }
+  },
+  "/api/v1/auth/logout": {
+   "post": {
+    "operationId": "logout_api_v1_auth_logout_post",
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Logout",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/v1/auth/logout-all": {
+   "post": {
+    "operationId": "logout_all_api_v1_auth_logout_all_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Logout All",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/v1/auth/me": {
+   "get": {
+    "operationId": "me_api_v1_auth_me_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Me",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/v1/auth/media-token": {
+   "get": {
+    "description": "Short-lived, media-read-only token so <video>/<img> tags can stream without the API token.",
+    "operationId": "media_token_api_v1_auth_media_token_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TokenOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Media Token",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/v1/auth/refresh": {
+   "post": {
+    "operationId": "refresh_api_v1_auth_refresh_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TokenOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Refresh",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/v1/auth/register": {
+   "post": {
+    "operationId": "register_api_v1_auth_register_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RegisterIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TokenOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Register",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/v1/auth/resend-verification": {
+   "post": {
+    "operationId": "resend_verification_api_v1_auth_resend_verification_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Resend Verification",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/v1/auth/reset-password": {
+   "post": {
+    "operationId": "reset_password_api_v1_auth_reset_password_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ResetIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reset Password",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/v1/auth/sessions": {
+   "get": {
+    "operationId": "sessions_api_v1_auth_sessions_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Sessions",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/v1/auth/verify-email": {
+   "post": {
+    "operationId": "verify_email_api_v1_auth_verify_email_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TokenIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Verify Email",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/v1/guest/join": {
+   "post": {
+    "operationId": "guest_join_api_v1_guest_join_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GuestJoinIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JoinOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Guest Join",
+    "tags": [
+     "guest"
+    ]
+   }
+  },
+  "/api/v1/health": {
+   "get": {
+    "operationId": "health_api_v1_health_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Health"
+   }
+  },
+  "/api/v1/invitations/accept": {
+   "post": {
+    "operationId": "accept_api_v1_invitations_accept_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AcceptIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Accept",
+    "tags": [
+     "invitations"
+    ]
+   }
+  },
+  "/api/v1/overlay/{asset_id}/{sig}": {
+   "get": {
+    "description": "Capability URL: whoever holds it can fetch this one logo image (the stream page has no login).",
+    "operationId": "overlay_image_api_v1_overlay__asset_id___sig__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "asset_id",
+      "required": true,
+      "schema": {
+       "title": "Asset Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "sig",
+      "required": true,
+      "schema": {
+       "title": "Sig",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Overlay Image",
+    "tags": [
+     "overlay"
+    ]
+   }
+  },
+  "/api/v1/starters": {
+   "get": {
+    "description": "The built-in starter templates for the \"New project\" form.",
+    "operationId": "list_starters_api_v1_starters_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Starters",
+    "tags": [
+     "projects"
+    ]
+   }
+  },
+  "/api/v1/workspaces": {
+   "get": {
+    "operationId": "list_workspaces_api_v1_workspaces_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/WorkspaceOut"
+         },
+         "title": "Response List Workspaces Api V1 Workspaces Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Workspaces",
+    "tags": [
+     "workspaces"
+    ]
+   },
+   "post": {
+    "operationId": "create_team_api_v1_workspaces_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WorkspaceIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WorkspaceOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Team",
+    "tags": [
+     "workspaces"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/assets": {
+   "get": {
+    "operationId": "list_assets_api_v1_workspaces__workspace_id__assets_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/AssetOut"
+         },
+         "title": "Response List Assets Api V1 Workspaces  Workspace Id  Assets Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Assets",
+    "tags": [
+     "media"
+    ]
+   },
+   "post": {
+    "operationId": "upload_api_v1_workspaces__workspace_id__assets_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_upload_api_v1_workspaces__workspace_id__assets_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AssetOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Upload",
+    "tags": [
+     "media"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/assets/folders/rename": {
+   "post": {
+    "description": "Rename a media folder for every file in it (merges into a folder of that name; \"\" takes the files out of any folder).",
+    "operationId": "rename_folder_api_v1_workspaces__workspace_id__assets_folders_rename_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FolderRenameIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Rename Folder",
+    "tags": [
+     "media"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/assets/tags/rename": {
+   "post": {
+    "description": "Rename a tag on every file in the workspace (merging into an existing tag), or remove it when `new` is empty.",
+    "operationId": "rename_tag_api_v1_workspaces__workspace_id__assets_tags_rename_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TagRenameIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Rename Tag",
+    "tags": [
+     "media"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/assets/{asset_id}": {
+   "delete": {
+    "operationId": "delete_asset_api_v1_workspaces__workspace_id__assets__asset_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "asset_id",
+      "required": true,
+      "schema": {
+       "title": "Asset Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Asset",
+    "tags": [
+     "media"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/assets/{asset_id}/content": {
+   "get": {
+    "operationId": "content_api_v1_workspaces__workspace_id__assets__asset_id__content_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "asset_id",
+      "required": true,
+      "schema": {
+       "title": "Asset Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "t",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "T"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Content",
+    "tags": [
+     "media"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/assets/{asset_id}/folder": {
+   "put": {
+    "description": "File a media file in a folder (\"\" = no folder).",
+    "operationId": "set_folder_api_v1_workspaces__workspace_id__assets__asset_id__folder_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "asset_id",
+      "required": true,
+      "schema": {
+       "title": "Asset Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FolderIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AssetOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Folder",
+    "tags": [
+     "media"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/assets/{asset_id}/proxy": {
+   "get": {
+    "operationId": "proxy_api_v1_workspaces__workspace_id__assets__asset_id__proxy_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "asset_id",
+      "required": true,
+      "schema": {
+       "title": "Asset Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "t",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "T"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Proxy",
+    "tags": [
+     "media"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/assets/{asset_id}/proxy/retry": {
+   "post": {
+    "description": "Try again to make the light preview copy of a large video (after it failed).",
+    "operationId": "retry_proxy_api_v1_workspaces__workspace_id__assets__asset_id__proxy_retry_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "asset_id",
+      "required": true,
+      "schema": {
+       "title": "Asset Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AssetOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Retry Proxy",
+    "tags": [
+     "media"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/assets/{asset_id}/silences": {
+   "get": {
+    "description": "Quiet stretches of an asset's audio, in source seconds: the input for 'Remove silences' in the editor.",
+    "operationId": "silences_api_v1_workspaces__workspace_id__assets__asset_id__silences_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "asset_id",
+      "required": true,
+      "schema": {
+       "title": "Asset Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "threshold_db",
+      "required": false,
+      "schema": {
+       "default": -35,
+       "maximum": 0,
+       "minimum": -80,
+       "title": "Threshold Db",
+       "type": "number"
+      }
+     },
+     {
+      "in": "query",
+      "name": "min_seconds",
+      "required": false,
+      "schema": {
+       "default": 0.6,
+       "maximum": 10,
+       "minimum": 0.2,
+       "title": "Min Seconds",
+       "type": "number"
+      }
+     },
+     {
+      "in": "query",
+      "name": "pad_seconds",
+      "required": false,
+      "schema": {
+       "default": 0.12,
+       "maximum": 1,
+       "minimum": 0,
+       "title": "Pad Seconds",
+       "type": "number"
+      }
+     },
+     {
+      "in": "query",
+      "name": "t",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "T"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Silences",
+    "tags": [
+     "media"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/assets/{asset_id}/tags": {
+   "put": {
+    "description": "Replace a file's tags (send the whole list).",
+    "operationId": "set_tags_api_v1_workspaces__workspace_id__assets__asset_id__tags_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "asset_id",
+      "required": true,
+      "schema": {
+       "title": "Asset Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TagsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AssetOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Tags",
+    "tags": [
+     "media"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/assets/{asset_id}/thumb": {
+   "get": {
+    "operationId": "thumb_api_v1_workspaces__workspace_id__assets__asset_id__thumb_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "asset_id",
+      "required": true,
+      "schema": {
+       "title": "Asset Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "t",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "T"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Thumb",
+    "tags": [
+     "media"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/assets/{asset_id}/transcript": {
+   "delete": {
+    "operationId": "remove_api_v1_workspaces__workspace_id__assets__asset_id__transcript_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "asset_id",
+      "required": true,
+      "schema": {
+       "title": "Asset Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Remove",
+    "tags": [
+     "transcripts"
+    ]
+   },
+   "get": {
+    "operationId": "get_api_v1_workspaces__workspace_id__assets__asset_id__transcript_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "asset_id",
+      "required": true,
+      "schema": {
+       "title": "Asset Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get",
+    "tags": [
+     "transcripts"
+    ]
+   },
+   "post": {
+    "operationId": "start_api_v1_workspaces__workspace_id__assets__asset_id__transcript_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "asset_id",
+      "required": true,
+      "schema": {
+       "title": "Asset Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Start",
+    "tags": [
+     "transcripts"
+    ]
+   },
+   "put": {
+    "description": "Save corrected captions. Order and overlaps are fixed up so the result is always a clean timeline.",
+    "operationId": "save_api_v1_workspaces__workspace_id__assets__asset_id__transcript_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "asset_id",
+      "required": true,
+      "schema": {
+       "title": "Asset Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SegmentsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Save",
+    "tags": [
+     "transcripts"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/assets/{asset_id}/transcript/fillers": {
+   "get": {
+    "description": "Hesitation sounds (\"um\", \"uh\", ...) with their time ranges in the source, for one-click removal in the editor.",
+    "operationId": "fillers_api_v1_workspaces__workspace_id__assets__asset_id__transcript_fillers_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "asset_id",
+      "required": true,
+      "schema": {
+       "title": "Asset Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Fillers",
+    "tags": [
+     "transcripts"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/assets/{asset_id}/transcript/words": {
+   "get": {
+    "description": "Spoken words with their times in the source ([start, end, word]), hesitation sounds left out: for word-by-word\ncaptions. `edited` says the caption text was changed by hand, which the word list does not follow.",
+    "operationId": "words_api_v1_workspaces__workspace_id__assets__asset_id__transcript_words_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "asset_id",
+      "required": true,
+      "schema": {
+       "title": "Asset Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Words",
+    "tags": [
+     "transcripts"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/assets/{asset_id}/transcript/{fmt}": {
+   "get": {
+    "operationId": "export_api_v1_workspaces__workspace_id__assets__asset_id__transcript__fmt__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "asset_id",
+      "required": true,
+      "schema": {
+       "title": "Asset Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "fmt",
+      "required": true,
+      "schema": {
+       "title": "Fmt",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Export",
+    "tags": [
+     "transcripts"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/assets/{asset_id}/waveform": {
+   "get": {
+    "description": "The file's peaks, or 202 {\"status\": \"pending\"} while they are still being built in the background.",
+    "operationId": "waveform_api_v1_workspaces__workspace_id__assets__asset_id__waveform_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "asset_id",
+      "required": true,
+      "schema": {
+       "title": "Asset Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "t",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "T"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Waveform",
+    "tags": [
+     "media"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/destinations": {
+   "get": {
+    "operationId": "list_destinations_api_v1_workspaces__workspace_id__destinations_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/DestOut"
+         },
+         "title": "Response List Destinations Api V1 Workspaces  Workspace Id  Destinations Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Destinations",
+    "tags": [
+     "broadcast"
+    ]
+   },
+   "post": {
+    "operationId": "add_destination_api_v1_workspaces__workspace_id__destinations_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DestIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DestOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Add Destination",
+    "tags": [
+     "broadcast"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/destinations/{dest_id}": {
+   "delete": {
+    "operationId": "delete_destination_api_v1_workspaces__workspace_id__destinations__dest_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "dest_id",
+      "required": true,
+      "schema": {
+       "title": "Dest Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Destination",
+    "tags": [
+     "broadcast"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/invitations": {
+   "get": {
+    "operationId": "list_invites_api_v1_workspaces__workspace_id__invitations_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Invites",
+    "tags": [
+     "members"
+    ]
+   },
+   "post": {
+    "operationId": "invite_api_v1_workspaces__workspace_id__invitations_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/app__routers__members__InviteIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Invite",
+    "tags": [
+     "members"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/invitations/{invite_id}": {
+   "delete": {
+    "operationId": "revoke_api_v1_workspaces__workspace_id__invitations__invite_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "invite_id",
+      "required": true,
+      "schema": {
+       "title": "Invite Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Revoke",
+    "tags": [
+     "members"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/jobs/{job_id}": {
+   "get": {
+    "operationId": "job_status_api_v1_workspaces__workspace_id__jobs__job_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "job_id",
+      "required": true,
+      "schema": {
+       "title": "Job Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Job Status",
+    "tags": [
+     "render"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/jobs/{job_id}/cancel": {
+   "post": {
+    "operationId": "cancel_api_v1_workspaces__workspace_id__jobs__job_id__cancel_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "job_id",
+      "required": true,
+      "schema": {
+       "title": "Job Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Cancel",
+    "tags": [
+     "render"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/members": {
+   "get": {
+    "operationId": "members_api_v1_workspaces__workspace_id__members_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Members",
+    "tags": [
+     "members"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/members/{user_id}": {
+   "delete": {
+    "operationId": "remove_api_v1_workspaces__workspace_id__members__user_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "user_id",
+      "required": true,
+      "schema": {
+       "title": "User Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Remove",
+    "tags": [
+     "members"
+    ]
+   },
+   "patch": {
+    "operationId": "set_role_api_v1_workspaces__workspace_id__members__user_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "user_id",
+      "required": true,
+      "schema": {
+       "title": "User Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RoleIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Role",
+    "tags": [
+     "members"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/presets": {
+   "get": {
+    "operationId": "presets_api_v1_workspaces__workspace_id__presets_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Presets",
+    "tags": [
+     "render"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/projects": {
+   "get": {
+    "operationId": "list_projects_api_v1_workspaces__workspace_id__projects_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ProjectOut"
+         },
+         "title": "Response List Projects Api V1 Workspaces  Workspace Id  Projects Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Projects",
+    "tags": [
+     "projects"
+    ]
+   },
+   "post": {
+    "operationId": "create_project_api_v1_workspaces__workspace_id__projects_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ProjectIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProjectOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Project",
+    "tags": [
+     "projects"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/projects/folders/rename": {
+   "post": {
+    "description": "Rename a folder for every project in it (also merges it into another folder of that name; \"\" empties it).",
+    "operationId": "rename_folder_api_v1_workspaces__workspace_id__projects_folders_rename_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FolderRenameIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Rename Folder",
+    "tags": [
+     "projects"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/projects/trash": {
+   "delete": {
+    "description": "Removes every project in the trash for good. Cannot be undone.",
+    "operationId": "empty_trash_api_v1_workspaces__workspace_id__projects_trash_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Empty Trash",
+    "tags": [
+     "projects"
+    ]
+   },
+   "get": {
+    "description": "Deleted projects that can still be restored (newest deletion first).",
+    "operationId": "list_trash_api_v1_workspaces__workspace_id__projects_trash_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/TrashedOut"
+         },
+         "title": "Response List Trash Api V1 Workspaces  Workspace Id  Projects Trash Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Trash",
+    "tags": [
+     "projects"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/projects/{project_id}": {
+   "delete": {
+    "description": "Moves the project to the trash (restorable for `retention_trash_days`); media in the library is not affected.",
+    "operationId": "delete_project_api_v1_workspaces__workspace_id__projects__project_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Project",
+    "tags": [
+     "projects"
+    ]
+   },
+   "get": {
+    "operationId": "get_project_api_v1_workspaces__workspace_id__projects__project_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProjectOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Project",
+    "tags": [
+     "projects"
+    ]
+   },
+   "patch": {
+    "operationId": "update_project_api_v1_workspaces__workspace_id__projects__project_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ProjectUpdate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProjectOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Update Project",
+    "tags": [
+     "projects"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/projects/{project_id}/duplicate": {
+   "post": {
+    "description": "A separate copy of the project (same timeline, same media in the library) that can be edited without touching the original.\nWith `template`, the copy is a template; copying a template without it makes a normal project from the template (\"Use template\").",
+    "operationId": "duplicate_project_api_v1_workspaces__workspace_id__projects__project_id__duplicate_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/DuplicateIn"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Body"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProjectOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Duplicate Project",
+    "tags": [
+     "projects"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/projects/{project_id}/folder": {
+   "put": {
+    "description": "File the project in a folder (\"\" takes it out of any folder). This is filing, not editing: the revision and the\n\"last edited\" time stay as they were, so an editor open on the project is not told it changed.",
+    "operationId": "move_to_folder_api_v1_workspaces__workspace_id__projects__project_id__folder_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FolderIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProjectOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Move To Folder",
+    "tags": [
+     "projects"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/projects/{project_id}/permanent": {
+   "delete": {
+    "description": "Removes a project that is already in the trash. Cannot be undone.",
+    "operationId": "delete_project_for_good_api_v1_workspaces__workspace_id__projects__project_id__permanent_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Project For Good",
+    "tags": [
+     "projects"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/projects/{project_id}/render": {
+   "post": {
+    "operationId": "render_api_v1_workspaces__workspace_id__projects__project_id__render_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "idempotency-key",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 64,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Idempotency-Key"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RenderIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Render",
+    "tags": [
+     "render"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/projects/{project_id}/restore": {
+   "post": {
+    "operationId": "restore_project_api_v1_workspaces__workspace_id__projects__project_id__restore_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProjectOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Restore Project",
+    "tags": [
+     "projects"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/projects/{project_id}/thumbnail": {
+   "post": {
+    "description": "A JPEG of the composed timeline at `at` seconds (optionally with a title), saved into the media library.",
+    "operationId": "make_thumbnail_api_v1_workspaces__workspace_id__projects__project_id__thumbnail_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ThumbIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Make Thumbnail",
+    "tags": [
+     "render"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/recordings/{recording_id}/project": {
+   "post": {
+    "description": "One click from a finished recording to an editor project with the recording on the timeline.",
+    "operationId": "make_project_api_v1_workspaces__workspace_id__recordings__recording_id__project_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "recording_id",
+      "required": true,
+      "schema": {
+       "title": "Recording Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Make Project",
+    "tags": [
+     "recordings"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/settings": {
+   "patch": {
+    "operationId": "update_settings_api_v1_workspaces__workspace_id__settings_patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SettingsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WorkspaceOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Update Settings",
+    "tags": [
+     "workspaces"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/studios": {
+   "get": {
+    "operationId": "list_studios_api_v1_workspaces__workspace_id__studios_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/StudioOut"
+         },
+         "title": "Response List Studios Api V1 Workspaces  Workspace Id  Studios Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Studios",
+    "tags": [
+     "studio"
+    ]
+   },
+   "post": {
+    "operationId": "create_studio_api_v1_workspaces__workspace_id__studios_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StudioIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StudioOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Studio",
+    "tags": [
+     "studio"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/studios/{studio_id}/broadcast": {
+   "get": {
+    "operationId": "status_api_v1_workspaces__workspace_id__studios__studio_id__broadcast_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/BroadcastOut"
+          },
+          {
+           "type": "null"
+          }
+         ],
+         "title": "Response Status Api V1 Workspaces  Workspace Id  Studios  Studio Id  Broadcast Get"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Status",
+    "tags": [
+     "broadcast"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/studios/{studio_id}/broadcast/start": {
+   "post": {
+    "operationId": "start_api_v1_workspaces__workspace_id__studios__studio_id__broadcast_start_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StartIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BroadcastOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Start",
+    "tags": [
+     "broadcast"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/studios/{studio_id}/broadcast/stop": {
+   "post": {
+    "operationId": "stop_api_v1_workspaces__workspace_id__studios__studio_id__broadcast_stop_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BroadcastOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Stop",
+    "tags": [
+     "broadcast"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/studios/{studio_id}/host-token": {
+   "post": {
+    "operationId": "host_token_api_v1_workspaces__workspace_id__studios__studio_id__host_token_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JoinOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Host Token",
+    "tags": [
+     "studio"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/studios/{studio_id}/invites": {
+   "get": {
+    "operationId": "list_invites_api_v1_workspaces__workspace_id__studios__studio_id__invites_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Invites",
+    "tags": [
+     "studio"
+    ]
+   },
+   "post": {
+    "operationId": "create_invite_api_v1_workspaces__workspace_id__studios__studio_id__invites_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/app__routers__studio__InviteIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Invite",
+    "tags": [
+     "studio"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/studios/{studio_id}/invites/{invite_id}": {
+   "delete": {
+    "operationId": "revoke_invite_api_v1_workspaces__workspace_id__studios__studio_id__invites__invite_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "invite_id",
+      "required": true,
+      "schema": {
+       "title": "Invite Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Revoke Invite",
+    "tags": [
+     "studio"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/studios/{studio_id}/participants": {
+   "get": {
+    "operationId": "participants_api_v1_workspaces__workspace_id__studios__studio_id__participants_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Participants",
+    "tags": [
+     "studio"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/studios/{studio_id}/participants/{identity}/remove": {
+   "post": {
+    "operationId": "remove_api_v1_workspaces__workspace_id__studios__studio_id__participants__identity__remove_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "identity",
+      "required": true,
+      "schema": {
+       "title": "Identity",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Remove",
+    "tags": [
+     "studio"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/studios/{studio_id}/recordings": {
+   "get": {
+    "operationId": "list_recordings_api_v1_workspaces__workspace_id__studios__studio_id__recordings_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/RecOut"
+         },
+         "title": "Response List Recordings Api V1 Workspaces  Workspace Id  Studios  Studio Id  Recordings Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Recordings",
+    "tags": [
+     "recordings"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/studios/{studio_id}/recordings/start": {
+   "post": {
+    "operationId": "start_api_v1_workspaces__workspace_id__studios__studio_id__recordings_start_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RecIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RecOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Start",
+    "tags": [
+     "recordings"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/studios/{studio_id}/recordings/stop": {
+   "post": {
+    "operationId": "stop_api_v1_workspaces__workspace_id__studios__studio_id__recordings_stop_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RecOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Stop",
+    "tags": [
+     "recordings"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/studios/{studio_id}/scenes": {
+   "post": {
+    "operationId": "save_scene_api_v1_workspaces__workspace_id__studios__studio_id__scenes_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SceneIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Save Scene",
+    "tags": [
+     "stage"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/studios/{studio_id}/scenes/{scene_id}": {
+   "delete": {
+    "operationId": "delete_scene_api_v1_workspaces__workspace_id__studios__studio_id__scenes__scene_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "scene_id",
+      "required": true,
+      "schema": {
+       "title": "Scene Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Scene",
+    "tags": [
+     "stage"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/studios/{studio_id}/scenes/{scene_id}/apply": {
+   "post": {
+    "operationId": "apply_scene_api_v1_workspaces__workspace_id__studios__studio_id__scenes__scene_id__apply_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "scene_id",
+      "required": true,
+      "schema": {
+       "title": "Scene Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Apply Scene",
+    "tags": [
+     "stage"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/studios/{studio_id}/stage": {
+   "get": {
+    "operationId": "get_stage_api_v1_workspaces__workspace_id__studios__studio_id__stage_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Stage",
+    "tags": [
+     "stage"
+    ]
+   },
+   "put": {
+    "operationId": "put_stage_api_v1_workspaces__workspace_id__studios__studio_id__stage_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Stage"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Put Stage",
+    "tags": [
+     "stage"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/studios/{studio_id}/stage/sync": {
+   "post": {
+    "operationId": "sync_api_v1_workspaces__workspace_id__studios__studio_id__stage_sync_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Sync",
+    "tags": [
+     "stage"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/uploads": {
+   "post": {
+    "operationId": "start_api_v1_workspaces__workspace_id__uploads_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/InitIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Start",
+    "tags": [
+     "uploads"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/uploads/{upload_id}": {
+   "delete": {
+    "operationId": "cancel_api_v1_workspaces__workspace_id__uploads__upload_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "upload_id",
+      "required": true,
+      "schema": {
+       "title": "Upload Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Cancel",
+    "tags": [
+     "uploads"
+    ]
+   },
+   "get": {
+    "operationId": "status_api_v1_workspaces__workspace_id__uploads__upload_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "upload_id",
+      "required": true,
+      "schema": {
+       "title": "Upload Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Status",
+    "tags": [
+     "uploads"
+    ]
+   },
+   "put": {
+    "operationId": "chunk_api_v1_workspaces__workspace_id__uploads__upload_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "upload_id",
+      "required": true,
+      "schema": {
+       "title": "Upload Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": true,
+      "schema": {
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Chunk",
+    "tags": [
+     "uploads"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/uploads/{upload_id}/complete": {
+   "post": {
+    "operationId": "complete_api_v1_workspaces__workspace_id__uploads__upload_id__complete_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "upload_id",
+      "required": true,
+      "schema": {
+       "title": "Upload Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AssetOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Complete",
+    "tags": [
+     "uploads"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/usage": {
+   "get": {
+    "operationId": "usage_api_v1_workspaces__workspace_id__usage_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UsageOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Usage",
+    "tags": [
+     "workspaces"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/usage/history": {
+   "get": {
+    "description": "Month-by-month totals (newest first), and for owners/admins who used what this month.",
+    "operationId": "usage_history_api_v1_workspaces__workspace_id__usage_history_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "months",
+      "required": false,
+      "schema": {
+       "default": 6,
+       "title": "Months",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Usage History",
+    "tags": [
+     "workspaces"
+    ]
+   }
+  }
+ }
+}

@@ -9,9 +9,9 @@ from ..deps import current_user
 from ..models import AuditLog, User
 from ..schemas import TokenOut
 from ..security import read_claims, verify_password
-from .auth import _ip, _issue, _now
+from .auth import _ip, _issue, _now, check_native
 
-router = APIRouter(prefix="/auth", tags=["two-factor"])
+router = APIRouter(prefix="/auth", tags=["two-factor"], dependencies=[Depends(check_native)])
 
 
 class PasswordIn(BaseModel):
@@ -98,7 +98,7 @@ class Login2In(BaseModel):
     code: str = Field(max_length=64)
 
 
-@router.post("/login/2fa", response_model=TokenOut)
+@router.post("/login/2fa", response_model=TokenOut, response_model_exclude_none=True)
 def login_second_step(body: Login2In, request: Request, response: Response, background: BackgroundTasks, db: Session = Depends(get_db)):
     ratelimit.hit(f"mfa-login:{_ip(request)}", 20, 60)
     claims = read_claims(body.mfa_token, "mfa")

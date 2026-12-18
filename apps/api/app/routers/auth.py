@@ -15,7 +15,6 @@ from ..models import AuditLog, EmailToken, LoginThrottle, Membership, RefreshTok
 from ..schemas import LoginIn, MfaRequired, RegisterIn, TokenOut, UserOut
 from ..security import aware, hash_password, hash_secret, make_token, new_secret, password_problem, verify_password
 
-router = APIRouter(prefix="/auth", tags=["auth"])
 COOKIE = "dy_refresh"
 _DUMMY = hash_password("dummy-password-for-timing")  # constant-ish work for unknown emails
 _now = lambda: datetime.now(timezone.utc)
@@ -43,14 +42,44 @@ def _clear_cookie(resp: Response) -> None:
     resp.delete_cookie(COOKIE, path="/api/v1/auth", httponly=True, samesite="lax", secure=settings.env != "dev")
 
 
+NATIVE_HEADER = "x-dy-client"     # "native": the mobile/desktop app keeps its refresh token in the OS keychain
+REFRESH_HEADER = "x-dy-refresh"   # where a native app sends that token back
+
+
+def _native(request: Request) -> bool:
+    """A native app asks for its refresh token in the response body. Browsers never get that: every browser POST
+    carries an Origin header and native HTTP clients send none, so a script on a page (XSS) cannot opt out of the
+    httpOnly cookie."""
+    if request.headers.get(NATIVE_HEADER, "").lower() != "native":
+        return False
+    if request.headers.get("origin"):
+        raise HTTPException(400, "Native sign-in is not available from a browser")
+    return True
+
+
+def check_native(request: Request) -> None:
+    """Route guard: refuse a browser's native-mode request before anything is created or changed."""
+    _native(request)
+
+
+router = APIRouter(prefix="/auth", tags=["auth"], dependencies=[Depends(check_native)])
+
+
+def _raw_refresh(request: Request) -> str | None:
+    return request.cookies.get(COOKIE) or (request.headers.get(REFRESH_HEADER) if _native(request) else None)
+
+
 def _issue(db: Session, request: Request, resp: Response, user: User, family: str | None = None,
            family_started: datetime | None = None) -> TokenOut:
+    native = _native(request)
     raw, h = new_secret()
     t = _now()
     db.add(RefreshToken(user_id=user.id, family_id=family or uid(), token_hash=h, family_started_at=family_started or t,
                         expires_at=t + timedelta(days=settings.refresh_days),
                         user_agent=(request.headers.get("user-agent") or "")[:200], ip=_ip(request)))
     db.commit()
+    if native:
+        return TokenOut(access_token=make_token(user.id), refresh_token=raw)
     _set_cookie(resp, raw)
     return TokenOut(access_token=make_token(user.id))
 
@@ -77,7 +106,7 @@ def _user_out(u: User) -> UserOut:
     return UserOut(id=u.id, email=u.email, name=u.name, email_verified=bool(u.email_verified_at), two_factor=mfa.enabled(u), is_admin=bool(u.is_admin))
 
 
-@router.post("/register", response_model=TokenOut, status_code=201)
+@router.post("/register", response_model=TokenOut, status_code=201, response_model_exclude_none=True)
 def register(body: RegisterIn, request: Request, response: Response, background: BackgroundTasks, db: Session = Depends(get_db)):
     ratelimit.hit(f"register:{_ip(request)}", settings.register_rate_per_hour, 3600, "Too many sign-ups from this network; try later")
     email = body.email.lower()
@@ -102,7 +131,7 @@ def _throttle_key(email: str) -> str:
     return hashlib.sha256(email.strip().lower().encode()).hexdigest()
 
 
-@router.post("/login", response_model=TokenOut | MfaRequired)
+@router.post("/login", response_model=TokenOut | MfaRequired, response_model_exclude_none=True)
 def login(body: LoginIn, request: Request, response: Response, db: Session = Depends(get_db)):
     ratelimit.hit(f"login:{_ip(request)}", settings.auth_rate_per_min, 60)
     key = _throttle_key(body.email)
@@ -137,12 +166,12 @@ def login(body: LoginIn, request: Request, response: Response, db: Session = Dep
     return _issue(db, request, response, user)
 
 
-@router.post("/refresh", response_model=TokenOut)
+@router.post("/refresh", response_model=TokenOut, response_model_exclude_none=True)
 def refresh(request: Request, response: Response, db: Session = Depends(get_db)):
     _guard(request)
     ratelimit.hit(f"refresh:{_ip(request)}", settings.auth_rate_per_min * 3, 60)
     fail = HTTPException(401, "Session expired")
-    raw = request.cookies.get(COOKIE)
+    raw = _raw_refresh(request)
     row = db.scalar(select(RefreshToken).where(RefreshToken.token_hash == hash_secret(raw))) if raw else None
     if not row:
         _clear_cookie(response)
@@ -169,7 +198,7 @@ def refresh(request: Request, response: Response, db: Session = Depends(get_db))
 @router.post("/logout", status_code=204)
 def logout(request: Request, response: Response, db: Session = Depends(get_db)):
     _guard(request)
-    raw = request.cookies.get(COOKIE)
+    raw = _raw_refresh(request)
     row = db.scalar(select(RefreshToken).where(RefreshToken.token_hash == hash_secret(raw))) if raw else None
     if row:
         _revoke_family(db, row.family_id)
@@ -295,7 +324,7 @@ class ChangeIn(BaseModel):
     code: str = Field(default="", max_length=64)
 
 
-@router.post("/change-password", response_model=TokenOut)
+@router.post("/change-password", response_model=TokenOut, response_model_exclude_none=True)
 def change_password(body: ChangeIn, request: Request, response: Response, user: User = Depends(current_user),
                     db: Session = Depends(get_db)):
     ratelimit.hit(f"chpw:{user.id}", 10, 3600)

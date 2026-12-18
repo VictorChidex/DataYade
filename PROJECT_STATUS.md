@@ -51,6 +51,16 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Mobile groundwork: native sign-in and a shared API contract (v1.123.0)
+The owner asked for native Android and iOS apps (Expo, React Native) on the same backend. Plan written in `docs/MOBILE_ARCHITECTURE.md` (stack, shared code, permissions, background rules, poor networks, battery, accessibility, store purchase rules, feature-by-feature readiness) and `docs/MOBILE_DEPLOYMENT.md` (tools this machine lacks, setup, testing, Google Play and App Store steps). The app itself is not started: it needs new npm packages and Android/iOS tooling or an Expo account (owner).
+
+Built now, because every native client needs it:
+- **Native sign-in.** A request with `X-DY-Client: native` gets the refresh token in the body instead of a cookie, and sends it back in `X-DY-Refresh` for refresh and logout. Rotation, replay detection (the whole session family is revoked) and logout behave as for the web.
+- A browser can't use native mode: any request carrying an `Origin` header is refused by a guard on every auth route, before anything is created. Found while testing: the first version checked too late, after register had already created the account. Fixed by moving the check into a route guard; the test now proves the same email can then register normally.
+- **Shared API contract.** `python -m app.contract` writes the OpenAPI document (96 paths) to `packages/api-contract/openapi.json`; `tests/test_contract.py` fails whenever the API changes without regenerating it.
+
+How it was checked: 7 new tests (`test_native_auth.py`, `test_contract.py`); full API suite 272 passed. In the real browser on the restarted API: the cookie refresh returns only the access token, a native-mode request from the page is refused (400), and the editor reloads signed in with its media and timeline.
+
 ## Local-first, free-tier-first deployment plan (docs only)
 The owner set ten infrastructure rules (local editing and rendering, interchangeable AI providers, per-job GPUs, separate services, no video in the database, quotas, portability to Azure/AWS, a full local mode, nothing expensive on by default, no untested readiness claims). Written: `docs/LOCAL_DEVELOPMENT.md` (rewritten: every local service, setup, live studio, captions, tests, troubleshooting; checked against the code and the compose file), `docs/BETA_DEPLOYMENT.md` (10 testers, services on/off by default, acceptance run), `docs/PRODUCTION_MIGRATION.md` (adapter seams, Cloudflare/Azure/AWS mapping, migration steps, GPU rule), a root `README.md`, and a status table for the ten rules in `docs/CLOUD_ARCHITECTURE.md`. `DEPLOYMENT_GUIDE.md` now points to the stage documents. Not deployed; nothing is called cloud-ready.
 

@@ -2,7 +2,7 @@
 
 Status values: `not-started` · `partial` · `done` (implemented AND covered by automated tests, plus a browser check where there is UI) · `blocked`.
 Evidence points at the tests (in `apps/api/tests/` and `apps/web/lib/*.test.ts`) and the PROJECT_STATUS.md section that records how it was checked.
-Last reviewed against the code: v1.122.0 (265 API tests, 182 editor tests).
+Last reviewed against the code: v1.123.0 (272 API tests, 182 editor tests).
 StreamYard parity and differentiation, with availability (functional, needs credentials, needs infrastructure): FEATURE_PARITY.md and PRODUCT_DIFFERENTIATION.md.
 
 ## Module 1: Accounts and workspaces
@@ -14,7 +14,7 @@ StreamYard parity and differentiation, with availability (functional, needs cred
 | M1-04 | Roles (owner/admin/editor/viewer) | done | `test_api.py::test_quota_and_viewer_role`, `test_members.py` |
 | M1-05 | Email verification, password reset, email change | done (dev mailer) | `test_auth_hardening.py`, `test_mfa_email.py`; the real SMTP backend has never been tried |
 | M1-06 | Social sign-in (Google/GitHub) | not-started | needs OAuth app registrations (account creation: ask first) |
-| M1-07 | Sessions: refresh rotation, logout, logout everywhere | done | `test_auth_hardening.py` (rotation, replay detection, hashed storage) |
+| M1-07 | Sessions: refresh rotation, logout, logout everywhere | done | `test_auth_hardening.py` (rotation, replay detection, hashed storage); native apps keep the refresh token in the OS keychain (`test_native_auth.py`, v1.123.0) |
 | M1-08 | Usage limits (storage quota, monthly exports) | done | `test_api.py::test_quota_and_viewer_role`, `test_render.py::test_failed_job_not_counted_and_validation` |
 | M1-09 | Plans (config-driven tiers) | partial | `Plan` table and limits; admins edit limits and move workspaces between plans (v1.89.0); no billing |
 | M1-10 | Audit log | done | written for auth, broadcast, privacy and transcript events; checked in several tests |
@@ -84,6 +84,6 @@ StreamYard parity and differentiation, with availability (functional, needs cred
 |---|---|---|---|
 | X-01 | Cost dashboard and spend caps | partial | per-control status in RESOURCE_USAGE_MODEL.md; still to build: per-unit costs, admin spending limit, emergency stop, render time limit, recording retention, alerts; admin cost dashboard: activity by month, cost at configured rates, projection against the budget (`test_costs.py`, v1.90.0); per-workspace plan limits act as caps; no automatic platform-wide spend cap |
 | X-02 | Desktop app (Tauri 2) | blocked | Rust toolchain not installed |
-| X-03 | Mobile app (Expo) | not-started | |
+| X-03 | Mobile app (Expo) | not-started | backend groundwork done: native sign-in and the shared API contract `packages/api-contract/openapi.json` kept in sync by `test_contract.py` (v1.123.0); plan in MOBILE_ARCHITECTURE.md; the app itself needs new packages and Android/iOS tooling (ask first) |
 | X-04 | Database migrations (Alembic) | done | `test_migrations.py` (latest 0011) |
 | X-05 | Disk sweep (orphaned files, cache size cap) | done | `test_sweep.py` |

@@ -32,6 +32,7 @@ Cost controls come first (owner's cloud-cost requirement: no single user may run
 8. **Webinars** (registration, event page, replay).
 
 ## Waiting on the owner
+- Mobile apps: new npm packages (Expo, LiveKit React Native and native modules), Android tooling (JDK, Android Studio) or an Expo account for cloud builds; Google Play and Apple Developer accounts for store releases (MOBILE_DEPLOYMENT.md).
 - Platform developer accounts / OAuth apps (YouTube, Facebook, LinkedIn, Twitch) for destinations, comments and publishing.
 - A paid AI generation provider, or a GPU, for text/image-to-video.
 - Model downloads: a TTS model (Piper or Kokoro), a background-segmentation model for blur.

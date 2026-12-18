@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.123.0 — Mobile groundwork
+- Native apps can sign in with the refresh token kept in the OS keychain (`X-DY-Client: native`); browsers can't use that mode.
+- The API contract is published to `packages/api-contract/openapi.json` and checked by a test.
+- Mobile architecture and deployment plans.
+
 ## Docs — local-first deployment plan
 - Rewrote LOCAL_DEVELOPMENT; added BETA_DEPLOYMENT, PRODUCTION_MIGRATION and a README; the ten infrastructure rules tracked in CLOUD_ARCHITECTURE.
 

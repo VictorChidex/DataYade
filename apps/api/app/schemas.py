@@ -20,6 +20,7 @@ class LoginIn(BaseModel):
 class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"
+    refresh_token: str | None = None  # native apps only (X-DY-Client: native); browsers get an httpOnly cookie instead
 
 
 class MfaRequired(BaseModel):

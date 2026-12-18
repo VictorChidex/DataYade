@@ -143,7 +143,7 @@ Evidence names point to `apps/api/tests/`, `apps/web/lib/*.test.ts` and PROJECT_
 | Storage quota and usage view | Verified | Functional | |
 | Two-step sign-in | Verified | Functional | `test_mfa_email.py` |
 | Social sign-in | Not started | Needs API credentials | |
-| Mobile app | Not started | Not implemented | |
+| Mobile app | Not started | Not implemented | backend ready for native sign-in and a shared API contract (v1.123.0); app plan in MOBILE_ARCHITECTURE.md |
 | Billing / subscriptions | Not started | Needs API credentials | plans and limits exist; no payment provider (paid account: ask first) |
 
 ## Summary of the largest parity gaps
