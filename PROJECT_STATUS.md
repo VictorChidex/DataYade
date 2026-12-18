@@ -51,6 +51,17 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## The preview plays clips above 100% (v1.102.0)
+- **What it does:** a clip turned up above 100% (volume up to 200%, and volume points up to 200% on top) now plays at that level in the editor preview, as in the export. Before, the preview stopped at 100%, because a media element's volume can't go higher.
+- **How it works:**
+  - A clip whose loudest moment goes above 100% is routed through Web Audio, with its volume applied by a gain at the end of the chain (capped at ×4 for safety). This is the same path Enhance audio uses.
+  - `peakVolume` (volume × the highest volume point, times the preview ducking dip) decides whether a clip needs it. Clips at 100% or below stay on the element's own volume, as before.
+  - The wanted level is remembered on the element, so a clip that is routed after its volume was set still starts at the full level.
+- **Verified:** 1 new editor test (`peakVolume`: plain, boosted, volume points boosting and cutting). 160 editor tests, tsc/build clean; no API change. In the browser, the voice clip at 200% with Enhance off, playing:
+  - The voice element showed `boost=on` at 1.00, with the end-of-chain gain at 2.00 throughout.
+  - The music clip (100%, ducked to 0.35) wasn't routed and kept using its element volume.
+- **Not built / limits:** checked by the gain values, not by listening or measuring the output level (the chain itself was shown carrying sound in v1.101.0); above ×4 the preview stops; boosting can clip loud sources in the preview, as it can in the export.
+
 ## Fix: fades on enhanced clips in the preview (v1.101.1)
 - **Problem found:** I measured the open question from v1.101.0. The element's volume does apply under Web Audio: setting it to 0.25 dropped the level by about 16 dB on varying speech, against 12 dB expected. But the preview's levelling stage measured the sound *after* that volume. So on an enhanced clip it would have pushed fade-outs, volume points and ducking back up, by as much as +12 dB. The export does the opposite: `volume` (with fades and points) comes after `loudnorm`.
 - **Fix:** on an enhanced clip, the element now stays at full volume. The clip's own volume (volume, fades, volume points, preview ducking) is applied by a gain after the levelling stage, the same order as the export. Turning Enhance on or off moves the volume between the two places. Clips without Enhance are unchanged.

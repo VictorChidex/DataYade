@@ -94,6 +94,12 @@ export function normKeys(keys: Keyframe[] | undefined, duration: number): Keyfra
 }
 
 /** Gain of the volume envelope at clip-local time (linear between points, ends held, 1 when there are none). Same maths as the exporter. */
+/** The loudest a clip's own volume gets (volume × the highest volume point). Above 1 the preview needs a Web Audio gain,
+ * because a media element's volume stops at 100%. */
+export function peakVolume(c: Pick<Clip, "volume" | "vol_keys">): number {
+  return c.volume * (c.vol_keys?.length ? Math.max(...c.vol_keys.map(k => k.gain)) : 1);
+}
+
 export function evalVol(keys: VolKey[] | undefined, t: number): number {
   if (!keys?.length) return 1;
   if (t <= keys[0].t) return keys[0].gain;

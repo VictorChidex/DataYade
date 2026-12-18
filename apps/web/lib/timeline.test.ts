@@ -1026,3 +1026,10 @@ test("the preview draws layers down to the first one that covers the frame", () 
   const many = tl(...Array.from({ length: 6 }, (_, i) => [v(`p${i}`, { keys: [{ t: 0, opacity: 0.5, scale: 1, x: 0, y: 0 }] as T.Keyframe[] })]));
   assert.deepEqual(ids(T.previewLayers(many, 1)), ["p2", "p3", "p4", "p5"]);
 });
+
+test("peak volume tells the preview when a clip goes above 100%", () => {
+  assert.equal(T.peakVolume({ volume: 1 }), 1);
+  assert.equal(T.peakVolume({ volume: 1.5 }), 1.5);
+  assert.equal(T.peakVolume({ volume: 0.8, vol_keys: [{ t: 0, gain: 0.5 }, { t: 1, gain: 2 }] }), 1.6);
+  assert.equal(T.peakVolume({ volume: 2, vol_keys: [{ t: 0, gain: 0.25 }] }), 0.5, "a point can bring a loud clip back under 100%");
+});

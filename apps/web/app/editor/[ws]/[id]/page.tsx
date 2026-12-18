@@ -883,7 +883,7 @@ function Player({ tl, t, playing, rate, url, assets, ready }: { tl: T.Timeline; 
 function AudioTrack({ trackId, clip, gain, t, playing, rate, src }: { trackId: string; clip: T.Clip; gain: number; t: number; playing: boolean; rate: number; src: string }) {
   const ref = useRef<HTMLAudioElement>(null);
   useSync(ref, clip, t, playing, src, rate, gain);
-  useEnhance(ref, !!clip.enhance && !clip.muted, playing);
+  useAudioGraph(ref, !!clip.enhance && !clip.muted, !clip.muted && T.peakVolume(clip) * gain > 1, playing);
   return <audio ref={ref} crossOrigin="anonymous" data-testid="preview-audio" data-track={trackId} data-clip={clip.id} data-gain={gain} />;
 }
 
@@ -896,7 +896,7 @@ function Layer({ clip, asset, tl, t, playing, rate, url, ready }: { clip: T.Clip
   const imgRef = useRef<HTMLImageElement>(null);
   const bgRef = useRef<HTMLVideoElement>(null);
   useSync(vRef, isVideo ? clip : null, t, playing, ready ? url(clip.asset_id) : "", rate);
-  useEnhance(vRef, isVideo && !!clip.enhance && !clip.muted, playing);
+  useAudioGraph(vRef, isVideo && !!clip.enhance && !clip.muted, isVideo && !clip.muted && T.peakVolume(clip) > 1, playing);
   useSync(bgRef, isVideo && blurBg ? clip : null, t, playing, ready ? url(clip.asset_id) : "", rate);
   useEffect(() => { const m = bgRef.current; if (m) { m.muted = true; m.volume = 0; } }); // the backdrop copy must never add sound (runs after useSync's own setup, every render)
   const ps = T.previewStyle(clip, t - clip.start, tl.height);
@@ -949,18 +949,25 @@ function KeyCanvas({ source, color, similarity, blend, despill, playing, t, styl
  * straight through. Noise reduction is export-only. The element must be loaded with crossOrigin="anonymous", or the
  * browser would pass silence. The current levelling gain is shown on the element as data-enhance-gain. */
 let previewAudioCtx: AudioContext | null = null;
-const previewChains = new WeakMap<HTMLMediaElement, { src: MediaElementAudioSourceNode; hp: BiquadFilterNode; comp: DynamicsCompressorNode; level: GainNode; post: GainNode; meter: AnalyserNode; on: boolean }>();
-/** The clip's own volume (volume, fades, volume points, ducking). On an enhanced element it is applied after the levelling,
- * as the export applies `volume` after loudnorm; otherwise the levelling would measure it and push fades back up. */
+const previewChains = new WeakMap<HTMLMediaElement, { src: MediaElementAudioSourceNode; hp: BiquadFilterNode; comp: DynamicsCompressorNode; level: GainNode; post: GainNode; meter: AnalyserNode; routed: boolean }>();
+/** The clip's own volume (volume, fades, volume points, ducking). When the element goes through Web Audio it is applied by
+ * a gain at the end of the chain: after the levelling (as the export applies `volume` after loudnorm), and able to go
+ * above 100%. Otherwise it is the element's volume, which stops at 100%. */
 function setPreviewVolume(m: HTMLMediaElement, v: number) {
+  m.dataset.wantVolume = String(v);   // remembered, so routing that starts later picks up the full level
   const ch = previewChains.get(m);
-  if (ch?.on) { m.volume = 1; ch.post.gain.setTargetAtTime(v, ch.post.context.currentTime, 0.02); m.dataset.postGain = v.toFixed(2); }
-  else m.volume = v;
+  if (ch?.routed) { m.volume = 1; ch.post.gain.setTargetAtTime(Math.min(4, v), ch.post.context.currentTime, 0.02); m.dataset.postGain = v.toFixed(2); }
+  else m.volume = Math.min(1, v);
 }
-function useEnhance(ref: React.RefObject<HTMLMediaElement | null>, on: boolean, playing: boolean) {
+/** Routes an element through Web Audio when its clip needs it: Enhance (highpass 80 Hz → gentle compressor → slow
+ * levelling towards -16 dB → clip volume) or a volume above 100% (→ clip volume). An element can be connected to Web
+ * Audio only once, so it stays connected afterwards; when no longer needed its sound goes straight through. Noise
+ * reduction is export-only. The element must be loaded with crossOrigin="anonymous", or the browser would pass silence.
+ * The levelling gain is shown on the element as data-enhance-gain. */
+function useAudioGraph(ref: React.RefObject<HTMLMediaElement | null>, enhance: boolean, boost: boolean, playing: boolean) {
   useEffect(() => {
-    const m = ref.current;
-    if (!m || (!on && !previewChains.has(m))) return;         // never enhanced: leave the element alone
+    const m = ref.current, routed = enhance || boost;
+    if (!m || (!routed && !previewChains.has(m))) return;         // never needed: leave the element alone
     const ctx = previewAudioCtx ??= new AudioContext();
     let ch = previewChains.get(m);
     if (!ch) {
@@ -968,18 +975,21 @@ function useEnhance(ref: React.RefObject<HTMLMediaElement | null>, on: boolean, 
       hp.type = "highpass"; hp.frequency.value = ENHANCE_HIGHPASS_HZ;
       comp.threshold.value = -24; comp.knee.value = 12; comp.ratio.value = 3; comp.attack.value = 0.01; comp.release.value = 0.25;
       meter.fftSize = 2048;
-      ch = { src, hp, comp, level, post, meter, on: false }; previewChains.set(m, ch);
+      ch = { src, hp, comp, level, post, meter, routed: false }; previewChains.set(m, ch);
     }
     const { src, hp, comp, level, post, meter } = ch;
-    if (on !== ch.on) {   // move the clip volume between the element and the post-levelling gain
-      if (on) { post.gain.value = m.volume; m.volume = 1; } else { m.volume = Math.min(1, post.gain.value); post.gain.value = 1; }
-      ch.on = on;
+    if (routed !== ch.routed) {   // move the clip volume between the element and the end-of-chain gain
+      const want = Number(m.dataset.wantVolume ?? m.volume);
+      if (routed) { post.gain.value = Math.min(4, want); m.volume = 1; } else { m.volume = Math.min(1, want); post.gain.value = 1; }
+      ch.routed = routed;
     }
     if (playing && ctx.state === "suspended") ctx.resume().catch(() => {});   // also when off: the element is still routed through the context
     src.disconnect(); hp.disconnect(); comp.disconnect(); level.disconnect(); post.disconnect();
-    if (!on) { src.connect(ctx.destination); m.dataset.enhance = "off"; return; }
-    src.connect(hp); hp.connect(comp); comp.connect(meter); comp.connect(level); level.connect(post); post.connect(ctx.destination);
-    m.dataset.enhance = "on";
+    m.dataset.enhance = enhance ? "on" : "off"; m.dataset.boost = boost ? "on" : "off";
+    if (!routed) { src.connect(ctx.destination); return; }
+    post.connect(ctx.destination);
+    if (!enhance) { src.connect(post); return; }
+    src.connect(hp); hp.connect(comp); comp.connect(meter); comp.connect(level); level.connect(post);
     if (!playing) return;
     const buf = new Float32Array(meter.fftSize);
     const id = setInterval(() => {   // ten times a second: measure, then nudge the levelling gain
@@ -989,7 +999,7 @@ function useEnhance(ref: React.RefObject<HTMLMediaElement | null>, on: boolean, 
       m.dataset.enhanceGain = g.toFixed(2);
     }, 100);
     return () => clearInterval(id);
-  }, [ref, on, playing]);
+  }, [ref, enhance, boost, playing]);
 }
 
 function useSync(ref: React.RefObject<HTMLMediaElement | null>, clip: T.Clip | null, t: number, playing: boolean, src: string, rate = 1, gain = 1) {
@@ -1004,12 +1014,12 @@ function useSync(ref: React.RefObject<HTMLMediaElement | null>, clip: T.Clip | n
   }, [clipId, src]);
   useEffect(() => { // play/pause + rate + volume
     const m = ref.current; if (!m || !clip) return;
-    m.playbackRate = Math.min(16, Math.max(0.0625, clip.speed * rate)); setPreviewVolume(m, Math.min(1, gain * clip.volume * T.fadeFactor(clip, t) * T.evalVol(clip.vol_keys, t - clip.start))); m.muted = clip.muted;
+    m.playbackRate = Math.min(16, Math.max(0.0625, clip.speed * rate)); setPreviewVolume(m, gain * clip.volume * T.fadeFactor(clip, t) * T.evalVol(clip.vol_keys, t - clip.start)); m.muted = clip.muted;
     if (playing && !clip.freeze && !clip.reverse) m.play().catch(() => {}); else m.pause();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing, clip, ref, rate]);
   useEffect(() => { // fade and ducking gain follow the playhead
-    const m = ref.current; if (m && clip) setPreviewVolume(m, Math.min(1, gain * clip.volume * T.fadeFactor(clip, t) * T.evalVol(clip.vol_keys, t - clip.start)));
+    const m = ref.current; if (m && clip) setPreviewVolume(m, gain * clip.volume * T.fadeFactor(clip, t) * T.evalVol(clip.vol_keys, t - clip.start));
   }, [t, clip, ref, gain]);
   useEffect(() => { // scrub while paused / drift correction while playing
     const m = ref.current; if (!m || !clip || m.readyState < 1) return;
