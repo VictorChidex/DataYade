@@ -33,6 +33,7 @@ class UserOut(ORM):
     name: str
     email_verified: bool = False
     two_factor: bool = False
+    is_admin: bool = False
 
 
 class WorkspaceIn(BaseModel):

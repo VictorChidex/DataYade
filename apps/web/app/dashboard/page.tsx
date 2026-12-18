@@ -51,7 +51,7 @@ export default function Dashboard() {
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
   const [trash, setTrash] = useState<{ id: string; name: string; days_left: number }[]>([]);
   const [confirmGone, setConfirmGone] = useState<string | null>(null);
-  const [me, setMe] = useState<{ id: string; email: string; email_verified: boolean } | null>(null);
+  const [me, setMe] = useState<{ id: string; email: string; email_verified: boolean; is_admin?: boolean } | null>(null);
   const [resent, setResent] = useState("");
   const loadWs = useCallback(() => api<Workspace[]>("/workspaces").then(w => { setWs(w); return w; }), []);
 
@@ -70,7 +70,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     ensureSession().then(ok => { if (!ok) router.replace("/"); });
-    api<{ id: string; email: string; email_verified: boolean }>("/auth/me").then(setMe).catch(() => {});
+    api<{ id: string; email: string; email_verified: boolean; is_admin?: boolean }>("/auth/me").then(setMe).catch(() => {});
     loadWs().then(w => { if (w[0]) setCur(w[0].id); })
       .catch(() => router.replace("/"));
   }, [router, loadWs]);
@@ -173,6 +173,7 @@ export default function Dashboard() {
               onChange={async e => { try { const u = await api<Workspace>(`/workspaces/${w.id}/settings`, { method: "PATCH", body: JSON.stringify({ auto_captions: e.target.checked }) }); setWs(l => l.map(x => x.id === u.id ? { ...x, auto_captions: u.auto_captions } : x)); } catch (x) { setErr((x as Error).message); } }} />
             <span>Auto-transcribe new uploads and recordings</span></label>) : null; })()}
         <Link href="/account" className="text-xs text-mute hover:text-ink">Account</Link>
+        {me?.is_admin && <Link href="/admin" className="text-xs text-mute hover:text-ink">Admin</Link>}
         <button onClick={async () => { await signOut(); router.push("/"); }} className="text-xs text-mute hover:text-ink">Sign out</button>
       </aside>
       <main className="p-8 space-y-10">

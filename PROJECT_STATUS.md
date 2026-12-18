@@ -51,6 +51,19 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Admin page for plans (v1.89.0)
+- **What it does:** a new **/admin** page, linked as "Admin" on the dashboard for admins only. It has two tables.
+  - **Plans:** every plan with its limits (storage, exports a month, export resolution, transcription and live minutes, largest upload, AI generations) and how many workspaces are on it. **Edit** changes a plan's name and limits in place. Bad values are explained and nothing is saved ("Exports a month: enter a whole number"; export resolution at least 240), and the confirmation names what changed. Workspaces on the plan get the new limits at once.
+  - **Workspaces:** every workspace (search by name or owner email) with its owner, members, storage and this month's exports, transcription and live minutes against its plan's limits; anything at its limit shows in red. A **plan** choice on each row moves the workspace to another plan, after a confirmation.
+- **Who is an admin:** accounts with `is_admin`, set only from the command line on the server: `python -m app.admin grant EMAIL` (also `revoke` and `list`). There is deliberately no API to make someone an admin. `GET /auth/me` now says `is_admin`.
+- **API:** `GET /admin/plans`, `PUT /admin/plans/{key}` (known limits only, 0–10,000,000), `GET /admin/workspaces?q=` (newest first, at most 500), `PUT /admin/workspaces/{id}/plan`. Everyone else gets 403 (401 if not signed in). Every change writes an audit-log entry with the before and after values.
+- **Verified:** 3 new API tests (admins only, the CLI, the workspace list and plan change with the customer seeing the new limits at once, limit validation and the audit log) and 3 editor tests for the edit form. 250 API and 136 editor tests, tsc/build clean. In the browser, with the local test account made admin from the CLI:
+  - The page listed the 5 plans and the 5 local workspaces with their usage; one at 10 / 10 exports showed in red.
+  - Moving the test workspace to Creator showed its new limits (0 / 100 exports, 600 minutes) and wrote the audit entry (from free to creator).
+  - Editing Business exports refused "-5" and saved "2 500" as 2,500.
+  - Both changes were put back, and after `revoke` the page said it is for admins only.
+- **Not built / limits:** no billing or prices; no per-workspace limit overrides (a workspace takes its plan's limits); admin actions don't need a second sign-in step; the workspace list stops at 500 and works out this month's usage one workspace at a time, which is fine for the beta but slow for thousands.
+
 ## Live studio chat (v1.88.0)
 - **What it does:** everyone in a live studio, host and guests, has a **Chat** panel at the top of the side panel. Enter sends and Shift+Enter starts a new line. Messages show the sender's name, a "host" tag for the host, and the time; your own show as "You". Several messages in a row from one person within 2 minutes share one name line, and the list scrolls to the newest.
 - **How it works:** messages go over the live room's own data channel (LiveKit text streams, topic `lk.chat`), so there is no new server code, storage or cost. Guest tokens already allowed data. Text is trimmed, long blank runs are shortened, a message is capped at 500 characters, and it is always shown as plain text, never HTML. The newest 200 messages stay on screen.
@@ -617,7 +630,7 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - Known cost note: Egress is CPU-heavy (software x264 + headless Chrome; ~1.5 GB RAM, ~1 CPU per 720p stream on this machine). A public deployment will need a larger server than the $20 beta budget if several streams run at once.
 
 ## Not built yet (summary; see docs/FEATURE_REGISTER.md for the full list with evidence)
-Social sign-in, admin UI for plans, cloud storage adapter, live compositing in the editor preview, polls and chat moderation in the live studio, text to speech, AI video generation (blocked: no GPU), publishing to platforms, cost dashboard, desktop (blocked: no Rust) and mobile apps.
+Social sign-in, billing, cloud storage adapter, live compositing in the editor preview, polls and chat moderation in the live studio, text to speech, AI video generation (blocked: no GPU), publishing to platforms, cost dashboard, desktop (blocked: no Rust) and mobile apps.
 
 ## Environment blockers found
 | Item | State | Needed for |

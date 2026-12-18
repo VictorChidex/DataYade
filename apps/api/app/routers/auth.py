@@ -74,7 +74,7 @@ def _verification_mail(db: Session, user: User, background: BackgroundTasks) -> 
 
 
 def _user_out(u: User) -> UserOut:
-    return UserOut(id=u.id, email=u.email, name=u.name, email_verified=bool(u.email_verified_at), two_factor=mfa.enabled(u))
+    return UserOut(id=u.id, email=u.email, name=u.name, email_verified=bool(u.email_verified_at), two_factor=mfa.enabled(u), is_admin=bool(u.is_admin))
 
 
 @router.post("/register", response_model=TokenOut, status_code=201)

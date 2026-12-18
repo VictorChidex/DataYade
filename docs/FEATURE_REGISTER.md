@@ -2,7 +2,7 @@
 
 Status values: `not-started` · `partial` · `done` (implemented AND covered by automated tests, plus a browser check where there is UI) · `blocked`.
 Evidence points at the tests (in `apps/api/tests/` and `apps/web/lib/*.test.ts`) and the PROJECT_STATUS.md section that records how it was checked.
-Last reviewed against the code: v1.88.0 (247 API tests, 133 editor tests).
+Last reviewed against the code: v1.89.0 (250 API tests, 136 editor tests).
 
 ## Module 1: Accounts and workspaces
 | ID | Feature | Status | Evidence / notes |
@@ -15,9 +15,9 @@ Last reviewed against the code: v1.88.0 (247 API tests, 133 editor tests).
 | M1-06 | Social sign-in (Google/GitHub) | not-started | needs OAuth app registrations (account creation: ask first) |
 | M1-07 | Sessions: refresh rotation, logout, logout everywhere | done | `test_auth_hardening.py` (rotation, replay detection, hashed storage) |
 | M1-08 | Usage limits (storage quota, monthly exports) | done | `test_api.py::test_quota_and_viewer_role`, `test_render.py::test_failed_job_not_counted_and_validation` |
-| M1-09 | Plans (config-driven tiers) | partial | `Plan` table and limits exist; no admin editing, no billing |
+| M1-09 | Plans (config-driven tiers) | partial | `Plan` table and limits; admins edit limits and move workspaces between plans (v1.89.0); no billing |
 | M1-10 | Audit log | done | written for auth, broadcast, privacy and transcript events; checked in several tests |
-| M1-11 | Admin UI for plans/quotas | not-started | |
+| M1-11 | Admin UI for plans/quotas | done | `/admin` page, `test_admin.py` (3 tests), `lib/admin.test.ts`; admins are set from the command line (`python -m app.admin grant EMAIL`) |
 | M1-12 | Two-step sign-in (TOTP + recovery codes) | done | `test_mfa_email.py` |
 | M1-13 | Privacy: data export, account and workspace deletion, retention purge | done | `test_privacy.py`, `test_project_trash.py` |
 

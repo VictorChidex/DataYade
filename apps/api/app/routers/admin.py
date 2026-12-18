@@ -1,0 +1,106 @@
+"""Admin pages' API: every workspace with its plan and this month's usage, moving a workspace to another plan, and
+editing a plan's limits. Only accounts with users.is_admin (set with `python -m app.admin grant EMAIL`); every change
+is written to the audit log."""
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from .. import usage as usage_mod
+from ..db import get_db
+from ..deps import current_user
+from ..models import Asset, AuditLog, Membership, Plan, User, Workspace
+from ..plans import DEFAULT_PLANS
+
+router = APIRouter(prefix="/admin", tags=["admin"])
+
+LIMIT_KEYS = list(DEFAULT_PLANS["free"][1])   # the limits every plan has
+LIMIT_MAX = 10_000_000
+
+
+def admin_user(user: User = Depends(current_user)) -> User:
+    if not user.is_admin:
+        raise HTTPException(403, "Admins only")
+    return user
+
+
+@router.get("/plans")
+def list_plans(admin: User = Depends(admin_user), db: Session = Depends(get_db)):
+    counts = dict(db.execute(select(Workspace.plan_key, func.count()).group_by(Workspace.plan_key)).all())
+    order = {k: i for i, k in enumerate(DEFAULT_PLANS)}
+    plans = sorted(db.scalars(select(Plan)).all(), key=lambda p: order.get(p.key, 99))
+    return [{"key": p.key, "name": p.name, "limits": {k: p.limits.get(k, 0) for k in LIMIT_KEYS}, "workspaces": counts.get(p.key, 0)}
+            for p in plans]
+
+
+class PlanEdit(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=64)
+    limits: dict[str, int] = Field(default_factory=dict)
+
+
+@router.put("/plans/{key}")
+def edit_plan(key: str, body: PlanEdit, admin: User = Depends(admin_user), db: Session = Depends(get_db)):
+    p = db.get(Plan, key)
+    if not p:
+        raise HTTPException(404, "No such plan")
+    bad = [k for k in body.limits if k not in LIMIT_KEYS]
+    if bad:
+        raise HTTPException(422, f"Unknown limit: {', '.join(bad)}")
+    if any(v < 0 or v > LIMIT_MAX for v in body.limits.values()):
+        raise HTTPException(422, f"Limits must be between 0 and {LIMIT_MAX}")
+    if "max_export_height" in body.limits and body.limits["max_export_height"] < 240:
+        raise HTTPException(422, "The export height limit must be at least 240")
+    before = {"name": p.name, "limits": dict(p.limits)}
+    p.limits = {**p.limits, **body.limits}       # a new dict, so the JSON column is saved
+    if body.name:
+        p.name = body.name
+    changed = {k: [before["limits"].get(k), v] for k, v in body.limits.items() if before["limits"].get(k) != v}
+    if body.name and body.name != before["name"]:
+        changed["name"] = [before["name"], body.name]
+    if changed:
+        db.add(AuditLog(actor_id=admin.id, action="admin.plan_edited", detail={"plan": key, "changed": changed}))
+    db.commit()
+    return {"key": p.key, "name": p.name, "limits": {k: p.limits.get(k, 0) for k in LIMIT_KEYS}, "changed": sorted(changed)}
+
+
+@router.get("/workspaces")
+def list_workspaces(q: str = "", admin: User = Depends(admin_user), db: Session = Depends(get_db)):
+    """Every workspace with its owner, plan, member count and this month's usage (newest first, at most 500)."""
+    owners = dict(db.execute(select(Membership.workspace_id, User.email).join(User, User.id == Membership.user_id)
+                             .where(Membership.role == "owner")).all())
+    members = dict(db.execute(select(Membership.workspace_id, func.count()).group_by(Membership.workspace_id)).all())
+    storage = dict(db.execute(select(Asset.workspace_id, func.coalesce(func.sum(Asset.size), 0)).group_by(Asset.workspace_id)).all())
+    needle = q.strip().lower()
+    out = []
+    for w in db.scalars(select(Workspace).order_by(Workspace.created_at.desc())):
+        owner = owners.get(w.id, "")
+        if needle and needle not in w.name.lower() and needle not in owner.lower():
+            continue
+        out.append({"id": w.id, "name": w.name, "kind": w.kind, "plan_key": w.plan_key, "owner": owner,
+                    "members": members.get(w.id, 0), "created_at": w.created_at.isoformat(),
+                    "storage_mb": round(storage.get(w.id, 0) / 1048576, 1),
+                    "exports": usage_mod.exports_used(db, w.id),
+                    "transcription_minutes": round(usage_mod.transcription_seconds(db, w.id) / 60, 1),
+                    "broadcast_minutes": round(usage_mod.broadcast_seconds(db, w.id) / 60, 1)})
+        if len(out) >= 500:
+            break
+    return out
+
+
+class PlanChange(BaseModel):
+    plan_key: str = Field(min_length=1, max_length=32)
+
+
+@router.put("/workspaces/{workspace_id}/plan")
+def change_plan(workspace_id: str, body: PlanChange, admin: User = Depends(admin_user), db: Session = Depends(get_db)):
+    w = db.get(Workspace, workspace_id)
+    if not w:
+        raise HTTPException(404, "No such workspace")
+    if not db.get(Plan, body.plan_key):
+        raise HTTPException(422, "No such plan")
+    if w.plan_key != body.plan_key:
+        db.add(AuditLog(actor_id=admin.id, action="admin.workspace_plan_changed",
+                        detail={"workspace": w.id, "from": w.plan_key, "to": body.plan_key}))
+        w.plan_key = body.plan_key
+        db.commit()
+    return {"id": w.id, "plan_key": w.plan_key}
