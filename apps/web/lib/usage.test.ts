@@ -36,3 +36,12 @@ test("reset date text", () => {
   assert.equal(resetText(""), "");
   assert.equal(resetText("garbage"), "");
 });
+
+test("usage history labels and cells", async () => {
+  const { monthLabel, historyCells } = await import("./usage.ts");
+  assert.equal(monthLabel("2026-12"), "Dec 2026");
+  assert.equal(monthLabel("2027-01"), "Jan 2027");
+  assert.equal(monthLabel("2026-13"), "2026-13");
+  assert.deepEqual(historyCells({ exports: 4, transcription_minutes: 1.5, broadcast_minutes: 0, uploaded_mb: 0.01 }), ["4", "1.5 min", "–", "<0.1 MB"]);
+  assert.deepEqual(historyCells({ exports: 0, transcription_minutes: 0, broadcast_minutes: 0, uploaded_mb: 0 }), ["–", "–", "–", "–"]);
+});

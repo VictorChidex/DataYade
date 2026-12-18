@@ -1,5 +1,5 @@
 """Monthly usage per workspace, counted from the usage ledger (calendar month, UTC). Shared by the limit checks and the usage page."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -51,24 +51,71 @@ def _aware(d: datetime) -> datetime:
     return d if d.tzinfo else d.replace(tzinfo=timezone.utc)  # SQLite hands datetimes back without a zone
 
 
-def broadcast_seconds(db: Session, workspace_id: str, now: datetime | None = None) -> int:
-    """Seconds streamed this month: every broadcast that reached the output service, from its start (or the
-    start of the month) to its end (or now, while it is still on air). Streams that never started are free."""
+def _broadcast_spans(db: Session, workspace_id: str, start: datetime, end: datetime, now: datetime):
+    """(user id, seconds) for each broadcast's time on air inside [start, end). Streams that never reached the
+    output service are free; one still on air counts up to now."""
     from .models import Broadcast, Studio
-    now = now or datetime.now(timezone.utc)
-    m = month_start(now)
     rows = db.scalars(select(Broadcast).join(Studio, Studio.id == Broadcast.studio_id).where(
         Studio.workspace_id == workspace_id, Broadcast.egress_id != "")).all()
-    total = 0.0
     for b in rows:
-        end = _aware(b.ended_at) if b.ended_at else (now if b.status in ("starting", "live") else None)
-        if end is None:
+        stop = _aware(b.ended_at) if b.ended_at else (now if b.status in ("starting", "live") else None)
+        if stop is None:
             continue
-        start = max(_aware(b.started_at), m)
-        total += max(0.0, (end - start).total_seconds())
-    return int(total)
+        secs = (min(stop, end) - max(_aware(b.started_at), start)).total_seconds()
+        if secs > 0:
+            yield b.started_by, secs
+
+
+def broadcast_seconds(db: Session, workspace_id: str, now: datetime | None = None) -> int:
+    """Seconds streamed this month (see _broadcast_spans)."""
+    now = now or datetime.now(timezone.utc)
+    return int(sum(s for _, s in _broadcast_spans(db, workspace_id, month_start(now), now, now)))
 
 
 def broadcast_left(db: Session, workspace_id: str) -> int:
     """Seconds of streaming left this month (0 or more)."""
     return max(0, limits(db, workspace_id).get("broadcast_minutes", 0) * 60 - broadcast_seconds(db, workspace_id))
+
+
+UPLOAD_KINDS = ("storage.upload", "storage.recording", "storage.thumbnail")
+
+
+def months(n: int, now: datetime | None = None) -> list[tuple[datetime, datetime]]:
+    """The last n calendar months (UTC), newest first, as [start, end) pairs; the current month is first."""
+    out, start = [], month_start(now)
+    for _ in range(n):
+        out.append((start, next_month(start)))
+        start = month_start(start - timedelta(days=1))
+    return out
+
+
+def _empty() -> dict:
+    return {"exports": 0, "transcription_seconds": 0, "broadcast_seconds": 0.0, "uploaded_bytes": 0}
+
+
+def breakdown(db: Session, workspace_id: str, start: datetime, end: datetime, now: datetime | None = None) -> dict[str, dict]:
+    """Usage in [start, end) per user id: exports, seconds transcribed, seconds streamed and bytes added."""
+    now = now or datetime.now(timezone.utc)
+    out: dict[str, dict] = {}
+    rows = db.execute(select(UsageEvent.user_id, UsageEvent.kind, func.count(), func.coalesce(func.sum(UsageEvent.quantity), 0)).where(
+        UsageEvent.workspace_id == workspace_id, UsageEvent.created_at >= start, UsageEvent.created_at < end)
+        .group_by(UsageEvent.user_id, UsageEvent.kind)).all()
+    for uid, kind, count, qty in rows:
+        r = out.setdefault(uid or "", _empty())
+        if kind == "export":
+            r["exports"] += count
+        elif kind == "transcription":
+            r["transcription_seconds"] += qty
+        elif kind in UPLOAD_KINDS:
+            r["uploaded_bytes"] += qty
+    for uid, secs in _broadcast_spans(db, workspace_id, start, end, now):
+        out.setdefault(uid or "", _empty())["broadcast_seconds"] += secs
+    return out
+
+
+def total(rows: dict[str, dict]) -> dict:
+    t = _empty()
+    for r in rows.values():
+        for k in t:
+            t[k] += r[k]
+    return t

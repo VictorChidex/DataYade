@@ -46,6 +46,29 @@ def usage(workspace_id: str, user: User = Depends(current_user), db: Session = D
                     broadcast_minutes_limit=plan.limits.get("broadcast_minutes", 0))
 
 
+def _row(r: dict) -> dict:
+    return {"exports": r["exports"], "transcription_minutes": round(r["transcription_seconds"] / 60, 1),
+            "broadcast_minutes": round(r["broadcast_seconds"] / 60, 1), "uploaded_mb": round(r["uploaded_bytes"] / 1048576, 1)}
+
+
+@router.get("/{workspace_id}/usage/history")
+def usage_history(workspace_id: str, months: int = 6, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Month-by-month totals (newest first), and for owners/admins who used what this month."""
+    m = require_role(db, user, workspace_id, "viewer")
+    months = max(1, min(12, months))
+    periods = usage_mod.months(months)
+    out = {"months": [{"month": a.strftime("%Y-%m"), **_row(usage_mod.total(usage_mod.breakdown(db, workspace_id, a, b)))} for a, b in periods],
+           "members": None}
+    if m.role in ("owner", "admin"):
+        a, b = periods[0]
+        rows = usage_mod.breakdown(db, workspace_id, a, b)
+        people = {u.id: u for u in db.scalars(select(User).where(User.id.in_(list(rows)))).all()}
+        out["members"] = sorted(({"user_id": uid, "name": (people[uid].name or people[uid].email) if uid in people else "Former member",
+                                  "email": people[uid].email if uid in people else "", **_row(r)} for uid, r in rows.items()),
+                                key=lambda x: (-x["exports"], -x["transcription_minutes"], -x["broadcast_minutes"], -x["uploaded_mb"], x["name"]))
+    return out
+
+
 class SettingsIn(BaseModel):
     auto_captions: bool
 

@@ -123,3 +123,49 @@ def test_failed_transcriptions_are_not_counted(c, monkeypatch):
     url = f"/api/v1/workspaces/{w}/assets/{a}/transcript"
     assert c.post(url, headers=h).status_code == 202 and wait_ready(c, h, url) == "failed"
     assert c.get(f"/api/v1/workspaces/{w}/usage", headers=h).json()["transcription_minutes_used"] == 0
+
+
+def test_month_list():
+    ms = usage.months(3, datetime(2026, 2, 10, tzinfo=timezone.utc))
+    assert [a.strftime("%Y-%m") for a, _ in ms] == ["2026-02", "2026-01", "2025-12"]
+    assert ms[2][1] == datetime(2026, 1, 1, tzinfo=timezone.utc), "each month ends where the next starts"
+
+
+def test_usage_history_by_month_and_by_member(c):
+    from sqlalchemy import select
+    from app.models import Broadcast, Membership, Studio, User
+    h, w = account(c, "hist1@x.com", minutes=60)
+    r2 = c.post("/api/v1/auth/register", json={"email": "hist2@x.com", "password": PW, "name": "Second"})
+    h2 = {"Authorization": f"Bearer {r2.json()['access_token']}"}
+    m, prev = usage.month_start(), usage.month_start() - timedelta(days=3)
+    with SessionLocal() as db:
+        u1 = db.scalar(select(User).where(User.email == "hist1@x.com")).id
+        u2 = db.scalar(select(User).where(User.email == "hist2@x.com")).id
+        db.add(Membership(user_id=u2, workspace_id=w, role="viewer"))
+        ev = lambda uid, kind, q, when=None: db.add(UsageEvent(workspace_id=w, user_id=uid, kind=kind, quantity=q, **({"created_at": when} if when else {})))
+        ev(u1, "export", 1); ev(u1, "export", 1); ev(u2, "export", 1)
+        ev(u1, "transcription", 90); ev(u2, "transcription", 30, prev)
+        ev(u1, "storage.upload", 3 * 1048576); ev(u2, "storage.recording", 1048576, prev)
+        ev("gone-user", "export", 1)
+        ev(u1, "export", 1, usage.month_start() - timedelta(days=200))  # older than 6 months: not listed
+        s = Studio(workspace_id=w, name="S", created_by=u1, room_name="hist-" + w[:8]); db.add(s); db.flush()
+        db.add(Broadcast(studio_id=s.id, egress_id="EG_h", status="ended", started_by=u2, destination_ids=[],
+                         started_at=m - timedelta(minutes=20), ended_at=m + timedelta(minutes=10)))  # 20 min last month, 10 this month
+        db.commit()
+    r = c.get(f"/api/v1/workspaces/{w}/usage/history", headers=h).json()
+    assert len(r["months"]) == 6 and r["months"][0]["month"] == m.strftime("%Y-%m")
+    now_, last = r["months"][0], r["months"][1]
+    assert now_ == {"month": m.strftime("%Y-%m"), "exports": 4, "transcription_minutes": 1.5, "broadcast_minutes": 10.0, "uploaded_mb": 3.0}
+    assert last == {"month": prev.strftime("%Y-%m"), "exports": 0, "transcription_minutes": 0.5, "broadcast_minutes": 20.0, "uploaded_mb": 1.0}
+    assert sum(x["exports"] for x in r["months"]) == 4
+    people = {x["name"]: x for x in r["members"]}
+    assert r["members"][0]["email"] == "hist1@x.com", "busiest first"
+    assert people["Second"]["exports"] == 1 and people["Second"]["broadcast_minutes"] == 10.0 and people["Second"]["transcription_minutes"] == 0
+    assert people["Former member"]["exports"] == 1 and people["Former member"]["email"] == ""
+    # a viewer sees the months but not who used what
+    rv = c.get(f"/api/v1/workspaces/{w}/usage/history?months=2", headers=h2).json()
+    assert len(rv["months"]) == 2 and rv["members"] is None
+    assert len(c.get(f"/api/v1/workspaces/{w}/usage/history?months=99", headers=h).json()["months"]) == 12
+    # someone outside the workspace learns nothing
+    r3 = c.post("/api/v1/auth/register", json={"email": "hist3@x.com", "password": PW})
+    assert c.get(f"/api/v1/workspaces/{w}/usage/history", headers={"Authorization": f"Bearer {r3.json()['access_token']}"}).status_code == 404

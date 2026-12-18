@@ -44,3 +44,24 @@ export function resetText(iso?: string): string {
   if (isNaN(d.getTime())) return "";
   return `Monthly counts reset on ${d.getUTCDate()} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()]}`;
 }
+
+export type HistoryRow = { exports: number; transcription_minutes: number; broadcast_minutes: number; uploaded_mb: number };
+export type UsageHistory = {
+  months: (HistoryRow & { month: string })[];
+  members: (HistoryRow & { user_id: string; name: string; email: string })[] | null;
+};
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "2026-12" → "Dec 2026" (anything else is shown as given). */
+export function monthLabel(ym: string): string {
+  const m = /^(\d{4})-(\d{2})$/.exec(ym);
+  const i = m ? +m[2] - 1 : -1;
+  return m && i >= 0 && i < 12 ? `${MONTHS[i]} ${m[1]}` : ym;
+}
+
+/** The four numbers of a history row as table cells: a dash for nothing, otherwise the value (see num above). */
+export function historyCells(r: HistoryRow): string[] {
+  const cell = (n: number, unit = "") => (n ? num(n) + unit : "–");
+  return [cell(r.exports), cell(r.transcription_minutes, " min"), cell(r.broadcast_minutes, " min"), cell(r.uploaded_mb, " MB")];
+}

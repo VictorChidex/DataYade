@@ -7,6 +7,7 @@ import { uploadFile } from "@/lib/upload";
 import { loadPrefs, savePrefs } from "@/lib/prefs";
 import { TagEditor, TagManager } from "@/components/TagEditor";
 import { resetText, usageMeters } from "@/lib/usage";
+import UsageHistory from "@/components/UsageHistory";
 import { noMatchText, captionBadge, captionsPending, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagCounts, tagQuery } from "@/lib/media";
 import { filterSortProjects, isSortKey, SORT_LABELS, SortKey } from "@/lib/projects";
 import { api, Asset, ensureSession, Project, signOut, Usage, Workspace } from "@/lib/api";
@@ -23,6 +24,7 @@ export default function Dashboard() {
   useEffect(() => { const p = loadPrefs([]); if (isSortKey(p.projectSort)) setSort(p.projectSort); if (isMediaFilter(p.mediaFilter)) setMk(p.mediaFilter); if (isMediaSort(p.mediaSort)) setMs(p.mediaSort); }, []);
   const [assets, setAssets] = useState<Asset[]>([]);
   const [usage, setUsage] = useState<Usage | null>(null);
+  const [history, setHistory] = useState(false);
   const [name, setName] = useState("");
   const [studios, setStudios] = useState<{ id: string; name: string }[]>([]);
   const [sname, setSname] = useState("");
@@ -117,7 +119,9 @@ export default function Dashboard() {
             <div className="mt-0.5 h-1.5 rounded bg-raised"><div className={`h-full rounded ${m.tone === "full" ? "bg-red-500" : m.tone === "warn" ? "bg-amber-400" : "bg-ok"}`} style={{ width: `${m.pct}%` }} /></div>
           </div>)}
           {resetText(usage.resets_on) && <div className="opacity-70">{resetText(usage.resets_on)}</div>}
+          <button className="underline hover:text-ink" onClick={() => setHistory(true)}>Usage history</button>
         </div>}
+        {history && cur && <UsageHistory ws={cur} onClose={() => setHistory(false)} />}
         {(() => { const w = ws.find(x => x.id === cur); return w && (w.role === "owner" || w.role === "admin") ? (
           <label className="flex items-start gap-2 text-xs text-mute" title="Runs speech-to-text on this computer for every new video/audio upload and recording">
             <input type="checkbox" aria-label="Auto-transcribe new uploads" className="mt-0.5" checked={!!w.auto_captions}
