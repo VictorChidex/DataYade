@@ -944,3 +944,30 @@ export function silencesInClip(found: [number, number][], c: Clip): { src: [numb
   return found.map(([a, b]) => [Math.max(a, w0), Math.min(b, w1)] as [number, number]).filter(([a, b]) => b - a > 0.05)
     .sort((x, y) => x[0] - y[0]).map(src => ({ src, at: c.start + (src[0] - w0) / sp, len: (src[1] - src[0]) / sp }));
 }
+
+/** "1:05" or "1:02:05": the time format YouTube reads in a video description. */
+export const chapterClock = (sec: number) => {
+  const s = Math.floor(sec + 1e-6), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+};
+
+/** The markers as a chapter list to paste into a video description, one "0:00 Label" line each, following the same rules
+ * as the chapters written into exports: a "Start" chapter is added when the first marker is not at 0:00, markers past the
+ * end are left out, and two markers less than a second apart count once. `problems` lists why YouTube would ignore it. */
+export function chapterText(tl: Timeline): { text: string; problems: string[] } {
+  const end = totalDuration(tl), pts: { t: number; label: string }[] = [];
+  for (const m of sortedMarkers(tl)) {
+    if (m.t >= end - 0.05) continue;
+    const t = Math.floor(m.t + 1e-6);                       // whole seconds, as they are written
+    if (pts.length && t - pts[pts.length - 1].t < 1) continue;
+    pts.push({ t, label: m.label.trim() });
+  }
+  if (!pts.length) return { text: "", problems: ["No markers inside the video"] };
+  if (pts[0].t > 0) pts.unshift({ t: 0, label: "Start" });
+  const text = pts.map((p, i) => `${chapterClock(p.t)} ${p.label || `Chapter ${i + 1}`}`).join("\n");
+  const problems: string[] = [];
+  if (pts.length < 3) problems.push("YouTube needs at least 3 chapters");
+  const short = pts.filter((p, i) => (i + 1 < pts.length ? pts[i + 1].t : end) - p.t < 10).length;
+  if (short) problems.push(`YouTube needs every chapter to be at least 10 s long (${short} ${short === 1 ? "is" : "are"} shorter)`);
+  return { text, problems };
+}

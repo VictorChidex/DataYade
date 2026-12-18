@@ -937,3 +937,16 @@ test("silences can leave a short pause", () => {
   assert.deepEqual(T.leavePause([[2, 5]], 0.4, 2), [[2.4, 4.6]], "at 2x speed, 0.4 s as played is 0.8 s of source");
   assert.deepEqual(T.leavePause([[2, 5]], 0), [[2, 5]]);
 });
+
+test("markers become a chapter list for a video description", () => {
+  const v = (dur: number, markers: T.Marker[]): T.Timeline => ({ version: 1, width: 1280, height: 720, fps: 30, markers,
+    tracks: [{ id: "V1", kind: "video", clips: [{ id: "c", asset_id: "a", start: 0, duration: dur, in_point: 0, speed: 1, volume: 1, muted: false }] }] });
+  const r = T.chapterText(v(4000, [{ t: 65.7, label: " Intro " }, { t: 3725, label: "" }, { t: 65.9, label: "dup" }, { t: 9999, label: "past the end" }]));
+  assert.equal(r.text, "0:00 Start\n1:05 Intro\n1:02:05 Chapter 3", "Start added, labels trimmed, near-duplicates and markers past the end left out");
+  assert.deepEqual(r.problems, []);
+  const few = T.chapterText(v(30, [{ t: 0, label: "Only" }, { t: 25, label: "Late" }]));
+  assert.equal(few.text, "0:00 Only\n0:25 Late");
+  assert.deepEqual(few.problems, ["YouTube needs at least 3 chapters", "YouTube needs every chapter to be at least 10 s long (1 is shorter)"]);
+  assert.deepEqual(T.chapterText(v(30, [])).problems, ["No markers inside the video"]);
+  assert.equal(T.chapterClock(59.99), "0:59"); assert.equal(T.chapterClock(3600), "1:00:00");
+});

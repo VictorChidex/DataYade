@@ -421,6 +421,7 @@ export default function Editor() {
     if (to !== null) el.scrollLeft = to;
   }, [t, pps, followOn]);
   const [keysOpen, setKeysOpen] = useState(false);
+  const [chapters, setChapters] = useState<string | null>(null);   // the last chapter list made from the markers
   const [mf, setMf] = useState(ALL_FOLDERS);
   useEffect(() => { setMf(loadFolder(localStorage, ws, "media")); }, [ws]);
   const chooseMf = (f: string) => { setMf(f); saveFolder(localStorage, ws, f, "media"); };
@@ -717,7 +718,22 @@ export default function Editor() {
                 onFreeze={() => commit(T.freezeAt(h.present, selInfo.clip.id, t))} />}
             </div>) : <p className="text-mute">Select a clip.<br /><br />Press <b>?</b> (or the Keys button) for every keyboard shortcut.</p>}
             {T.sortedMarkers(tl).length > 0 && (<div className="mt-4 space-y-1" data-testid="marker-list">
-              <div className="text-xs uppercase tracking-wide text-mute">Markers</div>
+              <div className="flex items-center justify-between text-xs uppercase tracking-wide text-mute">Markers
+                <button className="normal-case tracking-normal text-accent hover:underline" data-testid="copy-chapters"
+                  title="Copies the markers as a chapter list (0:00 Start, 1:05 Intro…) to paste into a YouTube description"
+                  onClick={async () => {
+                    const c = T.chapterText(tl);
+                    if (!c.text) { setMsg(c.problems[0]); setChapters(null); return; }
+                    setChapters(c.text);
+                    const n = c.text.split("\n").length, note = c.problems.length ? `. Note: ${c.problems.join("; ")}` : "";
+                    let ok = false;
+                    try { await navigator.clipboard.writeText(c.text); ok = true; }
+                    catch { // clipboard blocked: copy from the box below instead (the old copy command works on a selection)
+                      const box = document.querySelector<HTMLTextAreaElement>("[data-testid=chapter-text]");
+                      if (box) { box.value = c.text; box.select(); try { ok = document.execCommand("copy"); } catch { ok = false; } }
+                    }
+                    setMsg(ok ? `Copied ${n} chapters${note}` : `${n} chapters are in the box below the markers: copy them from there (the browser blocked the clipboard)${note}`);
+                  }}>Copy as chapters</button></div>
               {T.sortedMarkers(tl).map((m, i) => (<div key={`${i}-${m.t}`} className="flex items-center gap-1 text-xs">
                 <button className="font-mono text-accent hover:underline" onClick={() => { setPlaying(false); setT(m.t); }} title="Jump here">{T.fmt(m.t).slice(0, -3)}</button>
                 <input aria-label={`Marker ${i + 1} label`} maxLength={60} defaultValue={m.label} placeholder="Label" className="min-w-0 flex-1 rounded border border-line bg-raised px-1 py-0.5" onBlur={e => { if (e.target.value !== m.label) commit(T.labelMarker(h.present, i, e.target.value)); }} onKeyDown={e => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
@@ -725,6 +741,10 @@ export default function Editor() {
                   {T.MARKER_COLORS.map(c => <option key={c.hex} value={c.hex} style={{ color: c.hex }}>{c.name}</option>)}</select>
                 <button aria-label={`Remove marker ${i + 1}`} className="text-mute hover:text-accent" onClick={() => commit(T.removeMarker(h.present, i))}>✕</button>
               </div>))}
+              {chapters !== null && <div className="space-y-1 pt-1">
+                <textarea readOnly data-testid="chapter-text" aria-label="Chapter list" rows={Math.min(8, chapters.split("\n").length)} value={chapters}
+                  onFocus={e => e.currentTarget.select()} className="w-full resize-none rounded border border-line bg-raised p-1 font-mono text-xs" />
+                <button className="text-xs text-mute hover:text-accent" onClick={() => setChapters(null)}>Hide chapter list</button></div>}
             </div>)}
         </aside>
       </div>
