@@ -1,4 +1,5 @@
 # Changelog
+## 1.79.0 — Review silences one by one before removing them
 ## 1.78.0 — Long thumbnail titles wrap and shrink to fit
 - Fix: multi-line burned-in text no longer shows blank lines between lines on Windows, and its lines are centred.
 ## 1.77.0 — Eased keyframes (slow start and stop), in preview and export

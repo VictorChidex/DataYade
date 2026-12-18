@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { api, Asset } from "@/lib/api";
-import type { Clip } from "@/lib/timeline";
+import { silencesInClip, type Clip } from "@/lib/timeline";
 
 // How picky the detector is: quieter threshold + longer gap = only obvious dead air.
 const LEVELS = {
@@ -11,16 +11,21 @@ const LEVELS = {
 } as const;
 type Level = keyof typeof LEVELS;
 
-export default function SilencePanel({ ws, asset, clip, btn, onCut }: { ws: string; asset: Asset; clip: Clip; btn: string; onCut: (ranges: [number, number][]) => void }) {
+const clock = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
+
+export default function SilencePanel({ ws, asset, clip, btn, onCut, onSeek }: { ws: string; asset: Asset; clip: Clip; btn: string; onCut: (ranges: [number, number][]) => void; onSeek?: (t: number) => void }) {
   const [level, setLevel] = useState<Level>("normal");
   const [found, setFound] = useState<[number, number][] | null>(null);
   const [msg, setMsg] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
-  useEffect(() => { setFound(null); setMsg(""); setErr(""); }, [asset.id, clip.id, clip.in_point, clip.duration, clip.speed, level]);
+  const [skip, setSkip] = useState<Set<number>>(new Set());   // silences the user unticked (kept), by list position
+  useEffect(() => { setFound(null); setMsg(""); setErr(""); setSkip(new Set()); }, [asset.id, clip.id, clip.in_point, clip.duration, clip.speed, level]);
 
   // only the part of each silence that falls inside what this clip actually plays
-  const sp = clip.speed || 1, w0 = clip.in_point, w1 = clip.in_point + clip.duration * sp;
-  const inside = (found ?? []).map(([a, b]) => [Math.max(a, w0), Math.min(b, w1)] as [number, number]).filter(([a, b]) => b - a > 0.05);
-  const saved = inside.reduce((n, [a, b]) => n + (b - a) / sp, 0);
+  const list = silencesInClip(found ?? [], clip);
+  const chosen = list.filter((_, i) => !skip.has(i));
+  const inside = chosen.map(x => x.src);
+  const saved = chosen.reduce((n, x) => n + x.len, 0);
+  const toggle = (i: number) => setSkip(s => { const n = new Set(s); if (n.has(i)) n.delete(i); else n.add(i); return n; });
   const disabled = !!clip.reverse || !!clip.freeze;
 
   return (
@@ -35,14 +40,27 @@ export default function SilencePanel({ ws, asset, clip, btn, onCut }: { ws: stri
           try {
             const L = LEVELS[level];
             const r = await api<{ silences: [number, number][] }>(`/workspaces/${ws}/assets/${asset.id}/silences?threshold_db=${L.threshold_db}&min_seconds=${L.min_seconds}`);
-            setFound(r.silences);
+            setFound(r.silences); setSkip(new Set());
             if (!r.silences.length) setMsg("No silences found at this setting.");
           } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
         }}>Find silences</button>
+        {found && list.length > 0 && <>
+          <div className="flex items-center justify-between text-mute"><span>{list.length} found · untick any to keep</span>
+            <button className="underline" onClick={() => setSkip(skip.size ? new Set() : new Set(list.map((_, i) => i)))}>{skip.size ? "Tick all" : "Untick all"}</button></div>
+          <ul className="max-h-48 space-y-0.5 overflow-y-auto" data-testid="silence-list">
+            {list.map((x, i) => (
+              <li key={i} className="flex items-center gap-1.5">
+                <input type="checkbox" aria-label={`Remove the silence at ${clock(x.at)}`} checked={!skip.has(i)} onChange={() => toggle(i)} />
+                <button className="font-mono text-accent hover:underline" title="Move the playhead to just before this silence, to listen to it"
+                  onClick={() => onSeek?.(Math.max(clip.start, x.at - 1))}>{clock(x.at)}</button>
+                <span className="text-mute">{x.len.toFixed(1)}s</span>
+              </li>))}
+          </ul></>}
         {found && inside.length > 0 && <button className={btn + " w-full !bg-accent !text-black"} onClick={() => {
           onCut(inside); setMsg(`Removed ${inside.length} silence${inside.length > 1 ? "s" : ""} (${saved.toFixed(1)}s). Undo brings them back.`); setFound(null);
         }}>Remove {inside.length} silence{inside.length > 1 ? "s" : ""} ({saved.toFixed(1)}s)</button>}
-        {found && found.length > 0 && inside.length === 0 && <p className="text-mute">None in the part of the clip you kept.</p>}
+        {found && list.length > 0 && inside.length === 0 && <p className="text-mute">All unticked: nothing will be removed.</p>}
+        {found && found.length > 0 && list.length === 0 && <p className="text-mute">None in the part of the clip you kept.</p>}
       </>}
       {msg && <p role="status">{msg}</p>}
       {err && <p role="alert" className="text-accent">{err}</p>}

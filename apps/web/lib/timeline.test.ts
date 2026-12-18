@@ -923,3 +923,11 @@ test("eased keyframes start and stop slowly, the same curve as the exporter", ()
   assert.equal(on.tracks[0].clips[0].keys![0].ease, true);
   assert.equal(T.applyPreset(tl, "c", "slide-in-left").tracks[0].clips[0].keys![0].ease, true, "the slide-in preset glides to a stop");
 });
+
+test("silences are listed as the clip plays them", () => {
+  const c = { id: "c", asset_id: "a", start: 10, duration: 5, in_point: 2, speed: 2, volume: 1, muted: false };  // plays source 2..12
+  const r = T.silencesInClip([[8, 9], [0, 3], [11.5, 20], [30, 31], [5, 5.04]], c);
+  assert.deepEqual(r.map(x => x.src), [[2, 3], [8, 9], [11.5, 12]], "clipped to the used part, sorted, slivers and outside ones dropped");
+  assert.deepEqual(r.map(x => x.at), [10, 13, 14.75], "timeline start, speed applied");
+  assert.deepEqual(r.map(x => x.len), [0.5, 0.5, 0.25]);
+});

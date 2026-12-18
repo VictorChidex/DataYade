@@ -929,3 +929,11 @@ export function placeMedia(tl: Timeline, files: { id: string; media_type: string
   }
   return { tl: cur, ids, skipped };
 }
+
+/** Silences found in a clip's source (seconds of source), as the clip plays them: each clipped to the part the clip uses,
+ * with where it starts on the timeline and how long it lasts there (speed applied). Tiny slivers are dropped. */
+export function silencesInClip(found: [number, number][], c: Clip): { src: [number, number]; at: number; len: number }[] {
+  const sp = c.speed || 1, w0 = c.in_point, w1 = c.in_point + c.duration * sp;
+  return found.map(([a, b]) => [Math.max(a, w0), Math.min(b, w1)] as [number, number]).filter(([a, b]) => b - a > 0.05)
+    .sort((x, y) => x[0] - y[0]).map(src => ({ src, at: c.start + (src[0] - w0) / sp, len: (src[1] - src[0]) / sp }));
+}
