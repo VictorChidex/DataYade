@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import TeamPanel from "@/components/TeamPanel";
 import { uploadFile } from "@/lib/upload";
+import { filterSortProjects, isSortKey, SORT_LABELS, SortKey } from "@/lib/projects";
 import { api, Asset, ensureSession, Project, signOut, Usage, Workspace } from "@/lib/api";
 
 export default function Dashboard() {
@@ -11,6 +12,9 @@ export default function Dashboard() {
   const [ws, setWs] = useState<Workspace[]>([]);
   const [cur, setCur] = useState<string>("");
   const [projects, setProjects] = useState<Project[]>([]);
+  const [q, setQ] = useState("");
+  const [sort, setSort] = useState<SortKey>("recent");
+  const shown = filterSortProjects(projects, q, sort);
   const [assets, setAssets] = useState<Asset[]>([]);
   const [usage, setUsage] = useState<Usage | null>(null);
   const [name, setName] = useState("");
@@ -109,8 +113,13 @@ export default function Dashboard() {
             <input required value={name} onChange={e => setName(e.target.value)} placeholder="New project name" className="rounded-md bg-raised border border-line px-3 py-2 text-sm" />
             <button className="rounded-md bg-accent px-4 text-sm font-medium text-black">Create</button>
           </form>
+          {projects.length > 1 && <div className="mb-3 flex flex-wrap gap-2">
+            <input aria-label="Search projects" type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search projects" className="min-w-0 flex-1 rounded-md bg-raised border border-line px-3 py-1.5 text-sm" />
+            <select aria-label="Sort projects" value={sort} onChange={e => isSortKey(e.target.value) && setSort(e.target.value)} className="rounded-md bg-raised border border-line px-2 py-1.5 text-sm">
+              {(Object.keys(SORT_LABELS) as SortKey[]).map(k => <option key={k} value={k}>{SORT_LABELS[k]}</option>)}</select>
+          </div>}
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {projects.map(p => (
+            {shown.map(p => (
               <li key={p.id} className="rounded-lg border border-line bg-panel hover:border-accent" data-testid="project-card">
                 {renaming?.id === p.id ? (
                   <form onSubmit={renameProject} className="flex gap-2 p-4">
@@ -134,6 +143,7 @@ export default function Dashboard() {
                 </div>
               </li>))}
             {!projects.length && <li className="text-sm text-mute">No projects yet.</li>}
+            {!!projects.length && !shown.length && <li className="text-sm text-mute" data-testid="no-match">No project matches “{q.trim()}”.</li>}
           </ul>
         </section>
         {me && ws.find(w => w.id === cur) && <TeamPanel ws={ws.find(w => w.id === cur)!} me={me.id} onCreated={() => loadWs().then(w => setCur(w[w.length - 1].id))} />}

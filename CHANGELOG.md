@@ -1,4 +1,5 @@
 # Changelog
+## 1.38.0 — Project search and sorting on the dashboard
 ## 1.37.0 — Timeline follows the playhead during playback
 ## 1.36.0 — Editor remembers snap, zoom and caption style
 ## 1.35.0 — Snap guide line, snap on/off (N) and group-aware snapping
