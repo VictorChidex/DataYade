@@ -30,7 +30,8 @@ export function chatTime(at: number): string {
  * come from a host identity ("host-…", set by the server in the room token); every browser in the room drops chat
  * from people the host has muted, and a muted guest's own send box is turned off. */
 export const MOD_TOPIC = "dy.chatmod";
-export type ModMsg = { type: "delete"; id: string } | { type: "muted"; identities: string[] } | { type: "slow"; seconds: number } | { type: "words"; words: string[] };
+export type ModMsg = { type: "delete"; id: string } | { type: "muted"; identities: string[] } | { type: "slow"; seconds: number } | { type: "words"; words: string[] }
+  | { type: "history"; lines: ChatLine[] };
 
 /** Slow mode: guests may send one message every this many seconds (0 = off). Hosts are never slowed. */
 export const SLOW_CHOICES = [0, 5, 10, 30, 60] as const;
@@ -49,6 +50,7 @@ export function readMod(text: string, from: string): ModMsg | null {
     return { type: "muted", identities: o.identities.filter((x): x is string => typeof x === "string" && !x.startsWith("host-")).slice(0, 500).map(x => x.slice(0, 128)) };
   if (o.type === "slow" && typeof o.seconds === "number" && Number.isFinite(o.seconds))
     return { type: "slow", seconds: Math.round(Math.min(SLOW_MAX, Math.max(0, o.seconds))) };
+  if (o.type === "history") return { type: "history", lines: readLines(o.lines) };
   if (o.type === "words" && Array.isArray(o.words))
     return { type: "words", words: cleanWords(o.words.filter((x): x is string => typeof x === "string").join(",")) };
   return null;
@@ -100,3 +102,30 @@ export function maskWords(text: string, words: readonly string[]): string {
   const re = new RegExp(`(?<![\\p{L}\\p{N}])(?:${[...words].sort((a, b) => b.length - a.length).map(w => escapeRe(w).replace(/ /g, "\\s+")).join("|")})(?![\\p{L}\\p{N}])`, "giu");
   return text.replace(re, m => "*".repeat(m.length));
 }
+
+// ---------------- recent chat for people who join late ----------------
+/** The host's browser sends someone who joins (or asks, with SYNC_REQUEST) the last HISTORY_MAX messages it has, so a
+ * latecomer sees what was just said. Only the host's copy counts; nothing is stored on the server. */
+export const HISTORY_MAX = 50;
+export const SYNC_REQUEST = "sync";   // a guest's browser asks the host for the chat settings and recent messages
+export type ChatLine = { id: string; from: string; name: string; text: string; at: number };
+
+/** A received list of lines, dropping anything malformed or empty, oldest first, at most HISTORY_MAX. */
+export function readLines(x: unknown): ChatLine[] {
+  if (!Array.isArray(x)) return [];
+  return x.filter((l): l is ChatLine => !!l && typeof l === "object" && typeof l.id === "string" && !!l.id && typeof l.from === "string"
+      && typeof l.name === "string" && typeof l.text === "string" && typeof l.at === "number" && Number.isFinite(l.at))
+    .map(l => ({ id: l.id.slice(0, 128), from: l.from.slice(0, 128), name: l.name.slice(0, 80), text: cleanChat(l.text), at: l.at }))
+    .filter(l => l.text).sort((a, b) => a.at - b.at).slice(-HISTORY_MAX);
+}
+
+/** The lines to send: the newest HISTORY_MAX messages on screen, leaving out anyone muted. */
+export const historyOf = (list: readonly ChatMsg[], muted: ReadonlySet<string>): ChatLine[] =>
+  list.filter(m => showFrom(m.from, muted)).slice(-HISTORY_MAX).map(({ id, from, name, text, at }) => ({ id, from, name, text, at }));
+
+/** Adds received history to what is already shown (messages already there are not repeated); mine = sent by `me`. */
+export function mergeHistory(list: ChatMsg[], lines: readonly ChatLine[], me: string, muted: ReadonlySet<string>): ChatMsg[] {
+  return lines.filter(l => showFrom(l.from, muted))
+    .reduce((acc, l) => addChat(acc, { ...l, mine: l.from === me, host: l.from.startsWith("host-") }), list);
+}
+

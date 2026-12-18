@@ -51,6 +51,25 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Latecomers see recent studio chat (v1.113.0)
+- **What it does:** someone who joins a studio after the chat has started now sees the last 50 messages instead of an empty chat. Deleted messages and messages from muted guests are not passed on. A host who reloads the page also gets the recent chat back.
+- **How it works:** nothing is stored on the server.
+  - The host's browser sends the history straight to the newcomer over the room's data channel. It goes on the host-only moderation topic as `{type: "history"}`, accepted only from a `host-` identity and checked line by line by `readLines`.
+  - It is sent both when the person connects and when their chat panel asks (a `sync` request to the hosts once it is listening), so nothing is lost while the page is still starting. Duplicates are dropped by message id.
+  - The host's browser keeps the last 50 lines in its 12-hour host memory, alongside mutes, slow mode and the other settings.
+- **Verified:**
+  - 2 new editor tests: history only from a host, at most 50, muted people left out, malformed lines dropped, merged in time order with no repeats; the host memory keeps the last 50 and forgets after 12 hours. The host-memory shape test was updated. 173 editor tests, tsc/build clean; no API change.
+  - Live with two browser tabs on the local LiveKit:
+    - The host posted 2 messages with nobody else in the room. A guest who joined afterwards saw both, with the host badge and times.
+    - The guest posted; the host deleted one of their own messages.
+    - The guest rejoined and saw exactly the 2 remaining messages.
+    - The host reloaded and got both back (their own as "You"); the guest got no duplicates.
+    - Host memory was cleared afterwards.
+- **Not built / limits:**
+  - Latecomers get history only while a host is in the room.
+  - A guest who rejoins has a new identity, so their earlier messages show under their name rather than as "You".
+  - Nothing is kept once the host's browser forgets it.
+
 ## Word-by-word captions (v1.112.0)
 - **What it does:** the Captions panel has a new **Words per caption** choice: Full lines (as before), Word by word (1 word), 2 words at a time, or 3 words at a time. Each short caption appears as its first word is spoken. It stays until the next one starts; before a pause it stays only a quarter-second after its last word. This is the Shorts/Reels style, and it combines with any caption style, such as Shorts or Pop. The choice is remembered in this browser.
 - **How it works:**

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addChat, chatTime, cleanChat, KEEP_CHAT, MAX_CHAT, readMod, removeChat, sameSender, showFrom, slowOk, slowWait, cleanWords, maskWords } from "./chat.ts";
+import { addChat, chatTime, cleanChat, KEEP_CHAT, MAX_CHAT, readMod, removeChat, sameSender, showFrom, slowOk, slowWait, cleanWords, maskWords, HISTORY_MAX, historyOf, mergeHistory, readLines } from "./chat.ts";
 import type { ChatMsg } from "./chat.ts";
 
 test("only the host can moderate, and bad messages are dropped", () => {
@@ -84,3 +84,29 @@ test("word filter: the host's list is cleaned and every browser masks whole word
   assert.equal(maskWords("Spam", []), "Spam");
   assert.equal(maskWords("éspam spamé spam", w), "éspam spamé ****", "accented letters count as word letters");
 });
+
+test("recent chat for latecomers: only from a host, checked, at most HISTORY_MAX", () => {
+  const m = (i: number, from = "g-ada", extra: Partial<ChatMsg> = {}): ChatMsg => ({ id: `m${i}`, from, name: "Ada", text: `hello ${i}`, at: 1000 + i, mine: false, host: from.startsWith("host-"), ...extra });
+  const list = Array.from({ length: 60 }, (_, i) => m(i, i % 10 === 0 ? "g-bob" : i % 7 === 0 ? "host-1" : "g-ada"));
+  const lines = historyOf(list, new Set(["g-bob"]));
+  assert.equal(lines.length, HISTORY_MAX);
+  assert.ok(lines.every(l => l.from !== "g-bob"), "muted people's messages are not passed on");
+  assert.equal(lines.at(-1)!.id, "m59", "the newest are kept");
+  assert.deepEqual(Object.keys(lines[0]).sort(), ["at", "from", "id", "name", "text"], "no 'mine' flag from the host's point of view");
+  const sent = JSON.stringify({ type: "history", lines });
+  assert.equal(readMod(sent, "g-ada"), null, "only a host can send history");
+  const got = readMod(sent, "host-1");
+  assert.ok(got && got.type === "history" && got.lines.length === HISTORY_MAX);
+  // malformed or empty lines are dropped, text is cleaned, the order is by time
+  assert.deepEqual(readLines([{ id: "b", from: "x", name: "X", text: "  two ", at: 2 }, { id: "a", from: "x", name: "X", text: "one", at: 1 },
+    { id: "c", from: "x", name: "X", text: "   ", at: 3 }, { id: "", from: "x", name: "X", text: "no id", at: 4 }, { id: "d", text: "half" }, "junk", null]).map(l => [l.id, l.text]),
+    [["a", "one"], ["b", "two"]]);
+  assert.deepEqual(readLines("nope"), []);
+  // merged into what the latecomer already sees: no repeats, their own messages marked as theirs, muted dropped
+  const mine = m(100, "g-cy", { mine: true });
+  const merged = mergeHistory([mine], [...lines.slice(-2), { ...mine, text: mine.text }, { id: "x1", from: "g-cy", name: "Cy", text: "earlier me", at: 5 }, { id: "x2", from: "g-dan", name: "Dan", text: "hidden", at: 6 }], "g-cy", new Set(["g-dan"]));
+  assert.deepEqual(merged.map(x => x.id), ["x1", "m58", "m59", "m100"], "in time order, nothing twice");
+  assert.equal(merged[0].mine, true, "something I said before rejoining shows as mine");
+  assert.equal(merged.find(x => x.id === "m59")!.host, false);
+});
+

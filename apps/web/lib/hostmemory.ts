@@ -1,16 +1,17 @@
 /** What the studio host's browser remembers for a room, so a host who reloads the page or drops out and rejoins finds
- * the chat settings (mutes, slow mode, blocked words), the Q&A list and the poll as they left them. Kept in this browser's
+ * the chat settings (mutes, slow mode, blocked words) and the last messages, the Q&A list and the poll as they left them. Kept in this browser's
  * localStorage for HOST_MEMORY_HOURS after the last change, then forgotten. Nothing goes to the server. */
 import type { Question } from "./qa.ts";
 import { MAX_QUESTIONS } from "./qa.ts";
-import { cleanWords, SLOW_MAX } from "./chat.ts";
+import { cleanWords, readLines, SLOW_MAX } from "./chat.ts";
+import type { ChatLine } from "./chat.ts";
 import type { Poll } from "./polls.ts";
 import { MAX_OPTIONS, tally } from "./polls.ts";
 
 export const HOST_MEMORY_HOURS = 12;
 export type HostMemory = { muted: string[]; slow: number; words: string[]; questions: Question[]; voters: [string, string[]][];
-  poll: Poll | null; pollVotes: [string, number][]; at: number };
-export const emptyHostMemory = (): HostMemory => ({ muted: [], slow: 0, words: [], questions: [], voters: [], poll: null, pollVotes: [], at: 0 });
+  poll: Poll | null; pollVotes: [string, number][]; chat: ChatLine[]; at: number };
+export const emptyHostMemory = (): HostMemory => ({ muted: [], slow: 0, words: [], questions: [], voters: [], poll: null, pollVotes: [], chat: [], at: 0 });
 export const hostMemoryKey = (room: string) => `dy_host_${room}`;
 
 const strs = (x: unknown, max: number) => (Array.isArray(x) ? x.filter((s): s is string => typeof s === "string").slice(0, max).map(s => s.slice(0, 128)) : []);
@@ -31,7 +32,7 @@ export function parseHostMemory(raw: string | null, now: number): HostMemory {
     muted: strs(o.muted, 500).filter(x => !x.startsWith("host-")),
     slow: typeof o.slow === "number" && Number.isFinite(o.slow) ? Math.round(Math.min(SLOW_MAX, Math.max(0, o.slow))) : 0,
     words: cleanWords(strs(o.words, 100).join(",")),
-    questions, voters, ...readPoll(o.poll, o.pollVotes), at: o.at,
+    questions, voters, ...readPoll(o.poll, o.pollVotes), chat: readLines(o.chat), at: o.at,
   };
 }
 
