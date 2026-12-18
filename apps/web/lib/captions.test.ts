@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as T from "./timeline.ts";
-import { addCaptionTrack, captionsForClip, CAPTION_STYLES, splitText, wordCaptions, alignWords, wordCutRanges, wordsInClip, wordOnTimeline, wordAt } from "./captions.ts";
+import { addCaptionTrack, captionsForClip, CAPTION_STYLES, splitText, wordCaptions, alignWords, wordCutRanges, wordsInClip, wordOnTimeline, wordAt, findWords, bareWord } from "./captions.ts";
 import type { Word } from "./captions.ts";
 
 const COLOR = /^#[0-9a-fA-F]{6}$/;
@@ -150,5 +150,19 @@ test("the word list follows the playhead", () => {
   assert.equal(wordAt(spans, 2.8), -1, "nothing during a pause");
   assert.equal(wordAt(spans, 3.49), 2);
   assert.equal(wordAt(spans, 3.5), -1);
+});
+
+test("finding a word or phrase in the transcript", () => {
+  const ws: Word[] = ["So,", "basically", "we", "basically", "start.", "We", "Start", "now", "don't", "stop"].map((w, i) => [i, i + 0.5, w] as Word);
+  assert.deepEqual(findWords(ws, "basically"), [[1, 1], [3, 1]]);
+  assert.deepEqual(findWords(ws, "  WE start "), [[5, 2]], "case and punctuation ignored; a phrase must be consecutive");
+  assert.deepEqual(findWords(ws, "we"), [[2, 1], [5, 1]]);
+  assert.deepEqual(findWords(ws, "don't"), [[8, 1]], "apostrophes inside a word count");
+  assert.deepEqual(findWords(ws, "start, now!"), [[6, 2]]);
+  assert.deepEqual(findWords(ws, ""), []);
+  assert.deepEqual(findWords(ws, " ,,, "), [], "punctuation alone finds nothing");
+  assert.deepEqual(findWords([[0, 1, "na"], [1, 2, "na"], [2, 3, "na"]], "na na"), [[0, 2]], "matches don't overlap");
+  assert.equal(bareWord("'Hello!'"), "hello");
+  assert.equal(bareWord("Café,"), "café", "accented letters kept");
 });
 

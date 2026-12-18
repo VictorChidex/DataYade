@@ -51,6 +51,23 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Search the transcript word list (v1.117.0)
+- **What it does:** "Cut single words…" now has a **Find a word or phrase** box.
+  - Matches are tinted and counted (for example "1/3").
+  - Enter (or ›) moves the playhead to the next match; Shift+Enter (or ‹) goes to the previous one.
+  - **Mark all** marks every match for cutting, which is handy for a word said too often ("basically", "like"). Cut N words then removes them all in one step.
+  - The list also scrolls itself to keep the word being heard in view.
+- **How it works:**
+  - `findWords` in `lib/captions.ts` compares words with case and punctuation ignored ("Show!" = "show"; apostrophes and accented letters kept). A phrase must be said word after word, and matches don't overlap.
+  - Auto-scroll moves the list only when the heard word changes and is out of view.
+- **Verified:**
+  - 1 new editor test: single and repeated words, phrases, case and punctuation, apostrophes, empty and punctuation-only searches, no overlaps, accents. 177 editor tests, tsc/build clean; no API change.
+  - In the browser on the Feature check voice clip:
+    - "local first" found 1 phrase ("Local First"), and Enter moved the playhead there (1/1, "Local" highlighted); "the" found 1; "xyz" showed none.
+    - "show" + Mark all marked "show." (unmarked again, nothing cut).
+    - With the list squeezed to 60 px, double-clicking "Software." scrolled the list to keep it in view.
+- **Not built / limits:** whole-word matching only (no partial words or spelling tolerance); words as heard, not as corrected.
+
 ## The transcript word list follows the playhead (v1.116.0)
 - **What it does:** in "Cut single words…", the word being heard at the playhead is underlined and outlined, and the highlight moves along during playback. **Double-click a word** to move the playhead to it (the double-click does not mark it for cutting). Hovering a word shows its time on the timeline. Together with cutting, this makes it easy to find a word, hear it, and cut it.
 - **How it works:**

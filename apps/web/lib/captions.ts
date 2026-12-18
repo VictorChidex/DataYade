@@ -133,6 +133,24 @@ export function wordAt(spans: [number, number][], t: number): number {
   return spans.findIndex(([a, b]) => t >= a - 1e-6 && t < b);
 }
 
+/** A word reduced to its letters and digits, lower case: "Show!" and "show" match. */
+export const bareWord = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}']+/gu, "").replace(/^'+|'+$/g, "");
+
+/**
+ * Where a word or phrase is said: the index of each match's first word, with the number of words it covers. Case and
+ * punctuation are ignored; a phrase must be said word after word. Matches don't overlap. Empty search: none.
+ */
+export function findWords(ws: Word[], query: string): [number, number][] {
+  const q = query.split(/\s+/).map(bareWord).filter(Boolean);
+  if (!q.length) return [];
+  const bare = ws.map(w => bareWord(w[2]));
+  const out: [number, number][] = [];
+  for (let i = 0; i + q.length <= bare.length; i++) {
+    if (q.every((x, k) => bare[i + k] === x)) { out.push([i, q.length]); i += q.length - 1; }
+  }
+  return out;
+}
+
 export const WORD_PAD_BEFORE = 0.05, WORD_PAD_AFTER = 0.1;   // word edges from the model are a little tight
 /**
  * Source-time ranges that cut the picked words (indexes into `words`, in time order). Each cut is padded a little so no

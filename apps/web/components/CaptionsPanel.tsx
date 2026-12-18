@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, Asset, download } from "@/lib/api";
-import { captionsForClip, CAPTION_STYLES, CaptionClip, Seg, Word, wordCaptions, alignWords, wordCutRanges, wordsInClip, wordOnTimeline, wordAt } from "@/lib/captions";
+import { captionsForClip, CAPTION_STYLES, CaptionClip, Seg, Word, wordCaptions, alignWords, wordCutRanges, wordsInClip, wordOnTimeline, wordAt, findWords } from "@/lib/captions";
 import { loadPrefs, savePrefs } from "@/lib/prefs";
 import type { Clip, TextSpec } from "@/lib/timeline";
 
@@ -20,6 +20,10 @@ export default function CaptionsPanel({ ws, asset, clip, pieces, btn, onAdd, onC
   const [heard, setHeard] = useState<Word[] | null>(null);   // spoken words, for cutting single words (loaded on demand)
   const [wpick, setWpick] = useState<Set<number>>(new Set());
   const anchor = useRef<number | null>(null);
+  const [find, setFind] = useState("");                     // search the word list
+  const [hit, setHit] = useState(-1);                       // which match the playhead was last sent to
+  const wordBox = useRef<HTMLParagraphElement>(null);
+  const lastNow = useRef(-1);
   const [per, setPer] = useState(0);   // words per caption: 0 = full lines (as transcribed), 1-3 = word by word
   useEffect(() => { const p = loadPrefs(Object.keys(CAPTION_STYLES)); setStyleKey(p.captionStyle); setPer(p.captionWords); }, []);
 
@@ -111,6 +115,20 @@ export default function CaptionsPanel({ ws, asset, clip, pieces, btn, onAdd, onC
             parts.forEach((p, k) => wordsInClip(heard, p).forEach(w => { ws.push(w); owner.push(k); }));
             const spans = ws.map((w, i) => wordOnTimeline(w, parts[owner[i]]));
             const now = playhead === undefined ? -1 : wordAt(spans, playhead);   // the word being heard at the playhead
+            const hits = findWords(ws, find), inHit = new Set(hits.flatMap(([i, n]) => Array.from({ length: n }, (_, k) => i + k)));
+            const jump = (dir: 1 | -1) => {
+              if (!hits.length) return;
+              const k = ((hit < 0 ? (dir > 0 ? -1 : 0) : hit) + dir + hits.length) % hits.length;
+              setHit(k); onSeek?.(spans[hits[k][0]][0]);
+            };
+            if (now !== lastNow.current) {   // keep the word being heard in view (after this render)
+              lastNow.current = now;
+              if (now >= 0) requestAnimationFrame(() => {
+                const box = wordBox.current, el = box?.querySelector<HTMLElement>(`[data-word="${now}"]`), list = box?.closest<HTMLElement>(".overflow-y-auto");
+                if (el && list) { const r = el.getBoundingClientRect(), l = list.getBoundingClientRect();
+                  if (r.top < l.top || r.bottom > l.bottom) list.scrollTop += r.top - l.top - l.height / 3; }
+              });
+            }
             const cuts = parts.map((p, k) => {
               const idx = ws.map((_, i) => i).filter(i => owner[i] === k), first = idx[0] ?? 0;
               const local = [...wpick].filter(i => owner[i] === k).map(i => i - first);
@@ -126,10 +144,19 @@ export default function CaptionsPanel({ ws, asset, clip, pieces, btn, onAdd, onC
             });
             return <div className="space-y-1 rounded border border-line p-1" data-testid="word-picker">
               <p className="text-mute">Click words to cut (Shift+click for a run of words). Double-click a word to move the playhead to it; the word being heard is underlined. Reversed or frozen pieces are not listed.</p>
-              <p className="flex flex-wrap gap-0.5 leading-6">{ws.map(([a, , w], i) => (
-                <button key={`${a}-${i}`} type="button" aria-pressed={wpick.has(i)} aria-current={i === now ? "true" : undefined} title={`${spans[i][0].toFixed(2)}s on the timeline`}
+              <div className="flex items-center gap-1">
+                <input type="search" aria-label="Find in words" placeholder="Find a word or phrase" value={find} className="min-w-0 flex-1 rounded border border-line bg-raised p-1"
+                  onChange={e => { setFind(e.target.value); setHit(-1); }} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); jump(e.shiftKey ? -1 : 1); } }} />
+                {find.trim() && <span className="whitespace-nowrap text-mute" data-testid="find-count">{hits.length ? `${hit >= 0 ? hit + 1 : 0}/${hits.length}` : "none"}</span>}
+                {hits.length > 0 && <>
+                  <button type="button" className="text-mute underline" title="Previous match (Shift+Enter)" onClick={() => jump(-1)}>‹</button>
+                  <button type="button" className="text-mute underline" title="Next match (Enter): moves the playhead there" onClick={() => jump(1)}>›</button>
+                  <button type="button" className="text-mute underline" title="Mark every match for cutting" onClick={() => setWpick(p => new Set([...p, ...inHit]))}>Mark all</button></>}
+              </div>
+              <p ref={wordBox} className="flex flex-wrap gap-0.5 leading-6">{ws.map(([a, , w], i) => (
+                <button key={`${a}-${i}`} type="button" data-word={i} data-found={inHit.has(i) || undefined} aria-pressed={wpick.has(i)} aria-current={i === now ? "true" : undefined} title={`${spans[i][0].toFixed(2)}s on the timeline`}
                   onClick={e => { if (e.detail < 2) toggle(i, e.shiftKey); }} onDoubleClick={() => { toggle(i, false); onSeek?.(spans[i][0]); }}
-                  className={"rounded px-0.5 " + (wpick.has(i) ? "bg-accent text-black line-through" : "hover:bg-raised") + (i === now ? " underline decoration-2 underline-offset-4 outline outline-1 outline-accent" : "")}>{w}</button>))}
+                  className={"rounded px-0.5 " + (wpick.has(i) ? "bg-accent text-black line-through" : inHit.has(i) ? "bg-yellow-300/30" : "hover:bg-raised") + (i === now ? " underline decoration-2 underline-offset-4 outline outline-1 outline-accent" : "")}>{w}</button>))}
                 {!ws.length && <span className="text-mute">No words in the part of the clip you kept.</span>}</p>
               <div className="flex gap-2">
                 {wpick.size > 0 && <button className={btn + " flex-1 !bg-accent !text-black"} disabled={busy || !ranges.length}
