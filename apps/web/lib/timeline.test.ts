@@ -583,3 +583,12 @@ test("rampSpeed down, clamping, refusals and volume points", () => {
   const vid = v.tracks[0].clips[0].id;
   for (const c of T.rampSpeed(v, vid, 2).tracks[0].clips) for (const k of c.vol_keys ?? []) assert.ok(k.t >= -1e-6 && k.t <= c.duration + 1e-6, "points stay inside their piece");
 });
+
+test("marksFromDoc reads saved marks and ignores anything invalid", () => {
+  assert.deepEqual(T.marksFromDoc({ mark_in: 2.5, mark_out: 8 }), { a: 2.5, b: 8 });
+  assert.deepEqual(T.marksFromDoc({}), { a: null, b: null });
+  assert.deepEqual(T.marksFromDoc(null), { a: null, b: null });
+  assert.deepEqual(T.marksFromDoc({ mark_in: "3", mark_out: -1 }), { a: null, b: null });
+  assert.deepEqual(T.marksFromDoc({ mark_in: NaN, mark_out: 99999 }), { a: null, b: null });
+  assert.deepEqual(T.marksFromDoc({ mark_in: 1, mark_out: null }), { a: 1, b: null });
+});

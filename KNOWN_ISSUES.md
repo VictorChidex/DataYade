@@ -50,5 +50,5 @@
 - Caption styles: six fixed presets (no outline/shadow/word highlight, no custom fonts); no remembered default.
 - Smooth joins: fixed 12 ms de-click, not an adjustable crossfade.
 - Multi-select: group move/delete only; split/copy/duplicate/effects act on the main clip; no rubber-band.
-- Range marks are not saved with the project; shuttle at other than 1x forward is silent; range export renders from 0 then trims.
+- Shuttle at other than 1x forward is silent; range export renders from 0 then trims.
 - Speed ramp: stepped in 10 pieces, straight ease only; later clips on other tracks do not follow the new length.

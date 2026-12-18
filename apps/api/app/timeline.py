@@ -90,6 +90,8 @@ class Timeline(BaseModel):
     height: int = Field(default=1080, ge=16, le=4320)
     fps: int = Field(default=30, ge=1, le=120)
     tracks: list[Track] = Field(default_factory=list, max_length=32)
+    mark_in: float | None = Field(default=None, ge=0, le=3600, description="Editor In mark (seconds), kept so it survives a reload")
+    mark_out: float | None = Field(default=None, ge=0, le=3600, description="Editor Out mark (seconds)")
 
     @model_validator(mode="after")
     def _check(self):

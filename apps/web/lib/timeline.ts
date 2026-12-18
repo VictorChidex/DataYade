@@ -7,7 +7,7 @@ export const MAX_REVERSE_SECONDS = 10;
 export type VolKey = { t: number; gain: number };
 export type Clip = { vol_keys?: VolKey[]; fx?: Fx; keys?: Keyframe[]; reverse?: boolean; freeze?: boolean; enhance?: boolean; duck?: boolean; text?: TextSpec; id: string; asset_id: string; start: number; duration: number; in_point: number; speed: number; volume: number; muted: boolean; fade_in?: number; fade_out?: number };
 export type Track = { id: string; kind: "video" | "audio" | "text"; clips: Clip[]; locked?: boolean; hidden?: boolean };
-export type Timeline = { version: 1; width: number; height: number; fps: number; tracks: Track[] };
+export type Timeline = { version: 1; width: number; height: number; fps: number; tracks: Track[]; mark_in?: number | null; mark_out?: number | null };
 
 export const MAX_SECONDS = 3600;
 export const MIN_CLIP = 0.1;
@@ -639,4 +639,12 @@ export function rampSpeed(tl: Timeline, id: string, to: number, steps = RAMP_STE
     }
     return k.start >= c.start + c.duration - 0.01 ? { ...k, start: Math.max(0, r3(k.start + delta)) } : k;
   }) })) };
+}
+
+
+/** The In/Out marks stored in a saved document (anything invalid becomes "not set"). */
+export function marksFromDoc(doc: unknown): { a: number | null; b: number | null } {
+  const d = (doc ?? {}) as { mark_in?: unknown; mark_out?: unknown };
+  const ok = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 3600 ? v : null);
+  return { a: ok(d.mark_in), b: ok(d.mark_out) };
 }

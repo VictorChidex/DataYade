@@ -51,6 +51,12 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Saved In/Out marks (v1.26.0)
+- **What it does:** the In/Out range you mark with I and O is now saved with the project (autosave and Save, like any edit) and comes back after a reload or on another device; X clears it and that is saved too. Duplicating a project copies its marks. Marks never affect what exports or renders, and moving them does not add Undo steps.
+- **How:** two optional numbers, `mark_in` and `mark_out`, in the project document (0 to 3600 s; out-of-range is refused with 422). The editor keeps the marks separately from the undo history, so Undo never drags them back to an old value.
+- **Verified:** 2 new API tests (marks round-trip through save/load, are copied by Duplicate, clear to null, a negative mark is refused; marks do not change the timeline's content or length), 1 editor test (reading saved marks ignores invalid values): 172 API tests, 69 editor tests, tsc/build clean. In the browser: marks 2 s to 7 s autosaved, a full reload showed the same range and overlay; X, autosave and reload showed none.
+- **Not built / limits:** one range per project (no named markers or chapters); the marks are not part of Undo/Redo.
+
 ## Blurred background in the preview (v1.25.0)
 - **What it does:** a clip set to *Whole picture over a blurred copy* now shows that look in the editor preview (a second, silent copy of the video or image sits behind, enlarged and blurred), so the preview matches the export instead of showing plain black bars. The backdrop follows the same playback position as the main picture and never adds sound.
 - **Verified:** tsc and build clean, 68 editor tests; no API change. In the browser on a 9:16 project the bars filled with the enlarged blurred copy (green from the middle of the footage) around the sharp red-green-blue picture.

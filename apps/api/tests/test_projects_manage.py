@@ -66,3 +66,28 @@ def test_rename_and_delete_still_work_after_duplicating(c):
     assert c.delete(f"{base}/{p['id']}", headers=h).status_code == 204
     assert c.get(f"{base}/{d['id']}", headers=h).status_code == 200, "deleting the original keeps the copy"
     assert c.get(f"{base}/{p['id']}", headers=h).status_code == 404
+
+
+def test_in_out_marks_are_saved_with_the_document_and_copied_by_duplicate(c):
+    h, w = reg(c, "pm-marks@x.com")
+    base = f"/api/v1/workspaces/{w}/projects"
+    p = c.post(base, json={"name": "Marks"}, headers=h).json()
+    doc = {**DOC, "mark_in": 2.5, "mark_out": 8.0}
+    r = c.patch(f"{base}/{p['id']}", json={"document": doc, "base_revision": p["revision"]}, headers=h)
+    assert r.status_code == 200, r.text
+    got = c.get(f"{base}/{p['id']}", headers=h).json()["document"]
+    assert got["mark_in"] == 2.5 and got["mark_out"] == 8.0
+    d = c.post(f"{base}/{p['id']}/duplicate", headers=h).json()
+    assert d["document"]["mark_in"] == 2.5 and d["document"]["mark_out"] == 8.0
+    # cleared marks are stored as null and an out-of-range mark is refused
+    r = c.patch(f"{base}/{p['id']}", json={"document": {**DOC, "mark_in": None, "mark_out": None}, "base_revision": r.json()["revision"]}, headers=h)
+    assert r.status_code == 200 and r.json()["document"]["mark_in"] is None
+    bad = c.patch(f"{base}/{p['id']}", json={"document": {**DOC, "mark_in": -1}, "base_revision": r.json()["revision"]}, headers=h)
+    assert bad.status_code == 422, bad.text
+
+
+def test_marks_do_not_change_what_renders():
+    from app.timeline import Timeline
+    a = Timeline.model_validate(DOC)
+    b = Timeline.model_validate({**DOC, "mark_in": 1, "mark_out": 3})
+    assert a.total_duration() == b.total_duration() and a.tracks == b.tracks

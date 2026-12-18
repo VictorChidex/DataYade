@@ -49,7 +49,9 @@ export default function Editor() {
   const [peaks, setPeaks] = useState<Record<string, number[]>>({});
   const drag = useRef<Drag | null>(null);
   const tl = draft ?? h.present;
-  const dirty = saved !== h.present;
+  const marksKey = `${marks.a ?? ""}|${marks.b ?? ""}`;
+  const [savedMarks, setSavedMarks] = useState("|");           // marks as last saved: changing them makes the project "unsaved" too
+  const dirty = saved !== h.present || marksKey !== savedMarks;
   const total = T.totalDuration(tl);
   const videoClips = tl.tracks.filter(x => x.kind === "video").flatMap(x => x.clips).filter(c => !c.text);
   const allFill = videoClips.length > 0 && videoClips.every(c => c.fx?.fit === "cover");
@@ -68,6 +70,7 @@ export default function Editor() {
         const p = await api<Project>(`/workspaces/${ws}/projects/${id}`);
         const doc = T.normalize(p.document as Partial<T.Timeline>);
         setProject(p); setRev(p.revision); setH(T.hist(doc)); setSaved(doc);
+        const mk = T.marksFromDoc(p.document); setMarks(mk); setSavedMarks(`${mk.a ?? ""}|${mk.b ?? ""}`);
         await loadAssets();
         const refresh = async () => setMtoken((await api<{ access_token: string }>("/auth/media-token")).access_token);
         await refresh();
@@ -97,10 +100,11 @@ export default function Editor() {
   const save = useCallback(async (): Promise<boolean> => {
     try {
       const doc = h.present;
-      const p = await api<Project>(`/workspaces/${ws}/projects/${id}`, { method: "PATCH", body: JSON.stringify({ document: doc, base_revision: rev }) });
-      setRev(p.revision); setSaved(doc); setMsg("Saved"); return true;
+      const withMarks = { ...doc, mark_in: marks.a, mark_out: marks.b };
+      const p = await api<Project>(`/workspaces/${ws}/projects/${id}`, { method: "PATCH", body: JSON.stringify({ document: withMarks, base_revision: rev }) });
+      setRev(p.revision); setSaved(doc); setSavedMarks(marksKey); setMsg("Saved"); return true;
     } catch (e) { setMsg(`Save failed: ${(e as Error).message}`); return false; }
-  }, [h.present, ws, id, rev]);
+  }, [h.present, ws, id, rev, marks, marksKey]);
 
   const saveRef = useRef(save); saveRef.current = save;
   const makeThumb = async () => { // a still of the composed timeline at the playhead, saved into the media library
@@ -116,7 +120,7 @@ export default function Editor() {
     if (!dirty || !project) return;
     const to = setTimeout(() => { saveRef.current(); }, 2000);
     return () => clearTimeout(to);
-  }, [h.present, dirty, project]);
+  }, [h.present, dirty, project, marksKey]);
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } };
     window.addEventListener("beforeunload", warn);
