@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as T from "./timeline.ts";
-import { addCaptionTrack, captionsForClip, CAPTION_STYLES, splitText, wordCaptions } from "./captions.ts";
+import { addCaptionTrack, captionsForClip, CAPTION_STYLES, splitText, wordCaptions, alignWords } from "./captions.ts";
 import type { Word } from "./captions.ts";
 
 const COLOR = /^#[0-9a-fA-F]{6}$/;
@@ -108,5 +108,25 @@ test("word-by-word captions follow each word's timing", () => {
   assert.ok(cut.every(c => c.start + c.duration <= 1 + 1e-9), "nothing runs past the clip's end");
   assert.deepEqual(wordCaptions(words, { ...clip, reverse: true }, 1), []);
   assert.deepEqual(wordCaptions([[0, 0.05, "a"], [0.05, 0.1, "b"]], clip, 1).map(c => [c.text, c.duration]), [["a", 0.05], ["b", 0.3]], "very short words: the last one gets the minimum time");
+});
+
+test("word-by-word captions follow corrected caption text", () => {
+  const words: Word[] = [[0, 0.4, "Welcome"], [0.4, 0.6, "to"], [0.6, 1, "Sundy"], [1, 1.4, "show."], [2, 2.4, "Local"], [2.4, 2.8, "first"], [3, 3.5, "bye"]];
+  // same count: the fixed spelling, the spoken timing
+  assert.deepEqual(alignWords([{ start: 0, end: 1.5, text: "Welcome to Sunday show." }], words).map(w => w[2]), ["Welcome", "to", "Sunday", "show."]);
+  assert.deepEqual(alignWords([{ start: 0, end: 1.5, text: "Welcome to Sunday show." }], words)[2], [0.6, 1, "Sunday"]);
+  // a different count: spread through the speech in order, no overlaps, inside the spoken time
+  const merged = alignWords([{ start: 1.9, end: 2.9, text: "Local-first" }], words);
+  assert.deepEqual(merged, [[2, 2.8, "Local-first"]]);
+  const split = alignWords([{ start: 1.9, end: 2.9, text: "Local first software" }], words);
+  assert.deepEqual(split.map(w => w[2]), ["Local", "first", "software"]);
+  assert.equal(split[0][0], 2); assert.equal(split[2][1], 2.8);
+  split.slice(1).forEach((w, i) => assert.ok(w[0] >= split[i][1] - 1e-9 && w[1] > w[0]));
+  // a caption typed by hand over silence: even spread over its own time; a deleted caption's words are gone
+  assert.deepEqual(alignWords([{ start: 5, end: 6, text: "Thanks all" }], words), [[5, 5.5, "Thanks"], [5.5, 6, "all"]]);
+  assert.deepEqual(alignWords([{ start: 0, end: 1.5, text: "Welcome to Sunday show." }], words).some(w => w[2] === "bye"), false);
+  // and it feeds wordCaptions as before
+  const caps = wordCaptions(alignWords([{ start: 0, end: 1.5, text: "Welcome to Sunday show." }], words), { start: 0, duration: 4, in_point: 0, speed: 1 }, 2);
+  assert.deepEqual(caps.map(c => c.text), ["Welcome to", "Sunday show."]);
 });
 

@@ -87,6 +87,35 @@ export function wordCaptions(words: Word[], clip: Pick<T.Clip, "start" | "durati
   }).filter(c => c.duration > 0.01);   // never lose a word, however briefly it was said
 }
 
+/**
+ * The words to time word-by-word captions with, taking the caption text as written (corrections included) and the timing
+ * from the transcriber's words. For each caption, the spoken words whose middle falls inside it give the timing:
+ * - the same number of words: one for one, the corrected spelling replacing what was heard;
+ * - a different number (words merged, split, added or removed): the caption's words are spread over the spoken words'
+ *   time in order, each written word taking its share of the speech;
+ * - no spoken words at all (a caption typed in by hand): spread evenly over the caption's own time.
+ * Spoken words outside every caption (a caption that was deleted) are left out.
+ */
+export function alignWords(segs: Seg[], words: Word[]): Word[] {
+  const spoken = [...words].filter(([a, b]) => b > a).sort((x, y) => x[0] - y[0]);
+  const out: Word[] = [];
+  for (const s of [...segs].sort((x, y) => x.start - y.start)) {
+    const toks = s.text.trim().split(/\s+/).filter(Boolean);
+    if (!toks.length || s.end <= s.start) continue;
+    const inside = spoken.filter(([a, b]) => (a + b) / 2 >= s.start && (a + b) / 2 < s.end);
+    if (inside.length === toks.length) { inside.forEach(([a, b], i) => out.push([a, b, toks[i]])); continue; }
+    // map a position 0..1 through the speech: k spoken words, each its own time; with none, straight through the caption
+    const at = (f: number): number => {
+      if (!inside.length) return s.start + f * (s.end - s.start);
+      const x = f * inside.length, i = Math.min(inside.length - 1, Math.floor(x)), [a, b] = inside[i];
+      return a + (x - i) * (b - a);
+    };
+    toks.forEach((w, i) => out.push([r3(at(i / toks.length)), r3(at((i + 1) / toks.length)), w]));
+  }
+  return out;
+}
+const r3 = (x: number) => Math.round(x * 1000) / 1000;
+
 /** Put captions on a brand-new text track (so adding twice never collides). Returns the new timeline and how many were added. */
 export function addCaptionTrack(tl: T.Timeline, caps: CaptionClip[], style: Partial<T.TextSpec> = {}): { tl: T.Timeline; added: number } {
   if (!caps.length) return { tl, added: 0 };
