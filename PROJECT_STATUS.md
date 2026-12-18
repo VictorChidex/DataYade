@@ -51,6 +51,17 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Investigated, not shipped: reconnecting just the failed destination
+- **The idea:** when one of several destinations drops, remove and re-add only that output in the running Egress (LiveKit's UpdateStream), so the other platforms are not interrupted.
+- **Why it was not shipped:** real tests with two local receivers showed it can't be done reliably with this version of LiveKit Egress.
+  1. When one receiver goes away, even a restart that is back within about a second, Egress's rapid retries can stall the whole pipeline. The healthy receiver timed out ("i/o timeout") 10–20 s later, even with nothing touched.
+  2. Removing the failed output during those retries made the whole Egress fail.
+  3. An output re-added while its receiver was down was sometimes listed as "active, 0 retries" although nothing was sent. A check built on that report then removed the wrong output, and Egress ended the stream.
+  4. Adding an output to a receiver that is down while the pipeline is healthy is harmless: Egress lists it as FAILED and the others keep going.
+  - One run did reconnect only the restarted receiver while the other kept its connection, but a repeat of the same blip stalled both.
+- **What happens instead (unchanged):** the whole stream is restarted, right away, then after 10 s, then 30 s (v1.119.0).
+- **Not changed:** no code. The attempt (per-destination matching of Egress's hidden-key URLs, a missing-output check, tests) was reverted.
+
 ## Live reconnects wait between attempts, and silent output failures are caught (v1.119.0)
 - **What it does:**
   - Reconnect attempts after a drop now wait longer each time: **right away, then 10 s, then 30 s**. A destination that is down for a short while (a platform hiccup, a router restart) gets a fair chance to come back. While waiting, the Go live panel shows "Reconnecting after a drop (attempt 2 of 3): next try in N s".
