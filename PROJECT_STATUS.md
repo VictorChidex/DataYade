@@ -51,6 +51,12 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Sound while shuttling forward (v1.27.0)
+- **What it does:** L at 2x, 4x and 8x now plays the sound (sped up, pitch kept, by the browser) along with the picture, instead of moving the picture silently. Going backwards (J) stays silent: browsers cannot play audio in reverse.
+- **Bug found and fixed:** pressing L (or Play) with the playhead exactly at 0:00 could stop immediately, because my "stop at the start" check also fired on the zero time step of the first frame; it now only applies when going backwards. This came from the shuttle code of 1.23.0.
+- **Verified:** tsc, build and 69 editor tests; no API change. In the browser on a spoken-audio project: L from 0:00 now starts playing; at 1x the audio moved 1.0 s per second, at 2x it moved 2.02 s per second, unmuted and playing; J left the audio paused; K stopped it. No automated test covers the playback loop (it is timing-based, checked in the real page).
+- **Not built / limits:** 8x is capped by what the browser allows (about 16x including clip speed); reverse has no sound.
+
 ## Saved In/Out marks (v1.26.0)
 - **What it does:** the In/Out range you mark with I and O is now saved with the project (autosave and Save, like any edit) and comes back after a reload or on another device; X clears it and that is saved too. Duplicating a project copies its marks. Marks never affect what exports or renders, and moving them does not add Undo steps.
 - **How:** two optional numbers, `mark_in` and `mark_out`, in the project document (0 to 3600 s; out-of-range is refused with 422). The editor keeps the marks separately from the undo history, so Undo never drags them back to an old value.

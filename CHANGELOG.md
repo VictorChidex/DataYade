@@ -1,4 +1,5 @@
 # Changelog
+## 1.27.0 — Sound while shuttling forward; fix: playing from exactly 0:00 could stop at once
 ## 1.26.0 — In/Out marks are saved with the project
 ## 1.25.0 — Blurred-background fit now shows in the editor preview
 ## 1.24.0 — Speed ramp: ease a clip's speed up or down across 10 pieces

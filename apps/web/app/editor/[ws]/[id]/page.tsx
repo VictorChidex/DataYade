@@ -156,7 +156,7 @@ export default function Editor() {
         if (r > 0 && m && loopRef.current && prev < m[1] && n >= m[1]) return m[0];       // loop the marked range
         if (r > 0 && stopAt.current !== null && prev < stopAt.current && n >= stopAt.current) { const e = stopAt.current; stopAt.current = null; setPlaying(false); return e; }
         if (n >= total) { setPlaying(false); return total; }
-        if (n <= 0) { setPlaying(false); return 0; }
+        if (r < 0 && n <= 0) { setPlaying(false); return 0; }   // only when going backwards: at t=0 the first frame can have a zero time step
         return n;
       });
       raf = requestAnimationFrame(tick);
@@ -351,7 +351,7 @@ export default function Editor() {
 
         <section className="flex min-w-0 flex-1 flex-col items-center justify-center bg-black p-3">
           <div className="relative max-h-full max-w-full overflow-hidden bg-black ring-1 ring-line" style={{ aspectRatio: `${cw}/${ch}`, height: "min(100%, 46vh)", containerType: "size" }}>
-            <Player tl={tl} t={t} playing={playing && rate === 1} url={mediaUrl} assets={assetMap} ready={!!mtoken} />
+            <Player tl={tl} t={t} playing={playing && rate > 0} rate={Math.max(1, rate)} url={mediaUrl} assets={assetMap} ready={!!mtoken} />
             <div className="pointer-events-none absolute inset-0">
               {T.activeTexts(tl, t).map(c => c.text && (
                 <div key={c.id} className="absolute left-0 right-0 whitespace-pre-wrap text-center leading-tight" style={{ top: { top: "12%", center: "50%", bottom: "88%" }[c.text.position], transform: "translateY(-50%)", fontSize: `${(c.text.size / ch) * 100}cqh`, color: c.text.color, fontFamily: "Arial, sans-serif" }}>
@@ -506,28 +506,28 @@ export default function Editor() {
   );
 }
 
-function Player({ tl, t, playing, url, assets, ready }: { tl: T.Timeline; t: number; playing: boolean; url: (id: string) => string; assets: Map<string, Asset>; ready: boolean }) {
+function Player({ tl, t, playing, rate, url, assets, ready }: { tl: T.Timeline; t: number; playing: boolean; rate: number; url: (id: string) => string; assets: Map<string, Asset>; ready: boolean }) {
   const aRef = useRef<HTMLAudioElement>(null);
   const ac = T.activeAudioClip(tl, t);
-  useSync(aRef, ac, t, playing, ac && ready ? url(ac.asset_id) : "");
+  useSync(aRef, ac, t, playing, ac && ready ? url(ac.asset_id) : "", rate);
   // Show the top two visible clips so a fading/animated top clip blends with what is beneath it (as in the export).
   const stack = T.activeVideoClips(tl, t).slice(-2);
   return (
     <div className="h-full w-full">
-      {stack.map(c => <Layer key={c.id} clip={c} asset={assets.get(c.asset_id)} tl={tl} t={t} playing={playing} url={url} ready={ready} />)}
+      {stack.map(c => <Layer key={c.id} clip={c} asset={assets.get(c.asset_id)} tl={tl} t={t} playing={playing} rate={rate} url={url} ready={ready} />)}
       <audio ref={aRef} />
     </div>
   );
 }
 
-function Layer({ clip, asset, tl, t, playing, url, ready }: { clip: T.Clip; asset?: Asset; tl: T.Timeline; t: number; playing: boolean; url: (id: string) => string; ready: boolean }) {
+function Layer({ clip, asset, tl, t, playing, rate, url, ready }: { clip: T.Clip; asset?: Asset; tl: T.Timeline; t: number; playing: boolean; rate: number; url: (id: string) => string; ready: boolean }) {
   const vRef = useRef<HTMLVideoElement>(null);
   const isVideo = asset?.media_type === "video";
   const fx = { ...T.DEFAULT_FX, ...clip.fx };
   const blurBg = fx.fit === "blur";                           // whole picture over a blurred, enlarged copy of itself
   const bgRef = useRef<HTMLVideoElement>(null);
-  useSync(vRef, isVideo ? clip : null, t, playing, ready ? url(clip.asset_id) : "");
-  useSync(bgRef, isVideo && blurBg ? clip : null, t, playing, ready ? url(clip.asset_id) : "");
+  useSync(vRef, isVideo ? clip : null, t, playing, ready ? url(clip.asset_id) : "", rate);
+  useSync(bgRef, isVideo && blurBg ? clip : null, t, playing, ready ? url(clip.asset_id) : "", rate);
   useEffect(() => { const m = bgRef.current; if (m) { m.muted = true; m.volume = 0; } }); // the backdrop copy must never add sound (runs after useSync's own setup, every render)
   const ps = T.previewStyle(clip, t - clip.start, tl.height);
   const bgStyle = { objectFit: "cover", filter: "blur(28px)", transform: "scale(1.15)" } as const;
@@ -544,7 +544,7 @@ function Layer({ clip, asset, tl, t, playing, url, ready }: { clip: T.Clip; asse
   );
 }
 
-function useSync(ref: React.RefObject<HTMLMediaElement | null>, clip: T.Clip | null, t: number, playing: boolean, src: string) {
+function useSync(ref: React.RefObject<HTMLMediaElement | null>, clip: T.Clip | null, t: number, playing: boolean, src: string, rate = 1) {
   const clipId = clip?.id;
   useEffect(() => { // clip or source changed
     const m = ref.current; if (!m) return;
@@ -556,10 +556,10 @@ function useSync(ref: React.RefObject<HTMLMediaElement | null>, clip: T.Clip | n
   }, [clipId, src]);
   useEffect(() => { // play/pause + rate + volume
     const m = ref.current; if (!m || !clip) return;
-    m.playbackRate = clip.speed; m.volume = Math.min(1, clip.volume * T.fadeFactor(clip, t) * T.evalVol(clip.vol_keys, t - clip.start)); m.muted = clip.muted;
+    m.playbackRate = Math.min(16, Math.max(0.0625, clip.speed * rate)); m.volume = Math.min(1, clip.volume * T.fadeFactor(clip, t) * T.evalVol(clip.vol_keys, t - clip.start)); m.muted = clip.muted;
     if (playing && !clip.freeze && !clip.reverse) m.play().catch(() => {}); else m.pause();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing, clip, ref]);
+  }, [playing, clip, ref, rate]);
   useEffect(() => { // fade gain follows the playhead
     const m = ref.current; if (m && clip) m.volume = Math.min(1, clip.volume * T.fadeFactor(clip, t) * T.evalVol(clip.vol_keys, t - clip.start));
   }, [t, clip, ref]);
