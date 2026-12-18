@@ -48,6 +48,11 @@ class Settings(BaseSettings):
     font_file: str = ""
     cache_dir: Path = ROOT / "data" / "cache"
     render_dir: Path = ROOT / "data" / "renders"
+    # A running export is stopped once it has taken this many times its own length, never sooner than the floor
+    # and never longer than the ceiling, so a stuck FFmpeg cannot hold the machine.
+    render_time_factor: float = 6.0
+    render_time_floor_s: int = 600
+    render_time_ceiling_s: int = 4 * 3600
     recordings_dir: Path = ROOT / "data" / "recordings"  # Egress writes here (mounted into its container); we move finished files into media storage
     recording_import_wait_s: int = 60  # how long to wait for a finished file to show up in the shared folder (Docker file shares lag)
     # Transcription (local Whisper via faster-whisper; "off" disables). English-only model by default.

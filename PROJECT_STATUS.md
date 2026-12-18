@@ -51,6 +51,15 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Export limits: longest export per plan and a time limit on running exports (v1.127.0)
+Cost control item 0c (part one). Export work is the main CPU cost, so it now has two limits.
+- **Longest export per plan:** a new plan limit, `max_export_minutes`: Free 30, Creator 120, Professional 240, Business 480, Enterprise 1440. Admins can edit it on the admin page ("Longest export", at least 1 minute). An export longer than the limit, or a range longer than it, is refused before any job is created. The message says how long the export is, what the plan allows, and to export a shorter range or ask for a larger plan.
+- **Existing databases:** on start-up, a limit added to the defaults after a plan was seeded is filled in, and the values admins changed are kept. The dev database picked up the new limit this way.
+- **Time limit on running exports:** an export still running after 6× its own length is stopped (never sooner than 10 minutes, never later than 4 hours; `DY_RENDER_TIME_FACTOR`, `DY_RENDER_TIME_FLOOR_S`, `DY_RENDER_TIME_CEILING_S`). It is marked failed with a clear message, and failed exports are not charged. This stops a stuck FFmpeg from holding the machine.
+- Still to build in item 0c: job priorities.
+
+How it was checked: 2 new API tests. `test_render.py`, with real FFmpeg renders: a 90-second project is refused at a 1-minute limit with no job created; a 30-second range is allowed and finishes; with a tiny time factor, a real render is stopped and marked failed with the message. `test_admin.py`: a missing limit is filled in on start-up and an admin's edit is kept. Plus 1 web test for the form check. Full suites: 285 API, 183 web. In the browser: the admin plans table shows "Longest export" for every plan. With the test account's Creator limit set to 0 for a moment in the database, Export MP4 in the editor showed "This export is 0.2 min long; your plan allows up to 0 min per export…". The limit was then restored to 120, and the account's temporary admin rights were removed.
+
 ## Per-unit costs and cost per workspace (v1.126.0)
 Cost control item 0a: the admin cost dashboard now says what one unit costs this month and which workspaces drive the cost.
 - **Per unit:**

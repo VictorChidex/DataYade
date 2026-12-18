@@ -60,6 +60,11 @@ def _finish(db, job: Job, status: str, error: str = "") -> None:
             time.sleep(0.5 * (attempt + 1))
 
 
+def time_limit(total_seconds: float) -> float:
+    """Wall-clock seconds a render of `total_seconds` of output may take before it is stopped."""
+    return min(settings.render_time_ceiling_s, max(settings.render_time_floor_s, settings.render_time_factor * total_seconds))
+
+
 def _run(job_id: str) -> None:
     settings.render_dir.mkdir(parents=True, exist_ok=True)
     with SessionLocal() as db:
@@ -94,6 +99,16 @@ def _run(job_id: str) -> None:
                                  creationflags=_NOWIN)
             with _lock:
                 _procs[job_id] = p
+            limit = time_limit(total)
+            timed_out = threading.Event()
+
+            def _overtime():
+                if p.poll() is None:
+                    timed_out.set()
+                    p.kill()
+            watchdog = threading.Timer(limit, _overtime)
+            watchdog.daemon = True
+            watchdog.start()
             err_buf: list[str] = []
             threading.Thread(target=lambda: err_buf.append(p.stderr.read()), daemon=True).start()
             for line in p.stdout:
@@ -106,6 +121,10 @@ def _run(job_id: str) -> None:
                     except ValueError:
                         pass
             p.wait()
+            watchdog.cancel()
+            if timed_out.is_set():
+                raise RuntimeError(f"Stopped: the export was still running after {limit / 60:.0f} min, the time limit for "
+                                   f"{total / 60:.1f} min of video. Nothing was charged; try again or export a shorter range")
             if job_id in _cancel:
                 _finish(db, job, "cancelled"); return
             if p.returncode != 0 or not tmp.exists():

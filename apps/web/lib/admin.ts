@@ -3,6 +3,7 @@ export const LIMIT_LABELS: Record<string, { label: string; unit: string }> = {
   storage_mb: { label: "Storage", unit: "MB" },
   exports: { label: "Exports a month", unit: "" },
   max_export_height: { label: "Export resolution", unit: "px high" },
+  max_export_minutes: { label: "Longest export", unit: "min" },
   transcription_minutes: { label: "Transcription a month", unit: "min" },
   broadcast_minutes: { label: "Live a month", unit: "min" },
   max_upload_mb: { label: "Largest upload", unit: "MB" },
@@ -20,6 +21,7 @@ export function limitChanges(saved: Record<string, number>, draft: Record<string
     const v = Number(t);
     if (v > LIMIT_MAX) return { changes: {}, error: `${label}: at most ${LIMIT_MAX.toLocaleString("en")}` };
     if (k === "max_export_height" && v < 240) return { changes: {}, error: `${label}: at least 240` };
+    if (k === "max_export_minutes" && v < 1) return { changes: {}, error: `${label}: at least 1 minute` };
     if (v !== saved[k]) changes[k] = v;
   }
   return { changes, error: "" };

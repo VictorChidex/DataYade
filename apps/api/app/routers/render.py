@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from .. import guard, jobs, mediatools, ratelimit, thumbnail, usage
 from ..db import get_db
 from ..deps import current_user, require_role
+from ..plans import DEFAULT_PLANS
 from ..models import Asset, Job, Plan, Project, UsageEvent, User, Workspace
 from ..renderer import PRESETS
 from ..timeline import Timeline
@@ -82,6 +83,11 @@ def render(workspace_id: str, project_id: str, body: RenderIn, user: User = Depe
     # Plan limit applies to the short edge so 1080x1920 (9:16) counts as "1080p".
     if body.format == "mp4" and min(tl.width, tl.height) > limits.get("max_export_height", 1080):
         raise HTTPException(402, "Resolution exceeds your plan's limit")
+    length = (body.end - body.start) if body.start is not None else tl.total_duration()
+    cap = limits.get("max_export_minutes", DEFAULT_PLANS["free"][1]["max_export_minutes"])
+    if length > cap * 60:
+        raise HTTPException(402, f"This export is {length / 60:.1f} min long; your plan allows up to {cap} min per export. "
+                                 "Export a shorter range or ask an administrator for a larger plan")
     if usage.exports_used(db, workspace_id) + usage.exports_active(db, workspace_id) >= limits.get("exports", 10):
         raise HTTPException(402, "Monthly export limit reached")
 

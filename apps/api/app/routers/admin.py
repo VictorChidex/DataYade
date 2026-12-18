@@ -50,6 +50,8 @@ def edit_plan(key: str, body: PlanEdit, admin: User = Depends(admin_user), db: S
         raise HTTPException(422, f"Limits must be between 0 and {LIMIT_MAX}")
     if "max_export_height" in body.limits and body.limits["max_export_height"] < 240:
         raise HTTPException(422, "The export height limit must be at least 240")
+    if "max_export_minutes" in body.limits and body.limits["max_export_minutes"] < 1:
+        raise HTTPException(422, "The longest export must be at least 1 minute")
     before = {"name": p.name, "limits": dict(p.limits)}
     p.limits = {**p.limits, **body.limits}       # a new dict, so the JSON column is saved
     if body.name:

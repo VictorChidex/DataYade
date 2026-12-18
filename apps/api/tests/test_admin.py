@@ -84,3 +84,20 @@ def test_edit_plan_limits(c):
         assert a.detail["changed"]["exports"] == [before["limits"]["exports"], 12345]
     # put it back for other tests
     c.put(url, json={"name": before["name"], "limits": before["limits"]}, headers=ha)
+
+
+def test_new_plan_limits_are_added_to_existing_plans():
+    """A limit added to the defaults after a plan row was seeded is filled in on start-up; admin edits are kept."""
+    from app.db import SessionLocal
+    from app.main import init_db
+    from app.models import Plan
+    with SessionLocal() as db:
+        p = db.get(Plan, "creator")
+        p.limits = {k: v for k, v in p.limits.items() if k != "max_export_minutes"} | {"exports": 77}
+        db.commit()
+    init_db()
+    with SessionLocal() as db:
+        p = db.get(Plan, "creator")
+        assert p.limits["max_export_minutes"] == 120 and p.limits["exports"] == 77
+        p.limits = {**p.limits, "exports": 100}
+        db.commit()

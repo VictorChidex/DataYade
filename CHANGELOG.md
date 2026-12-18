@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.127.0 — Export limits
+- Each plan has a longest export (admin-editable); longer exports are refused before a job is created.
+- A running export that takes more than 6× its length (10 min to 4 h) is stopped and marked failed, not charged.
+- Limits added to the defaults are filled into existing plans on start-up.
+
 ## 1.126.0 — Per-unit costs
 - Admin cost dashboard: cost per registered user, per active user, per export, per recording minute and per rate unit this month.
 - Each workspace's usage-driven cost: a most-expensive table and a Cost column in the workspace list.

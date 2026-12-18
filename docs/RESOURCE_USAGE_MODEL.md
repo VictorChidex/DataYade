@@ -26,7 +26,7 @@ Per-user accounting: every ledger row carries `workspace_id` and `user_id`; the 
 | Automatic cleanup of temporary files | built | disk sweep, cache size cap (`sweep.py`, v1.50.0); upload sessions purged |
 | Retention (jobs, usage, audit, tokens, trash) | built | `retention_*` settings |
 | Configurable recording retention | to build | per-plan days, then recordings move to trash with a warning |
-| Maximum job durations | partial | transcription has a 1-hour process timeout; to build: a render timeout per plan |
+| Maximum job durations | built (v1.127.0) | each plan has a longest export (Free 30 min, Creator 120, Professional 240, Business 480, Enterprise 1440; admin-editable), refused before a job exists; a running export is stopped after 6× its own length (at least 10 min, at most 4 h; `DY_RENDER_TIME_*`) and marked failed, so it is not charged; transcription has a 1-hour process timeout |
 | Background job prioritisation | partial | proxies run at low priority; to build: priorities per job kind and plan |
 | Monthly spending alerts | partial | dashboard shows "near" (80%) and "over" budget; to build: email/notification to admins |
 | Administrative spending limits | built (v1.125.0) | on by default: once this month's projection passes the budget, new exports, transcriptions, broadcasts and recordings are refused (503 with the reason); running work continues; admins can switch it off (`guard.py`, `test_guard.py`) |

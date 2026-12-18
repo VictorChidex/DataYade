@@ -17,6 +17,7 @@ test("bad limits are explained and nothing is sent", () => {
   assert.equal(limitChanges(saved, { storage_mb: "" }).error, "Storage: enter a whole number");
   assert.match(limitChanges(saved, { storage_mb: String(LIMIT_MAX + 1) }).error, /at most 10,000,000/);
   assert.equal(limitChanges(saved, { max_export_height: "200" }).error, "Export resolution: at least 240");
+  assert.equal(limitChanges(saved, { max_export_minutes: "0" }).error, "Longest export: at least 1 minute");
   assert.deepEqual(limitChanges(saved, { exports: "5", storage_mb: "x" }).changes, {});
 });
 

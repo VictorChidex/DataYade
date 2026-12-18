@@ -35,8 +35,11 @@ def init_db():
     migrate()
     with SessionLocal() as db:
         for key, (name, limits) in DEFAULT_PLANS.items():
-            if not db.get(Plan, key):
+            row = db.get(Plan, key)
+            if not row:
                 db.add(Plan(key=key, name=name, limits=limits))
+            elif missing := {k: v for k, v in limits.items() if k not in row.limits}:
+                row.limits = {**row.limits, **missing}   # a limit added after the plan was seeded (new dict so it saves)
         db.commit()
     jobs.recover_stale()
     recorder.recover()

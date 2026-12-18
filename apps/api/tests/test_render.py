@@ -355,3 +355,53 @@ def test_ducking_graph():
                           Track(id="m", kind="audio", clips=[Clip(id="m1", asset_id="mu", start=0, duration=4, duck=True), Clip(id="m2", asset_id="mu", start=5, duration=4, duck=True)])])
     g2 = " ".join(build_command(tl, {"x": AssetRef("/m.mp4", "video", True), "mu": AssetRef("/m.wav", "audio", True)}, "o.mp4", "libx264", [])[0])
     assert g2.count("sidechaincompress") == 2 and "asplit=3" in g2
+
+
+def test_export_length_limit_and_time_limit(c, ctx, monkeypatch):
+    """Plans cap how long one export may be (refused before a job exists); a running export that overruns its time
+    limit is stopped and marked failed, so nothing is charged."""
+    from app import jobs
+    from app.config import settings
+    from app.db import SessionLocal
+    from app.models import Plan, Workspace
+    h, w, ids = ctx
+    tl = {"tracks": [{"id": "v", "kind": "video", "clips": [
+        {"id": f"c{i}", "asset_id": ids["red"]["id"], "start": i * 2, "duration": 2} for i in range(45)]}]}   # 90 s
+    pr = c.post(f"/api/v1/workspaces/{w}/projects", json={"name": "Long"}, headers=h).json()
+    url = f"/api/v1/workspaces/{w}/projects/{pr['id']}"
+    assert c.patch(url, json={"document": tl, "base_revision": 1}, headers=h).status_code == 200
+    with SessionLocal() as db:
+        plan = db.get(Plan, db.get(Workspace, w).plan_key)
+        saved = dict(plan.limits)
+        assert saved["max_export_minutes"] == 30, "seeded with the plan"
+        plan.limits = {**saved, "max_export_minutes": 1, "exports": 1000}   # earlier tests used up the free exports
+        db.commit()
+    try:
+        from app.models import Job
+        count = lambda: SessionLocal().query(Job).filter(Job.workspace_id == w).count()
+        before = count()
+        r = c.post(url + "/render", json={"hardware": False}, headers=h)
+        assert r.status_code == 402 and "1.5 min long" in r.json()["detail"] and "up to 1 min" in r.json()["detail"]
+        assert count() == before, "no job was created"
+        ok = c.post(url + "/render", json={"hardware": False, "start": 0, "end": 30, "format": "mp3"}, headers=h)
+        assert ok.status_code in (200, 201, 202), "a range inside the limit is allowed"
+        assert wait(c, h, w, ok.json()["id"])["status"] == "done"
+        with SessionLocal() as db:
+            db.get(Plan, db.get(Workspace, w).plan_key).limits = {**saved, "exports": 1000}
+            db.commit()
+        _overrun(c, h, w, url, monkeypatch)
+    finally:
+        with SessionLocal() as db:
+            db.get(Plan, db.get(Workspace, w).plan_key).limits = saved
+            db.commit()
+
+
+def _overrun(c, h, w, url, monkeypatch):
+    from app import jobs
+    from app.config import settings
+    assert jobs.time_limit(10) == settings.render_time_floor_s, "short exports get the floor"
+    assert jobs.time_limit(10 ** 6) == settings.render_time_ceiling_s, "never longer than the ceiling"
+    monkeypatch.setattr(settings, "render_time_floor_s", 0)
+    monkeypatch.setattr(settings, "render_time_factor", 0.005)    # 90 s of video -> stopped after about half a second
+    j = wait(c, h, w, c.post(url + "/render", json={"hardware": False}, headers=h).json()["id"])
+    assert j["status"] == "failed" and j["error"].startswith("Stopped: the export was still running"), j
