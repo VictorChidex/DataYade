@@ -1,4 +1,5 @@
 # Changelog
+## 1.83.0 — Paste a chapter list as markers
 ## 1.82.0 — Copy markers as a YouTube chapter list
 ## 1.81.0 — Silence settings remembered between visits
 ## 1.80.0 — Leave a short pause when removing silences

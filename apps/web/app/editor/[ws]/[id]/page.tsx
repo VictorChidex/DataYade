@@ -422,6 +422,17 @@ export default function Editor() {
   }, [t, pps, followOn]);
   const [keysOpen, setKeysOpen] = useState(false);
   const [chapters, setChapters] = useState<string | null>(null);   // the last chapter list made from the markers
+  const [pasteOpen, setPasteOpen] = useState(false), [pasted, setPasted] = useState("");
+  const pastePreview = pasteOpen ? T.parseChapters(pasted) : null;
+  const importPasted = () => {
+    if (!pastePreview?.points.length) return;
+    const r = T.importChapters(h.present, pastePreview.points, Math.max(total, 0));
+    if (r.added || r.renamed) commit(r.tl);
+    setMsg([r.added && `Added ${r.added} marker${r.added === 1 ? "" : "s"}`, r.renamed && `labelled ${r.renamed} existing`,
+      r.ignored && `${r.ignored} left out (past the end or over the ${T.MAX_MARKERS}-marker limit)`, pastePreview.skipped && `${pastePreview.skipped} line${pastePreview.skipped === 1 ? "" : "s"} without a time skipped`]
+      .filter(Boolean).join(", ") || "Those chapters are already markers");
+    if (r.added || r.renamed) { setPasteOpen(false); setPasted(""); }
+  };
   const [mf, setMf] = useState(ALL_FOLDERS);
   useEffect(() => { setMf(loadFolder(localStorage, ws, "media")); }, [ws]);
   const chooseMf = (f: string) => { setMf(f); saveFolder(localStorage, ws, f, "media"); };
@@ -717,6 +728,15 @@ export default function Editor() {
                 onPreset={p => commit(T.applyPreset(h.present, selInfo.clip.id, p))}
                 onFreeze={() => commit(T.freezeAt(h.present, selInfo.clip.id, t))} />}
             </div>) : <p className="text-mute">Select a clip.<br /><br />Press <b>?</b> (or the Keys button) for every keyboard shortcut.</p>}
+            {pasteOpen && <div className="mt-4 space-y-1 text-xs" data-testid="paste-chapters">
+              <div className="uppercase tracking-wide text-mute">Paste chapters</div>
+              <textarea aria-label="Chapter list to paste" rows={6} value={pasted} onChange={e => setPasted(e.target.value)} autoFocus
+                placeholder={"0:00 Intro\n1:05 Setup\n4:30 Q&A"} className="w-full rounded border border-line bg-raised p-1 font-mono" />
+              <div className="text-mute">{pastePreview?.points.length ? `${pastePreview.points.length} chapter${pastePreview.points.length === 1 ? "" : "s"} found${pastePreview.skipped ? `, ${pastePreview.skipped} line${pastePreview.skipped === 1 ? "" : "s"} without a time` : ""}` : "One chapter per line, each with a time (m:ss or h:mm:ss)."}</div>
+              <div className="flex gap-1">
+                <button className={btn} disabled={!pastePreview?.points.length} onClick={importPasted}>Add as markers</button>
+                <button className={btn} onClick={() => { setPasteOpen(false); setPasted(""); }}>Cancel</button></div>
+            </div>}
             {T.sortedMarkers(tl).length > 0 && (<div className="mt-4 space-y-1" data-testid="marker-list">
               <div className="flex items-center justify-between text-xs uppercase tracking-wide text-mute">Markers
                 <button className="normal-case tracking-normal text-accent hover:underline" data-testid="copy-chapters"
@@ -755,6 +775,7 @@ export default function Editor() {
           <button className={btn} onClick={() => commit(T.addTrack(h.present, "audio"))}>+ Audio track</button>
           <button className={btn} onClick={() => commit(T.addTrack(h.present, "text"))}>+ Text track</button>
           <button className={btn} onClick={() => commit(T.toggleMarker(h.present, t))} title="Add a marker at the playhead, or remove the one there (M)">Marker</button>
+          <button className={btn} onClick={() => setPasteOpen(o => !o)} title="Paste a chapter list (0:00 Intro, 1:05 Setup…) to add its chapters as markers">Paste chapters</button>
           <button className={btn} onClick={() => setKeysOpen(true)} title="Keyboard shortcuts (?)">Keys</button>
           <button className={`${btn} ${followOn ? "" : "opacity-60"}`} aria-pressed={followOn} title="Scroll the timeline to keep the playhead in view while it moves" onClick={() => setFollowOn(v => !v)}>Follow: {followOn ? "on" : "off"}</button>
           <button className={`${btn} ${snapOn ? "" : "opacity-60"}`} aria-pressed={snapOn} title="Snap clips to the playhead, other clips and the start (N)" onClick={() => setSnapOn(v => !v)}>Snap: {snapOn ? "on" : "off"}</button>

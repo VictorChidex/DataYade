@@ -950,3 +950,14 @@ test("markers become a chapter list for a video description", () => {
   assert.deepEqual(T.chapterText(v(30, [])).problems, ["No markers inside the video"]);
   assert.equal(T.chapterClock(59.99), "0:59"); assert.equal(T.chapterClock(3600), "1:00:00");
 });
+
+test("a pasted chapter list becomes markers", () => {
+  const r = T.parseChapters("Chapters:\n0:00 Intro\n[1:05] - Setup the mic\n01:02:05 Q&A\nOutro • 12:30\n\n5:75 bad\nsee you at 3pm");
+  assert.deepEqual(r.points, [{ t: 0, label: "Intro" }, { t: 65, label: "Setup the mic" }, { t: 3725, label: "Q&A" }, { t: 750, label: "Outro" }]);
+  assert.equal(r.skipped, 3, "a heading, an impossible time and a line with no time");
+  const tl: T.Timeline = { version: 1, width: 1280, height: 720, fps: 30, tracks: [], markers: [{ t: 65, label: "", color: "#f87171" }] };
+  const im = T.importChapters(tl, r.points, 900);
+  assert.deepEqual(im.tl.markers, [{ t: 0, label: "Intro" }, { t: 65, label: "Setup the mic", color: "#f87171" }, { t: 750, label: "Outro" }]);
+  assert.deepEqual([im.added, im.renamed, im.ignored], [2, 1, 1], "the marker at 1:05 keeps its colour and gets the label; 1:02:05 is past the end");
+  assert.equal(T.importChapters(tl, [], 900).tl, tl, "nothing to do: same timeline");
+});

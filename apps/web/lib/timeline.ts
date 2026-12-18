@@ -971,3 +971,36 @@ export function chapterText(tl: Timeline): { text: string; problems: string[] } 
   if (short) problems.push(`YouTube needs every chapter to be at least 10 s long (${short} ${short === 1 ? "is" : "are"} shorter)`);
   return { text, problems };
 }
+
+/** Read a pasted chapter list ("0:00 Intro", "[1:05] - Setup", "01:02:05 Q&A", "Outro 12:30"), one chapter per line.
+ * Each line needs a m:ss or h:mm:ss time; the rest of the line (without dashes, bullets or brackets around it) is the label.
+ * Lines without a time are counted in `skipped`. */
+export function parseChapters(text: string): { points: { t: number; label: string }[]; skipped: number } {
+  const points: { t: number; label: string }[] = []; let skipped = 0;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const m = /(?:^|[^\d:])((?:(\d{1,2}):)?(\d{1,2}):(\d{2}))(?![\d:])/.exec(` ${line}`);
+    if (!m || +m[4] > 59 || (m[2] !== undefined && +m[3] > 59)) { skipped++; continue; }
+    const t = (m[2] ? +m[2] * 3600 : 0) + +m[3] * 60 + +m[4];
+    const label = ` ${line}`.replace(m[1], " ").replace(/[\[\]()]/g, " ").replace(/^[\s\-–—:|•*]+|[\s\-–—:|•*]+$/g, "").replace(/\s+/g, " ").slice(0, 60);
+    points.push({ t, label });
+  }
+  return { points, skipped };
+}
+
+/** Turn chapters into markers in one change: a chapter at the same moment as an existing marker renames it, others add
+ * a marker. Times past `end` (or the 1-hour limit) and anything over the marker cap are left out and counted. */
+export function importChapters(tl: Timeline, points: { t: number; label: string }[], end: number):
+  { tl: Timeline; added: number; renamed: number; ignored: number } {
+  let list = [...(tl.markers ?? [])], added = 0, renamed = 0, ignored = 0;
+  for (const p of points) {
+    if (p.t > Math.min(end, 3600) + 1e-6) { ignored++; continue; }
+    const i = list.findIndex(m => Math.abs(m.t - p.t) <= MARKER_NEAR);
+    if (i >= 0) { if (p.label && list[i].label !== p.label) { list[i] = { ...list[i], label: p.label }; renamed++; } continue; }
+    if (list.length >= MAX_MARKERS) { ignored++; continue; }
+    list.push({ t: p.t, label: p.label }); added++;
+  }
+  list = [...list].sort((a, b) => a.t - b.t);
+  return { tl: added || renamed ? { ...tl, markers: list } : tl, added, renamed, ignored };
+}
