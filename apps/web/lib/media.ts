@@ -89,3 +89,6 @@ export function noMatchText(query: string, kind: MediaFilter): string {
   if (q) return `No media matches "${q}".`;
   return none || "No media matches.";
 }
+
+/** The drag type a media file carries when it is dragged from a media list (onto the timeline or a folder button). */
+export const MEDIA_DRAG = "application/x-dy-asset";

@@ -882,3 +882,16 @@ test("dragging a title on the preview", () => {
   assert.equal(T.dragNudge("center", 0.1, 0.004), 0.1, "small moves are kept, rounded to 1%");
   assert.equal(T.dragNudge("top", 0, 0.123), 0.12);
 });
+
+test("dropping a media file on the timeline picks a suitable track", () => {
+  const tl: T.Timeline = { version: 1, width: 1280, height: 720, fps: 30, tracks: [
+    { id: "V1", kind: "video", clips: [], locked: true }, { id: "V2", kind: "video", clips: [] }, { id: "T1", kind: "text", clips: [] },
+    { id: "A1", kind: "audio", clips: [] }, { id: "A2", kind: "audio", clips: [] }] };
+  assert.equal(T.dropTrack(tl, "video", "V2"), "V2");
+  assert.equal(T.dropTrack(tl, "image", "V1"), "V2", "a locked track passes it on");
+  assert.equal(T.dropTrack(tl, "audio", "A2"), "A2");
+  assert.equal(T.dropTrack(tl, "audio", "V2"), "A1", "sound dropped on a video track goes to the first audio track");
+  assert.equal(T.dropTrack(tl, "video", "T1"), "V2");
+  assert.equal(T.dropTrack(tl, "video", null), "V2");
+  assert.equal(T.dropTrack({ ...tl, tracks: tl.tracks.filter(x => x.kind !== "audio") }, "audio", null), null);
+});

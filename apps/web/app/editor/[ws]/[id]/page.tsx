@@ -10,7 +10,7 @@ import ProxyBadge from "@/components/ProxyBadge";
 import FolderChips from "@/components/FolderChips";
 import { loadClipboard, saveClipboard } from "@/lib/clipboard";
 import { ALL_FOLDERS, inFolder, loadFolder, saveFolder, validFolder } from "@/lib/projects";
-import { noMatchText, captionBadge, captionsPending, proxyWaiting, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagQuery } from "@/lib/media";
+import { noMatchText, captionBadge, captionsPending, proxyWaiting, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagQuery , MEDIA_DRAG } from "@/lib/media";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -200,12 +200,30 @@ export default function Editor() {
     undo: () => setH(T.undo), redo: () => setH(T.redo),
   };
   const addTitle = () => { const r = T.addText(h.present, t); commit(r.tl); setSel(r.id); };
-  const addAsset = (a: Asset) => {
-    const kind = a.media_type === "audio" ? "audio" : "video";
-    const track = h.present.tracks.find(x => x.kind === kind)!;
+  /** Put a media file on the timeline at `at` (the playhead for the + button, the drop point when dragged) and select it. */
+  const addAsset = (a: Asset, at = t, overTrack: string | null = null) => {
+    const trackId = T.dropTrack(h.present, a.media_type, overTrack);
+    if (!trackId) { setMsg(`No unlocked ${a.media_type === "audio" ? "audio" : "video"} track to put ${a.filename} on`); return; }
     const dur = a.media_type === "image" ? 5 : a.meta?.duration ?? 5;
-    const next = T.addClip(h.present, track.id, { asset_id: a.id, start: t, duration: dur, in_point: 0, speed: 1, volume: 1, muted: false });
+    const before = new Set(h.present.tracks.flatMap(x => x.clips.map(c => c.id)));
+    const next = T.addClip(h.present, trackId, { asset_id: a.id, start: Math.max(0, at), duration: dur, in_point: 0, speed: 1, volume: 1, muted: false });
     commit(next);
+    const added = next.tracks.flatMap(x => x.clips).find(c => !before.has(c.id));
+    if (added) { setSel(added.id); setMore([]); }
+  };
+  // a media file dragged from the panel over a track: where it would land (snapped like a clip move), shown as a guide line
+  const dropAt = (e: React.DragEvent<HTMLElement>) => {
+    const raw = Math.max(0, (e.clientX - e.currentTarget.getBoundingClientRect().left) / pps);
+    return snapRef.current ? T.snapPoint(h.present, raw, 8 / pps, t).t : raw;
+  };
+  const onLaneDragOver = (e: React.DragEvent<HTMLElement>) => {
+    if (!e.dataTransfer.types.includes(MEDIA_DRAG)) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = "copy"; setGuide(dropAt(e));
+  };
+  const onLaneDrop = (e: React.DragEvent<HTMLElement>, trackId: string) => {
+    const a = assetMap.get(e.dataTransfer.getData(MEDIA_DRAG)); setGuide(null);
+    if (!a) return;
+    e.preventDefault(); setPlaying(false); addAsset(a, dropAt(e), trackId);
   };
   async function upload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]; if (!file) return;
@@ -508,7 +526,9 @@ export default function Editor() {
         <aside className="w-60 shrink-0 overflow-y-auto border-r border-line bg-panel p-3 text-sm">
           <div className="mb-2 text-xs uppercase tracking-wide text-mute">Media</div>
           <input type="file" accept="video/*,audio/*,image/*" onChange={upload} className="mb-3 w-full text-xs" />
-          <FolderChips small label="Media folders" items={assets} value={validFolder(assets, mf)} onChange={chooseMf} />
+          <FolderChips small label="Media folders" items={assets} value={validFolder(assets, mf)} onChange={chooseMf} dragType={MEDIA_DRAG}
+            onDropItem={canTag ? async (id, folder) => { const a = assetMap.get(id); if (!a || (a.folder || "") === folder) return;
+              try { await api(`/workspaces/${ws}/assets/${id}/folder`, { method: "PUT", body: JSON.stringify({ folder }) }); setMsg(`Moved ${a.filename} to ${folder || "No folder"}`); loadAssets(); } catch (x) { setMsg((x as Error).message); } } : undefined} />
           {(assets.length > 1 || mk !== "all" || !!mq) && (<div className="mb-2 flex gap-1">
             <input aria-label="Search media" type="search" value={mq} onChange={e => setMq(e.target.value)} placeholder="Search media" className="min-w-0 flex-1 rounded border border-line bg-raised px-2 py-1 text-xs" />
             <select aria-label="Filter media" value={mk} onChange={e => { if (isMediaFilter(e.target.value)) { setMk(e.target.value); savePrefs({ mediaFilter: e.target.value }, Object.keys(CAPTION_STYLES)); } }} className="rounded border border-line bg-raised px-1 py-1 text-xs">
@@ -518,7 +538,9 @@ export default function Editor() {
             {(Object.keys(MEDIA_SORT_LABELS) as MediaSort[]).map(k => <option key={k} value={k}>{MEDIA_SORT_LABELS[k]}</option>)}</select>}
           <ul className="space-y-1">
             {sortAssets(filterAssets(inFolder(assets, validFolder(assets, mf)), mq, mk), ms).map(a => (
-              <li key={a.id} className="flex items-center gap-2 rounded border border-line bg-raised px-2 py-1.5">
+              <li key={a.id} className="flex cursor-grab items-center gap-2 rounded border border-line bg-raised px-2 py-1.5" draggable
+                title="Drag onto the timeline (or a folder), or press + to add at the playhead"
+                onDragStart={e => { e.dataTransfer.setData(MEDIA_DRAG, a.id); e.dataTransfer.effectAllowed = "copyMove"; }} onDragEnd={() => setGuide(null)}>
                 {a.media_type !== "audio" && mtoken && /* eslint-disable-next-line @next/next/no-img-element */ <img src={`${BASE}/workspaces/${ws}/assets/${a.id}/thumb?t=${mtoken}`} alt="" className="h-8 w-12 shrink-0 rounded object-cover" />}
                 <div className="min-w-0 flex-1"><div className="flex items-center gap-1"><span className="truncate text-xs">{a.filename}</span>{(() => { const b = captionBadge(a.captions); return b && <span data-testid="cc-badge" title={b.title} className={`rounded px-1 text-[10px] font-semibold ${b.tone === "ok" ? "bg-emerald-500/20 text-emerald-300" : b.tone === "bad" ? "bg-red-500/20 text-red-300" : "bg-amber-500/20 text-amber-300"}`}>{b.label}</span>; })()}<ProxyBadge ws={ws} asset={a} canRetry={canTag} onChanged={loadAssets} /></div>
                   <div className="text-[10px] text-mute">{a.media_type}{a.media_type !== "image" && a.meta?.duration ? ` · ${a.meta.duration.toFixed(1)}s` : ""}{a.source === "render" ? " · render" : ""}</div>
@@ -724,7 +746,8 @@ export default function Editor() {
                     <button aria-label={`${tr.locked ? "Unlock" : "Lock"} track ${tr.id}`} title={tr.locked ? "Locked" : "Lock track"} className={`rounded px-1 ${tr.locked ? "bg-accent text-black" : "bg-raised"}`} onClick={() => commit(T.toggleTrack(h.present, tr.id, "locked"))}>{tr.locked ? "🔒" : "🔓"}</button>
                   </div>
                 </div>
-                <div data-track={tr.id} className={`relative flex-1 ${tr.hidden ? "opacity-35" : ""} ${tr.kind === "audio" ? "bg-ok/5" : "bg-accent/5"}`} onMouseDown={scrub}>
+                <div data-track={tr.id} className={`relative flex-1 ${tr.hidden ? "opacity-35" : ""} ${tr.kind === "audio" ? "bg-ok/5" : "bg-accent/5"}`} onMouseDown={scrub}
+                  onDragOver={onLaneDragOver} onDragLeave={() => setGuide(null)} onDrop={e => onLaneDrop(e, tr.id)}>
                   {tr.clips.map(c => {
                     const a = assetMap.get(c.asset_id);
                     return (

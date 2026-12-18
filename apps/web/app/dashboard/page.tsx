@@ -10,7 +10,7 @@ import { resetText, usageMeters } from "@/lib/usage";
 import UsageHistory from "@/components/UsageHistory";
 import ProxyBadge from "@/components/ProxyBadge";
 import FolderChips from "@/components/FolderChips";
-import { noMatchText, captionBadge, captionsPending, proxyWaiting, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagCounts, tagQuery } from "@/lib/media";
+import { MEDIA_DRAG, noMatchText, captionBadge, captionsPending, proxyWaiting, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagCounts, tagQuery } from "@/lib/media";
 import { ALL_FOLDERS, cleanFolder, filterSortProjects, folderList, inFolder, isSortKey, loadFolder, NO_FOLDER, PROJECT_DRAG, saveFolder, SORT_LABELS, SortKey, validFolder } from "@/lib/projects";
 import { api, Asset, ensureSession, Project, signOut, Usage, Workspace } from "@/lib/api";
 
@@ -260,7 +260,9 @@ export default function Dashboard() {
           <h2 className="mb-3 text-sm font-medium text-mute uppercase tracking-wide">Media library</h2>
           <input type="file" accept="video/*,audio/*,image/*" onChange={upload} className="mb-4 text-sm" />
           <datalist id="dy-mfolders">{folderList(assets).folders.map(f => <option key={f.name} value={f.name} />)}</datalist>
-          <FolderChips label="Media folders" items={assets} value={validFolder(assets, mf)} onChange={chooseMf}
+          <FolderChips label="Media folders" items={assets} value={validFolder(assets, mf)} onChange={chooseMf} dragType={MEDIA_DRAG}
+            onDropItem={canEdit ? async (id, folder) => { const a = assets.find(x => x.id === id); if (!a || (a.folder || "") === folder) return;
+              try { await api(`/workspaces/${cur}/assets/${id}/folder`, { method: "PUT", body: JSON.stringify({ folder }) }); load(cur); } catch (x) { setErr((x as Error).message); } } : undefined}
             onRename={canEdit ? async (from, to) => { try { await api(`/workspaces/${cur}/assets/folders/rename`, { method: "POST", body: JSON.stringify({ old: from, new: to }) }); chooseMf(to || ALL_FOLDERS); load(cur); } catch (x) { setErr((x as Error).message); } } : undefined} />
           {(assets.length > 1 || mk !== "all" || !!mq) && (<div className="mb-3 flex flex-wrap gap-2">
             <input aria-label="Search media" type="search" value={mq} onChange={e => setMq(e.target.value)} placeholder="Search media" className="min-w-0 flex-1 rounded-md bg-raised border border-line px-3 py-1.5 text-sm" />
@@ -274,7 +276,9 @@ export default function Dashboard() {
               {tagCounts(assets).map(([t, k]) => <button key={t} className={`rounded-full border px-2 py-0.5 ${mq.trim() === tagQuery(t) ? "border-accent text-accent" : "border-line text-mute hover:text-fg"}`} onClick={() => setMq(mq.trim() === tagQuery(t) ? "" : tagQuery(t))}>{t} <span className="opacity-60">{k}</span></button>)}
               {canEdit && <button className="ml-1 text-accent hover:underline" aria-expanded={tagsOpen} onClick={() => setTagsOpen(v => !v)}>{tagsOpen ? "Done" : "Manage"}</button>}</li>}
             {tagsOpen && canEdit && tagCounts(assets).length > 0 && <li><TagManager ws={cur} tags={tagCounts(assets)} onChanged={() => { setMq(""); load(cur); }} /></li>}
-            {sortAssets(filterAssets(inFolder(assets, validFolder(assets, mf)), mq, mk), ms).map(a => <li key={a.id} className="border-b border-line py-1.5">
+            {sortAssets(filterAssets(inFolder(assets, validFolder(assets, mf)), mq, mk), ms).map(a => <li key={a.id} className="border-b border-line py-1.5"
+              draggable={canEdit && !!folderList(assets).folders.length && mmove?.id !== a.id && tagEdit !== a.id}
+              onDragStart={e => { e.dataTransfer.setData(MEDIA_DRAG, a.id); e.dataTransfer.effectAllowed = "move"; }}>
               <div className="flex justify-between gap-2"><span className="flex min-w-0 items-center gap-2"><span className="truncate">{a.filename}</span>{(() => { const b = captionBadge(a.captions); return b && <span data-testid="cc-badge" title={b.title} className={`rounded px-1 text-[10px] font-semibold ${b.tone === "ok" ? "bg-emerald-500/20 text-emerald-300" : b.tone === "bad" ? "bg-red-500/20 text-red-300" : "bg-amber-500/20 text-amber-300"}`}>{b.label}</span>; })()}<ProxyBadge ws={cur} asset={a} canRetry={canEdit} onChanged={() => load(cur)} /></span><span className="shrink-0 text-mute">{a.media_type} · {(a.size / 1048576).toFixed(2)} MB
                 {a.folder && validFolder(assets, mf) === ALL_FOLDERS && <span className="ml-2 text-xs" data-testid="media-folder">📁 {a.folder}</span>}
                 {canEdit && <button className="ml-2 text-xs text-accent hover:underline" aria-label={`Move ${a.filename} to a folder`} onClick={() => setMmove(mmove?.id === a.id ? null : { id: a.id, folder: a.folder ?? "" })}>Folder</button>}

@@ -900,3 +900,11 @@ export function edgeSpeed(x: number, left: number, right: number, zone = 48, max
   if (x > right - zone) return Math.ceil(max * Math.min(1, (x - (right - zone)) / zone));
   return 0;
 }
+
+/** The track a media file dropped on `overTrackId` goes to: that track if it takes this kind of file and is unlocked, otherwise the
+ * first unlocked track that does (sound files go on audio tracks; videos and images on video tracks). Null when there is none. */
+export function dropTrack(tl: Timeline, mediaType: string, overTrackId: string | null): string | null {
+  const kind = mediaType === "audio" ? "audio" : "video";
+  const ok = (t: Track) => t.kind === kind && !t.locked;
+  return (tl.tracks.find(t => t.id === overTrackId && ok(t)) ?? tl.tracks.find(ok))?.id ?? null;
+}
