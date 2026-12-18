@@ -187,6 +187,7 @@ class Broadcast(Base):
     layout: Mapped[str] = mapped_column(String(16), default="grid")
     quality: Mapped[str] = mapped_column(String(16), default="720p", server_default="720p")
     restarts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # automatic reconnects after a drop
+    retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # next reconnect attempt is due
     destination_ids: Mapped[list] = mapped_column(JSON, default=list)
     error: Mapped[str] = mapped_column(String(300), default="")
     started_by: Mapped[str] = mapped_column(String(32))

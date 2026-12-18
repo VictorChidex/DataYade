@@ -4,7 +4,7 @@ import { api } from "@/lib/api";
 import { liveLeftText, type UsageInfo } from "@/lib/usage";
 
 type Dest = { id: string; name: string; platform: string; rtmp_url: string; key_hint: string };
-type Cast = { id: string; status: "starting" | "live" | "ended" | "failed"; layout: string; error: string; restarts?: number; started_at: string } | null;
+type Cast = { id: string; status: "starting" | "live" | "ended" | "failed"; layout: string; error: string; restarts?: number; retry_in?: number; started_at: string } | null;
 
 export default function GoLive({ ws, studio }: { ws: string; studio: string }) {
   const [dests, setDests] = useState<Dest[]>([]);
@@ -19,9 +19,14 @@ export default function GoLive({ ws, studio }: { ws: string; studio: string }) {
   const [use, setUse] = useState<UsageInfo | null>(null);
 
   const load = useCallback(async () => {
-    setDests(await api<Dest[]>(`/workspaces/${ws}/destinations`).catch(() => []));
-    setCast(await api<Cast>(`/workspaces/${ws}/studios/${studio}/broadcast`).catch(() => null));
-    setUse(await api<UsageInfo>(`/workspaces/${ws}/usage`).catch(() => null));
+    // a failed check keeps what is shown (a server restart or network blip must not make an on-air stream look stopped)
+    const keep = Symbol();
+    const d = await api<Dest[]>(`/workspaces/${ws}/destinations`).catch(() => keep);
+    if (d !== keep) setDests(d as Dest[]);
+    const c = await api<Cast>(`/workspaces/${ws}/studios/${studio}/broadcast`).catch(() => keep);
+    if (c !== keep) setCast(c as Cast);
+    const u = await api<UsageInfo>(`/workspaces/${ws}/usage`).catch(() => keep);
+    if (u !== keep) setUse(u as UsageInfo);
   }, [ws, studio]);
   useEffect(() => { load(); }, [load]);
   const active = cast?.status === "starting" || cast?.status === "live";
@@ -56,7 +61,7 @@ export default function GoLive({ ws, studio }: { ws: string; studio: string }) {
             <span className="font-mono">{String(Math.floor(secs / 60)).padStart(2, "0")}:{String(secs % 60).padStart(2, "0")}</span></div>
           {!!cast!.restarts && <p role="status" className="text-mute" data-testid="live-reconnects">{cast!.status === "live"
             ? `The stream dropped and was reconnected (${cast!.restarts} time${cast!.restarts > 1 ? "s" : ""}). Viewers may have seen a short gap.`
-            : cast!.error}</p>}
+            : cast!.retry_in ? `${cast!.error}: next try in ${cast!.retry_in} s` : cast!.error}</p>}
           <button disabled={busy} onClick={stop} className="w-full rounded border border-accent py-1.5 text-accent disabled:opacity-50">Stop broadcast</button>
         </div>
       ) : (

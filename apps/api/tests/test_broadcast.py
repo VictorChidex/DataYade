@@ -23,6 +23,7 @@ class FakeEgress:
     def __init__(self):
         self.started, self.stopped, self.status, self.fail = [], [], "EGRESS_ACTIVE", None
         self.per = {}  # status of one egress id, when it differs from self.status
+        self.results = {}  # stream_results of one egress id
 
     def start(self, room, urls, layout, preset, custom_base_url=""):
         self.base_url = custom_base_url
@@ -35,7 +36,7 @@ class FakeEgress:
         self.stopped.append(eid)
 
     def lst(self, room, eid):
-        return [{"egress_id": eid, "status": self.per.get(eid, self.status)}]
+        return [{"egress_id": eid, "status": self.per.get(eid, self.status), "stream_results": self.results.get(eid, [])}]
 
 
 @pytest.fixture()
@@ -310,7 +311,8 @@ def test_server_check_runs_on_a_timer(c, fake, monkeypatch):
     assert len(calls) <= n + 1, "stops when asked"
 
 
-def test_a_dropped_stream_reconnects_up_to_three_times(c, fake):
+def test_a_dropped_stream_reconnects_up_to_three_times(c, fake, monkeypatch):
+    monkeypatch.setattr(bc, "RETRY_DELAYS", (0, 0, 0))   # attempts counted here; the waiting is tested below
     h, w, s = setup(c, "b-drop@x.com")
     d = dest(c, h, w).json()
     base = f"/api/v1/workspaces/{w}/studios/{s['id']}/broadcast"
@@ -338,7 +340,8 @@ def test_a_dropped_stream_reconnects_up_to_three_times(c, fake):
     fake.status = "EGRESS_ACTIVE"
 
 
-def test_a_restart_that_is_refused_ends_the_stream_and_one_drop_restarts_once(c, fake):
+def test_a_restart_that_is_refused_ends_the_stream_and_one_drop_restarts_once(c, fake, monkeypatch):
+    monkeypatch.setattr(bc, "RETRY_DELAYS", (0, 0, 0))   # attempts counted here; the waiting is tested below
     h, w, s = setup(c, "b-drop2@x.com")
     d = dest(c, h, w).json()
     base = f"/api/v1/workspaces/{w}/studios/{s['id']}/broadcast"
@@ -366,4 +369,62 @@ def test_stopping_by_hand_clears_the_reconnect_note(c, fake):
     assert c.get(base, headers=h).json()["restarts"] == 1
     st = c.post(base + "/stop", headers=h).json()
     assert st["status"] == "ended" and st["error"] == "" and st["restarts"] == 1
+
+
+def test_reconnect_attempts_wait_longer_each_time(c, fake, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    clock = [datetime.now(timezone.utc)]
+    real = bc.datetime
+
+    class Clock(real):
+        @classmethod
+        def now(cls, tz=None):
+            return clock[0]
+    monkeypatch.setattr(bc, "datetime", Clock)
+    h, w, s = setup(c, "b-backoff@x.com")
+    d = dest(c, h, w).json()
+    base = f"/api/v1/workspaces/{w}/studios/{s['id']}/broadcast"
+    c.post(base + "/start", json={"destination_ids": [d["id"]]}, headers=h)
+    room = fake.started[-1][0]
+    mine = lambda: [x for x in fake.started if x[0] == room]
+    drop = lambda: fake.per.__setitem__(f"EG_{len(fake.started)}", "EGRESS_FAILED")
+    drop()
+    st = c.get(base, headers=h).json()
+    assert len(mine()) == 2 and st["restarts"] == 1 and st["retry_in"] == 0, "the first attempt is immediate"
+    drop()
+    st = c.get(base, headers=h).json()
+    assert len(mine()) == 2 and st["status"] == "starting" and st["restarts"] == 2 and st["retry_in"] == 10, st
+    clock[0] += timedelta(seconds=9)
+    assert c.get(base, headers=h).json()["retry_in"] == 1 and len(mine()) == 2, "not yet"
+    clock[0] += timedelta(seconds=1)
+    with SessionLocal() as db:                           # the background check starts it when it is due
+        bc.check_all(db)
+    assert len(mine()) == 3 and c.get(base, headers=h).json()["retry_in"] == 0
+    drop()
+    assert c.get(base, headers=h).json()["retry_in"] == 30
+    st = c.post(base + "/stop", headers=h).json()       # stopping while waiting: nothing starts later
+    assert st["status"] == "ended" and st["error"] == ""
+    clock[0] += timedelta(seconds=60)
+    with SessionLocal() as db:
+        bc.check_all(db)
+    assert len(mine()) == 3
+
+
+def test_an_output_that_egress_had_to_retry_is_restarted(c, fake, monkeypatch):
+    """Egress keeps saying ACTIVE after it lost a destination (it retries once, then stops sending): we restart it."""
+    monkeypatch.setattr(bc, "RETRY_DELAYS", (0, 10, 30))
+    h, w, s = setup(c, "b-silent@x.com")
+    d = dest(c, h, w).json()
+    base = f"/api/v1/workspaces/{w}/studios/{s['id']}/broadcast"
+    c.post(base + "/start", json={"destination_ids": [d["id"]]}, headers=h)
+    first = f"EG_{len(fake.started)}"
+    fake.results[first] = [{"status": "ACTIVE", "retries": 0}]
+    assert c.get(base, headers=h).json()["status"] == "live", "healthy output: nothing happens"
+    fake.results[first] = [{"status": "ACTIVE", "retries": 1, "url": "rtmp://x/" + KEY}]
+    st = c.get(base, headers=h).json()
+    assert first in fake.stopped and st["restarts"] == 1 and st["status"] == "starting" and KEY not in str(st), st
+    fake.results[f"EG_{len(fake.started)}"] = [{"status": "FAILED", "retries": "0"}]   # a failed output counts too
+    st = c.get(base, headers=h).json()
+    assert st["restarts"] == 2 and st["retry_in"] == 10, st
+    c.post(base + "/stop", headers=h)
 

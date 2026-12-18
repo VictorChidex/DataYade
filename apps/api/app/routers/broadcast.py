@@ -2,7 +2,7 @@ import ipaddress
 import logging
 import socket
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -25,6 +25,11 @@ PLATFORM_URLS = {"youtube": "rtmp://a.rtmp.youtube.com/live2", "twitch": "rtmp:/
 PRESETS = {"720p": "H264_720P_30", "1080p": "H264_1080P_30"}
 LAYOUTS = {"grid", "speaker"}
 MAX_RESTARTS = 3  # a stream that drops is started again this many times before we give up
+RETRY_DELAYS = (0, 10, 30)  # seconds to wait before attempt 1, 2, 3: a destination that is down briefly gets time to come back
+
+
+def _aware(t: datetime | None) -> datetime | None:
+    return t.replace(tzinfo=timezone.utc) if t is not None and t.tzinfo is None else t
 
 
 class DestIn(BaseModel):
@@ -104,7 +109,15 @@ class BroadcastOut(BaseModel):
     layout: str
     error: str = ""
     restarts: int = 0
+    retry_in: int = 0  # seconds until the next reconnect attempt (0 = none waiting)
     started_at: datetime
+
+    @classmethod
+    def of(cls, b: "Broadcast") -> "BroadcastOut":
+        o = cls.model_validate(b)
+        if b.retry_at is not None and not b.egress_id:
+            o.retry_in = max(0, int(round((_aware(b.retry_at) - datetime.now(timezone.utc)).total_seconds())))
+        return o
     model_config = {"from_attributes": True}
 
 
@@ -123,6 +136,9 @@ def _active(db, studio_id) -> Broadcast | None:
 
 def _sync(db: Session, studio: Studio, b: Broadcast) -> Broadcast:
     """Reconcile our row with what Egress says (a stream can end on its own: platform dropped, room empty)."""
+    if b.status == "starting" and not b.egress_id and b.retry_at is not None:
+        _retry_due(db, studio, b)   # waiting to reconnect after a drop
+        return b
     if b.status not in ("starting", "live") or not b.egress_id:
         return b
     try:
@@ -130,6 +146,15 @@ def _sync(db: Session, studio: Studio, b: Broadcast) -> Broadcast:
     except Exception:
         return b  # keep last known state if LiveKit is briefly unreachable
     st = (items[0].get("status") if items else "EGRESS_COMPLETE") or ""
+    if st in ("EGRESS_ACTIVE", "EGRESS_STARTING") and _output_broken(items[0]):
+        # Egress lost the connection to a destination: it retries once on its own, then keeps reporting the stream as
+        # active while nothing reaches the platform (seen with a receiver that went away and came back). End it and
+        # start a fresh one, with our own waiting between attempts.
+        try:
+            livekit.stop_stream(studio.room_name, b.egress_id)
+        except Exception:  # noqa: BLE001  already gone is fine; the new one replaces it either way
+            pass
+        st = "EGRESS_FAILED"
     if st in ("EGRESS_ACTIVE", "EGRESS_STARTING") and usage.broadcast_left(db, studio.workspace_id) <= 0:
         try:  # the month's broadcast minutes ran out while on air: end the stream (checked whenever the studio polls)
             livekit.stop_stream(studio.room_name, b.egress_id)
@@ -153,6 +178,18 @@ def _sync(db: Session, studio: Studio, b: Broadcast) -> Broadcast:
     return b
 
 
+def _output_broken(item: dict) -> bool:
+    """Whether Egress says a destination connection failed or had to be retried (see _sync)."""
+    for r in item.get("stream_results") or []:
+        try:
+            retries = int(r.get("retries") or 0)
+        except (TypeError, ValueError):
+            retries = 0
+        if r.get("status") == "FAILED" or retries > 0:
+            return True
+    return False
+
+
 def _launch(studio: Studio, urls: list[str], layout: str, quality: str) -> str:
     """Start Egress for the room; returns its id. Raises like livekit.start_stream."""
     if settings.egress_layout_url:
@@ -174,25 +211,41 @@ def _reconnect(db: Session, studio: Studio, b: Broadcast) -> None:
         db.add(AuditLog(actor_id=b.started_by, action="broadcast.failed", detail={"studio": studio.id, "broadcast": b.id, "restarts": b.restarts}))
         return
     # claim this restart: the studio's status poll and the background check can both notice the same drop
+    delay = RETRY_DELAYS[min(b.restarts, len(RETRY_DELAYS) - 1)]
     claimed = db.execute(update(Broadcast).where(Broadcast.id == b.id, Broadcast.restarts == b.restarts, Broadcast.egress_id == b.egress_id)
-                         .values(restarts=b.restarts + 1)).rowcount
+                         .values(restarts=b.restarts + 1, egress_id="", status="starting", retry_at=now + timedelta(seconds=delay),
+                                 error=f"Reconnecting after a drop (attempt {b.restarts + 1} of {MAX_RESTARTS})")).rowcount
     db.commit()
     db.refresh(b)
     if claimed != 1:
         return  # the other one is restarting it
+    _retry_due(db, studio, b)
+
+
+def _retry_due(db: Session, studio: Studio, b: Broadcast) -> None:
+    """Start the waiting reconnect attempt once its time has come (claimed, so only one checker starts it)."""
+    now = datetime.now(timezone.utc)
+    gave_up = "The stream dropped and could not be restarted (check the destination and your stream key)"
+    if _aware(b.retry_at) > now:
+        return
+    claimed = db.execute(update(Broadcast).where(Broadcast.id == b.id, Broadcast.retry_at == b.retry_at, Broadcast.egress_id == "")
+                         .values(retry_at=None)).rowcount
+    db.commit()
+    db.refresh(b)
+    if claimed != 1:
+        return
     try:
         dests = [db.get(StreamDestination, i) for i in b.destination_ids]
         urls = [f"{d.rtmp_url}/{secretbox.unseal(d.key_encrypted)}" for d in dests if d is not None]
         if not urls:
             raise ValueError("no destinations left")
         b.egress_id = _launch(studio, urls, b.layout, b.quality if b.quality in PRESETS else "720p")
-        b.status = "starting"
-        b.error = f"Reconnecting after a drop (attempt {b.restarts} of {MAX_RESTARTS})"
     except Exception:  # noqa: BLE001  any refusal ends it: the reason goes to the log, never the key
         log.exception("broadcast %s: restart failed", b.id)
         b.status, b.ended_at, b.error = "failed", now, gave_up
     db.add(AuditLog(actor_id=b.started_by, action="broadcast.reconnect",
                     detail={"studio": studio.id, "broadcast": b.id, "attempt": b.restarts, "status": b.status}))
+    db.commit()
 
 
 @router.post("/studios/{studio_id}/broadcast/start", response_model=BroadcastOut, status_code=201)
@@ -236,7 +289,7 @@ def start(workspace_id: str, studio_id: str, body: StartIn, user: User = Depends
 def status(workspace_id: str, studio_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
     s = _studio(db, user, workspace_id, studio_id)
     b = db.scalar(select(Broadcast).where(Broadcast.studio_id == s.id).order_by(Broadcast.started_at.desc()))
-    return _sync(db, s, b) if b else None
+    return BroadcastOut.of(_sync(db, s, b)) if b else None
 
 
 @router.post("/studios/{studio_id}/broadcast/stop", response_model=BroadcastOut)
@@ -254,7 +307,7 @@ def stop(workspace_id: str, studio_id: str, user: User = Depends(current_user), 
     except Exception:
         raise HTTPException(502, "Could not reach the live output service; try again")
     b.status, b.ended_at = "ended", datetime.now(timezone.utc)
-    b.error = ""  # stopped on purpose: a "reconnecting" note from earlier no longer applies
+    b.error, b.retry_at = "", None  # stopped on purpose: a "reconnecting" note or a waiting attempt no longer applies
     db.add(AuditLog(actor_id=user.id, action="broadcast.stop", detail={"studio": s.id, "broadcast": b.id}))
     db.commit()
     return b
@@ -263,7 +316,8 @@ def stop(workspace_id: str, studio_id: str, user: User = Depends(current_user), 
 def check_all(db: Session) -> dict:
     """Check every stream that is on air: end the ones whose workspace has used up its broadcast minutes and
     record the ones that stopped by themselves. Returns how many were checked and how many are no longer on air."""
-    active = db.scalars(select(Broadcast).where(Broadcast.status.in_(("starting", "live")), Broadcast.egress_id != "")).all()
+    active = db.scalars(select(Broadcast).where(Broadcast.status.in_(("starting", "live")),
+                                                (Broadcast.egress_id != "") | Broadcast.retry_at.is_not(None))).all()
     ended = 0
     for b in active:
         s = db.get(Studio, b.studio_id)

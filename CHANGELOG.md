@@ -1,4 +1,5 @@
 # Changelog
+## 1.119.0 — Live reconnects wait between attempts; silent output failures caught
 ## 1.118.0 — A dropped live stream reconnects by itself
 ## 1.117.0 — Search the transcript word list
 ## 1.116.0 — The transcript word list follows the playhead

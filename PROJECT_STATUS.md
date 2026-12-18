@@ -51,6 +51,29 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Live reconnects wait between attempts, and silent output failures are caught (v1.119.0)
+- **What it does:**
+  - Reconnect attempts after a drop now wait longer each time: **right away, then 10 s, then 30 s**. A destination that is down for a short while (a platform hiccup, a router restart) gets a fair chance to come back. While waiting, the Go live panel shows "Reconnecting after a drop (attempt 2 of 3): next try in N s".
+  - DataYade now also catches a stream that **looks on air but isn't**. Real testing showed that when a destination refuses the connection, Egress retries once, then keeps reporting the stream as ACTIVE while nothing reaches the platform, even after the destination comes back. Now any output that Egress had to retry, or that it marks FAILED, counts as a drop: that Egress is stopped and a fresh one started, with the waiting above.
+  - The Go live panel no longer blanks out (and stops checking) when one status check fails, for example during a server restart. It keeps showing what it last knew.
+- **How it works:**
+  - The broadcast row has a `retry_at` (migration 0016). A drop claims the next attempt (conditional update) and sets when it is due. The studio's status poll or the background check starts it once due (claimed again, so only one starts it).
+  - Stopping by hand cancels a waiting attempt. The status reply includes `retry_in` seconds.
+  - `_output_broken` reads Egress's `stream_results` (status / retries).
+- **Verified:**
+  - 2 new API tests (one with a controllable clock): the first attempt is immediate and the second waits 10 s, with the countdown, "not yet" at 9 s, and the background check starting it when due; the third waits 30 s; stopping while waiting starts nothing later. Also: an output Egress had to retry, or marked failed, gets restarted, and the key is never in the reply.
+  - Two existing reconnect tests now run with zero delays (they count attempts). Migration test head 0016. Full API suite: 258 pass.
+  - **For real** with LiveKit + Egress + MediaMTX:
+    1. Stopping the receiver for 90 s left the stream "On air" with nothing arriving, even after the receiver came back (ffprobe: no stream; Egress `stream_results`: ACTIVE, retries 1). This is the silent failure.
+    2. With the fix, the next status check restarted it and the receiver had H.264 1280×720 + AAC again.
+    3. Then the receiver was taken down for 15 s while the status was logged every 3 s: drop seen at 3 s, attempt 2 waiting 10 → 7 → 4 → 1 s, started at 16 s (receiver back at 15 s), live and stable for the next 70 s, ffprobe OK. The panel then showed "dropped and was reconnected (2 times)", and Stop ended it.
+  - Test containers stopped afterwards.
+- **Not built / limits:**
+  - With several destinations, one failing destination restarts the stream to all of them (a gap for every platform).
+  - An Egress retry that succeeds on its own is still treated as a drop (a brief, unneeded restart).
+  - Not tried against real platforms.
+  - The panel fix (keeping state through a failed check) compiles and builds but was not exercised in the browser.
+
 ## A dropped live stream reconnects by itself (v1.118.0)
 - **What it does:** when a live stream drops (the platform closes the connection, a network blip, the output service restarts), DataYade starts it again to the same destinations, layout and quality, up to **3 times per broadcast**.
   - While it reconnects, the studio's Go live badge says "Reconnecting…" with "attempt n of 3".
