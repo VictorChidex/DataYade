@@ -1,4 +1,5 @@
 # Changelog
+## 1.68.0 — Project folders: file, filter and rename on the dashboard
 ## 1.67.0 — Atomic storage quota: parallel and chunked uploads cannot overbook it
 ## 1.66.0 — Drag titles up or down on the preview
 ## 1.65.0 — Nudge titles up or down in the editor (preview matches export)

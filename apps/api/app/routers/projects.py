@@ -12,7 +12,7 @@ from ..db import get_db
 from ..deps import current_user, require_role
 from ..models import Project, User
 from ..timeline import Timeline
-from ..schemas import ProjectIn, ProjectOut, ProjectUpdate
+from ..schemas import ProjectIn, ProjectOut, ProjectUpdate, clean_folder
 
 router = APIRouter(prefix="/workspaces/{workspace_id}/projects", tags=["projects"])
 
@@ -60,7 +60,7 @@ def list_trash(workspace_id: str, user: User = Depends(current_user), db: Sessio
 def create_project(workspace_id: str, body: ProjectIn, user: User = Depends(current_user),
                    db: Session = Depends(get_db)):
     require_role(db, user, workspace_id, "editor")
-    p = Project(workspace_id=workspace_id, name=body.name, kind=body.kind, document={})
+    p = Project(workspace_id=workspace_id, name=body.name, kind=body.kind, folder=clean_folder(body.folder), document={})
     db.add(p)
     db.commit()
     return p
@@ -105,6 +105,42 @@ def update_project(workspace_id: str, project_id: str, body: ProjectUpdate,
     return p
 
 
+class FolderIn(BaseModel):
+    folder: str = Field(max_length=80)
+
+
+@router.put("/{project_id}/folder", response_model=ProjectOut)
+def move_to_folder(workspace_id: str, project_id: str, body: FolderIn, user: User = Depends(current_user),
+                   db: Session = Depends(get_db)):
+    """File the project in a folder ("" takes it out of any folder). This is filing, not editing: the revision and the
+    "last edited" time stay as they were, so an editor open on the project is not told it changed."""
+    p = _get(db, user, workspace_id, project_id, "editor")
+    db.execute(update(Project).where(Project.id == p.id)
+               .values(folder=clean_folder(body.folder), updated_at=Project.updated_at))
+    db.commit()
+    db.refresh(p)
+    return p
+
+
+class FolderRenameIn(BaseModel):
+    old: str = Field(max_length=80)
+    new: str = Field(max_length=80)
+
+
+@router.post("/folders/rename")
+def rename_folder(workspace_id: str, body: FolderRenameIn, user: User = Depends(current_user),
+                  db: Session = Depends(get_db)):
+    """Rename a folder for every project in it (also merges it into another folder of that name; "" empties it)."""
+    require_role(db, user, workspace_id, "editor")
+    old = clean_folder(body.old)
+    if not old:
+        raise HTTPException(422, "Choose a folder to rename")
+    res = db.execute(update(Project).where(Project.workspace_id == workspace_id, Project.folder == old)
+                     .values(folder=clean_folder(body.new), updated_at=Project.updated_at))
+    db.commit()
+    return {"moved": res.rowcount}
+
+
 class DuplicateIn(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=160)
 
@@ -115,7 +151,7 @@ def duplicate_project(workspace_id: str, project_id: str, body: DuplicateIn | No
     """A separate copy of the project (same timeline, same media in the library) that can be edited without touching the original."""
     p = _get(db, user, workspace_id, project_id, "editor")
     name = (body.name if body and body.name else f"{p.name[:150]} (copy)")
-    q = Project(workspace_id=workspace_id, name=name, kind=p.kind, document=copy.deepcopy(p.document or {}))
+    q = Project(workspace_id=workspace_id, name=name, kind=p.kind, folder=p.folder, document=copy.deepcopy(p.document or {}))
     db.add(q)
     db.commit()
     return q

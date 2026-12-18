@@ -67,6 +67,7 @@ class Project(Base):
     name: Mapped[str] = mapped_column(String(160))
     kind: Mapped[str] = mapped_column(String(24), default="video")  # video|broadcast|audio|design
     revision: Mapped[int] = mapped_column(Integer, default=1)  # optimistic concurrency
+    folder: Mapped[str] = mapped_column(String(80), default="", server_default="")  # one level; "" = no folder
     document: Mapped[dict] = mapped_column(JSON, default=dict)  # timeline JSON (Phase 2)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)

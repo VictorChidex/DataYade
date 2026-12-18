@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { filterSortProjects, isSortKey } from "./projects.ts";
+import { ALL_FOLDERS, cleanFolder, filterSortProjects, folderList, inFolder, isSortKey, NO_FOLDER, validFolder } from "./projects.ts";
 
 const ps = [{ name: "Summer Vlog 10" }, { name: "podcast intro" }, { name: "Summer Vlog 2" }, { name: "Brand reel" }]; // newest first, as the server sends them
 const names = (x: { name: string }[]) => x.map(p => p.name);
@@ -24,3 +24,16 @@ test("search is case-insensitive, needs every word, and combines with sorting", 
 });
 
 test("sort keys validate", () => { assert.ok(isSortKey("name")); assert.ok(!isSortKey("random")); });
+
+test("project folders", () => {
+  const ps = [{ name: "a", folder: "Clients" }, { name: "b" }, { name: "c", folder: "archive" }, { name: "d", folder: "Clients" }, { name: "e", folder: "" }];
+  assert.deepEqual(folderList(ps), { folders: [{ name: "archive", count: 1 }, { name: "Clients", count: 2 }], loose: 2 });
+  assert.deepEqual(inFolder(ps, "Clients").map(p => p.name), ["a", "d"]);
+  assert.deepEqual(inFolder(ps, NO_FOLDER).map(p => p.name), ["b", "e"]);
+  assert.equal(inFolder(ps, ALL_FOLDERS).length, 5);
+  assert.equal(validFolder(ps, "Clients"), "Clients");
+  assert.equal(validFolder(ps, "Gone"), ALL_FOLDERS, "a folder that emptied falls back to All");
+  assert.equal(validFolder(ps, NO_FOLDER), NO_FOLDER);
+  assert.equal(cleanFolder("  Client \t work "), "Client work");
+  assert.equal(cleanFolder("x".repeat(90)).length, 80);
+});

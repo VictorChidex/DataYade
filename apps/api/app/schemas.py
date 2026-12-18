@@ -48,9 +48,15 @@ class WorkspaceOut(ORM):
     auto_captions: bool = False
 
 
+def clean_folder(v: str) -> str:
+    """Folder names: spaces collapsed and trimmed; "" means no folder."""
+    return " ".join(v.split())
+
+
 class ProjectIn(BaseModel):
     name: str = Field(min_length=1, max_length=160)
     kind: str = Field(default="video", pattern=r"^(video|broadcast|audio|design)$")
+    folder: str = Field(default="", max_length=80)
 
 
 class ProjectUpdate(BaseModel):
@@ -65,6 +71,7 @@ class ProjectOut(ORM):
     name: str
     kind: str
     revision: int
+    folder: str = ""
     document: dict[str, Any]
 
 

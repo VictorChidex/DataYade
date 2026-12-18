@@ -10,7 +10,7 @@ import { resetText, usageMeters } from "@/lib/usage";
 import UsageHistory from "@/components/UsageHistory";
 import ProxyBadge from "@/components/ProxyBadge";
 import { noMatchText, captionBadge, captionsPending, proxyWaiting, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagCounts, tagQuery } from "@/lib/media";
-import { filterSortProjects, isSortKey, SORT_LABELS, SortKey } from "@/lib/projects";
+import { ALL_FOLDERS, cleanFolder, filterSortProjects, folderList, inFolder, isSortKey, NO_FOLDER, SORT_LABELS, SortKey, validFolder } from "@/lib/projects";
 import { api, Asset, ensureSession, Project, signOut, Usage, Workspace } from "@/lib/api";
 
 export default function Dashboard() {
@@ -21,7 +21,11 @@ export default function Dashboard() {
   const [q, setQ] = useState("");
   const [mq, setMq] = useState(""); const [mk, setMk] = useState<MediaFilter>("all"); const [ms, setMs] = useState<MediaSort>("newest"); const [tagEdit, setTagEdit] = useState<string | null>(null); const [tagsOpen, setTagsOpen] = useState(false); const canEdit = ["owner", "admin", "editor"].includes(ws.find(x => x.id === cur)?.role ?? "");
   const [sort, setSort] = useState<SortKey>("recent");
-  const shown = filterSortProjects(projects, q, sort);
+  const [folder, setFolder] = useState(ALL_FOLDERS);
+  const vf = validFolder(projects, folder), fl = folderList(projects);
+  const shown = filterSortProjects(inFolder(projects, vf), q, sort);
+  const [moving, setMoving] = useState<{ id: string; folder: string } | null>(null);
+  const [folderEdit, setFolderEdit] = useState<string | null>(null);
   useEffect(() => { const p = loadPrefs([]); if (isSortKey(p.projectSort)) setSort(p.projectSort); if (isMediaFilter(p.mediaFilter)) setMk(p.mediaFilter); if (isMediaSort(p.mediaSort)) setMs(p.mediaSort); }, []);
   const [assets, setAssets] = useState<Asset[]>([]);
   const [usage, setUsage] = useState<Usage | null>(null);
@@ -63,7 +67,7 @@ export default function Dashboard() {
 
   async function create(e: React.FormEvent) {
     e.preventDefault(); setErr("");
-    try { await api(`/workspaces/${cur}/projects`, { method: "POST", body: JSON.stringify({ name }) }); setName(""); load(cur); }
+    try { await api(`/workspaces/${cur}/projects`, { method: "POST", body: JSON.stringify({ name, folder: vf === ALL_FOLDERS ? "" : vf }) }); setName(""); load(cur); }
     catch (x) { setErr((x as Error).message); }
   }
   async function renameProject(e: React.FormEvent) {
@@ -144,6 +148,20 @@ export default function Dashboard() {
             <input required value={name} onChange={e => setName(e.target.value)} placeholder="New project name" className="rounded-md bg-raised border border-line px-3 py-2 text-sm" />
             <button className="rounded-md bg-accent px-4 text-sm font-medium text-black">Create</button>
           </form>
+          <datalist id="dy-folders">{fl.folders.map(f => <option key={f.name} value={f.name} />)}</datalist>
+          {!!fl.folders.length && <div className="mb-3 flex flex-wrap items-center gap-2 text-xs" data-testid="folders" role="group" aria-label="Folders">
+            {[{ key: ALL_FOLDERS, label: "All", n: projects.length }, ...(fl.loose ? [{ key: NO_FOLDER, label: "No folder", n: fl.loose }] : []), ...fl.folders.map(f => ({ key: f.name, label: f.name, n: f.count }))].map(f => (
+              <button key={f.key} aria-pressed={vf === f.key} onClick={() => { setFolder(f.key); setFolderEdit(null); }}
+                className={`rounded-full border px-2.5 py-1 ${vf === f.key ? "border-accent text-ink" : "border-line text-mute hover:text-ink"}`}>{f.key !== ALL_FOLDERS && f.key !== NO_FOLDER ? "📁 " : ""}{f.label} <span className="text-mute">{f.n}</span></button>))}
+            {canEdit && vf !== ALL_FOLDERS && vf !== NO_FOLDER && (folderEdit === null
+              ? <button className="text-mute underline hover:text-ink" onClick={() => setFolderEdit(vf)}>Rename folder</button>
+              : <form className="flex items-center gap-1" onSubmit={async e => { e.preventDefault(); const to = cleanFolder(folderEdit);
+                  try { await api(`/workspaces/${cur}/projects/folders/rename`, { method: "POST", body: JSON.stringify({ old: vf, new: to }) }); setFolder(to || ALL_FOLDERS); setFolderEdit(null); load(cur); } catch (x) { setErr((x as Error).message); } }}>
+                  <input aria-label="Folder name" autoFocus maxLength={80} value={folderEdit} onChange={e => setFolderEdit(e.target.value)} onKeyDown={e => { if (e.key === "Escape") setFolderEdit(null); }} className="w-40 rounded border border-line bg-raised px-2 py-0.5" />
+                  <button className="rounded bg-accent px-2 py-0.5 font-medium text-black">Save</button>
+                  <button type="button" className="underline" onClick={() => setFolderEdit(null)}>Cancel</button>
+                  <span className="text-mute">(empty = take the projects out of the folder)</span></form>)}
+          </div>}
           {projects.length > 1 && <div className="mb-3 flex flex-wrap gap-2">
             <input aria-label="Search projects" type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search projects" className="min-w-0 flex-1 rounded-md bg-raised border border-line px-3 py-1.5 text-sm" />
             <select aria-label="Sort projects" value={sort} onChange={e => { if (isSortKey(e.target.value)) { setSort(e.target.value); savePrefs({ projectSort: e.target.value }, []); } }} className="rounded-md bg-raised border border-line px-2 py-1.5 text-sm">
@@ -159,8 +177,14 @@ export default function Dashboard() {
                     <button type="button" className="text-xs text-mute underline" onClick={() => setRenaming(null)}>Cancel</button>
                   </form>
                 ) : (
-                  <Link href={`/editor/${cur}/${p.id}`} className="block p-4 pb-2"><div className="font-medium">{p.name}</div><div className="text-xs text-mute">{p.kind} · rev {p.revision} · open editor →</div></Link>
+                  <Link href={`/editor/${cur}/${p.id}`} className="block p-4 pb-2"><div className="font-medium">{p.name}</div><div className="text-xs text-mute">{p.folder && vf === ALL_FOLDERS && <span data-testid="project-folder">📁 {p.folder} · </span>}{p.kind} · rev {p.revision} · open editor →</div></Link>
                 )}
+                {moving?.id === p.id && <form className="flex flex-wrap items-center gap-2 px-4 pb-2 text-xs" onSubmit={async e => { e.preventDefault();
+                    try { await api(`/workspaces/${cur}/projects/${p.id}/folder`, { method: "PUT", body: JSON.stringify({ folder: cleanFolder(moving.folder) }) }); setMoving(null); load(cur); } catch (x) { setErr((x as Error).message); } }}>
+                  <input aria-label="Move to folder" autoFocus list="dy-folders" maxLength={80} placeholder="Folder (empty = none)" value={moving.folder} onChange={e => setMoving({ id: p.id, folder: e.target.value })} onKeyDown={e => { if (e.key === "Escape") setMoving(null); }} className="min-w-0 flex-1 rounded border border-line bg-raised px-2 py-1" />
+                  <button className="rounded bg-accent px-3 py-1 font-medium text-black">Move</button>
+                  <button type="button" className="text-mute underline" onClick={() => setMoving(null)}>Cancel</button>
+                </form>}
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-3 text-xs text-mute [&_button]:whitespace-nowrap">
                   {confirmDel === p.id ? <>
                     <span className="text-accent">Move this project to the trash? You can restore it for 30 days. Its media stays in the library.</span>
@@ -169,12 +193,13 @@ export default function Dashboard() {
                   </> : <>
                     <button className="hover:text-ink" onClick={() => setRenaming({ id: p.id, name: p.name })}>Rename</button>
                     <button className="hover:text-ink" onClick={() => duplicateProject(p.id)}>Duplicate</button>
+                    {canEdit && <button className="hover:text-ink" onClick={() => setMoving({ id: p.id, folder: p.folder ?? "" })}>Move to folder</button>}
                     <button className="hover:text-accent" onClick={() => setConfirmDel(p.id)}>Delete</button>
                   </>}
                 </div>
               </li>))}
             {!projects.length && <li className="text-sm text-mute">No projects yet.</li>}
-            {!!projects.length && !shown.length && <li className="text-sm text-mute" data-testid="no-match">No project matches “{q.trim()}”.</li>}
+            {!!projects.length && !shown.length && <li className="text-sm text-mute" data-testid="no-match">{q.trim() ? <>No project matches “{q.trim()}”{vf !== ALL_FOLDERS && " in this folder"}.</> : "No projects in this folder."}</li>}
           </ul>
         </section>
         {me && ws.find(w => w.id === cur) && <TeamPanel ws={ws.find(w => w.id === cur)!} me={me.id} onCreated={() => loadWs().then(w => setCur(w[w.length - 1].id))} />}
