@@ -51,6 +51,27 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## The timeline scrolls up and down while dragging (v1.110.0)
+- **What it does:** when a project has more tracks than fit, the timeline now scrolls **up or down** while a clip being moved, or a box selection (Shift-drag), is held near its top edge (just under the time ruler) or bottom edge. So a clip can be carried to a track that is out of view, and a box can reach tracks below. Scrolling left and right worked before and still does.
+  - Playhead drags and trims scroll only sideways, as before.
+- **How it works:**
+  - `edgeStep` in `lib/timeline.ts` gives the scroll for each frame in both directions. Up and down use a 32 px zone at up to 12 px a frame; left and right are unchanged at 48 px and 24 px.
+  - The drag's own move step runs again after each scroll, so the clip stays under the pointer.
+  - Box selection now compares rows in timeline coordinates, so the box's starting corner stays put while the timeline scrolls under it.
+- **Verified:** 1 new editor test covering:
+  - still in the middle;
+  - down at the bottom, up just under the ruler, nothing just below the top zone;
+  - never up or down for the playhead;
+  - corners scrolling both ways;
+  - the left zone starting past the track labels.
+
+  169 editor tests, tsc/build clean; no API change. In the browser, with the window shortened so the timeline showed 200 px of its 248 px of tracks:
+  - Holding a voice-clip drag at the bottom edge scrolled to the end (48 px). Holding under the ruler scrolled back to 0.
+  - A playhead drag held at the bottom didn't scroll.
+  - A Shift box select from the top track down to the bottom edge scrolled and selected all 4 clips, including the one that started out of view.
+  - The clip ended where it started, and the window size was reset afterwards. These drags used synthetic mouse events in the page, not the real mouse.
+- **Not built / limits:** fixed zones and speeds; trims don't scroll up or down (they stay on their track anyway); not tried with a long list of tracks.
+
 ## Choose the editor's snap distance (v1.109.0)
 - **What it does:** next to the editor's **Snap** button there is now a distance choice: **Tight (4 px)**, **Normal (8 px**, as before**)**, **Loose (16 px)** or **Very loose (24 px)**. It sets how close, on screen, a dragged clip (or media dropped from the panel) must come to the playhead, a clip edge or the start before it jumps there.
   - The choice is greyed out while Snap is off.

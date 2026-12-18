@@ -23,6 +23,7 @@ type Job = { id: string; status: string; progress: number; error: string; result
 type Drag = { mode: "move" | "left" | "right"; id: string; x0: number; sx0: number; start0: number; base: T.Timeline; group?: string[]; moved?: boolean };
 const CANVAS: Record<string, [number, number]> = { "16:9 · 1080p": [1920, 1080], "16:9 · 720p": [1280, 720], "9:16 · vertical": [1080, 1920], "1:1 · square": [1080, 1080], "4:5 · portrait": [1080, 1350] };
 const LABEL_W = 56;
+const RULER_H = 24;   // the time ruler (h-6) stays at the top of the timeline while it scrolls
 
 export default function Editor() {
   const { ws, id } = useParams<{ ws: string; id: string }>();
@@ -319,14 +320,18 @@ export default function Editor() {
 
   // ---- drag (move / trim) ----
   const tlBox = () => document.querySelector<HTMLElement>("[data-testid=timeline]");
-  /** While a drag is held near the timeline's left or right edge, keep scrolling it and re-run the drag's move step so what is dragged stays under the pointer. */
-  const edgeScroll = (move: (ev: MouseEvent) => void) => {
+  /** While a drag is held near the timeline's left or right edge (and, for clip moves and box select, its top or bottom edge), keep
+   * scrolling it and re-run the drag's move step so what is dragged stays under the pointer. */
+  const edgeScroll = (move: (ev: MouseEvent) => void, vertical = false) => {
     let last: MouseEvent | null = null, raf = 0;
     const tick = () => {
       const el = tlBox();
       if (el && last) {
-        const r = el.getBoundingClientRect(), v = T.edgeSpeed(last.clientX, r.left + LABEL_W, r.right);
-        if (v) { const before = el.scrollLeft; el.scrollLeft = before + v; if (el.scrollLeft !== before) move(last); }
+        const [vx, vy] = T.edgeStep(last.clientX, last.clientY, el.getBoundingClientRect(), LABEL_W, RULER_H, vertical);
+        const bx = el.scrollLeft, by = el.scrollTop;
+        if (vx) el.scrollLeft = bx + vx;
+        if (vy) el.scrollTop = by + vy;
+        if (el.scrollLeft !== bx || el.scrollTop !== by) move(last);
       }
       raf = requestAnimationFrame(tick);
     };
@@ -361,7 +366,7 @@ export default function Editor() {
       }
       setDraft(next);
     };
-    const es = edgeScroll(move);
+    const es = edgeScroll(move, mode === "move");
     const mvTrack = (ev: MouseEvent) => { es.track(ev); move(ev); };
     const up = () => {
       es.stop(); window.removeEventListener("mousemove", mvTrack); window.removeEventListener("mouseup", up);
@@ -459,14 +464,15 @@ export default function Editor() {
     const o0 = inner.getBoundingClientRect(), y0 = e.clientY, base = e.ctrlKey || e.metaKey ? selIds : [];
     const cx0 = e.clientX - o0.left, cy0 = y0 - o0.top; // the box's anchor in timeline coordinates, so it stays put while the timeline scrolls
     const pick = (cx1: number, y1: number) => {
-      const lanes = [...inner.querySelectorAll<HTMLElement>("[data-track]")].filter(l => { const r = l.getBoundingClientRect(); return r.bottom > Math.min(y0, y1) && r.top < Math.max(y0, y1); }).map(l => l.dataset.track!);
+      const o = inner.getBoundingClientRect(), cy1 = y1 - o.top;   // compare in timeline coordinates: the box's anchor stays put while it scrolls
+      const lanes = [...inner.querySelectorAll<HTMLElement>("[data-track]")].filter(l => { const r = l.getBoundingClientRect(); return r.bottom - o.top > Math.min(cy0, cy1) && r.top - o.top < Math.max(cy0, cy1); }).map(l => l.dataset.track!);
       const ids = T.boxSelect(h.present, (Math.min(cx0, cx1) - LABEL_W) / pps, (Math.max(cx0, cx1) - LABEL_W) / pps, lanes);
       const all = [...new Set([...base, ...ids])];
       setSel(all[0] ?? null); setMore(all.slice(1));
     };
     setPlaying(false); setBox({ x0: cx0, y0: cy0, x1: cx0, y1: cy0 }); pick(cx0, y0);
     const mv = (ev: MouseEvent) => { const o = inner.getBoundingClientRect(), cx1 = ev.clientX - o.left; setBox({ x0: cx0, y0: cy0, x1: cx1, y1: ev.clientY - o.top }); pick(cx1, ev.clientY); };
-    const es = edgeScroll(mv);
+    const es = edgeScroll(mv, true);
     const mvTrack = (ev: MouseEvent) => { es.track(ev); mv(ev); };
     const up = () => { es.stop(); window.removeEventListener("mousemove", mvTrack); window.removeEventListener("mouseup", up); setBox(null); };
     window.addEventListener("mousemove", mvTrack); window.addEventListener("mouseup", up);

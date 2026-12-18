@@ -956,6 +956,13 @@ export function edgeSpeed(x: number, left: number, right: number, zone = 48, max
   return 0;
 }
 
+/** How far to scroll the timeline this frame while a drag is held near an edge: [across, down]. Across uses the left/right
+ * edges (the track labels are not part of the scroll area); down uses the top (below the time ruler) and bottom edges, in a
+ * smaller zone and more slowly, as tracks are short. Only drags that can change track or box-select pass `vertical`. */
+export function edgeStep(x: number, y: number, box: { left: number; right: number; top: number; bottom: number }, labelW: number, rulerH: number, vertical: boolean): [number, number] {
+  return [edgeSpeed(x, box.left + labelW, box.right), vertical ? edgeSpeed(y, box.top + rulerH, box.bottom, 32, 12) : 0];
+}
+
 /** The track a media file dropped on `overTrackId` goes to: that track if it takes this kind of file and is unlocked, otherwise the
  * first unlocked track that does (sound files go on audio tracks; videos and images on video tracks). Null when there is none. */
 export function dropTrack(tl: Timeline, mediaType: string, overTrackId: string | null): string | null {

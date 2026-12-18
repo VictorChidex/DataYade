@@ -1033,3 +1033,15 @@ test("peak volume tells the preview when a clip goes above 100%", () => {
   assert.equal(T.peakVolume({ volume: 0.8, vol_keys: [{ t: 0, gain: 0.5 }, { t: 1, gain: 2 }] }), 1.6);
   assert.equal(T.peakVolume({ volume: 2, vol_keys: [{ t: 0, gain: 0.25 }] }), 0.5, "a point can bring a loud clip back under 100%");
 });
+
+test("edge scrolling goes up and down too, for drags that can change track", () => {
+  const box = { left: 100, right: 900, top: 200, bottom: 600 };
+  assert.deepEqual(T.edgeStep(500, 400, box, 140, 24, true), [0, 0], "middle: still");
+  assert.deepEqual(T.edgeStep(500, 600, box, 140, 24, true), [0, 12], "at the bottom: scroll down at full speed");
+  assert.deepEqual(T.edgeStep(500, 224, box, 140, 24, true), [0, -12], "just under the ruler: scroll up");
+  assert.deepEqual(T.edgeStep(500, 260, box, 140, 24, true), [0, 0], "below the top zone");
+  assert.deepEqual(T.edgeStep(500, 600, box, 140, 24, false), [0, 0], "the playhead never scrolls up or down");
+  assert.deepEqual(T.edgeStep(900, 600, box, 140, 24, true), [24, 12], "a corner scrolls both ways");
+  assert.equal(T.edgeStep(240, 400, box, 140, 24, true)[0], -24, "the left edge is past the track labels");
+});
+

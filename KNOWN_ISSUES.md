@@ -45,7 +45,7 @@
 - Blurred-background fit: preview blur is an approximation; fixed blur strength.
 - Caption styles: eight fixed presets (outline and shadow now supported; no shadow blur/colour, no word highlight, no custom fonts).
 - Smooth joins: fixed 12 ms de-click, not an adjustable crossfade.
-- Multi-select: group move, delete, copy/paste, duplicate, split, volume/mute/speed/fit/fades/enhance/ducking and copy-effects; volume points act on the main clip. Dragging near the timeline's left/right edge scrolls it (box select, clip move/trim, playhead); there is no vertical auto-scroll for many tracks.
+- Multi-select: group move, delete, copy/paste, duplicate, split, volume/mute/speed/fit/fades/enhance/ducking and copy-effects; volume points act on the main clip. Dragging near the timeline's left/right edge scrolls it (box select, clip move/trim, playhead); near its top/bottom edge it scrolls up/down for clip moves and box select (fixed speed zones; not for trims or the playhead).
 - Shuttle backwards is silent (browsers cannot play audio in reverse); range export leaves out clips that cannot reach the range, but clips that overlap it are still decoded from their own start (a long clip that begins well before the range is read up to that point); with the old whole-timeline method a 10 s range of a 40-clip, 10-minute 720p timeline ran out of memory, and a range that touches many clips still composes them all on the timeline clock.
 - Speed ramp: stepped (10 or 20 pieces), even or ease-in-out curve only; later clips on other tracks do not follow the new length.
 - Snapping: four distances (4, 8, 16 or 24 screen pixels), the same for every snap point. Editor preferences (snap and its distance, zoom, caption style, silence settings) are remembered per browser only.
