@@ -1,4 +1,5 @@
 # Changelog
+## 1.57.0 — Timeline auto-scrolls while dragging near its edge
 ## 1.56.0 — Drag, add and remove volume points on the timeline; first-point level fix
 ## 1.55.0 — Volume points drawn on timeline clips
 ## 1.54.0 — Markers as chapters in MP3 exports

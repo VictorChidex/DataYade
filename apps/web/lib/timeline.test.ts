@@ -844,3 +844,14 @@ test("adding a volume point with its own level keeps the clip's start at full vo
   assert.deepEqual(ks, [{ t: 0, gain: 1 }, { t: 3, gain: 0.37 }], "anchor holds the old level, not the new one");
   assert.deepEqual(T.findClip(T.addVolKey(tl, id, 3), id)!.clip.vol_keys, [{ t: 0, gain: 1 }, { t: 3, gain: 1 }], "without a level: unchanged behaviour");
 });
+
+test("edge scrolling speed while dragging", () => {
+  assert.equal(T.edgeSpeed(500, 100, 900), 0, "middle: no scrolling");
+  assert.equal(T.edgeSpeed(100 + 48, 100, 900), 0, "just inside the zone edge");
+  assert.equal(T.edgeSpeed(900, 100, 900), 24, "at the right edge: full speed");
+  assert.equal(T.edgeSpeed(2000, 100, 900), 24, "past the edge: capped");
+  assert.equal(T.edgeSpeed(100, 100, 900), -24);
+  assert.equal(T.edgeSpeed(-50, 100, 900), -24);
+  assert.equal(T.edgeSpeed(900 - 24, 100, 900), 12, "halfway into the zone: half speed");
+  assert.equal(T.edgeSpeed(130, 100, 160), 0, "a narrow timeline shrinks the zones so the middle still exists");
+});

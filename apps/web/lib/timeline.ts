@@ -862,3 +862,11 @@ export function gainLabel(gain: number): string {
   const db = 20 * Math.log10(gain);
   return `${Math.round(gain * 100)}% (${db >= 0 ? "+" : ""}${db.toFixed(1)} dB)`;
 }
+
+/** Pixels per frame to scroll the timeline while a drag is held near its edge: 0 in the middle, rising to `max` at (or past) the left/right edge within `zone` pixels. Negative scrolls left. */
+export function edgeSpeed(x: number, left: number, right: number, zone = 48, max = 24): number {
+  if (right - left < zone * 2) zone = Math.max(1, (right - left) / 2);
+  if (x < left + zone) return -Math.ceil(max * Math.min(1, (left + zone - x) / zone));
+  if (x > right - zone) return Math.ceil(max * Math.min(1, (x - (right - zone)) / zone));
+  return 0;
+}
