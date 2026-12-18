@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import captionfmt, transcribe, usage
+from .. import captionfmt, guard, transcribe, usage
 from ..config import settings
 from ..db import get_db
 from ..deps import current_user, require_role
@@ -56,6 +56,7 @@ def start(workspace_id: str, asset_id: str, user: User = Depends(current_user), 
     ok, why = usage.transcription_room(db, workspace_id, a.meta.get("duration") or 0)
     if not ok:
         raise HTTPException(402, why)
+    guard.check(db, "transcription")
     if not t:
         t = Transcript(asset_id=a.id, workspace_id=workspace_id, requested_by=user.id)
         db.add(t)

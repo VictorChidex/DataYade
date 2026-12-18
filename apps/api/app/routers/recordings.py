@@ -5,7 +5,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import livekit, recorder
+from .. import guard, livekit, recorder
 from . import stage as stage_router
 from .broadcast import PRESETS, _studio
 from ..config import settings
@@ -44,6 +44,7 @@ def start(workspace_id: str, studio_id: str, body: RecIn, user: User = Depends(v
     cur = _open(db, s.id)
     if cur and recorder.sync(db, cur, s).status in recorder.OPEN:
         raise HTTPException(409, "This studio is already being recorded")
+    guard.check(db, "recording")
     plan = db.get(Plan, db.get(Workspace, workspace_id).plan_key)
     used = db.scalar(select(func.coalesce(func.sum(Asset.size), 0)).where(Asset.workspace_id == workspace_id))
     if used >= plan.limits.get("storage_mb", 0) * 1048576:

@@ -29,8 +29,8 @@ Per-user accounting: every ledger row carries `workspace_id` and `user_id`; the 
 | Maximum job durations | partial | transcription has a 1-hour process timeout; to build: a render timeout per plan |
 | Background job prioritisation | partial | proxies run at low priority; to build: priorities per job kind and plan |
 | Monthly spending alerts | partial | dashboard shows "near" (80%) and "over" budget; to build: email/notification to admins |
-| Administrative spending limits | to build | when the projection passes the budget: block new paid/heavy jobs, keep existing ones |
-| Emergency resource shutdown | to build | an admin switch that stops all broadcasts and renders and refuses new ones |
+| Administrative spending limits | built (v1.125.0) | on by default: once this month's projection passes the budget, new exports, transcriptions, broadcasts and recordings are refused (503 with the reason); running work continues; admins can switch it off (`guard.py`, `test_guard.py`) |
+| Emergency resource shutdown | built (v1.125.0) | admin page "Emergency stop" with a required reason: ends live broadcasts, stops recordings (keeping what was recorded), cancels exports and queued transcriptions, refuses new heavy work until Resume; audit-logged. A transcription already running finishes |
 | Cost per user / MAU / recording minute / export / AI generation | to build | per-unit figures on the cost dashboard from the ledger and rates |
 | GPU auto-shutdown, idle worker termination | to build with GPU workers | worker stops after N idle minutes; GPU pod stopped after each job |
 | AI model routing by cost and quality | to build with AI adapters | capability registry with price per unit; pick the cheapest that meets the request |

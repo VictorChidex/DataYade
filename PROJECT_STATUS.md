@@ -51,6 +51,14 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Spending guard: spending limit and emergency stop (v1.125.0)
+First cost control from the roadmap (item 0b): no single user, and no runaway month, can run up uncontrolled cost.
+- **Spending limit** (on by default). Once this month's projected cost (the cost dashboard's figure at the configured rates) passes the budget, new heavy work is refused with a 503 that says why: exports, transcription (including automatic captions), live broadcasts and recordings. Work already running continues. Uploads, editing and playback are never paused. With no rates set (a local $0 machine) it never triggers. The projection is cached for 60 seconds, so checking it on every start stays cheap.
+- **Emergency stop** (admin page, needs a reason). Ends every live broadcast, stops recordings (what was recorded is still imported), cancels queued and running exports and fails queued transcriptions. New heavy work is refused, with the admin's reason shown, until Resume. Every switch is audit-logged.
+- State lives in a new `platform_state` table (migration 0017).
+
+How it was checked: 3 new tests (`test_guard.py`): admin-only access and defaults; over budget blocks exports, transcription and automatic captions until the limit is switched off; the emergency stop cancels a queued export, ends a live broadcast, closes a recording (and imports it), fails a queued transcription, refuses a new export with the reason, and allows it again after Resume. Full API suite 281 passed. The migration test now reads the newest revision instead of a hard-coded one. In the browser (test account made admin for the check, then revoked): the panel shows "allowed" with no rates set; "Stop everything" stays disabled until a reason is typed; once stopped, Export MP4 in the editor shows "New exports are paused: an administrator has paused heavy work (…reason…)" and no job is created; after Resume the same export runs.
+
 ## Hardware compatibility check and desktop plan (v1.124.0)
 The owner asked for installable Windows and macOS apps (Tauri 2). The app itself can't be built here yet: no Rust toolchain (a download), and signed releases need paid certificates and a Mac. Plan written in `docs/DESKTOP_ARCHITECTURE.md` (UI separate from native services, local and cloud processing modes, the 15 requirements one by one with their real state, security, distribution risks including the FFmpeg licence) and `docs/DESKTOP_INSTALLATION.md` (build needs, outputs, install, upgrade, uninstall, release testing, troubleshooting).
 

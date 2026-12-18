@@ -4,6 +4,7 @@ from pathlib import Path
 from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from alembic.migration import MigrationContext
 from sqlalchemy import create_engine, inspect, text
 
@@ -12,6 +13,7 @@ from app.db import Base
 from app.main import migrate
 
 API = Path(__file__).resolve().parents[1]
+HEAD = ScriptDirectory(str(API / "migrations")).get_current_head()  # newest revision, whatever it is
 
 
 def cfg(conn):
@@ -51,7 +53,7 @@ def test_database_made_by_old_create_all_is_adopted_with_data_intact():
         conn.execute(text("DROP TABLE alembic_version"))  # exactly what a pre-Alembic dev database looks like
     migrate(e)
     with e.begin() as conn:
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0016"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == HEAD
         assert conn.execute(text("SELECT count(*) FROM plans WHERE key='keepme'")).scalar() == 1
         assert "login_throttle" in inspect(conn).get_table_names()
 

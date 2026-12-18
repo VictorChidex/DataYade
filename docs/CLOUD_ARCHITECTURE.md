@@ -37,7 +37,7 @@ Browser ──► Cloudflare (Pages, CDN, DNS) ──► API (VPS: Caddy + FastA
 | 3 | Cloud GPU only per requested job, shut down after | **Planned** with the AI adapters: start per job, hard time limit, idle timeout, usage recorded (PRODUCTION_MIGRATION.md) |
 | 4 | Storage, processing, real-time and delivery as separate services | **Seams exist** (storage interface, job worker, LiveKit over its API, signed URLs); separated on machines only at deployment |
 | 5 | Database never holds large video | **Met**: rows hold a storage key; bytes in storage |
-| 6 | Quotas, job limits, storage limits, cost monitoring | **Partly met**: see RESOURCE_USAGE_MODEL.md (spending limit, emergency stop, render time limit still to build) |
+| 6 | Quotas, job limits, storage limits, cost monitoring | **Partly met**: spending limit and emergency stop built (v1.125.0); render time limit, recording retention and alerts still to build (RESOURCE_USAGE_MODEL.md) |
 | 7 | Migrate to Azure, AWS or others without a rewrite | **Planned**: service mapping in PRODUCTION_MIGRATION.md; Azure Blob would need a small extra storage adapter |
 | 8 | Fully functional local mode with setup docs | **Met**: LOCAL_DEVELOPMENT.md |
 | 9 | No expensive managed services on by default | **Met**: Stream, GPU and paid AI are off by default (BETA_DEPLOYMENT.md) |

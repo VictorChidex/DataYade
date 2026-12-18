@@ -403,6 +403,25 @@
     "title": "EmailChangeIn",
     "type": "object"
    },
+   "EmergencyIn": {
+    "properties": {
+     "on": {
+      "title": "On",
+      "type": "boolean"
+     },
+     "reason": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "on"
+    ],
+    "title": "EmergencyIn",
+    "type": "object"
+   },
    "FolderIn": {
     "properties": {
      "folder": {
@@ -1203,6 +1222,19 @@
      "auto_captions"
     ],
     "title": "SettingsIn",
+    "type": "object"
+   },
+   "SpendLimitIn": {
+    "properties": {
+     "on": {
+      "title": "On",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "on"
+    ],
+    "title": "SpendLimitIn",
     "type": "object"
    },
    "Stage": {
@@ -2123,6 +2155,150 @@
      }
     },
     "summary": "Cost Report",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/api/v1/admin/guard": {
+   "get": {
+    "operationId": "guard_status_api_v1_admin_guard_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Guard Status",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/api/v1/admin/guard/emergency": {
+   "post": {
+    "description": "on=true: stop exports, broadcasts, recordings and queued transcriptions now, and refuse new ones.\non=false: resume. Both are audit-logged.",
+    "operationId": "guard_emergency_api_v1_admin_guard_emergency_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EmergencyIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Guard Emergency",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/api/v1/admin/guard/spend-limit": {
+   "put": {
+    "operationId": "guard_spend_limit_api_v1_admin_guard_spend_limit_put",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SpendLimitIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Guard Spend Limit",
     "tags": [
      "admin"
     ]

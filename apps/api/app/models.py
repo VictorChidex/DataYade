@@ -115,6 +115,15 @@ class AuditLog(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class PlatformState(Base):
+    """Platform-wide switches set by admins (spending guard). One row per key; value is small JSON."""
+    __tablename__ = "platform_state"
+    key: Mapped[str] = mapped_column(String(32), primary_key=True)
+    value: Mapped[dict] = mapped_column(JSON, default=dict)
+    updated_by: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class Job(Base):
     """Background job (render now; transcription/AI later)."""
     __tablename__ = "jobs"

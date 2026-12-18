@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.125.0 — Spending guard
+- New heavy work (exports, transcription, broadcasts, recordings) pauses once the month's projected cost passes the budget; admins can switch the limit off.
+- Admin emergency stop: ends broadcasts, stops recordings, cancels exports and queued transcriptions, and refuses new ones until resumed.
+
 ## 1.124.0 — Hardware compatibility check
 - "This computer" on the account page: processor, memory, disk, graphics, FFmpeg and working hardware encoders, captions and live readiness, and where processing can run.
 - Exports also try AMD's hardware encoder; "Check again" picks up new drivers without a restart.

@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import jobs, mediatools, ratelimit, thumbnail, usage
+from .. import guard, jobs, mediatools, ratelimit, thumbnail, usage
 from ..db import get_db
 from ..deps import current_user, require_role
 from ..models import Asset, Job, Plan, Project, UsageEvent, User, Workspace
@@ -85,6 +85,7 @@ def render(workspace_id: str, project_id: str, body: RenderIn, user: User = Depe
     if usage.exports_used(db, workspace_id) + usage.exports_active(db, workspace_id) >= limits.get("exports", 10):
         raise HTTPException(402, "Monthly export limit reached")
 
+    guard.check(db, "export")
     job = Job(workspace_id=workspace_id, user_id=user.id, project_id=p.id, kind="render",
               idempotency_key=idempotency_key,
               params={"timeline": tl.model_dump(), "hardware": body.hardware, "format": body.format, "chapters": body.chapters,

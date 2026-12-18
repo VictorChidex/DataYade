@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api, ensureSession } from "@/lib/api";
+import SpendingGuard from "@/components/SpendingGuard";
 import { budgetText, LIMIT_LABELS, limitChanges, mbText, Projection, usd } from "@/lib/admin";
 
 type CostMonth = { month: string; exports: number; render_minutes: number; transcription_minutes: number; broadcast_minutes: number; uploaded_gb: number; cost: number; current: boolean };
@@ -84,6 +85,8 @@ export default function Admin() {
         </table></div>
         <p className="text-xs text-mute">Rates (from .env): fixed {usd(costs.rates.fixed_month)}/month · storage {usd(costs.rates.storage_gb_month)}/GB-month · export {usd(costs.rates.render_minute)}/min · transcription {usd(costs.rates.transcription_minute)}/min · live {usd(costs.rates.broadcast_minute)}/min. Storage counts in the current month only.</p>
       </section>}
+
+      {ok && <SpendingGuard card={card} />}
 
       <section className={card}>
         <h2 className="font-medium uppercase tracking-wide text-mute">Plans</h2>

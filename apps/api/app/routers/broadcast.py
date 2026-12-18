@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from .. import livekit, secretbox, usage
+from .. import guard, livekit, secretbox, usage
 from . import stage as stage_router
 from ..config import settings
 from ..db import get_db
@@ -256,6 +256,7 @@ def start(workspace_id: str, studio_id: str, body: StartIn, user: User = Depends
     cur = _active(db, s.id)
     if cur and _sync(db, s, cur).status in ("starting", "live"):
         raise HTTPException(409, "This studio is already broadcasting")
+    guard.check(db, "broadcast")
     if usage.broadcast_left(db, workspace_id) < 60:
         lim = usage.limits(db, workspace_id).get("broadcast_minutes", 0)
         raise HTTPException(402, f"Monthly broadcast limit reached: less than a minute of your {lim} minutes is left this month")

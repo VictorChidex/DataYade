@@ -204,7 +204,10 @@ def auto_enqueue(asset_id: str) -> bool:
             pending = db.scalar(select(func.count()).select_from(Transcript).where(Transcript.workspace_id == ws.id, Transcript.status.in_(("queued", "running"))))
             if pending >= MAX_AUTO_QUEUED:
                 return False
-            from . import usage
+            from . import guard, usage
+            if guard.blocked(db):
+                log.info("auto-captions skipped for %s: heavy work is paused (spending guard)", a.id)
+                return False
             if not usage.transcription_room(db, ws.id, a.meta.get("duration") or 0)[0]:
                 log.info("auto-captions skipped for %s: monthly transcription minutes used up", a.id)
                 return False

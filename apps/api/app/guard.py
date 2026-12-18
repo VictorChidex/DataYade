@@ -1,0 +1,140 @@
+"""Spending guard: no single user, and no runaway month, can run up uncontrolled cost.
+
+- Spending limit (on by default): once this month's projected cost passes the budget (DY_COST_BUDGET_USD at the
+  configured rates), new heavy work is refused. Work already running continues. With no rates configured (local
+  machine, everything $0) it never blocks.
+- Emergency stop (admin switch): stops exports, live broadcasts, recordings and queued transcriptions now, and refuses
+  new ones until an admin resumes.
+
+Heavy work = exports, transcription, live broadcasts and recordings: the things that cost CPU, GPU, egress or bandwidth.
+Uploads, editing and playback are never blocked (people must still reach and delete their files)."""
+import logging
+import time
+from datetime import datetime, timezone
+
+from fastapi import HTTPException
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from . import costs
+from .config import settings
+from .models import Asset, AuditLog, PlatformState
+
+log = logging.getLogger("dataYade.guard")
+KINDS = {"export": "exports", "transcription": "transcription", "broadcast": "live broadcasts", "recording": "recordings"}
+_projection: dict = {}
+PROJECTION_TTL = 60  # seconds: checking the budget on every request must stay cheap
+
+
+def _get(db: Session, key: str) -> dict:
+    row = db.get(PlatformState, key)
+    return dict(row.value) if row else {}
+
+
+def _put(db: Session, key: str, value: dict, user_id: str | None) -> None:
+    row = db.get(PlatformState, key) or PlatformState(key=key)
+    row.value, row.updated_by, row.updated_at = value, user_id, datetime.now(timezone.utc)
+    db.add(row)
+
+
+def emergency(db: Session) -> dict:
+    e = _get(db, "emergency")
+    return {"on": bool(e.get("on")), "reason": e.get("reason", ""), "at": e.get("at"), "by": e.get("by")}
+
+
+def spend_limit_on(db: Session) -> bool:
+    return bool(_get(db, "spend_limit").get("on", True))  # on unless an admin turned it off
+
+
+def projection(db: Session, fresh: bool = False) -> dict:
+    """This month's cost projection (the admin cost dashboard's figure), cached briefly."""
+    now = time.time()
+    if fresh or not _projection or now - _projection["at"] > PROJECTION_TTL:
+        t = datetime.now(timezone.utc)
+        start = costs.usage_mod.month_start(t)
+        nxt = (start.replace(year=start.year + 1, month=1) if start.month == 12 else start.replace(month=start.month + 1))
+        activity = costs.month_activity(db, start, nxt, t)
+        library = db.scalar(select(func.coalesce(func.sum(Asset.size), 0))) or 0
+        _projection.update(at=now, data=costs.projection(activity, library / costs.GB, costs.rates(), settings.cost_budget_usd, t))
+    return _projection["data"]
+
+
+def blocked(db: Session) -> str:
+    """Why new heavy work is refused right now, or '' if it isn't."""
+    e = emergency(db)
+    if e["on"]:
+        return "an administrator has paused heavy work" + (f" ({e['reason']})" if e["reason"] else "")
+    if spend_limit_on(db):
+        p = projection(db)
+        if p["state"] == "over":
+            return f"this month's projected cost (${p['projected']:.2f}) has passed the budget (${p['budget']:.2f})"
+    return ""
+
+
+def check(db: Session, kind: str) -> None:
+    why = blocked(db)
+    if why:
+        raise HTTPException(503, f"New {KINDS[kind]} are paused: {why}. Work already in progress carries on; try again later.")
+
+
+def status(db: Session) -> dict:
+    return {"emergency": emergency(db), "spend_limit": spend_limit_on(db), "projection": projection(db, fresh=True),
+            "blocked": blocked(db)}
+
+
+def set_spend_limit(db: Session, on: bool, user_id: str) -> None:
+    _put(db, "spend_limit", {"on": on}, user_id)
+    db.add(AuditLog(actor_id=user_id, action="guard.spend_limit", detail={"on": on}))
+    db.commit()
+
+
+def stop_everything(db: Session, user_id: str, reason: str) -> dict:
+    """Emergency stop: switch on, then stop what is running. Returns what was stopped."""
+    from . import jobs, livekit, recorder
+    from .models import Broadcast, Job, Recording, Studio, Transcript
+
+    _put(db, "emergency", {"on": True, "reason": reason, "at": datetime.now(timezone.utc).isoformat(), "by": user_id}, user_id)
+    db.commit()  # refuse new work first, so nothing slips in while the rest is being stopped
+    done = {"exports": 0, "broadcasts": 0, "recordings": 0, "transcriptions": 0, "errors": 0}
+    for j in db.scalars(select(Job).where(Job.status.in_(("queued", "running")))).all():
+        jobs.request_cancel(j.id)
+        if j.status == "queued":
+            j.status, j.error, j.finished_at = "cancelled", "Stopped by an administrator", datetime.now(timezone.utc)
+        done["exports"] += 1
+    t_now = datetime.now(timezone.utc)
+    for b in db.scalars(select(Broadcast).where(Broadcast.status.in_(("starting", "live")))).all():
+        s = db.get(Studio, b.studio_id)
+        try:
+            if b.egress_id and s:
+                livekit.stop_stream(s.room_name, b.egress_id)
+        except Exception:  # noqa: BLE001  keep going: the switch is on, the watcher won't restart it
+            done["errors"] += 1
+            log.exception("emergency stop: broadcast %s", b.id)
+        b.status, b.ended_at, b.retry_at, b.error = "ended", t_now, None, "Stopped by an administrator"
+        done["broadcasts"] += 1
+    open_recs = []
+    for r in db.scalars(select(Recording).where(Recording.status.in_(("starting", "recording")))).all():
+        s = db.get(Studio, r.studio_id)
+        try:
+            if r.egress_id and s:
+                livekit.stop_stream(s.room_name, r.egress_id)
+        except Exception:  # noqa: BLE001
+            done["errors"] += 1
+            log.exception("emergency stop: recording %s", r.id)
+        r.status, r.ended_at = "processing", t_now  # what was recorded so far is still imported
+        open_recs.append(r.id)
+        done["recordings"] += 1
+    for t in db.scalars(select(Transcript).where(Transcript.status == "queued")).all():
+        t.status, t.error = "failed", "Stopped by an administrator"
+        done["transcriptions"] += 1
+    db.add(AuditLog(actor_id=user_id, action="guard.emergency_stop", detail={"reason": reason, **done}))
+    db.commit()
+    for rid in open_recs:
+        recorder.finalize_later(rid)
+    return done
+
+
+def resume(db: Session, user_id: str) -> None:
+    _put(db, "emergency", {"on": False}, user_id)
+    db.add(AuditLog(actor_id=user_id, action="guard.resume"))
+    db.commit()

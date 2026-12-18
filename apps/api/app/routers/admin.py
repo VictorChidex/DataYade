@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import costs, usage as usage_mod
+from .. import costs, guard, usage as usage_mod
 from ..db import get_db
 from ..deps import current_user
 from ..models import Asset, AuditLog, Membership, Plan, User, Workspace
@@ -110,3 +110,38 @@ def change_plan(workspace_id: str, body: PlanChange, admin: User = Depends(admin
 def cost_report(months: int = 6, admin: User = Depends(admin_user), db: Session = Depends(get_db)):
     """Platform-wide use by month (newest first) and its cost at the configured rates, against the monthly budget."""
     return costs.report(db, months)
+
+
+# ---------- spending guard ----------
+class SpendLimitIn(BaseModel):
+    on: bool
+
+
+class EmergencyIn(BaseModel):
+    on: bool
+    reason: str = Field(default="", max_length=200)
+
+
+@router.get("/guard")
+def guard_status(admin: User = Depends(admin_user), db: Session = Depends(get_db)):
+    return guard.status(db)
+
+
+@router.put("/guard/spend-limit")
+def guard_spend_limit(body: SpendLimitIn, admin: User = Depends(admin_user), db: Session = Depends(get_db)):
+    guard.set_spend_limit(db, body.on, admin.id)
+    return guard.status(db)
+
+
+@router.post("/guard/emergency")
+def guard_emergency(body: EmergencyIn, admin: User = Depends(admin_user), db: Session = Depends(get_db)):
+    """on=true: stop exports, broadcasts, recordings and queued transcriptions now, and refuse new ones.
+    on=false: resume. Both are audit-logged."""
+    stopped = None
+    if body.on:
+        if not body.reason.strip():
+            raise HTTPException(422, "Say why (it is shown to people whose work is refused)")
+        stopped = guard.stop_everything(db, admin.id, body.reason.strip())
+    else:
+        guard.resume(db, admin.id)
+    return {**guard.status(db), "stopped": stopped}
