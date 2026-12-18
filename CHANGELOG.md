@@ -1,4 +1,5 @@
 # Changelog
+## 1.92.0 — Live polls in the studio
 ## 1.91.0 — The preview mixes every audio track, with ducking
 ## 1.90.0 — Cost dashboard on the admin page
 ## 1.89.0 — Admin page for plans and workspaces

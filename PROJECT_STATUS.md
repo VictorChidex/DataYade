@@ -51,6 +51,25 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Live studio polls (v1.92.0)
+- **What it does:** a **Poll** panel under the studio chat.
+  - The host clicks "Ask a question" and writes a question with 2–6 answers. Blank answers are dropped, and duplicates or a missing question are explained.
+  - Everyone in the room, host included, votes with one click and can change their vote; the latest vote counts.
+  - Each answer shows a bar with its percentage and count (rounded so the percentages add up to 100), plus the total number of votes.
+  - The host can **End poll**, which freezes the results for everyone, and start a new one.
+  - Someone who joins while a poll is up sees it straight away.
+- **How it works:**
+  - Messages go over the room's data channel (topic `dy.poll`), so there is no server code or storage.
+  - Only the host's browser counts votes, and only totals are sent back, so votes are anonymous.
+  - A poll is shown only if it comes from a host identity (`host-…`, set by the server in the room token), so a guest can't fake one.
+  - Every message is checked before use; malformed ones and votes for another or a closed poll are ignored.
+- **Verified:** 4 new editor tests (making a poll, one vote per person with changes, percentages, message checks including a guest trying to send a poll). 142 editor tests, tsc/build clean; no API change. In the browser, with two tabs through the local LiveKit server:
+  - The host started "What should we cover next?" (Lighting / Audio / Editing) before the guest joined, and the guest saw it within a second of joining.
+  - The guest voted Lighting and then changed to Audio, which counted as one vote.
+  - The host's vote made it Audio 2 (100%).
+  - "End poll" showed "2 votes · poll ended" on both sides and disabled the guest's buttons.
+- **Not built / limits:** results aren't saved, and they aren't shown in recordings or streams; a poll needs the host in the room to count votes; one poll at a time; no Q&A or chat moderation yet.
+
 ## Preview mixes every audio track (v1.91.0)
 - **What it does:** the editor preview plays the clip on **every** visible audio track at once (voice, music, sound effects), as the export does. Before, it played only the top audio track. Each track has its own player, so tracks don't cut each other off, and volume, fades, the volume envelope and mute all apply per clip as before. Clips set to **Duck** dip to 35% while anything else is audible (another audio clip that isn't ducked, or a video clip with sound), then come back up. That is a fixed stand-in for the export's compressor, which lowers music by about that much under ordinary speech. The hint under the player now says what the preview does.
 - **Verified:** 1 new editor test (`previewAudio`: every visible track, hidden tracks left out, music ducked under a voice clip and under a video clip with sound, back to full after, a muted clip doesn't duck). 138 editor tests, tsc/build clean; no API change. In the browser, with voice on A1 (2–7 s) and ducked music on A2 (0–10 s), playing from the start:
@@ -656,7 +675,7 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - Known cost note: Egress is CPU-heavy (software x264 + headless Chrome; ~1.5 GB RAM, ~1 CPU per 720p stream on this machine). A public deployment will need a larger server than the $20 beta budget if several streams run at once.
 
 ## Not built yet (summary; see docs/FEATURE_REGISTER.md for the full list with evidence)
-Social sign-in, billing, cloud storage adapter, live compositing in the editor preview, polls and chat moderation in the live studio, text to speech, AI video generation (blocked: no GPU), publishing to platforms, platform-wide spend caps, desktop (blocked: no Rust) and mobile apps.
+Social sign-in, billing, cloud storage adapter, live compositing in the editor preview, Q&A and chat moderation in the live studio, text to speech, AI video generation (blocked: no GPU), publishing to platforms, platform-wide spend caps, desktop (blocked: no Rust) and mobile apps.
 
 ## Environment blockers found
 | Item | State | Needed for |
