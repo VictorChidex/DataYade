@@ -2201,6 +2201,48 @@
     ]
    }
   },
+  "/api/v1/admin/guard/alerts/check": {
+   "post": {
+    "description": "Run the spending alert check now (it also runs every few minutes). Returns the status with the thresholds just sent.",
+    "operationId": "guard_check_alerts_api_v1_admin_guard_alerts_check_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Guard Check Alerts",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
   "/api/v1/admin/guard/emergency": {
    "post": {
     "description": "on=true: stop exports, broadcasts, recordings and queued transcriptions now, and refuse new ones.\non=false: resume. Both are audit-logged.",

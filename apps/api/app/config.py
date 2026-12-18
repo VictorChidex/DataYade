@@ -50,6 +50,8 @@ class Settings(BaseSettings):
     render_dir: Path = ROOT / "data" / "renders"
     # A running export is stopped once it has taken this many times its own length, never sooner than the floor
     # and never longer than the ceiling, so a stuck FFmpeg cannot hold the machine.
+    cost_alert_percents: str = "50,80,100"       # email admins once a month as the projection crosses each share of the budget
+    cost_alert_check_minutes: int = 15
     render_time_factor: float = 6.0
     render_time_floor_s: int = 600
     render_time_ceiling_s: int = 4 * 3600

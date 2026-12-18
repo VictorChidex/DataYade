@@ -132,6 +132,13 @@ def guard_status(admin: User = Depends(admin_user), db: Session = Depends(get_db
     return guard.status(db)
 
 
+@router.post("/guard/alerts/check")
+def guard_check_alerts(admin: User = Depends(admin_user), db: Session = Depends(get_db)):
+    """Run the spending alert check now (it also runs every few minutes). Returns the status with the thresholds just sent."""
+    sent = guard.check_alerts(db)
+    return {**guard.status(db), "just_sent": sent}
+
+
 @router.put("/guard/spend-limit")
 def guard_spend_limit(body: SpendLimitIn, admin: User = Depends(admin_user), db: Session = Depends(get_db)):
     guard.set_spend_limit(db, body.on, admin.id)

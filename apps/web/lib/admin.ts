@@ -75,3 +75,14 @@ export function unitRows(u: Units): { label: string; value: string; basis: strin
     { label: "Per AI generation", value: unitText(u.per_ai_generation, "not built yet"), basis: "" },
   ];
 }
+
+export type Alerts = { percents: number[]; sent: number[]; last: { percent: number; projected: number; at: string; admins: number } | null };
+
+/** One line about the spending alerts: which thresholds exist and which went out this month. */
+export function alertText(a: Alerts): string {
+  if (!a.percents.length) return "No spending alerts are set (DY_COST_ALERT_PERCENTS).";
+  const list = a.percents.map(p => `${p}%`).join(", ");
+  if (!a.sent.length) return `Admins are emailed when the expected cost reaches ${list} of the budget. None sent this month.`;
+  const who = a.last ? ` (latest: ${a.last.percent}%, $${a.last.projected.toFixed(2)} expected, ${a.last.admins} admin${a.last.admins === 1 ? "" : "s"} emailed)` : "";
+  return `Admins are emailed when the expected cost reaches ${list} of the budget. Sent this month: ${a.sent.map(p => `${p}%`).join(", ")}${who}.`;
+}

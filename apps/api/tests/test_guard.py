@@ -1,6 +1,7 @@
 """Spending guard: the spending limit pauses new heavy work once the month's projection passes the budget, and the
 emergency stop halts exports, broadcasts, recordings and queued transcriptions until an admin resumes."""
 import os
+from datetime import datetime, timezone
 import subprocess
 import tempfile
 
@@ -133,3 +134,39 @@ def test_emergency_stop_halts_running_work_and_refuses_new_until_resumed(c, proj
     assert r.status_code == 503 and "bill spike" in r.json()["detail"]
     assert c.post("/api/v1/admin/guard/emergency", json={"on": False}, headers=ah).json()["blocked"] == ""
     assert c.post(url + "/render", json={"hardware": False}, headers=h).status_code == 202
+
+
+def test_spend_alerts_email_admins_once_per_threshold(c, monkeypatch, tmp_path):
+    import json
+    h, _ = login(c, "alert-admin@x.com")
+    admin_cli.main(["grant", "alert-admin@x.com"])
+    monkeypatch.setattr(settings, "outbox_dir", tmp_path)
+    with SessionLocal() as db:   # a clean slate for this month
+        guard._put(db, "spend_alerts", {}, None)
+        db.commit()
+    assert c.post("/api/v1/admin/guard/alerts/check", headers=h).json()["just_sent"] == [], "no rates: no alert"
+
+    monkeypatch.setattr(settings, "cost_fixed_usd_month", 9.0)   # $9 of a $10 budget: past 50% and 80%, not 100%
+    monkeypatch.setattr(settings, "cost_budget_usd", 10.0)
+    monkeypatch.setattr(settings, "cost_alert_percents", "50, 80,100,bad")
+    for k in ("render", "broadcast", "transcription"):
+        monkeypatch.setattr(settings, f"cost_{k}_usd_minute", 0.0)
+    monkeypatch.setattr(settings, "cost_storage_usd_gb_month", 0.0)
+    r = c.post("/api/v1/admin/guard/alerts/check", headers=h).json()
+    assert r["just_sent"] == [50, 80] and r["alerts"]["sent"] == [50, 80] and r["alerts"]["last"]["percent"] == 80
+    mails = [json.loads(f.read_text()) for f in tmp_path.glob("*.json")]
+    mine = [m for m in mails if m["to"] == "alert-admin@x.com"]
+    assert len(mine) == 1 and "90%" in mine[0]["subject"] and "/admin" in mine[0]["body"], "one email names the highest"
+    assert c.post("/api/v1/admin/guard/alerts/check", headers=h).json()["just_sent"] == [], "not sent twice in a month"
+
+    monkeypatch.setattr(settings, "cost_fixed_usd_month", 12.0)
+    assert c.post("/api/v1/admin/guard/alerts/check", headers=h).json()["just_sent"] == [100]
+    assert "paused" in [json.loads(f.read_text()) for f in sorted(tmp_path.glob("*.json"))][-1]["body"]
+    with SessionLocal() as db:
+        assert db.scalars(select(AuditLog).where(AuditLog.action == "guard.spend_alert")).first() is not None
+        assert guard.alerts(db, datetime(2099, 1, 5, tzinfo=timezone.utc))["sent"] == [], "a new month starts again"
+        guard._put(db, "spend_alerts", {}, None)
+        db.commit()
+    assert guard.alert_percents() == [50, 80, 100]
+    other, _ = login(c, "alert-user@x.com")
+    assert c.post("/api/v1/admin/guard/alerts/check", headers=other).status_code == 403

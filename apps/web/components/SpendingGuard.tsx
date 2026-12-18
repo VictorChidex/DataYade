@@ -3,12 +3,15 @@
 // stop (halt exports, broadcasts, recordings and queued transcriptions now). Both are audit-logged on the server.
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { Alerts, alertText } from "@/lib/admin";
 
 type Guard = {
   emergency: { on: boolean; reason: string; at: string | null };
   spend_limit: boolean;
   projection: { projected: number; budget: number; state: "ok" | "near" | "over" | "no_rates" };
   blocked: string;
+  alerts: Alerts;
+  just_sent?: number[];
   stopped?: { exports: number; broadcasts: number; recordings: number; transcriptions: number; errors: number } | null;
 };
 
@@ -63,6 +66,13 @@ export default function SpendingGuard({ card }: { card: string }) {
           </span>
         </span>
       </label>
+
+      <div className="flex items-start gap-3 border-t border-line pt-3">
+        <p className="flex-1" data-testid="alert-text">{alertText(g.alerts)}</p>
+        <button className="shrink-0 rounded border border-line px-3 py-1 text-sm hover:border-accent" disabled={busy}
+          onClick={() => run(() => api<Guard>("/admin/guard/alerts/check", { method: "POST" }),
+            r => r.just_sent?.length ? `Alert sent for ${r.just_sent.map(p => `${p}%`).join(", ")}.` : "Checked: no new threshold reached.")}>Check now</button>
+      </div>
 
       <div className="space-y-2 border-t border-line pt-3">
         {g.emergency.on ? <>

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.128.0 — Spending alerts
+- Admins are emailed once a month as the expected cost crosses 50%, 80% and 100% of the budget (configurable).
+- Admin page: the thresholds, alerts sent this month, and a Check now button.
+
 ## 1.127.0 — Export limits
 - Each plan has a longest export (admin-editable); longer exports are refused before a job is created.
 - A running export that takes more than 6× its length (10 min to 4 h) is stopped and marked failed, not charged.

@@ -2,7 +2,7 @@
 
 Status values: `not-started` · `partial` · `done` (implemented AND covered by automated tests, plus a browser check where there is UI) · `blocked`.
 Evidence points at the tests (in `apps/api/tests/` and `apps/web/lib/*.test.ts`) and the PROJECT_STATUS.md section that records how it was checked.
-Last reviewed against the code: v1.127.0 (285 API tests, 183 editor tests).
+Last reviewed against the code: v1.128.0 (286 API tests, 184 editor tests).
 StreamYard parity and differentiation, with availability (functional, needs credentials, needs infrastructure): FEATURE_PARITY.md and PRODUCT_DIFFERENTIATION.md.
 
 ## Module 1: Accounts and workspaces
@@ -82,7 +82,7 @@ StreamYard parity and differentiation, with availability (functional, needs cred
 ## Cross-cutting
 | ID | Feature | Status | Evidence / notes |
 |---|---|---|---|
-| X-01 | Cost dashboard and spend caps | partial | per-control status in RESOURCE_USAGE_MODEL.md; spending limit and emergency stop built (`test_guard.py`, v1.125.0); per-unit costs and cost per workspace (`test_unit_costs.py`, v1.126.0); longest export per plan and a time limit on running exports (`test_render.py`, v1.127.0); still to build: job priorities, recording retention, alerts; admin cost dashboard: activity by month, cost at configured rates, projection against the budget (`test_costs.py`, v1.90.0); per-workspace plan limits act as caps; no automatic platform-wide spend cap |
+| X-01 | Cost dashboard and spend caps | partial | per-control status in RESOURCE_USAGE_MODEL.md; spending limit and emergency stop built (`test_guard.py`, v1.125.0); per-unit costs and cost per workspace (`test_unit_costs.py`, v1.126.0); longest export per plan and a time limit on running exports (`test_render.py`, v1.127.0); spending alerts emailed to admins (`test_guard.py`, v1.128.0); still to build: job priorities, recording retention; admin cost dashboard: activity by month, cost at configured rates, projection against the budget (`test_costs.py`, v1.90.0); per-workspace plan limits act as caps; no automatic platform-wide spend cap |
 | X-02 | Desktop app (Tauri 2) | blocked | Rust toolchain not installed (ask first); signing certificates and a Mac needed for releases. Plan: DESKTOP_ARCHITECTURE.md, DESKTOP_INSTALLATION.md. Nothing desktop-specific counts as done until tested on real Windows and macOS |
 | X-06 | Hardware compatibility check and processing modes | done | `test_hardware.py` (rules, real machine, access); "This computer" on the account page, checked in the browser on Windows 11 / Intel UHD 620 (v1.124.0); AMD encoder added to the export fallback chain (not tested on AMD hardware); not yet run on macOS |
 | X-03 | Mobile app (Expo) | not-started | backend groundwork done: native sign-in and the shared API contract `packages/api-contract/openapi.json` kept in sync by `test_contract.py` (v1.123.0); plan in MOBILE_ARCHITECTURE.md; the app itself needs new packages and Android/iOS tooling (ask first) |

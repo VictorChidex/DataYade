@@ -52,7 +52,10 @@ async def lifespan(_: FastAPI):
     init_db()
     privacy.start_purge_loop()
     watch = broadcast.start_watch()
+    from . import guard
+    alerts = guard.start_alert_loop()
     yield
+    alerts.set()
     if watch:
         watch.set()
 

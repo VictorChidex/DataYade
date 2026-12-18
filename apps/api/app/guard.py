@@ -79,7 +79,78 @@ def check(db: Session, kind: str) -> None:
 
 def status(db: Session) -> dict:
     return {"emergency": emergency(db), "spend_limit": spend_limit_on(db), "projection": projection(db, fresh=True),
-            "blocked": blocked(db)}
+            "blocked": blocked(db), "alerts": alerts(db)}
+
+
+# ---------- spending alerts ----------
+def alert_percents() -> list[int]:
+    out = set()
+    for part in settings.cost_alert_percents.split(","):
+        try:
+            v = int(part.strip())
+        except ValueError:
+            continue
+        if 1 <= v <= 1000:
+            out.add(v)
+    return sorted(out)
+
+
+def alerts(db: Session, now: datetime | None = None) -> dict:
+    """The alert thresholds and which have been sent this month."""
+    month = (now or datetime.now(timezone.utc)).strftime("%Y-%m")
+    st = _get(db, "spend_alerts")
+    mine = st.get("month") == month
+    return {"percents": alert_percents(), "sent": st.get("sent", []) if mine else [], "last": st.get("last") if mine else None}
+
+
+def check_alerts(db: Session, now: datetime | None = None) -> list[int]:
+    """Email every admin once a month when the projection crosses each alert threshold. Returns the thresholds newly
+    crossed (one email names the highest). No rates or no budget: nothing to measure, no alert."""
+    from . import mailer
+    from .models import User
+    now = now or datetime.now(timezone.utc)
+    p = projection(db, fresh=True)
+    if p["state"] == "no_rates" or p["budget"] <= 0:
+        return []
+    pct = p["projected"] / p["budget"] * 100
+    state = alerts(db, now)
+    new = [t for t in state["percents"] if pct >= t and t not in state["sent"]]
+    if not new:
+        return []
+    top = max(new)
+    subject = f"DataYade: expected cost this month is {pct:.0f}% of the budget"
+    limit = ("The spending limit is on, so new exports, transcriptions, broadcasts and recordings are paused."
+             if spend_limit_on(db) and p["state"] == "over" else
+             "The spending limit is on: new heavy work pauses once the projection passes the budget." if spend_limit_on(db) else
+             "The spending limit is off: nothing pauses work when the budget is passed.")
+    body = (f"This month's expected cost is ${p['projected']:.2f} at the current pace, {pct:.0f}% of the ${p['budget']:.2f} "
+            f"budget (alert at {top}%).\n\n{limit}\n\nDetails and the emergency stop: {settings.app_url}/admin\n")
+    admins = list(db.scalars(select(User.email).where(User.is_admin.is_(True))))
+    for email in admins:
+        mailer.send(email, subject, body)
+    last = {"percent": top, "projected": p["projected"], "budget": p["budget"], "at": now.isoformat(), "admins": len(admins)}
+    _put(db, "spend_alerts", {"month": now.strftime("%Y-%m"), "sent": sorted(state["sent"] + new), "last": last}, None)
+    db.add(AuditLog(actor_id=None, action="guard.spend_alert", detail={"thresholds": new, **last}))
+    db.commit()
+    log.warning("spend alert: %.0f%% of budget (thresholds %s, %d admins emailed)", pct, new, len(admins))
+    return new
+
+
+def start_alert_loop():
+    """Check the alerts every few minutes in a daemon thread (single process; move to the scheduler when scaling out)."""
+    import threading
+    from .db import SessionLocal
+    stop = threading.Event()
+
+    def run():
+        while not stop.wait(max(1, settings.cost_alert_check_minutes) * 60):
+            try:
+                with SessionLocal() as db:
+                    check_alerts(db)
+            except Exception:  # noqa: BLE001
+                log.exception("spend alert check failed")
+    threading.Thread(target=run, name="spend-alerts", daemon=True).start()
+    return stop
 
 
 def set_spend_limit(db: Session, on: bool, user_id: str) -> None:

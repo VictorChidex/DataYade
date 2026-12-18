@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { limitChanges, LIMIT_MAX, mbText, unitRows, unitText } from "./admin.ts";
+import { alertText, limitChanges, LIMIT_MAX, mbText, unitRows, unitText } from "./admin.ts";
+
+test("spending alert text", () => {
+  assert.match(alertText({ percents: [50, 80, 100], sent: [], last: null }), /reaches 50%, 80%, 100% of the budget\. None sent this month/);
+  const t = alertText({ percents: [50, 80, 100], sent: [50, 80], last: { percent: 80, projected: 9, at: "", admins: 1 } });
+  assert.match(t, /Sent this month: 50%, 80% \(latest: 80%, \$9\.00 expected, 1 admin emailed\)/);
+  assert.match(alertText({ percents: [], sent: [], last: null }), /No spending alerts/);
+});
 
 const saved = { storage_mb: 2048, exports: 10, max_export_height: 1080 };
 

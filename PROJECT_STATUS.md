@@ -51,6 +51,16 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Spending alerts (v1.128.0)
+Cost control item 0e: admins now hear about cost before the budget is hit, instead of having to open the dashboard.
+- **When:** each time this month's expected cost crosses an alert threshold (default 50%, 80% and 100% of the budget; `DY_COST_ALERT_PERCENTS`), every admin gets one email. If several thresholds are crossed at once, one email names the highest. Each threshold goes out at most once a month and starts again the next month.
+- **What the email says:** the expected cost, the share of the budget, whether the spending limit will pause (or has paused) heavy work, and a link to the admin page.
+- **How often it checks:** every 15 minutes in the background (`DY_COST_ALERT_CHECK_MINUTES`), and right away with **Check now** in the admin Spending guard panel. The panel also lists the thresholds and the alerts sent this month. Each alert is written to the audit log.
+- **No rates set:** with no cost rates (the local default, everything $0), nothing is measured and no alert is sent.
+- **Delivery:** in dev, email goes to the local outbox folder (`data/outbox`). Real email needs SMTP settings (`DY_MAIL_BACKEND=smtp`); none are configured, and no mail account was created.
+
+How it was checked: 1 new API test (`test_guard.py`: no rates means no alert; $9 of a $10 budget sends 50% and 80% as one email naming 90%; nothing sent on the second check; $12 sends 100% with "paused"; audit log entry; a new month starts again; non-admins are refused) and 1 web test. Full suites: 286 API, 184 web. In the browser, the API was started with example rates for that process only ($12 fixed of the $20 budget), and the test account was made admin for the check. "Check now" said "Alert sent for 50%", the panel listed it, and a second click said "no new threshold reached". The outbox email to the test account read "expected cost this month is 63% of the budget". Afterwards, the alert record was reset, the API was restarted without rates, and admin rights were removed.
+
 ## Export limits: longest export per plan and a time limit on running exports (v1.127.0)
 Cost control item 0c (part one). Export work is the main CPU cost, so it now has two limits.
 - **Longest export per plan:** a new plan limit, `max_export_minutes`: Free 30, Creator 120, Professional 240, Business 480, Enterprise 1440. Admins can edit it on the admin page ("Longest export", at least 1 minute). An export longer than the limit, or a range longer than it, is refused before any job is created. The message says how long the export is, what the plan allows, and to export a shorter range or ask for a larger plan.
