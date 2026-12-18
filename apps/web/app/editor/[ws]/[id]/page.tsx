@@ -489,6 +489,8 @@ export default function Editor() {
       <header className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line bg-panel px-3 py-2 text-sm [&_button]:whitespace-nowrap">
         <Link href="/dashboard" className="text-mute hover:text-ink">←</Link>
         <b className="mr-2">{project?.name ?? "…"}</b>
+        {project?.is_template && <span className="mr-2 rounded border border-dashed border-accent px-1.5 text-xs text-accent" data-testid="template-badge"
+          title="Changes here change the template; projects already made from it stay as they are">Template</span>}
         <button className={btn} onClick={act.undo} disabled={!h.past.length} title="Ctrl+Z">Undo</button>
         <button className={btn} onClick={act.redo} disabled={!h.future.length} title="Ctrl+Shift+Z">Redo</button>
         <button className={btn} onClick={addTitle} title="Add a title at the playhead">+ Text</button>

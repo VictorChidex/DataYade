@@ -11,14 +11,15 @@ import UsageHistory from "@/components/UsageHistory";
 import ProxyBadge from "@/components/ProxyBadge";
 import FolderChips from "@/components/FolderChips";
 import { MEDIA_DRAG, pickDropped, noMatchText, captionBadge, captionsPending, proxyWaiting, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagCounts, tagQuery } from "@/lib/media";
-import { ALL_FOLDERS, cleanFolder, filterSortProjects, folderList, inFolder, isSortKey, loadFolder, NO_FOLDER, PROJECT_DRAG, saveFolder, SORT_LABELS, SortKey, validFolder } from "@/lib/projects";
+import { ALL_FOLDERS, cleanFolder, filterSortProjects, folderList, inFolder, isSortKey, loadFolder, NO_FOLDER, PROJECT_DRAG, saveFolder, SORT_LABELS, SortKey, splitTemplates, validFolder } from "@/lib/projects";
 import { api, Asset, ensureSession, Project, signOut, Usage, Workspace } from "@/lib/api";
 
 export default function Dashboard() {
   const router = useRouter();
   const [ws, setWs] = useState<Workspace[]>([]);
   const [cur, setCur] = useState<string>("");
-  const [projects, setProjects] = useState<Project[]>([]);
+  const [allProjects, setProjects] = useState<Project[]>([]);
+  const { projects, templates } = splitTemplates(allProjects);   // templates get their own row; folders, search and sort see projects only
   const [q, setQ] = useState("");
   const [mq, setMq] = useState(""); const [mk, setMk] = useState<MediaFilter>("all"); const [ms, setMs] = useState<MediaSort>("newest"); const [tagEdit, setTagEdit] = useState<string | null>(null); const [tagsOpen, setTagsOpen] = useState(false); const canEdit = ["owner", "admin", "editor"].includes(ws.find(x => x.id === cur)?.role ?? "");
   const [sort, setSort] = useState<SortKey>("recent");
@@ -81,9 +82,21 @@ export default function Dashboard() {
   }
   async function renameProject(e: React.FormEvent) {
     e.preventDefault(); if (!renaming || !renaming.name.trim()) return; setErr("");
-    const p = projects.find(x => x.id === renaming.id); if (!p) return;
+    const p = allProjects.find(x => x.id === renaming.id); if (!p) return;
     try { await api(`/workspaces/${cur}/projects/${p.id}`, { method: "PATCH", body: JSON.stringify({ name: renaming.name.trim(), base_revision: p.revision }) }); setRenaming(null); load(cur); }
     catch (x) { setErr((x as Error).message); load(cur); }
+  }
+  // templates: "Save as template" keeps a copy as a starting point; "Use template" makes a new project from one and opens it
+  const [tplMsg, setTplMsg] = useState("");
+  async function saveAsTemplate(p: Project) {
+    setErr(""); setTplMsg("");
+    try { await api(`/workspaces/${cur}/projects/${p.id}/duplicate`, { method: "POST", body: JSON.stringify({ template: true }) }); setTplMsg(`Saved “${p.name}” as a template`); load(cur); }
+    catch (x) { setErr((x as Error).message); }
+  }
+  async function useTemplate(t: Project) {
+    setErr("");
+    try { const n = await api<Project>(`/workspaces/${cur}/projects/${t.id}/duplicate`, { method: "POST", body: JSON.stringify({}) }); router.push(`/editor/${cur}/${n.id}`); }
+    catch (x) { setErr((x as Error).message); }
   }
   async function duplicateProject(id: string) {
     setErr("");
@@ -168,6 +181,24 @@ export default function Dashboard() {
             <input required value={name} onChange={e => setName(e.target.value)} placeholder="New project name" className="rounded-md bg-raised border border-line px-3 py-2 text-sm" />
             <button className="rounded-md bg-accent px-4 text-sm font-medium text-black">Create</button>
           </form>
+          {(templates.length > 0 || tplMsg) && <div className="mb-4" data-testid="templates">
+            <div className="mb-2 flex items-center gap-3 text-xs"><span className="font-medium uppercase tracking-wide text-mute">Templates</span>
+              <span className="text-mute" aria-live="polite">{tplMsg || "Start a new project from one: same tracks, titles, captions, markers and media."}</span></div>
+            <ul className="flex flex-wrap gap-2">
+              {templates.map(t => <li key={t.id} className="flex items-center gap-2 rounded-lg border border-dashed border-line bg-panel px-3 py-2 text-sm" data-testid="template-card">
+                {renaming?.id === t.id ? <form onSubmit={renameProject} className="flex gap-1">
+                  <input aria-label="Template name" autoFocus maxLength={160} className="w-40 rounded border border-line bg-raised px-2 py-0.5 text-sm" value={renaming.name} onChange={e => setRenaming({ id: t.id, name: e.target.value })} onKeyDown={e => { if (e.key === "Escape") setRenaming(null); }} />
+                  <button className="rounded bg-accent px-2 text-xs font-medium text-black">Save</button></form>
+                : <span className="font-medium">{t.name}</span>}
+                {confirmDel === t.id ? <span className="flex gap-2 text-xs"><span className="text-accent">Move this template to the trash?</span>
+                  <button className="text-accent underline" onClick={() => deleteProject(t.id)}>Yes</button><button className="underline" onClick={() => setConfirmDel(null)}>Keep</button></span>
+                : <span className="flex gap-2 text-xs text-mute">
+                  {canEdit && <button className="rounded bg-accent px-2 py-0.5 font-medium text-black" onClick={() => useTemplate(t)}>Use template</button>}
+                  <Link className="hover:text-ink" href={`/editor/${cur}/${t.id}`} title="Change the template itself">Edit</Link>
+                  {canEdit && <button className="hover:text-ink" onClick={() => setRenaming({ id: t.id, name: t.name })}>Rename</button>}
+                  {canEdit && <button className="hover:text-accent" onClick={() => setConfirmDel(t.id)}>Delete</button>}</span>}
+              </li>)}
+            </ul></div>}
           <datalist id="dy-folders">{fl.folders.map(f => <option key={f.name} value={f.name} />)}</datalist>
           {!!fl.folders.length && <div className="mb-3 flex flex-wrap items-center gap-2 text-xs" data-testid="folders" role="group" aria-label="Folders">
             {[{ key: ALL_FOLDERS, label: "All", n: projects.length }, ...(fl.loose ? [{ key: NO_FOLDER, label: "No folder", n: fl.loose }] : []), ...fl.folders.map(f => ({ key: f.name, label: f.name, n: f.count }))].map(f => (
@@ -222,6 +253,7 @@ export default function Dashboard() {
                   </> : <>
                     <button className="hover:text-ink" onClick={() => setRenaming({ id: p.id, name: p.name })}>Rename</button>
                     <button className="hover:text-ink" onClick={() => duplicateProject(p.id)}>Duplicate</button>
+                    {canEdit && <button className="hover:text-ink" onClick={() => saveAsTemplate(p)} title="Keep a copy of this project as a starting point for new ones">Save as template</button>}
                     {canEdit && <button className="hover:text-ink" onClick={() => setMoving({ id: p.id, folder: p.folder ?? "" })}>Move to folder</button>}
                     <button className="hover:text-accent" onClick={() => setConfirmDel(p.id)}>Delete</button>
                   </>}

@@ -63,3 +63,11 @@ test("media and projects remember their folders separately", () => {
   assert.equal(loadFolder(store, "w1", "media"), ALL_FOLDERS);
   assert.equal(loadFolder(store, "w1"), "Clients", "clearing one leaves the other");
 });
+
+test("templates are kept apart from projects", async () => {
+  const { splitTemplates } = await import("./projects.ts");
+  const all = [{ name: "B", is_template: false }, { name: "show 10", is_template: true }, { name: "C" }, { name: "Show 9", is_template: true }];
+  const r = splitTemplates(all);
+  assert.deepEqual(r.projects.map(p => p.name), ["B", "C"], "projects keep their order");
+  assert.deepEqual(r.templates.map(p => p.name), ["Show 9", "show 10"], "templates by name, numbers in order");
+});

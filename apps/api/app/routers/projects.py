@@ -143,15 +143,20 @@ def rename_folder(workspace_id: str, body: FolderRenameIn, user: User = Depends(
 
 class DuplicateIn(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=160)
+    template: bool = Field(default=False, description="Make the copy a template (a starting point for new projects) instead of a project")
 
 
 @router.post("/{project_id}/duplicate", response_model=ProjectOut, status_code=201)
 def duplicate_project(workspace_id: str, project_id: str, body: DuplicateIn | None = None,
                       user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """A separate copy of the project (same timeline, same media in the library) that can be edited without touching the original."""
+    """A separate copy of the project (same timeline, same media in the library) that can be edited without touching the original.
+    With `template`, the copy is a template; copying a template without it makes a normal project from the template ("Use template")."""
     p = _get(db, user, workspace_id, project_id, "editor")
-    name = (body.name if body and body.name else f"{p.name[:150]} (copy)")
-    q = Project(workspace_id=workspace_id, name=name, kind=p.kind, folder=p.folder, document=copy.deepcopy(p.document or {}))
+    as_template = bool(body and body.template)
+    default = p.name if as_template or p.is_template else f"{p.name[:150]} (copy)"   # templates and projects made from them keep the name
+    name = (body.name if body and body.name else default)
+    q = Project(workspace_id=workspace_id, name=name, kind=p.kind, folder="" if as_template or p.is_template else p.folder,
+                is_template=as_template, document=copy.deepcopy(p.document or {}))
     db.add(q)
     db.commit()
     return q

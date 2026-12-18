@@ -1,4 +1,5 @@
 # Changelog
+## 1.86.0 — Project templates (save as template, start a project from one)
 ## 1.85.0 — Choose a thumbnail size (YouTube, Full HD, vertical, square, 4:5)
 ## 1.84.0 — Centred timeline follow mode
 ## 1.83.0 — Paste a chapter list as markers

@@ -72,6 +72,7 @@ class ProjectOut(ORM):
     kind: str
     revision: int
     folder: str = ""
+    is_template: bool = False
     document: dict[str, Any]
 
 

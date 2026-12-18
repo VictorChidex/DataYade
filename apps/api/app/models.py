@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, JSON, String, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, JSON, String, UniqueConstraint, false as sa_false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -68,6 +68,7 @@ class Project(Base):
     kind: Mapped[str] = mapped_column(String(24), default="video")  # video|broadcast|audio|design
     revision: Mapped[int] = mapped_column(Integer, default=1)  # optimistic concurrency
     folder: Mapped[str] = mapped_column(String(80), default="", server_default="")  # one level; "" = no folder
+    is_template: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())  # a starting point for new projects
     document: Mapped[dict] = mapped_column(JSON, default=dict)  # timeline JSON (Phase 2)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)

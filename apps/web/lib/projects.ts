@@ -48,3 +48,12 @@ export function saveFolder(store: Store, ws: string, folder: string, list: Folde
 
 /** The drag type a project card carries when it is dragged onto a folder button. */
 export const PROJECT_DRAG = "application/x-dy-project";
+
+/** Templates apart from projects: templates sorted by name, projects in the order given (the dashboard's folders, search
+ * and sorting only see projects). */
+export function splitTemplates<P extends { is_template?: boolean; name: string }>(all: P[]): { projects: P[]; templates: P[] } {
+  const projects: P[] = [], templates: P[] = [];
+  for (const p of all) (p.is_template ? templates : projects).push(p);
+  templates.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
+  return { projects, templates };
+}
