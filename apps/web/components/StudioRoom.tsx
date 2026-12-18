@@ -1,6 +1,7 @@
 "use client";
 import { ConnectionQuality, LocalVideoTrack, Participant, Room, RoomEvent, Track } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import StudioChat from "@/components/StudioChat";
 
 export type RoomInfo = { url: string; token: string; identity: string; studio_name: string };
 type Props = { info: RoomInfo; role: "host" | "guest"; onRemove?: (identity: string) => void; onInvite?: () => void; inviteLink?: string; onLeave?: () => void; panel?: React.ReactNode | ((ctx: { room: Room | null; tick: number }) => React.ReactNode) };
@@ -119,13 +120,14 @@ export default function StudioRoom({ info, role, onRemove, onInvite, inviteLink,
               ...(p.getTrackPublication(Track.Source.ScreenShare)?.track ? [<Tile key={p.identity + ":screen"} p={p} local={p.isLocal} source="screen" canRemove={false} />] : []),
             ])}
           </main>
-          {(inviteLink || err || panel) && <aside className="w-80 space-y-3 overflow-y-auto border-l border-line bg-panel p-3 text-xs">
+          <aside className="w-80 space-y-3 overflow-y-auto border-l border-line bg-panel p-3 text-xs">
+            {room && <StudioChat room={room} />}
             {typeof panel === "function" ? panel({ room, tick }) : panel}
             {err && <p role="alert" className="text-accent">{err}</p>}
             {inviteLink && <><div className="uppercase tracking-wide text-mute">Guest link (shown once)</div>
               <input readOnly aria-label="Guest link" value={inviteLink} className="w-full rounded border border-line bg-raised p-1.5" onFocus={e => e.currentTarget.select()} />
               <p className="text-mute">Anyone with this link can join until it expires. Revoke it from the invites list.</p></>}
-          </aside>}
+          </aside>
         </div>
       )}
     </div>

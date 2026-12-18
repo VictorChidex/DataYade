@@ -51,6 +51,13 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Live studio chat (v1.88.0)
+- **What it does:** everyone in a live studio, host and guests, has a **Chat** panel at the top of the side panel. Enter sends and Shift+Enter starts a new line. Messages show the sender's name, a "host" tag for the host, and the time; your own show as "You". Several messages in a row from one person within 2 minutes share one name line, and the list scrolls to the newest.
+- **How it works:** messages go over the live room's own data channel (LiveKit text streams, topic `lk.chat`), so there is no new server code, storage or cost. Guest tokens already allowed data. Text is trimmed, long blank runs are shortened, a message is capped at 500 characters, and it is always shown as plain text, never HTML. The newest 200 messages stay on screen.
+- **Verified:** 3 new editor tests (cleaning, ordering and duplicates, the 200 cap, times and grouping). 133 editor tests, tsc/build clean; no API change. In the browser, with two tabs through the local LiveKit server, a guest ("Guest Sam", joined from an invite link) and the host exchanged messages both ways. The guest's `<b>not bold</b>` showed as literal text on the host's side, and the host's reply showed with the HOST tag on the guest's side.
+- **Setup found while checking:** the local LiveKit server needs Redis running (`--profile output`), and `DY_NODE_IP` in `.env` still had an old network address, so WebRTC failed ("could not establish pc connection") until it was set to the PC's current LAN address.
+- **Not built / limits:** messages are not saved, so people only see what is sent while they are in the room, and they are not in recordings or streams. There is no moderation (deleting a message or muting someone's chat), no viewer chat from YouTube or Twitch, and no unread count.
+
 ## Starter templates (v1.87.0)
 - **What it does:** the new-project form has a **Start from** choice: Blank project, or one of 4 built-in starters. Choosing one shows what it contains, and Create opens the new project straight in the editor.
   - **Vertical short:** 1080×1920, 30 s, a hook title and a "Follow for more" end card.
@@ -610,7 +617,7 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - Known cost note: Egress is CPU-heavy (software x264 + headless Chrome; ~1.5 GB RAM, ~1 CPU per 720p stream on this machine). A public deployment will need a larger server than the $20 beta budget if several streams run at once.
 
 ## Not built yet (summary; see docs/FEATURE_REGISTER.md for the full list with evidence)
-Social sign-in, admin UI for plans, tags/folders for media, cloud storage adapter, live compositing in the editor preview, chat/polls/screen-share in the live studio, text to speech, AI video generation (blocked: no GPU), publishing to platforms, cost dashboard, desktop (blocked: no Rust) and mobile apps.
+Social sign-in, admin UI for plans, cloud storage adapter, live compositing in the editor preview, polls and chat moderation in the live studio, text to speech, AI video generation (blocked: no GPU), publishing to platforms, cost dashboard, desktop (blocked: no Rust) and mobile apps.
 
 ## Environment blockers found
 | Item | State | Needed for |

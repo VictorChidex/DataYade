@@ -2,7 +2,7 @@
 
 Status values: `not-started` · `partial` · `done` (implemented AND covered by automated tests, plus a browser check where there is UI) · `blocked`.
 Evidence points at the tests (in `apps/api/tests/` and `apps/web/lib/*.test.ts`) and the PROJECT_STATUS.md section that records how it was checked.
-Last reviewed against the code: v1.87.0 (247 API tests, 130 editor tests).
+Last reviewed against the code: v1.88.0 (247 API tests, 133 editor tests).
 
 ## Module 1: Accounts and workspaces
 | ID | Feature | Status | Evidence / notes |
@@ -56,7 +56,7 @@ Last reviewed against the code: v1.87.0 (247 API tests, 130 editor tests).
 | M2-02 | Output to custom RTMP | partial | `test_broadcast.py` against a fake Egress; never exercised against a real platform |
 | M2-03 | Scenes, overlays, logo | done | `test_stage.py` |
 | M2-04 | Recording to the library | done | `test_recordings.py` (mixed audio and video only) |
-| M2-05 | Chat, polls, Q&A, screen-share UI, waiting room | not-started | |
+| M2-05 | Chat, polls, Q&A, screen-share UI, waiting room | partial | screen-share buttons in the studio; host/guest chat over the room data channel (`lib/chat.test.ts`, checked live with two tabs, v1.88.0); no polls, Q&A, waiting room or chat moderation |
 
 ## Modules 4, 6, 7, 8: AI
 | ID | Feature | Status | Evidence / notes |

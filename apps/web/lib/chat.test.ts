@@ -1,0 +1,34 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { addChat, chatTime, cleanChat, KEEP_CHAT, MAX_CHAT, sameSender } from "./chat.ts";
+import type { ChatMsg } from "./chat.ts";
+
+const m = (id: string, at: number, from = "guest-1", text = "hi"): ChatMsg => ({ id, from, name: from, text, at, mine: false, host: false });
+
+test("chat messages are cleaned before sending", () => {
+  assert.equal(cleanChat("   "), "");
+  assert.equal(cleanChat("  hello \r\n"), "hello");
+  assert.equal(cleanChat("a\n\n\n\n\nb"), "a\n\nb", "long blank runs shrink to one blank line");
+  assert.equal(cleanChat("x".repeat(MAX_CHAT + 50)).length, MAX_CHAT);
+  assert.equal(cleanChat("<b>not html</b>"), "<b>not html</b>", "text is shown as text, never parsed");
+});
+
+test("messages are added once, in time order, and capped", () => {
+  let l: ChatMsg[] = [];
+  l = addChat(l, m("a", 10)); l = addChat(l, m("b", 30)); l = addChat(l, m("c", 20));
+  assert.deepEqual(l.map(x => x.id), ["a", "c", "b"], "a late arrival is put in its place");
+  assert.equal(addChat(l, m("b", 30)), l, "the same message twice is shown once");
+  assert.equal(addChat(l, m("d", 40, "x", "")), l, "empty messages are ignored");
+  for (let i = 0; i < KEEP_CHAT + 5; i++) l = addChat(l, m(`n${i}`, 100 + i));
+  assert.equal(l.length, KEEP_CHAT);
+  assert.equal(l[l.length - 1].id, `n${KEEP_CHAT + 4}`, "the newest stay");
+});
+
+test("chat times and grouping", () => {
+  const at = new Date(2026, 11, 18, 9, 5).getTime();
+  assert.equal(chatTime(at), "09:05");
+  assert.equal(sameSender(undefined, m("a", at)), false);
+  assert.equal(sameSender(m("a", at), m("b", at + 60_000)), true);
+  assert.equal(sameSender(m("a", at), m("b", at + 180_000)), false, "a long pause starts a new group");
+  assert.equal(sameSender(m("a", at), m("b", at + 1000, "host-1")), false);
+});
