@@ -11,6 +11,7 @@ import FolderChips from "@/components/FolderChips";
 import { loadClipboard, saveClipboard } from "@/lib/clipboard";
 import { ALL_FOLDERS, inFolder, loadFolder, saveFolder, validFolder } from "@/lib/projects";
 import { applyKey, edgeColour } from "@/lib/chromakey";
+import { ENHANCE_HIGHPASS_HZ, levelStep, rmsDb } from "@/lib/enhance";
 import { noMatchText, captionBadge, captionsPending, proxyWaiting, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagQuery , MEDIA_DRAG, pickDropped } from "@/lib/media";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -649,7 +650,7 @@ export default function Editor() {
                   <label className="block">Fade out {(main.fade_out ?? 0).toFixed(1)}s<input aria-label="Group fade out" type="range" min={0} max={Math.min(5, main.duration)} step={0.1} value={main.fade_out ?? 0} className="w-full" onChange={e => commit(T.setClips(h.present, selIds, { fade_out: +e.target.value }))} /></label>
                   {(() => { const au = T.audioClipIds(tl, selIds); if (!au.length) return null; const on = au.every(i => T.findClip(tl, i)?.clip.duck);
                     return <label className="flex items-center gap-2" title="For music: dips by about 12 dB while any other audio (the voice) is playing. Applied when you export. Only clips on audio tracks are changed."><input aria-label="Group duck under voice" type="checkbox" checked={on} onChange={e => commit(T.setClips(h.present, au, { duck: e.target.checked }))} />Duck under voice <span className="text-mute">({au.length} audio clip{au.length === 1 ? "" : "s"}, on export)</span></label>; })()}
-                  <label className="flex items-center gap-2" title="Applied when you export: removes rumble, reduces steady background noise, evens out loudness"><input aria-label="Group enhance audio" type="checkbox" checked={!!main.enhance} onChange={e => commit(T.setClips(h.present, selIds, { enhance: e.target.checked }))} />Enhance audio <span className="text-mute">(on export)</span></label>
+                  <label className="flex items-center gap-2" title="Removes rumble, reduces steady background noise, evens out loudness. The preview applies the rumble filter and levelling; noise reduction is heard only in the export."><input aria-label="Group enhance audio" type="checkbox" checked={!!main.enhance} onChange={e => commit(T.setClips(h.present, selIds, { enhance: e.target.checked }))} />Enhance audio <span className="text-mute">(noise reduction on export)</span></label>
                   <label className="block">Speed
                     <select aria-label="Group speed" className="mt-1 w-full rounded border border-line bg-raised p-1" value={main.speed} onChange={e => commit(T.setClips(h.present, selIds, { speed: +e.target.value }))}>
                       {[0.25, 0.5, 1, 1.5, 2, 4].map(x => <option key={x} value={x}>{x}×</option>)}</select></label>
@@ -723,7 +724,7 @@ export default function Editor() {
                 <input type="range" min={0} max={selInfo.clip.duration} step={0.1} value={selInfo.clip.fade_out ?? 0} className="w-full" onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { fade_out: +e.target.value }))} /></label>
               {selInfo.track.kind === "video" && <button className={btn + " w-full"} title="Overlap the previous clip by 1s and fade this one in" onClick={() => commit(T.crossfadeWithPrevious(h.present, selInfo.clip.id, 1))}>Crossfade with previous</button>}
               <label className="flex items-center gap-2"><input type="checkbox" checked={selInfo.clip.muted} onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { muted: e.target.checked }))} />Mute</label>
-              <label className="flex items-start gap-2" title="Applied when you export (the preview plays the original): removes rumble, reduces steady background noise and evens out loudness to about -16 LUFS."><input type="checkbox" aria-label="Enhance audio" className="mt-0.5" checked={!!selInfo.clip.enhance} onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { enhance: e.target.checked }))} /><span>Enhance audio <span className="text-mute">(on export)</span></span></label>
+              <label className="flex items-start gap-2" title="Removes rumble, reduces steady background noise and evens out loudness to about -16 LUFS. The preview applies the rumble filter and levelling; noise reduction is heard only in the export."><input type="checkbox" aria-label="Enhance audio" className="mt-0.5" checked={!!selInfo.clip.enhance} onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { enhance: e.target.checked }))} /><span>Enhance audio <span className="text-mute">(noise reduction on export)</span></span></label>
               {selInfo.track.kind === "audio" && <label className="flex items-start gap-2" title="For music: it dips by about 12 dB while any other audio (the voice) is playing, then comes back. Applied when you export."><input type="checkbox" aria-label="Lower under speech" className="mt-0.5" checked={!!selInfo.clip.duck} onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { duck: e.target.checked }))} /><span>Lower under speech <span className="text-mute">(on export)</span></span></label>}</>}
               {!selInfo.clip.text && selInfo.track.kind !== "text" && (() => { const a = assetMap.get(selInfo.clip.asset_id); return a && a.media_type !== "image" && a.meta?.has_audio !== false
                 ? <SilencePanel ws={ws} asset={a} clip={selInfo.clip} btn={btn} onCut={r => commit(T.cutRanges(h.present, selInfo.clip.id, r))} onSeek={x => { setPlaying(false); setT(x); }} /> : null; })()}
@@ -882,7 +883,8 @@ function Player({ tl, t, playing, rate, url, assets, ready }: { tl: T.Timeline; 
 function AudioTrack({ trackId, clip, gain, t, playing, rate, src }: { trackId: string; clip: T.Clip; gain: number; t: number; playing: boolean; rate: number; src: string }) {
   const ref = useRef<HTMLAudioElement>(null);
   useSync(ref, clip, t, playing, src, rate, gain);
-  return <audio ref={ref} data-testid="preview-audio" data-track={trackId} data-clip={clip.id} data-gain={gain} />;
+  useEnhance(ref, !!clip.enhance && !clip.muted, playing);
+  return <audio ref={ref} crossOrigin="anonymous" data-testid="preview-audio" data-track={trackId} data-clip={clip.id} data-gain={gain} />;
 }
 
 function Layer({ clip, asset, tl, t, playing, rate, url, ready }: { clip: T.Clip; asset?: Asset; tl: T.Timeline; t: number; playing: boolean; rate: number; url: (id: string) => string; ready: boolean }) {
@@ -894,6 +896,7 @@ function Layer({ clip, asset, tl, t, playing, rate, url, ready }: { clip: T.Clip
   const imgRef = useRef<HTMLImageElement>(null);
   const bgRef = useRef<HTMLVideoElement>(null);
   useSync(vRef, isVideo ? clip : null, t, playing, ready ? url(clip.asset_id) : "", rate);
+  useEnhance(vRef, isVideo && !!clip.enhance && !clip.muted, playing);
   useSync(bgRef, isVideo && blurBg ? clip : null, t, playing, ready ? url(clip.asset_id) : "", rate);
   useEffect(() => { const m = bgRef.current; if (m) { m.muted = true; m.volume = 0; } }); // the backdrop copy must never add sound (runs after useSync's own setup, every render)
   const ps = T.previewStyle(clip, t - clip.start, tl.height);
@@ -905,7 +908,7 @@ function Layer({ clip, asset, tl, t, playing, rate, url, ready }: { clip: T.Clip
         {blurBg && asset?.media_type === "image" && ready && /* eslint-disable-next-line @next/next/no-img-element */ <img src={url(clip.asset_id)} alt="" className="absolute inset-0 h-full w-full" style={bgStyle} data-testid="blur-bg" />}
         {blurBg && isVideo && <video ref={bgRef} muted playsInline className="absolute inset-0 h-full w-full" style={bgStyle} data-testid="blur-bg" />}
         {asset?.media_type === "image" && ready && /* eslint-disable-next-line @next/next/no-img-element */ <img ref={imgRef} src={url(clip.asset_id)} alt="" crossOrigin={keyed ? "anonymous" : undefined} className={`relative h-full w-full ${keyed ? "opacity-0" : ""}`} style={fit} />}
-        <video ref={vRef} playsInline crossOrigin={keyed ? "anonymous" : undefined} className={`relative h-full w-full ${isVideo ? "" : "hidden"} ${keyed ? "opacity-0" : ""}`} style={fit} />
+        <video ref={vRef} playsInline crossOrigin="anonymous" className={`relative h-full w-full ${isVideo ? "" : "hidden"} ${keyed ? "opacity-0" : ""}`} style={fit} />
         {keyed && (isVideo || asset?.media_type === "image") && <KeyCanvas source={isVideo ? vRef : imgRef} color={fx.key_color} similarity={fx.key_similarity} blend={fx.key_blend} despill={fx.key_despill ?? 0} playing={playing} t={t} style={fit} />}
       </div>
     </div>
@@ -939,6 +942,43 @@ function KeyCanvas({ source, color, similarity, blend, despill, playing, t, styl
   }, [playing, t, draw, source]);
   useEffect(() => { const s = source.current; if (s) s.style.opacity = failed ? "1" : ""; }, [failed, source]);
   return <canvas ref={ref} data-testid="key-canvas" data-failed={failed} className={`absolute inset-0 h-full w-full ${failed ? "hidden" : ""}`} style={style} />;
+}
+
+/** Enhance audio in the preview: element → highpass 80 Hz → gentle compressor → slow levelling gain (towards -16 dB) →
+ * speakers. An element can be connected to Web Audio only once, so it stays connected; with enhance off its sound goes
+ * straight through. Noise reduction is export-only. The element must be loaded with crossOrigin="anonymous", or the
+ * browser would pass silence. The current levelling gain is shown on the element as data-enhance-gain. */
+let previewAudioCtx: AudioContext | null = null;
+const previewChains = new WeakMap<HTMLMediaElement, { src: MediaElementAudioSourceNode; hp: BiquadFilterNode; comp: DynamicsCompressorNode; level: GainNode; meter: AnalyserNode }>();
+function useEnhance(ref: React.RefObject<HTMLMediaElement | null>, on: boolean, playing: boolean) {
+  useEffect(() => {
+    const m = ref.current;
+    if (!m || (!on && !previewChains.has(m))) return;         // never enhanced: leave the element alone
+    const ctx = previewAudioCtx ??= new AudioContext();
+    let ch = previewChains.get(m);
+    if (!ch) {
+      const src = ctx.createMediaElementSource(m), hp = ctx.createBiquadFilter(), comp = ctx.createDynamicsCompressor(), level = ctx.createGain(), meter = ctx.createAnalyser();
+      hp.type = "highpass"; hp.frequency.value = ENHANCE_HIGHPASS_HZ;
+      comp.threshold.value = -24; comp.knee.value = 12; comp.ratio.value = 3; comp.attack.value = 0.01; comp.release.value = 0.25;
+      meter.fftSize = 2048;
+      ch = { src, hp, comp, level, meter }; previewChains.set(m, ch);
+    }
+    const { src, hp, comp, level, meter } = ch;
+    if (playing && ctx.state === "suspended") ctx.resume().catch(() => {});   // also when off: the element is still routed through the context
+    src.disconnect(); hp.disconnect(); comp.disconnect(); level.disconnect();
+    if (!on) { src.connect(ctx.destination); m.dataset.enhance = "off"; return; }
+    src.connect(hp); hp.connect(comp); comp.connect(meter); comp.connect(level); level.connect(ctx.destination);
+    m.dataset.enhance = "on";
+    if (!playing) return;
+    const buf = new Float32Array(meter.fftSize);
+    const id = setInterval(() => {   // ten times a second: measure, then nudge the levelling gain
+      meter.getFloatTimeDomainData(buf);
+      const g = levelStep(level.gain.value, rmsDb(buf));
+      level.gain.setTargetAtTime(g, ctx.currentTime, 0.05);
+      m.dataset.enhanceGain = g.toFixed(2);
+    }, 100);
+    return () => clearInterval(id);
+  }, [ref, on, playing]);
 }
 
 function useSync(ref: React.RefObject<HTMLMediaElement | null>, clip: T.Clip | null, t: number, playing: boolean, src: string, rate = 1, gain = 1) {

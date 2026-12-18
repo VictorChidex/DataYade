@@ -51,6 +51,22 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Hear "Enhance audio" in the preview (v1.101.0)
+- **What it does:** clips with **Enhance audio** on (audio clips, and the sound of video clips) now sound enhanced in the editor preview, not only in the export:
+  - rumble below 80 Hz is filtered out;
+  - a gentle compressor evens out peaks;
+  - a slow levelling gain steers the voice towards the export's −16 target, at most ±12 dB. It moves part of the way ten times a second and holds still in pauses, so background noise isn't pumped up.
+  The export's **noise reduction** is still heard only in the export, and the checkbox labels now say "(noise reduction on export)".
+- **How it works:**
+  - Each preview audio and video element is routed through Web Audio (highpass → compressor → levelling gain) when its clip is enhanced, and straight through otherwise.
+  - Preview media now always loads with `crossOrigin="anonymous"`, which the API's CORS settings allow, so the browser passes real sound rather than silence.
+  - The levelling maths (`levelStep`, `rmsDb`) is in `lib/enhance.ts`.
+- **Verified:** 3 new editor tests (sample level; a quiet voice is steered up and a loud one down, a part at a time; the ±12 dB limits, and pauses hold the gain). 159 editor tests, tsc/build clean; no API change. In the browser, a voice clip (mean −20.6 dB) with Enhance on, music muted, playing from 0:
+  - The voice element showed `enhance=on`.
+  - Its levelling gain rose from 1.00 to 1.16, 1.26 and 1.66 (about +4.4 dB) as the voice played. Real sound was reaching the chain: with silence the gain would stay at 1.00.
+  - The music element, not enhanced, played as before.
+- **Not built / limits:** no noise reduction in the preview; loudness is an RMS stand-in for LUFS, so preview and export loudness can differ by a few dB; I didn't listen to it (checked by measurement only); whether fades and volume points still apply on an enhanced element was not measured separately.
+
 ## Remove the green-screen colour cast (v1.100.0)
 - **What it does:** a new **Remove colour cast** slider (0–1) in the clip's green-screen settings.
   - A green screen reflects onto hair, skin and the subject's edges, leaving a green tint after keying. The slider pulls that tint back out of what is kept.

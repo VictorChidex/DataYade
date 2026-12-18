@@ -1,4 +1,5 @@
 # Changelog
+## 1.101.0 — Hear Enhance audio in the preview
 ## 1.100.0 — Remove the green-screen colour cast
 ## 1.99.0 — Detect the green-screen colour from the frame
 ## 1.98.0 — Green screen in the editor preview

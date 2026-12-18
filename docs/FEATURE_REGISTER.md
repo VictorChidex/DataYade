@@ -2,7 +2,7 @@
 
 Status values: `not-started` · `partial` · `done` (implemented AND covered by automated tests, plus a browser check where there is UI) · `blocked`.
 Evidence points at the tests (in `apps/api/tests/` and `apps/web/lib/*.test.ts`) and the PROJECT_STATUS.md section that records how it was checked.
-Last reviewed against the code: v1.100.0 (253 API tests, 156 editor tests).
+Last reviewed against the code: v1.101.0 (253 API tests, 159 editor tests).
 
 ## Module 1: Accounts and workspaces
 | ID | Feature | Status | Evidence / notes |
@@ -42,7 +42,7 @@ Last reviewed against the code: v1.100.0 (253 API tests, 156 editor tests).
 | M3-05 | Fill frame, blurred-background fit | done | `test_fill_frame.py` |
 | M3-06 | Green screen | done | `test_chromakey.py` (incl. despill, v1.100.0), preview keying and colour Detect `lib/chromakey.test.ts` (v1.98.0–v1.99.0; synthetic backdrops only) |
 | M3-07 | Titles with outline and shadow | done | `test_text_style.py`, `test_render.py::test_text_clip_burned_in` |
-| M3-08 | Audio: volume points, enhance, ducking | done | `test_volume_keys.py`, `test_render.py::test_enhance_audio_only_when_asked`, `test_ducking_graph` |
+| M3-08 | Audio: volume points, enhance, ducking | done | `test_volume_keys.py`, `test_render.py::test_enhance_audio_only_when_asked`, `test_ducking_graph`; preview enhance `lib/enhance.test.ts` (v1.101.0, approximate) |
 | M3-09 | Multi-select, group edit, copy/paste, box select | done | `timeline.test.ts` |
 | M3-10 | Markers and MP4/MP3 chapters | done | `test_chapters.py`, `test_range_export.py`, `timeline.test.ts` |
 | M3-11 | Project management: duplicate, rename, trash and restore, search/sort | done | `test_projects_manage.py`, `test_project_trash.py`, `projects.test.ts` |
