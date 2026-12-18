@@ -815,3 +815,32 @@ test("volume envelope drawing: dB scale and points across the clip", () => {
   // a point past the end is pulled in (same as the exporter)
   assert.equal(T.volEnvelopePoints([{ t: 9, gain: 4 }], 4, 100, 10), "0,0 100,0 100,0");
 });
+
+test("dragging a volume point: height to gain, snap to normal, labels", () => {
+  assert.equal(T.heightGain(0), 0);
+  assert.equal(T.heightGain(0.04), 0, "the bottom 5% is silence");
+  assert.equal(T.heightGain(1), 4);
+  assert.equal(T.heightGain(1.5), 4, "above the top clamps");
+  assert.equal(T.heightGain(30 / 42), 1);
+  assert.equal(T.heightGain(30 / 42 + 0.5 / 42), 1, "within 0.75 dB snaps to exactly 100%");
+  for (const g of [0.1, 0.5, 2, 3.5]) assert.ok(Math.abs(T.heightGain(T.gainHeight(g)) - g) < 0.002, `round trip ${g}`);
+  assert.equal(T.gainLabel(0), "0% (silent)");
+  assert.equal(T.gainLabel(1), "100% (+0.0 dB)");
+  assert.equal(T.gainLabel(0.5), "50% (-6.0 dB)");
+  // the drag itself goes through updateVolKey, which keeps a point between its neighbours
+  let tl = T.emptyTimeline();
+  tl = T.addClip(tl, "A1", { asset_id: "m", start: 0, duration: 10, in_point: 0, speed: 1, volume: 1, muted: false });
+  const id = T.allClipIds(tl)[0];
+  tl = T.addVolKey(T.addVolKey(tl, id, 2), id, 6);
+  const moved = T.updateVolKey(tl, id, 1, { t: 9, gain: T.heightGain(0) });
+  assert.deepEqual(T.findClip(moved, id)!.clip.vol_keys![1], { t: 5.99, gain: 0 }, "cannot pass the next point");
+});
+
+test("adding a volume point with its own level keeps the clip's start at full volume", () => {
+  let tl = T.emptyTimeline();
+  tl = T.addClip(tl, "A1", { asset_id: "m", start: 0, duration: 10, in_point: 0, speed: 1, volume: 1, muted: false });
+  const id = T.allClipIds(tl)[0];
+  const ks = T.findClip(T.addVolKey(tl, id, 3, 0.37), id)!.clip.vol_keys;
+  assert.deepEqual(ks, [{ t: 0, gain: 1 }, { t: 3, gain: 0.37 }], "anchor holds the old level, not the new one");
+  assert.deepEqual(T.findClip(T.addVolKey(tl, id, 3), id)!.clip.vol_keys, [{ t: 0, gain: 1 }, { t: 3, gain: 1 }], "without a level: unchanged behaviour");
+});

@@ -36,7 +36,7 @@
 - Chunked uploads: resume memory is per browser; per-chunk progress only; the quota is checked at start and complete but not for bytes in flight; tested with synthetic large files.
 - Thumbnail maker: one title line only (fixed style), JPEG at 1280x720 from the UI; no templates, stickers, crop or background removal.
 - Chroma key: preview shows the clip unkeyed (export and Thumbnail are exact); no spill suppression, eyedropper or garbage mask; only tested on clean synthetic green.
-- Volume points: drawn on the clip in the timeline but still edited in the clip panel only (the points cannot be dragged on the timeline yet); per clip; preview caps at 100%.
+- Volume points: edited on the timeline (selected clip only) or in the clip panel; no multi-point selection; per clip; preview caps at 100%.
 - Audio export: MP3 192k / WAV only; no tags or cover art, no whole-file loudness target; counts toward the monthly export limit.
 - Project management: deleted projects go to a 30-day trash (viewers cannot see it, no email reminder before it expires, media/studios still delete at once); no folders; search covers names only (the sort choice is remembered per browser).
 - Test suite: once, the second of two back-to-back full API runs stalled for over 20 minutes with almost no CPU use and had to be killed; three later full runs (one with a 4-minute hang detector) passed in about 2 minutes each. Cause not found; if it recurs, run `pytest -o faulthandler_timeout=240` to capture where it blocks.

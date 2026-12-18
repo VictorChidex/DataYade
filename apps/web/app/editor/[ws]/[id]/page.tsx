@@ -298,6 +298,27 @@ export default function Editor() {
     window.addEventListener("mousemove", move); window.addEventListener("mouseup", up);
   };
 
+  // Drag a volume point on the timeline: time between its neighbours, level by height; one Undo step for the whole drag.
+  const [volTip, setVolTip] = useState<{ id: string; x: number; text: string } | null>(null);
+  const onVolDown = (e: React.MouseEvent, c: T.Clip, index: number) => {
+    e.stopPropagation(); e.preventDefault(); setPlaying(false);
+    const svg = (e.currentTarget as SVGElement).ownerSVGElement; if (!svg) return;
+    const base = h.present;
+    const move = (ev: MouseEvent) => {
+      const r = svg.getBoundingClientRect();
+      const lt = ((ev.clientX - r.left) / r.width) * c.duration, gain = T.heightGain(1 - (ev.clientY - r.top) / r.height);
+      const next = T.updateVolKey(base, c.id, index, { t: lt, gain });
+      const k = T.findClip(next, c.id)?.clip.vol_keys?.[index];
+      if (k) setVolTip({ id: c.id, x: k.t * pps, text: `${T.gainLabel(k.gain)} · ${k.t.toFixed(2)}s` });
+      setDraft(next);
+    };
+    const up = () => {
+      window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up);
+      setVolTip(null); setDraft(cur => { if (cur) commit(cur); return null; });
+    };
+    window.addEventListener("mousemove", move); window.addEventListener("mouseup", up);
+  };
+
   // Keep the playhead in view while it moves (playback, shuttle, step keys); a manual scroll while paused is left alone because t does not change.
   const [followOn, setFollowOn] = useState(true);
   useEffect(() => {
@@ -632,6 +653,9 @@ export default function Editor() {
                     const a = assetMap.get(c.asset_id);
                     return (
                       <div key={c.id} onMouseDown={e => (tr.locked ? (e.stopPropagation(), setSel(c.id)) : onClipDown(e, c, "move"))} data-clip={c.id}
+                        onDoubleClick={e => { if (sel !== c.id || tr.locked || c.text) return; const r = e.currentTarget.getBoundingClientRect();
+                          const lt = ((e.clientX - r.left) / r.width) * c.duration, hgt = 1 - (e.clientY - r.top - 4) / Math.max(1, r.height - 8);
+                          commit(T.addVolKey(h.present, c.id, lt, T.heightGain(hgt))); }}
                         className={`absolute top-1 bottom-1 cursor-grab overflow-hidden rounded border text-[11px] ${selIds.includes(c.id) ? (sel === c.id ? "border-white" : "border-white/70 border-dashed") : "border-transparent"} ${tr.kind === "audio" ? "bg-ok/60 text-black" : tr.kind === "text" ? "bg-violet-500/70 text-white" : "bg-accent/70 text-black"}`}
                         style={{ left: c.start * pps, width: Math.max(4, c.duration * pps),
                           ...(tr.kind === "video" && a && a.media_type !== "audio" && mtoken ? { backgroundImage: `linear-gradient(#0006,#0006),url(${BASE}/workspaces/${ws}/assets/${a.id}/thumb?t=${mtoken})`, backgroundSize: "auto, auto 100%", backgroundRepeat: "no-repeat, repeat-x" } : {}) }}>
@@ -641,10 +665,16 @@ export default function Editor() {
                         <div className="absolute left-0 top-0 h-full w-1.5 cursor-ew-resize bg-black/40" onMouseDown={e => !tr.locked && onClipDown(e, c, "left")} />
                         <div className="relative truncate px-2 py-0.5 font-medium drop-shadow">{c.text ? `T  ${c.text.content}` : a?.filename ?? c.asset_id}{c.speed !== 1 ? ` · ${c.speed}×` : ""}{c.fx ? " · FX" : ""}{c.reverse ? " · ⇄" : ""}{c.freeze ? " · ❄" : ""}</div>
                         {!c.text && (() => { const w = Math.max(4, c.duration * pps), pts = T.volEnvelopePoints(c.vol_keys, c.duration, w, 40); if (!pts) return null;
+                          const live = sel === c.id && !tr.locked;
                           return <svg data-testid="vol-envelope" className="pointer-events-none absolute left-0 top-1 h-[calc(100%-8px)] w-full" viewBox={`0 0 ${w} 40`} preserveAspectRatio="none" aria-hidden>
                             <polyline points={pts} fill="none" stroke="#fde047" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
-                            {T.normVol(c.vol_keys, c.duration)!.map((k, ki) => <circle key={ki} cx={(k.t / c.duration) * w} cy={(1 - T.gainHeight(k.gain)) * 40} r={2.5} fill="#fde047" stroke="#000" strokeWidth={0.75} vectorEffect="non-scaling-stroke" />)}
+                            {(c.vol_keys ?? []).map((k, ki) => { const cx = (Math.min(k.t, c.duration) / c.duration) * w, cy = (1 - T.gainHeight(k.gain)) * 40;
+                              return <g key={ki}>
+                                <circle cx={cx} cy={cy} r={2.5} fill="#fde047" stroke="#000" strokeWidth={0.75} vectorEffect="non-scaling-stroke" />
+                                {live && <circle data-volpt={ki} cx={cx} cy={cy} r={7} fill="transparent" className="pointer-events-auto cursor-move" onMouseDown={e => onVolDown(e, c, ki)} onDoubleClick={e => { e.stopPropagation(); commit(T.deleteVolKey(h.present, c.id, ki)); }}><title>{`${T.gainLabel(k.gain)} at ${k.t.toFixed(2)}s · drag to move, double-click to remove`}</title></circle>}
+                              </g>; })}
                           </svg>; })()}
+                        {volTip?.id === c.id && <div className="pointer-events-none absolute z-10 rounded bg-black/85 px-1 text-[10px] text-yellow-200" data-testid="vol-tip" style={{ left: Math.min(volTip.x + 6, c.duration * pps - 70), top: 2 }}>{volTip.text}</div>}
                         {c.keys?.map((k, ki) => <div key={ki} title={`Keyframe @ ${k.t.toFixed(2)}s`} className="pointer-events-none absolute bottom-0.5 h-2 w-2 rotate-45 bg-yellow-300 ring-1 ring-black" style={{ left: Math.max(0, k.t * pps - 4) }} />)}
                         <div className="absolute right-0 top-0 h-full w-1.5 cursor-ew-resize bg-black/40" onMouseDown={e => !tr.locked && onClipDown(e, c, "right")} />
                       </div>);

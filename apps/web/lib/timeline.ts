@@ -389,7 +389,7 @@ export function addVolKey(tl: Timeline, id: string, local: number, gain?: number
   const cur = f.clip.vol_keys ?? [];
   const g = gain ?? evalVol(cur, t);
   const keys = cur.filter(k => Math.abs(k.t - t) > 0.05);
-  if (cur.length === 0 && t > 0.05) keys.push({ t: 0, gain: g }); // anchor: the level before this point stays as it was
+  if (cur.length === 0 && t > 0.05) keys.push({ t: 0, gain: evalVol(cur, 0) }); // anchor: the level before this point stays as it was (full) even when the new point has its own level
   keys.push({ t, gain: g });
   return mapClip(tl, id, c => fit({ ...c, vol_keys: keys.sort((a, b) => a.t - b.t).slice(0, 50) }));
 }
@@ -845,4 +845,20 @@ export function volEnvelopePoints(keys: VolKey[] | undefined, duration: number, 
   const pts: [number, number][] = [[0, evalVol(ks, 0)], ...ks.map(k => [k.t, k.gain] as [number, number]), [duration, evalVol(ks, duration)]];
   const f = (n: number) => Math.round(n * 10) / 10;
   return pts.map(([t, g]) => `${f((t / duration) * width)},${f((1 - gainHeight(g)) * height)}`).join(" ");
+}
+
+/** The gain for a height on the timeline drawing (inverse of gainHeight). The very bottom is silence; within 0.75 dB of normal level it snaps to exactly 1. */
+export function heightGain(h: number): number {
+  if (!(h > 0.05)) return 0; // the bottom 5% is silence, so it is easy to hit
+  if (h >= 0.995) return 4; // the top is the maximum (gain 4 is +12.04 dB, just above the scale)
+  const db = h * 42 - 30;
+  if (Math.abs(db) < 0.75) return 1;
+  return Math.min(4, Math.round(10 ** (db / 20) * 1000) / 1000);
+}
+
+/** Percent and dB text for a gain, as shown while dragging a volume point. */
+export function gainLabel(gain: number): string {
+  if (gain <= 0) return "0% (silent)";
+  const db = 20 * Math.log10(gain);
+  return `${Math.round(gain * 100)}% (${db >= 0 ? "+" : ""}${db.toFixed(1)} dB)`;
 }

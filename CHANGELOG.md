@@ -1,4 +1,5 @@
 # Changelog
+## 1.56.0 — Drag, add and remove volume points on the timeline; first-point level fix
 ## 1.55.0 — Volume points drawn on timeline clips
 ## 1.54.0 — Markers as chapters in MP3 exports
 ## 1.53.0 — Media filter can no longer hide everything with no way back; empty lists explain themselves
