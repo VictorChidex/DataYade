@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import TeamPanel from "@/components/TeamPanel";
 import { uploadFile } from "@/lib/upload";
+import { filterAssets, isMediaFilter, MEDIA_FILTER_LABELS, MediaFilter } from "@/lib/media";
 import { filterSortProjects, isSortKey, SORT_LABELS, SortKey } from "@/lib/projects";
 import { api, Asset, ensureSession, Project, signOut, Usage, Workspace } from "@/lib/api";
 
@@ -13,6 +14,7 @@ export default function Dashboard() {
   const [cur, setCur] = useState<string>("");
   const [projects, setProjects] = useState<Project[]>([]);
   const [q, setQ] = useState("");
+  const [mq, setMq] = useState(""); const [mk, setMk] = useState<MediaFilter>("all");
   const [sort, setSort] = useState<SortKey>("recent");
   const shown = filterSortProjects(projects, q, sort);
   const [assets, setAssets] = useState<Asset[]>([]);
@@ -161,9 +163,15 @@ export default function Dashboard() {
         <section>
           <h2 className="mb-3 text-sm font-medium text-mute uppercase tracking-wide">Media library</h2>
           <input type="file" accept="video/*,audio/*,image/*" onChange={upload} className="mb-4 text-sm" />
+          {assets.length > 1 && (<div className="mb-3 flex flex-wrap gap-2">
+            <input aria-label="Search media" type="search" value={mq} onChange={e => setMq(e.target.value)} placeholder="Search media" className="min-w-0 flex-1 rounded-md bg-raised border border-line px-3 py-1.5 text-sm" />
+            <select aria-label="Filter media" value={mk} onChange={e => isMediaFilter(e.target.value) && setMk(e.target.value)} className="rounded-md bg-raised border border-line px-2 py-1.5 text-sm">
+              {(Object.keys(MEDIA_FILTER_LABELS) as MediaFilter[]).map(k => <option key={k} value={k}>{MEDIA_FILTER_LABELS[k]}</option>)}</select>
+          </div>)}
           <ul className="space-y-1 text-sm">
-            {assets.map(a => <li key={a.id} className="flex justify-between border-b border-line py-1.5"><span>{a.filename}</span><span className="text-mute">{a.media_type} · {(a.size / 1048576).toFixed(2)} MB</span></li>)}
+            {filterAssets(assets, mq, mk).map(a => <li key={a.id} className="flex justify-between border-b border-line py-1.5"><span>{a.filename}</span><span className="text-mute">{a.media_type} · {(a.size / 1048576).toFixed(2)} MB</span></li>)}
             {!assets.length && <li className="text-mute">No media uploaded.</li>}
+            {!!assets.length && !filterAssets(assets, mq, mk).length && <li className="text-mute" data-testid="no-media-match">No media matches.</li>}
           </ul>
         </section>
       </main>

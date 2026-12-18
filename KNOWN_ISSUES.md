@@ -52,3 +52,4 @@
 - Speed ramp: stepped (10 or 20 pieces), even or ease-in-out curve only; later clips on other tracks do not follow the new length.
 - Snapping: fixed 8 px distance. Editor preferences (snap, zoom, caption style) are remembered per browser only.
 - Timeline follow: page-turn jump (not smooth), no on/off switch.
+- Media library: search is by file name only; no sort, folders or remembered filter.
