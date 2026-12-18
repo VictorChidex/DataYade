@@ -643,3 +643,21 @@ test("duplicateGroup places the copies right after the group", () => {
   assert.deepEqual(starts, [["A1", 1], ["A1", 5], ["V1", 0], ["V1", 4]], "the group spans 0-4 s, copies start at 4 s keeping the 1 s offset");
   assert.equal(T.duplicateGroup(tl, ["nope"]), null);
 });
+
+test("splitGroup cuts only spanning, unlocked clips; null means every track", () => {
+  const base = { in_point: 0, speed: 1, volume: 1, muted: false };
+  let tl = T.emptyTimeline();
+  tl = T.addClip(tl, "V1", { asset_id: "x", start: 0, duration: 10, ...base });
+  tl = T.addClip(tl, "V1", { asset_id: "y", start: 20, duration: 4, ...base });
+  tl = T.addClip(tl, "A1", { asset_id: "x", start: 2, duration: 6, ...base });
+  const [v1, , a1] = [...tl.tracks[0].clips, ...tl.tracks[1].clips].map(c => c.id);
+  const all = T.splitGroup(tl, null, 5);
+  assert.equal(all.count, 2, "the video clip and the audio clip span 5 s; the clip at 20 s does not");
+  assert.equal(all.tl.tracks[0].clips.length, 3); assert.equal(all.tl.tracks[1].clips.length, 2);
+  const one = T.splitGroup(tl, [a1], 5);
+  assert.equal(one.count, 1); assert.equal(one.tl.tracks[0].clips.length, 2, "the video clip was not selected");
+  assert.equal(T.splitGroup(tl, [v1], 10).count, 0, "at a clip's edge nothing to split");
+  const locked = { ...tl, tracks: tl.tracks.map(t => (t.id === "A1" ? { ...t, locked: true } : t)) };
+  assert.equal(T.splitGroup(locked, null, 5).count, 1, "locked tracks are left alone");
+  assert.equal(T.splitGroup(tl, null, 15).tl, tl, "nothing at 15 s: same timeline object");
+});

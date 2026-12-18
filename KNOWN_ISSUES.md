@@ -49,6 +49,6 @@
 - Blurred-background fit: preview blur is an approximation; fixed blur strength.
 - Caption styles: six fixed presets (no outline/shadow/word highlight, no custom fonts); no remembered default.
 - Smooth joins: fixed 12 ms de-click, not an adjustable crossfade.
-- Multi-select: group move, delete, copy/paste and duplicate; split and effects act on the main clip; no rubber-band.
+- Multi-select: group move, delete, copy/paste, duplicate and split; effects act on the main clip; no rubber-band.
 - Shuttle backwards is silent (browsers cannot play audio in reverse); range export renders from 0 then trims.
 - Speed ramp: stepped (10 or 20 pieces), even or ease-in-out curve only; later clips on other tracks do not follow the new length.

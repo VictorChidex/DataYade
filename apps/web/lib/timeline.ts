@@ -691,3 +691,17 @@ export function duplicateGroup(tl: Timeline, ids: string[]): { tl: Timeline; ids
   if (!g) return null;
   return pasteGroup(tl, g, Math.max(...g.items.map(i => i.clip.start + i.clip.duration)));
 }
+
+
+/**
+ * Split several clips at time `t` (those that span it and sit on unlocked tracks); returns the new timeline and how many were split.
+ * Pass `null` for ids to split every clip on every unlocked track (an "all tracks" cut).
+ */
+export function splitGroup(tl: Timeline, ids: string[] | null, t: number): { tl: Timeline; count: number } {
+  const want = ids ? new Set(ids) : null;
+  const targets = tl.tracks.filter(x => !x.locked).flatMap(x => x.clips)
+    .filter(c => (!want || want.has(c.id)) && t > c.start + MIN_CLIP && t < c.start + c.duration - MIN_CLIP).map(c => c.id);
+  let cur = tl, count = 0;
+  for (const id of targets) { const next = splitAt(cur, id, t); if (next !== cur) { cur = next; count++; } }
+  return { tl: cur, count };
+}

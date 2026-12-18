@@ -171,7 +171,9 @@ export default function Editor() {
   const selInfo = sel ? T.findClip(tl, sel) : null;
   const selIds = sel ? [sel, ...more.filter(x => x !== sel && T.findClip(tl, x))] : [];
   const act = {
-    split: () => { const c = selInfo?.clip ?? T.activeVideoClip(tl, t) ?? T.activeAudioClip(tl, t); if (c) { const n = T.splitAt(h.present, c.id, t); commit(n); } },
+    split: () => {
+      if (selIds.length > 1) { const r = T.splitGroup(h.present, selIds, t); if (r.count) { commit(r.tl); setMsg(`Split ${r.count} clips at the playhead`); } else setMsg("No selected clip spans the playhead"); return; }
+      const c = selInfo?.clip ?? T.activeVideoClip(tl, t) ?? T.activeAudioClip(tl, t); if (c) { const n = T.splitAt(h.present, c.id, t); commit(n); } },
     del: () => { if (selIds.length > 1) { commit(T.deleteClips(h.present, selIds)); setSel(null); setMore([]); } else if (sel) { commit(T.deleteClip(h.present, sel)); setSel(null); } },
     dup: () => {
       if (selIds.length > 1) { const r = T.duplicateGroup(h.present, selIds); if (r) { commit(r.tl); setSel(r.ids[0]); setMore(r.ids.slice(1)); setMsg(`Duplicated ${r.ids.length} clips`); } else setMsg("Could not duplicate the group (a track is locked)"); return; }
@@ -237,6 +239,7 @@ export default function Editor() {
       else if (!mod && (e.key === "o" || e.key === "O")) { e.preventDefault(); setMarks(m => ({ a: m.a !== null && m.a >= t ? null : m.a, b: t })); setMsg(`Out mark at ${T.fmt(t)}`); }
       else if (!mod && (e.key === "x" || e.key === "X")) { e.preventDefault(); setMarks({ a: null, b: null }); }
       else if (e.key === " ") { e.preventDefault(); setRate(1); stopAt.current = null; setPlaying(p => !p); }
+      else if (e.shiftKey && (e.key === "s" || e.key === "S")) { const r = T.splitGroup(h.present, null, t); if (r.count) { commit(r.tl); setMsg(`Split ${r.count} clips on all tracks`); } else setMsg("Nothing spans the playhead on an unlocked track"); }
       else if (e.key === "s" || e.key === "S") act.split();
       else if (e.key === "Delete" || e.key === "Backspace") (e.shiftKey ? act.ripple : act.del)();
     };
@@ -465,7 +468,7 @@ export default function Editor() {
                 onKeyEdit={(i, p) => commit(T.updateKeyframe(h.present, selInfo.clip.id, i, p))} onKeyDel={i => commit(T.deleteKeyframe(h.present, selInfo.clip.id, i))}
                 onPreset={p => commit(T.applyPreset(h.present, selInfo.clip.id, p))}
                 onFreeze={() => commit(T.freezeAt(h.present, selInfo.clip.id, t))} />}
-            </div>) : <p className="text-mute">Select a clip.<br /><br />Keys: Space play · J K L shuttle · I O X range · Shift+click or Ctrl+A multi-select · S split · Del delete · Ctrl+Z/Y undo/redo · Ctrl+S save · Ctrl+C/V copy/paste clip · ←/→ one frame (Shift: 1 s) · Home/End · [ ] trim start/end to playhead</p>}
+            </div>) : <p className="text-mute">Select a clip.<br /><br />Keys: Space play · J K L shuttle · I O X range · Shift+click or Ctrl+A multi-select · S split (Shift+S all tracks) · Del delete · Ctrl+Z/Y undo/redo · Ctrl+S save · Ctrl+C/V copy/paste clip · ←/→ one frame (Shift: 1 s) · Home/End · [ ] trim start/end to playhead</p>}
         </aside>
       </div>
 
