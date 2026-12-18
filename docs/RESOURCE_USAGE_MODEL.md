@@ -1,0 +1,51 @@
+# Resource Usage Model
+
+How DataYade counts what each workspace uses, the limits that stop any one user from running up uncontrolled cost, and how that maps onto plans. Status per control is honest: **built** (tested), **partial** or **to build**.
+
+## Metered resources (usage ledger: `usage_events`)
+| Resource | Unit | Metered | Limit (plan key) |
+|---|---|---|---|
+| Storage | bytes stored | built (live from the library) | `storage_mb` — uploads can't overbook it (v1.67.0) |
+| Upload size | bytes per file | built | `max_upload_mb` |
+| Exports | count per month | built | `exports` |
+| Export resolution | pixels high | built | `max_export_height` |
+| Transcription | audio seconds per month | built | `transcription_minutes`; also `transcribe_max_minutes` per file and at most 10 auto-queued per workspace |
+| Broadcast | seconds on air per month | built | `broadcast_minutes`, checked while live (v1.59.0–v1.60.0) |
+| Recording | minutes recorded | partial (counted inside broadcast time when broadcasting) | to build: own limit |
+| AI generations | count per month | limit defined, nothing to meter yet | `ai_generations` |
+| Render CPU time | seconds per job | built (platform total on the cost dashboard) | to build: per-job maximum |
+
+Per-user accounting: every ledger row carries `workspace_id` and `user_id`; the usage history shows who used what (v1.61.0).
+
+## Cost controls checklist (from the cloud-cost requirement)
+| Control | Status | Where / plan |
+|---|---|---|
+| Usage quotas | built | plan limits above |
+| Storage limits | built | `storage_mb` |
+| Rate limiting | built (single process) | `ratelimit.py`; Redis-backed when scaled out |
+| Automatic cleanup of temporary files | built | disk sweep, cache size cap (`sweep.py`, v1.50.0); upload sessions purged |
+| Retention (jobs, usage, audit, tokens, trash) | built | `retention_*` settings |
+| Configurable recording retention | to build | per-plan days, then recordings move to trash with a warning |
+| Maximum job durations | partial | transcription has a 1-hour process timeout; to build: a render timeout per plan |
+| Background job prioritisation | partial | proxies run at low priority; to build: priorities per job kind and plan |
+| Monthly spending alerts | partial | dashboard shows "near" (80%) and "over" budget; to build: email/notification to admins |
+| Administrative spending limits | to build | when the projection passes the budget: block new paid/heavy jobs, keep existing ones |
+| Emergency resource shutdown | to build | an admin switch that stops all broadcasts and renders and refuses new ones |
+| Cost per user / MAU / recording minute / export / AI generation | to build | per-unit figures on the cost dashboard from the ledger and rates |
+| GPU auto-shutdown, idle worker termination | to build with GPU workers | worker stops after N idle minutes; GPU pod stopped after each job |
+| AI model routing by cost and quality | to build with AI adapters | capability registry with price per unit; pick the cheapest that meets the request |
+
+## Plans (subscription-ready, no prices yet)
+Plans are rows in the `plans` table with limits, editable by admins (v1.89.0): free, creator, professional, business, enterprise. No billing provider is connected (needs an account: owner). No plan says "unlimited": every limit is a number until real unit costs are measured.
+
+To add later, in this order: per-plan AI credit balance (reserved on job start, committed on success, released on failure); purchasable add-ons (extra storage, extra render or AI credits) as ledger entries that raise a workspace's limits for a period.
+
+## Internal cost per feature
+| Feature | Cost formula (rates from settings) |
+|---|---|
+| Export | render CPU minutes × render rate + output GB × storage rate |
+| Live broadcast | minutes × broadcast rate (SFU + Egress) |
+| Recording | minutes × broadcast rate + GB × storage rate × retention months |
+| Transcription | audio minutes × transcription rate |
+| AI generation | provider charge (actual) or GPU-seconds × GPU rate |
+| Storage | GB × storage rate per month |

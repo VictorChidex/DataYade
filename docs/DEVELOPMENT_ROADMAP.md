@@ -14,11 +14,14 @@ Mapped onto the master build prompt's phases 0–10, with where each one stands 
 | 7 | AI production director | **Not started** | Rule-based command interpreter over the stage (no paid model), assistant and automation modes, undo |
 | 8 | Content repurposing | **Building blocks done** (transcripts, captions, vertical export) | Highlight finder, clip generation into projects, titles/descriptions, approval stage |
 | 9 | Webinars, analytics, collaboration | **Teams done**; webinars and analytics not started | Webinar registration and event pages, per-broadcast analytics, publishing calendar |
-| 10 | Hardening and cloud readiness | **Ongoing** (security hardening, migrations, sweep) | Postgres run, S3 storage adapter, containerised API, deployment docs, backup strategy |
+| 10 | Hardening and cloud readiness | **Ongoing** (security hardening, migrations, sweep). Cloud plan written: CLOUD_ARCHITECTURE, CLOUD_COST_MODEL, SCALING_STRATEGY, DEPLOYMENT_GUIDE, RESOURCE_USAGE_MODEL | Postgres run, S3 storage adapter, containerised API, deployment docs, backup strategy |
 
 ## Order of the next work (the build loop follows this)
 Chosen to close the largest StreamYard gaps first while costing $0 and needing no new accounts or downloads:
 
+Cost controls come first (owner's cloud-cost requirement: no single user may run up uncontrolled cost before testers arrive), then the largest StreamYard gaps. All cost $0 and need no new accounts or downloads. Cost-control detail: RESOURCE_USAGE_MODEL.md.
+
+0. **Cost controls:** (a) per-unit costs on the admin dashboard (per registered user, per monthly active user, per export, per recording minute); (b) an admin spending limit that refuses new heavy jobs once the projection passes the budget, plus an emergency stop switch; (c) maximum render duration per job and job priorities; (d) configurable recording retention; (e) spending alerts to admins. Then, for the cloud: the R2 storage adapter, a separate worker process, a PostgreSQL test run (DEPLOYMENT_GUIDE.md step 1).
 1. **Studio device controls**: speaker choice, mic level meter, noise suppression / echo cancellation / auto gain switches, camera mirror. Browser APIs only.
 2. **Waiting room and co-host role**: guests wait until admitted; a co-host can run the stage.
 3. **Scene management**: duplicate, rename, reorder scenes.

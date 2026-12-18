@@ -82,7 +82,7 @@ StreamYard parity and differentiation, with availability (functional, needs cred
 ## Cross-cutting
 | ID | Feature | Status | Evidence / notes |
 |---|---|---|---|
-| X-01 | Cost dashboard and spend caps | partial | admin cost dashboard: activity by month, cost at configured rates, projection against the budget (`test_costs.py`, v1.90.0); per-workspace plan limits act as caps; no automatic platform-wide spend cap |
+| X-01 | Cost dashboard and spend caps | partial | per-control status in RESOURCE_USAGE_MODEL.md; still to build: per-unit costs, admin spending limit, emergency stop, render time limit, recording retention, alerts; admin cost dashboard: activity by month, cost at configured rates, projection against the budget (`test_costs.py`, v1.90.0); per-workspace plan limits act as caps; no automatic platform-wide spend cap |
 | X-02 | Desktop app (Tauri 2) | blocked | Rust toolchain not installed |
 | X-03 | Mobile app (Expo) | not-started | |
 | X-04 | Database migrations (Alembic) | done | `test_migrations.py` (latest 0011) |

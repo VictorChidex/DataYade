@@ -1,5 +1,7 @@
 # Cost Optimization & Model
 
+> The current cost plan is in CLOUD_COST_MODEL.md and RESOURCE_USAGE_MODEL.md. This file keeps the original notes.
+
 Pricing/free-tier numbers below are **assumptions to verify before committing** — providers change them.
 
 ## Stage 1 (dev + 10 beta users): target $0–$20/mo

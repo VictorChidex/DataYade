@@ -1,5 +1,8 @@
 # Changelog
 
+## Docs — cloud cost and scaling plan
+- Added CLOUD_ARCHITECTURE, CLOUD_COST_MODEL, SCALING_STRATEGY, DEPLOYMENT_GUIDE and RESOURCE_USAGE_MODEL; cost controls first in the roadmap.
+
 ## Docs — Phase 0 documents for the master build prompt
 - Added PRD, ARCHITECTURE, DATABASE_SCHEMA, FEATURE_PARITY, PRODUCT_DIFFERENTIATION, TECHNICAL_RISKS and TESTING_STRATEGY; rewrote DEVELOPMENT_ROADMAP against phases 0-10.
 ## 1.122.0 — Spoken-word highlight for full-line captions
