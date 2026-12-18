@@ -51,6 +51,29 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Chat slow mode in the studio (v1.103.0)
+- **What it does:** the host's chat panel has a **Slow mode** choice: Off, 5, 10, 30 or 60 s.
+  - When it is on, each guest can send one message per that many seconds. Their Send button counts down ("9s", "8s"…), and their typed message stays in the box until they can send it.
+  - Guests see "Slow mode: one message every 10 s" above the chat.
+  - Hosts are never slowed.
+  - Someone who joins or rejoins gets the current setting from the host, as with chat mutes.
+- **How it works:**
+  - The setting travels on the host-only moderation channel (`dy.chatmod`, `{type: "slow", seconds}`; ignored unless sent by a `host-` identity; clamped to 0–300 s).
+  - Every browser also drops a guest's message that arrives too soon after their previous one (`slowOk`, with 1 s allowed for network delay), so a modified client can't get around it for anyone else.
+  - The countdown is `slowWait`. All of it is in `lib/chat.ts`.
+- **Verified:** 1 new editor test covering:
+  - only hosts can set slow mode;
+  - clamping and bad values;
+  - too soon, the network allowance, and hosts and "off" passing;
+  - the countdown.
+
+  161 editor tests, tsc/build clean; no API change. Live, with the host tab and a guest tab and the host at 10 s:
+  - The guest saw the note. After sending, the button read "9s" (disabled), then "5s", then "Send" again at 10 s.
+  - Pressing Enter while waiting sent nothing and kept the draft. The second message went through after the wait, and the host received both.
+  - The host sent two messages 0.6 s apart without being slowed.
+  - A guest who rejoined saw slow mode still on.
+- **Not built / limits:** the receive-side check (a client that ignores the countdown) was tested in unit tests only, not live; the setting lives in the host's browser and ends when they leave; no word filter.
+
 ## The preview plays clips above 100% (v1.102.0)
 - **What it does:** a clip turned up above 100% (volume up to 200%, and volume points up to 200% on top) now plays at that level in the editor preview, as in the export. Before, the preview stopped at 100%, because a media element's volume can't go higher.
 - **How it works:**

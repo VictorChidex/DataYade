@@ -1,4 +1,5 @@
 # Changelog
+## 1.103.0 — Chat slow mode in the studio
 ## 1.102.0 — The preview plays clips above 100% volume
 ## 1.101.1 — Fades and volume stay put on enhanced clips in the preview
 ## 1.101.0 — Hear Enhance audio in the preview

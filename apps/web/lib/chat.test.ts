@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addChat, chatTime, cleanChat, KEEP_CHAT, MAX_CHAT, readMod, removeChat, sameSender, showFrom } from "./chat.ts";
+import { addChat, chatTime, cleanChat, KEEP_CHAT, MAX_CHAT, readMod, removeChat, sameSender, showFrom, slowOk, slowWait } from "./chat.ts";
 import type { ChatMsg } from "./chat.ts";
 
 test("only the host can moderate, and bad messages are dropped", () => {
@@ -53,4 +53,21 @@ test("chat times and grouping", () => {
   assert.equal(sameSender(m("a", at), m("b", at + 60_000)), true);
   assert.equal(sameSender(m("a", at), m("b", at + 180_000)), false, "a long pause starts a new group");
   assert.equal(sameSender(m("a", at), m("b", at + 1000, "host-1")), false);
+});
+
+test("slow mode: hosts set it, every browser enforces it on guests", () => {
+  assert.deepEqual(readMod(JSON.stringify({ type: "slow", seconds: 10 }), "host-a"), { type: "slow", seconds: 10 });
+  assert.equal(readMod(JSON.stringify({ type: "slow", seconds: 10 }), "guest-b"), null, "only a host can set it");
+  assert.deepEqual(readMod(JSON.stringify({ type: "slow", seconds: 9999 }), "host-a"), { type: "slow", seconds: 300 });
+  assert.deepEqual(readMod(JSON.stringify({ type: "slow", seconds: -4 }), "host-a"), { type: "slow", seconds: 0 });
+  assert.equal(readMod(JSON.stringify({ type: "slow", seconds: "10" }), "host-a"), null);
+  const t0 = 1_000_000;
+  assert.equal(slowOk("guest-b", t0, undefined, 10), true, "a first message always shows");
+  assert.equal(slowOk("guest-b", t0 + 4000, t0, 10), false);
+  assert.equal(slowOk("guest-b", t0 + 9500, t0, 10), true, "a little network delay is forgiven");
+  assert.equal(slowOk("host-a", t0 + 100, t0, 10), true, "hosts are never slowed");
+  assert.equal(slowOk("guest-b", t0 + 100, t0, 0), true, "off");
+  assert.equal(slowWait(t0 + 2500, t0, 10), 8);
+  assert.equal(slowWait(t0 + 10_000, t0, 10), 0);
+  assert.equal(slowWait(t0, undefined, 10), 0);
 });

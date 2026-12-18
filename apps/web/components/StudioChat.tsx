@@ -1,10 +1,11 @@
 "use client";
 import { Participant, Room, RoomEvent } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { addChat, CHAT_TOPIC, ChatMsg, chatTime, cleanChat, MAX_CHAT, MOD_TOPIC, readMod, removeChat, sameSender, showFrom } from "@/lib/chat";
+import { addChat, CHAT_TOPIC, ChatMsg, chatTime, cleanChat, MAX_CHAT, MOD_TOPIC, readMod, removeChat, sameSender, showFrom, SLOW_CHOICES, slowOk, slowWait } from "@/lib/chat";
 
 /** Text chat for everyone in the live room. Messages go over the room's data channel; nothing is stored, so people
- * see only what is sent while they are in the room. The host can delete any message and turn a guest's chat off. */
+ * see only what is sent while they are in the room. The host can delete any message, turn a guest's chat off and set
+ * slow mode (each browser drops a guest's messages that come too soon; the guest's own Send button counts down). */
 /** onMuted reports the current mute list, so other panels (Q&A) can follow the host's decision. */
 export default function StudioChat({ room, role = "guest", onMuted }: { room: Room; role?: "host" | "guest"; onMuted?: (s: ReadonlySet<string>) => void }) {
   const [msgs, setMsgs] = useState<ChatMsg[]>([]);
@@ -12,10 +13,21 @@ export default function StudioChat({ room, role = "guest", onMuted }: { room: Ro
   const [err, setErr] = useState("");
   const [muted, setMuted] = useState<ReadonlySet<string>>(new Set());
   const mutedRef = useRef<ReadonlySet<string>>(muted);
+  const [slow, setSlow] = useState(0);                      // slow mode: seconds between a guest's messages (0 = off)
+  const slowRef = useRef(0);
+  const lastFrom = useRef(new Map<string, number>());       // when each guest's last shown message arrived here
+  const [lastSent, setLastSent] = useState<number | undefined>();
+  const [now, setNow] = useState(() => Date.now());
   const listRef = useRef<HTMLOListElement>(null);
   const host = role === "host";
   const me = room.localParticipant.identity;
   const iAmMuted = !host && muted.has(me);
+  const wait = host ? 0 : slowWait(now, lastSent, slow);
+  useEffect(() => {   // tick the guest's countdown while they wait
+    if (!wait) return;
+    const id = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(id);
+  }, [wait]);
 
   const sendMod = useCallback(async (msg: object, to?: string[]) => {
     try { await room.localParticipant.sendText(JSON.stringify(msg), { topic: MOD_TOPIC, ...(to ? { destinationIdentities: to } : {}) }); }
@@ -32,6 +44,9 @@ export default function StudioChat({ room, role = "guest", onMuted }: { room: Ro
       try {
         const text = cleanChat(await reader.readAll());
         if (!showFrom(identity, mutedRef.current)) return;            // the host turned this person's chat off
+        const arrived = Date.now();
+        if (!slowOk(identity, arrived, lastFrom.current.get(identity), slowRef.current)) return;   // too soon in slow mode
+        lastFrom.current.set(identity, arrived);
         const p = room.remoteParticipants.get(identity);
         setMsgs(l => addChat(l, { id: reader.info.id, from: identity, name: p?.name || identity, text, at: reader.info.timestamp || Date.now(), mine: false, host: identity.startsWith("host-") }));
       } catch { /* a message cut off by a dropped connection is skipped */ }
@@ -42,10 +57,14 @@ export default function StudioChat({ room, role = "guest", onMuted }: { room: Ro
       const m = readMod(text, identity);
       if (!m) return;
       if (m.type === "delete") setMsgs(l => removeChat(l, m.id));
+      else if (m.type === "slow") { slowRef.current = m.seconds; setSlow(m.seconds); }
       else applyMuted(new Set(m.identities));
     });
     // someone joining gets the host's mute list, so a muted guest who rejoins is still muted
-    const joined = (p: Participant) => { if (host && mutedRef.current.size) sendMod({ type: "muted", identities: [...mutedRef.current] }, [p.identity]); };
+    const joined = (p: Participant) => {
+      if (host && mutedRef.current.size) sendMod({ type: "muted", identities: [...mutedRef.current] }, [p.identity]);
+      if (host && slowRef.current) sendMod({ type: "slow", seconds: slowRef.current }, [p.identity]);   // and the slow-mode setting
+    };
     room.on(RoomEvent.ParticipantConnected, joined);
     return () => { room.unregisterTextStreamHandler(CHAT_TOPIC); room.unregisterTextStreamHandler(MOD_TOPIC); room.off(RoomEvent.ParticipantConnected, joined); };
   }, [room, host, sendMod, applyMuted]);
@@ -54,15 +73,18 @@ export default function StudioChat({ room, role = "guest", onMuted }: { room: Ro
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
-    const text = cleanChat(draft); if (!text || iAmMuted) return;
+    const text = cleanChat(draft); if (!text || iAmMuted || wait) return;
     setErr("");
     try {
       const info = await room.localParticipant.sendText(text, { topic: CHAT_TOPIC });
       const lp = room.localParticipant;
       setMsgs(l => addChat(l, { id: info.id, from: lp.identity, name: lp.name || lp.identity, text, at: info.timestamp || Date.now(), mine: true, host: lp.identity.startsWith("host-") }));
       setDraft("");
+      if (!host) { const t = Date.now(); setLastSent(t); setNow(t); }
     } catch (x) { setErr(`Not sent: ${(x as Error).message}`); }
   }
+
+  async function changeSlow(seconds: number) { slowRef.current = seconds; setSlow(seconds); await sendMod({ type: "slow", seconds }); }
 
   async function del(m: ChatMsg) { setMsgs(l => removeChat(l, m.id)); await sendMod({ type: "delete", id: m.id }); }
   async function toggleMute(identity: string) {
@@ -75,7 +97,11 @@ export default function StudioChat({ room, role = "guest", onMuted }: { room: Ro
 
   return (
     <section className="flex flex-col gap-2" data-testid="studio-chat" aria-label="Chat">
-      <div className="uppercase tracking-wide text-mute">Chat</div>
+      <div className="flex items-center gap-2"><span className="uppercase tracking-wide text-mute">Chat</span>
+        {host ? <label className="ml-auto flex items-center gap-1 text-mute" title="Guests can send one message every so often. Hosts are not slowed.">Slow mode
+          <select aria-label="Slow mode" value={slow} onChange={e => changeSlow(+e.target.value)} className="rounded border border-line bg-raised px-1">
+            {SLOW_CHOICES.map(s => <option key={s} value={s}>{s ? `${s} s` : "Off"}</option>)}</select></label>
+          : slow > 0 && <span className="ml-auto text-mute" data-testid="slow-note">Slow mode: one message every {slow} s</span>}</div>
       <ol ref={listRef} className="max-h-72 min-h-16 space-y-1 overflow-y-auto rounded border border-line bg-raised p-2" aria-live="polite" data-testid="chat-list">
         {!msgs.length && <li className="text-mute">No messages yet. Everyone in the room sees what you send here; messages are not saved.</li>}
         {msgs.map((m, i) => (
@@ -100,7 +126,8 @@ export default function StudioChat({ room, role = "guest", onMuted }: { room: Ro
             onChange={e => setDraft(e.target.value)}
             onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
             className="min-w-0 flex-1 resize-none rounded border border-line bg-raised p-1.5" />
-          <button className="rounded bg-accent px-3 font-medium text-black disabled:opacity-40" disabled={!cleanChat(draft)}>Send</button>
+          <button className="rounded bg-accent px-3 font-medium text-black disabled:opacity-40" disabled={!cleanChat(draft) || wait > 0}
+            data-testid="chat-send">{wait > 0 ? `${wait}s` : "Send"}</button>
         </form>}
       {err && <p role="alert" className="text-accent">{err}</p>}
     </section>

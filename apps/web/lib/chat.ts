@@ -30,7 +30,13 @@ export function chatTime(at: number): string {
  * come from a host identity ("host-…", set by the server in the room token); every browser in the room drops chat
  * from people the host has muted, and a muted guest's own send box is turned off. */
 export const MOD_TOPIC = "dy.chatmod";
-export type ModMsg = { type: "delete"; id: string } | { type: "muted"; identities: string[] };
+export type ModMsg = { type: "delete"; id: string } | { type: "muted"; identities: string[] } | { type: "slow"; seconds: number };
+
+/** Slow mode: guests may send one message every this many seconds (0 = off). Hosts are never slowed. */
+export const SLOW_CHOICES = [0, 5, 10, 30, 60] as const;
+export const SLOW_MAX = 300;
+/** Network delay can bring two messages sent N seconds apart a little closer; this much is forgiven. */
+export const SLOW_GRACE_MS = 1000;
 
 export function readMod(text: string, from: string): ModMsg | null {
   if (!from.startsWith("host-")) return null;
@@ -41,6 +47,8 @@ export function readMod(text: string, from: string): ModMsg | null {
   if (o.type === "delete" && typeof o.id === "string" && o.id) return { type: "delete", id: o.id.slice(0, 128) };
   if (o.type === "muted" && Array.isArray(o.identities))
     return { type: "muted", identities: o.identities.filter((x): x is string => typeof x === "string" && !x.startsWith("host-")).slice(0, 500).map(x => x.slice(0, 128)) };
+  if (o.type === "slow" && typeof o.seconds === "number" && Number.isFinite(o.seconds))
+    return { type: "slow", seconds: Math.round(Math.min(SLOW_MAX, Math.max(0, o.seconds))) };
   return null;
 }
 
@@ -53,4 +61,17 @@ export const showFrom = (identity: string, muted: ReadonlySet<string>) => identi
 /** Messages in a row from the same person within 2 minutes share one name line. */
 export function sameSender(prev: ChatMsg | undefined, m: ChatMsg): boolean {
   return !!prev && prev.from === m.from && m.at - prev.at < 120_000;
+}
+
+/** Slow mode, checked by every browser: whether a message from `identity` received at `now` is shown, given when that
+ * person's last shown message arrived. Hosts and slow mode off always pass. */
+export function slowOk(identity: string, now: number, last: number | undefined, seconds: number): boolean {
+  if (!seconds || identity.startsWith("host-") || last === undefined) return true;
+  return now - last >= seconds * 1000 - SLOW_GRACE_MS;
+}
+
+/** Whole seconds a guest still has to wait before their next message (0 = can send now). */
+export function slowWait(now: number, lastSent: number | undefined, seconds: number): number {
+  if (!seconds || lastSent === undefined) return 0;
+  return Math.max(0, Math.ceil((lastSent + seconds * 1000 - now) / 1000));
 }
