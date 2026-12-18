@@ -1,13 +1,13 @@
 # Cloud Architecture
 
-Target architecture for deployment, starting with a ~10-tester beta and growing without a rewrite. What runs today is in ARCHITECTURE.md; how to get there is in DEPLOYMENT_GUIDE.md. Nothing here has been deployed yet, and no paid service is used until the owner approves it.
+Target architecture for deployment, starting with a ~10-tester beta and growing without a rewrite. What runs today is in ARCHITECTURE.md; local mode in LOCAL_DEVELOPMENT.md; the beta in BETA_DEPLOYMENT.md; later moves (including Azure and AWS) in PRODUCTION_MIGRATION.md. Nothing here has been deployed yet, and no paid service is used until the owner approves it.
 
 ## The twelve separable services
 Each is behind an adapter or a network boundary, so it can be moved, replaced or scaled on its own.
 
 | # | Service | Beta (≈10 testers) | Growth | Seam in the code today |
 |---|---|---|---|---|
-| 1 | Frontend | Cloudflare Pages (Next.js via its Workers/OpenNext adapter: verify the editor's client routes build there) | Same; CDN scales by itself | `apps/web`, talks to the API only through `NEXT_PUBLIC_API_URL` |
+| 1 | Frontend | Cloudflare Pages (Next.js via its Workers/OpenNext adapter: verify the editor's client routes build there); Cloudflare Workers only for light functions such as webhook intake or signed-URL redirects | Same; CDN scales by itself | `apps/web`, talks to the API only through `NEXT_PUBLIC_API_URL` |
 | 2 | Backend API | One small VPS, FastAPI behind Caddy (TLS) | Several stateless API containers behind a load balancer | `apps/api`; stateless except the in-process rate limiter and job queue (both replaced, see 11) |
 | 3 | Database | Supabase PostgreSQL (free tier) | Supabase paid / managed Postgres with read replicas, then partitioning of usage and audit tables | SQLAlchemy + Alembic; `DATABASE_URL` |
 | 4 | Authentication | DataYade's own auth (Argon2id, rotating refresh tokens, TOTP), data in Postgres | Same, or swap to Supabase Auth through an adapter if social sign-in at scale needs it | `security.py`, `routers/auth.py`. See the decision below |
@@ -28,6 +28,20 @@ Browser ──► Cloudflare (Pages, CDN, DNS) ──► API (VPS: Caddy + FastA
    │                                           │        └──► R2 (media, signed URLs)
    └── WebRTC ──► LiveKit + TURN ──► Egress ──► RTMP destinations / recordings to R2
 ```
+
+## The ten infrastructure rules and where they stand
+| # | Rule | Status |
+|---|---|---|
+| 1 | Editing and rendering work locally with no paid cloud | **Met and tested**: FFmpeg on the local machine (LOCAL_DEVELOPMENT.md) |
+| 2 | AI providers interchangeable, never hard-coded | **Planned**: adapter layer with a capability registry; no provider is wired in today, so nothing is hard-coded |
+| 3 | Cloud GPU only per requested job, shut down after | **Planned** with the AI adapters: start per job, hard time limit, idle timeout, usage recorded (PRODUCTION_MIGRATION.md) |
+| 4 | Storage, processing, real-time and delivery as separate services | **Seams exist** (storage interface, job worker, LiveKit over its API, signed URLs); separated on machines only at deployment |
+| 5 | Database never holds large video | **Met**: rows hold a storage key; bytes in storage |
+| 6 | Quotas, job limits, storage limits, cost monitoring | **Partly met**: see RESOURCE_USAGE_MODEL.md (spending limit, emergency stop, render time limit still to build) |
+| 7 | Migrate to Azure, AWS or others without a rewrite | **Planned**: service mapping in PRODUCTION_MIGRATION.md; Azure Blob would need a small extra storage adapter |
+| 8 | Fully functional local mode with setup docs | **Met**: LOCAL_DEVELOPMENT.md |
+| 9 | No expensive managed services on by default | **Met**: Stream, GPU and paid AI are off by default (BETA_DEPLOYMENT.md) |
+| 10 | Never claim cloud- or production-ready untested | **In force**: nothing has been deployed; no document calls DataYade cloud-ready |
 
 ## Decisions and trade-offs
 1. **Authentication stays in DataYade, not Supabase Auth (for now).** It is built and tested (tokens, two-step sign-in, sessions, audit). Moving would mean rewriting it and tying identity to one vendor. Supabase is used as Postgres only. If social sign-in or enterprise SSO needs Supabase Auth later, it goes behind an adapter.

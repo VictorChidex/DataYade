@@ -1,5 +1,8 @@
 # Changelog
 
+## Docs — local-first deployment plan
+- Rewrote LOCAL_DEVELOPMENT; added BETA_DEPLOYMENT, PRODUCTION_MIGRATION and a README; the ten infrastructure rules tracked in CLOUD_ARCHITECTURE.
+
 ## Docs — cloud cost and scaling plan
 - Added CLOUD_ARCHITECTURE, CLOUD_COST_MODEL, SCALING_STRATEGY, DEPLOYMENT_GUIDE and RESOURCE_USAGE_MODEL; cost controls first in the roadmap.
 
