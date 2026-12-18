@@ -51,6 +51,11 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Remembered dashboard sort and media filter (v1.40.0)
+- **What it does:** the dashboard's **project sort** and **media kind filter** are now remembered in this browser (with the editor's snap, zoom and caption style, under the same local key). Unknown or corrupt saved values fall back to the defaults field by field, and saving one setting never resets another.
+- **Verified:** 1 new editor test (dashboard choices validated; the allowed lists are checked against the real sort and filter keys so they cannot drift apart) plus the updated round-trip test: 91 editor tests, tsc/build clean; no API change. In the browser: choosing Name Z-A saved it, and after a full reload the menu still showed Name Z-A, the order matched, and the other saved settings were unchanged.
+- **Not built / limits:** the search text is deliberately not remembered; settings are per browser, not per account.
+
 ## Media search and filter (v1.39.0)
 - **What it does:** the media list in the editor sidebar and on the dashboard now has a **Search media** box and a **kind filter** (All media, Video, Audio, Images, Exports) once there are two or more files. Search is case-insensitive on the file name and every word typed must match; "Exports" shows the files this app's own exports produced. An empty result says "No media matches."
 - **Verified:** 4 new editor tests in `lib/media.test.ts` (no filter returns everything as a new array, case-insensitive multi-word search, kind and export filters combined with search, key validation): 90 editor tests, tsc/build clean; no API change. In the browser: in the editor sidebar the controls appeared at two files, "thirds" found the video, the Images filter showed only the thumbnail, Audio showed "No media matches."; on the dashboard "thumb" found the image, Video showed only the video and Exports showed no match (nothing had been exported).

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import TeamPanel from "@/components/TeamPanel";
 import { uploadFile } from "@/lib/upload";
+import { loadPrefs, savePrefs } from "@/lib/prefs";
 import { filterAssets, isMediaFilter, MEDIA_FILTER_LABELS, MediaFilter } from "@/lib/media";
 import { filterSortProjects, isSortKey, SORT_LABELS, SortKey } from "@/lib/projects";
 import { api, Asset, ensureSession, Project, signOut, Usage, Workspace } from "@/lib/api";
@@ -17,6 +18,7 @@ export default function Dashboard() {
   const [mq, setMq] = useState(""); const [mk, setMk] = useState<MediaFilter>("all");
   const [sort, setSort] = useState<SortKey>("recent");
   const shown = filterSortProjects(projects, q, sort);
+  useEffect(() => { const p = loadPrefs([]); if (isSortKey(p.projectSort)) setSort(p.projectSort); if (isMediaFilter(p.mediaFilter)) setMk(p.mediaFilter); }, []);
   const [assets, setAssets] = useState<Asset[]>([]);
   const [usage, setUsage] = useState<Usage | null>(null);
   const [name, setName] = useState("");
@@ -117,7 +119,7 @@ export default function Dashboard() {
           </form>
           {projects.length > 1 && <div className="mb-3 flex flex-wrap gap-2">
             <input aria-label="Search projects" type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search projects" className="min-w-0 flex-1 rounded-md bg-raised border border-line px-3 py-1.5 text-sm" />
-            <select aria-label="Sort projects" value={sort} onChange={e => isSortKey(e.target.value) && setSort(e.target.value)} className="rounded-md bg-raised border border-line px-2 py-1.5 text-sm">
+            <select aria-label="Sort projects" value={sort} onChange={e => { if (isSortKey(e.target.value)) { setSort(e.target.value); savePrefs({ projectSort: e.target.value }, []); } }} className="rounded-md bg-raised border border-line px-2 py-1.5 text-sm">
               {(Object.keys(SORT_LABELS) as SortKey[]).map(k => <option key={k} value={k}>{SORT_LABELS[k]}</option>)}</select>
           </div>}
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -165,7 +167,7 @@ export default function Dashboard() {
           <input type="file" accept="video/*,audio/*,image/*" onChange={upload} className="mb-4 text-sm" />
           {assets.length > 1 && (<div className="mb-3 flex flex-wrap gap-2">
             <input aria-label="Search media" type="search" value={mq} onChange={e => setMq(e.target.value)} placeholder="Search media" className="min-w-0 flex-1 rounded-md bg-raised border border-line px-3 py-1.5 text-sm" />
-            <select aria-label="Filter media" value={mk} onChange={e => isMediaFilter(e.target.value) && setMk(e.target.value)} className="rounded-md bg-raised border border-line px-2 py-1.5 text-sm">
+            <select aria-label="Filter media" value={mk} onChange={e => { if (isMediaFilter(e.target.value)) { setMk(e.target.value); savePrefs({ mediaFilter: e.target.value }, []); } }} className="rounded-md bg-raised border border-line px-2 py-1.5 text-sm">
               {(Object.keys(MEDIA_FILTER_LABELS) as MediaFilter[]).map(k => <option key={k} value={k}>{MEDIA_FILTER_LABELS[k]}</option>)}</select>
           </div>)}
           <ul className="space-y-1 text-sm">

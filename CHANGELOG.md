@@ -1,4 +1,5 @@
 # Changelog
+## 1.40.0 — Dashboard sort and media filter are remembered
 ## 1.39.0 — Media search and kind filter in the editor and on the dashboard
 ## 1.38.0 — Project search and sorting on the dashboard
 ## 1.37.0 — Timeline follows the playhead during playback

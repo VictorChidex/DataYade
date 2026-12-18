@@ -1,7 +1,10 @@
 /** Editor preferences kept in this browser between visits (never sensitive: no tokens, no project data). */
-export type Prefs = { snap: boolean; pps: number; captionStyle: string };
+export type Prefs = { snap: boolean; pps: number; captionStyle: string; projectSort: string; mediaFilter: string };
+/** Allowed values, kept here so every caller validates the same way (a test checks they match lib/projects.ts and lib/media.ts). */
+export const PROJECT_SORTS = ["recent", "oldest", "name", "name-desc"];
+export const MEDIA_FILTERS = ["all", "video", "audio", "image", "render"];
 export const PREFS_KEY = "dy_editor_prefs";
-export const DEFAULT_PREFS: Prefs = { snap: true, pps: 60, captionStyle: "classic" };
+export const DEFAULT_PREFS: Prefs = { snap: true, pps: 60, captionStyle: "classic", projectSort: "recent", mediaFilter: "all" };
 
 /** Read saved preferences defensively: anything missing, of the wrong type, out of range or unknown falls back to the default for that field. */
 export function parsePrefs(raw: string | null | undefined, styles: string[]): Prefs {
@@ -12,10 +15,12 @@ export function parsePrefs(raw: string | null | undefined, styles: string[]): Pr
     snap: typeof o.snap === "boolean" ? o.snap : DEFAULT_PREFS.snap,
     pps,
     captionStyle: typeof o.captionStyle === "string" && styles.includes(o.captionStyle) ? o.captionStyle : DEFAULT_PREFS.captionStyle,
+    projectSort: typeof o.projectSort === "string" && PROJECT_SORTS.includes(o.projectSort) ? o.projectSort : DEFAULT_PREFS.projectSort,
+    mediaFilter: typeof o.mediaFilter === "string" && MEDIA_FILTERS.includes(o.mediaFilter) ? o.mediaFilter : DEFAULT_PREFS.mediaFilter,
   };
 }
 
-export const serializePrefs = (p: Prefs): string => JSON.stringify({ snap: p.snap, pps: p.pps, captionStyle: p.captionStyle });
+export const serializePrefs = (p: Prefs): string => JSON.stringify({ snap: p.snap, pps: p.pps, captionStyle: p.captionStyle, projectSort: p.projectSort, mediaFilter: p.mediaFilter });
 
 export function loadPrefs(styles: string[]): Prefs {
   try { return parsePrefs(typeof localStorage !== "undefined" ? localStorage.getItem(PREFS_KEY) : null, styles); } catch { return { ...DEFAULT_PREFS }; }
