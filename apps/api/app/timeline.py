@@ -87,6 +87,12 @@ class Track(BaseModel):
     hidden: bool = False   # excluded from preview and export
 
 
+class Marker(BaseModel):
+    """A labelled point on the timeline (a note to jump back to). Editor-only: exports ignore it."""
+    t: float = Field(ge=0, le=3600, description="Seconds")
+    label: str = Field(default="", max_length=60)
+
+
 class Timeline(BaseModel):
     version: Literal[1] = 1
     width: int = Field(default=1920, ge=16, le=7680)
@@ -95,6 +101,7 @@ class Timeline(BaseModel):
     tracks: list[Track] = Field(default_factory=list, max_length=32)
     mark_in: float | None = Field(default=None, ge=0, le=3600, description="Editor In mark (seconds), kept so it survives a reload")
     mark_out: float | None = Field(default=None, ge=0, le=3600, description="Editor Out mark (seconds)")
+    markers: list[Marker] = Field(default_factory=list, max_length=200)
 
     @model_validator(mode="after")
     def _check(self):

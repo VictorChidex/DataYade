@@ -20,7 +20,8 @@ export const MAX_REVERSE_SECONDS = 10;
 export type VolKey = { t: number; gain: number };
 export type Clip = { vol_keys?: VolKey[]; fx?: Fx; keys?: Keyframe[]; reverse?: boolean; freeze?: boolean; enhance?: boolean; duck?: boolean; text?: TextSpec; id: string; asset_id: string; start: number; duration: number; in_point: number; speed: number; volume: number; muted: boolean; fade_in?: number; fade_out?: number };
 export type Track = { id: string; kind: "video" | "audio" | "text"; clips: Clip[]; locked?: boolean; hidden?: boolean };
-export type Timeline = { version: 1; width: number; height: number; fps: number; tracks: Track[]; mark_in?: number | null; mark_out?: number | null };
+export type Timeline = { version: 1; width: number; height: number; fps: number; tracks: Track[]; mark_in?: number | null; mark_out?: number | null; markers?: Marker[] };
+export type Marker = { t: number; label: string };
 
 export const MAX_SECONDS = 3600;
 export const MIN_CLIP = 0.1;
@@ -772,4 +773,46 @@ export function followScroll(scrollLeft: number, viewW: number, labelW: number, 
   if (x >= left && x <= right) return null;
   const target = Math.min(maxScroll, Math.max(0, x - labelW - (viewW - labelW) * 0.15));
   return Math.abs(target - scrollLeft) < 1 ? null : target;
+}
+
+
+// ---- markers: labelled points to jump back to (saved with the project, undoable, ignored by exports) ----
+export const MAX_MARKERS = 200;
+const MARKER_NEAR = 0.05; // seconds: a second marker this close to an existing one counts as the same spot
+
+/** Markers in time order. */
+export const sortedMarkers = (tl: Timeline): Marker[] => [...(tl.markers ?? [])].sort((a, b) => a.t - b.t);
+
+/** The marker at (within a hair of) time `t`, if any. */
+export const markerAt = (tl: Timeline, t: number): Marker | undefined => (tl.markers ?? []).find(m => Math.abs(m.t - t) <= MARKER_NEAR);
+
+/** Add a marker at `t`, or remove the one already there (the M key toggles). Capped at MAX_MARKERS. */
+export function toggleMarker(tl: Timeline, t: number): Timeline {
+  const at = markerAt(tl, t);
+  if (at) return { ...tl, markers: (tl.markers ?? []).filter(m => m !== at) };
+  if ((tl.markers ?? []).length >= MAX_MARKERS) return tl;
+  const when = Math.max(0, Math.min(3600, Math.round(t * 1000) / 1000));
+  return { ...tl, markers: sortedMarkers({ ...tl, markers: [...(tl.markers ?? []), { t: when, label: "" }] }) };
+}
+
+/** Rename the marker at index `i` of the sorted list (labels are trimmed and capped at 60 characters). */
+export function labelMarker(tl: Timeline, i: number, label: string): Timeline {
+  const list = sortedMarkers(tl);
+  if (i < 0 || i >= list.length) return tl;
+  list[i] = { ...list[i], label: label.slice(0, 60) };
+  return { ...tl, markers: list };
+}
+
+export function removeMarker(tl: Timeline, i: number): Timeline {
+  const list = sortedMarkers(tl);
+  if (i < 0 || i >= list.length) return tl;
+  list.splice(i, 1);
+  return { ...tl, markers: list };
+}
+
+/** Time of the next (dir 1) or previous (dir -1) marker from `t`, or null if there is none that way. */
+export function jumpMarker(tl: Timeline, t: number, dir: 1 | -1): number | null {
+  const list = sortedMarkers(tl).map(m => m.t);
+  const hit = dir === 1 ? list.find(x => x > t + MARKER_NEAR) : [...list].reverse().find(x => x < t - MARKER_NEAR);
+  return hit ?? null;
 }

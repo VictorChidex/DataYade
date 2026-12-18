@@ -91,3 +91,17 @@ def test_marks_do_not_change_what_renders():
     a = Timeline.model_validate(DOC)
     b = Timeline.model_validate({**DOC, "mark_in": 1, "mark_out": 3})
     assert a.total_duration() == b.total_duration() and a.tracks == b.tracks
+
+
+def test_markers_are_saved_with_the_timeline_and_validated(c):
+    h, w = reg(c, "pm-markers@x.com")
+    base = f"/api/v1/workspaces/{w}/projects"
+    p = c.post(base, json={"name": "M"}, headers=h).json()
+    doc = {**DOC, "markers": [{"t": 3.5, "label": "intro ends"}, {"t": 10, "label": ""}]}
+    r = c.patch(f"{base}/{p['id']}", json={"document": doc, "base_revision": p["revision"]}, headers=h)
+    assert r.status_code == 200, r.text
+    assert c.get(f"{base}/{p['id']}", headers=h).json()["document"]["markers"] == doc["markers"], "come back as saved"
+    rev = r.json()["revision"]
+    for bad in ([{"t": -1, "label": ""}], [{"t": 4000, "label": ""}], [{"t": 1, "label": "x" * 61}], [{"t": 1, "label": ""}] * 201, [{"label": "no time"}]):
+        assert c.patch(f"{base}/{p['id']}", json={"document": {**DOC, "markers": bad}, "base_revision": rev}, headers=h).status_code == 422
+    assert c.patch(f"{base}/{p['id']}", json={"document": {**DOC, "markers": [{"t": 1}]}, "base_revision": rev}, headers=h).status_code == 200, "a marker without a label is fine"

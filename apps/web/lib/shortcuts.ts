@@ -19,6 +19,8 @@ export const SHORTCUT_GROUPS: { title: string; items: Shortcut[] }[] = [
     { keys: "Delete", does: "Delete the selected clip(s)" },
     { keys: "Shift + Delete", does: "Delete and close the gap (ripple)" },
     { keys: "N", does: "Turn snapping on / off" },
+    { keys: "M", does: "Add a marker at the playhead (or remove the one there)" },
+    { keys: ",  .", does: "Jump to the previous / next marker" },
   ] },
   { title: "Selection", items: [
     { keys: "Click", does: "Select a clip" },

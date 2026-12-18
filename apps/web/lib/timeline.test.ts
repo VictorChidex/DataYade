@@ -742,3 +742,26 @@ test("followScroll keeps the playhead visible and turns the page when it leaves"
   assert.equal(T.followScroll(0, 1000, 56, 5000, 1500), 1500, "never past the end of the content");
   assert.equal(T.followScroll(0, 1000, 56, 5000, 0), null, "content fits: nothing to scroll");
 });
+
+test("markers: toggle at the playhead, keep time order, label, remove, jump", () => {
+  let tl = T.emptyTimeline();
+  tl = T.toggleMarker(tl, 5); tl = T.toggleMarker(tl, 2); tl = T.toggleMarker(tl, 9);
+  assert.deepEqual(T.sortedMarkers(tl).map(m => m.t), [2, 5, 9], "kept in time order");
+  assert.equal(T.toggleMarker(tl, 5.03).markers!.length, 2, "toggling near an existing marker removes it");
+  assert.equal(T.toggleMarker(tl, 5.2).markers!.length, 4, "a different spot adds one");
+  assert.equal(T.markerAt(tl, 9.04)?.t, 9);
+  const named = T.labelMarker(tl, 1, "x".repeat(80));
+  assert.equal(named.markers![1].label.length, 60); assert.equal(named.markers![1].t, 5);
+  assert.equal(T.labelMarker(tl, 7, "no"), tl, "bad index changes nothing");
+  assert.deepEqual(T.removeMarker(tl, 0).markers!.map(m => m.t), [5, 9]);
+  assert.equal(T.removeMarker(tl, -1), tl);
+  assert.equal(T.jumpMarker(tl, 5, 1), 9, "next skips the one we are on");
+  assert.equal(T.jumpMarker(tl, 5, -1), 2);
+  assert.equal(T.jumpMarker(tl, 9, 1), null); assert.equal(T.jumpMarker(tl, 2, -1), null);
+  assert.equal(T.jumpMarker(T.emptyTimeline(), 3, 1), null, "no markers: nowhere to jump");
+  let many = T.emptyTimeline();
+  for (let i = 0; i < T.MAX_MARKERS + 5; i++) many = T.toggleMarker(many, i);
+  assert.equal(many.markers!.length, T.MAX_MARKERS, "capped");
+  assert.equal(T.toggleMarker(T.emptyTimeline(), 99999).markers![0].t, 3600, "clamped to the timeline limit");
+  assert.equal(T.normalize({ ...tl }).markers!.length, 3, "survive loading a saved project");
+});

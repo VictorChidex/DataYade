@@ -211,6 +211,8 @@ export default function Editor() {
       else if (mod && e.key === "s") { e.preventDefault(); save(); }
       else if (mod && (e.key === "a" || e.key === "A")) { const all = T.allClipIds(h.present); if (all.length) { e.preventDefault(); setSel(all[0]); setMore(all.slice(1)); setMsg(`Selected ${all.length} clips`); } }
       else if (e.key === "?") { e.preventDefault(); setKeysOpen(o => !o); }
+      else if (!mod && (e.key === "m" || e.key === "M")) { commit(T.toggleMarker(h.present, t)); }
+      else if (!mod && (e.key === "," || e.key === ".")) { const to = T.jumpMarker(h.present, t, e.key === "." ? 1 : -1); if (to !== null) { setPlaying(false); setT(to); } else setMsg(e.key === "." ? "No later marker" : "No earlier marker"); }
       else if (e.key === "Escape" && keysOpen) setKeysOpen(false);
       else if (e.key === "Escape" && selIds.length) { setSel(null); setMore([]); }
       else if (mod && (e.key === "c" || e.key === "C")) { const it = selIds.length > 1 ? T.copyGroup(h.present, selIds) : T.copyClip(h.present, sel); if (it) { e.preventDefault(); clipboard.current = it; setMsg(selIds.length > 1 ? `Copied ${selIds.length} clips` : "Copied"); } }
@@ -560,6 +562,14 @@ export default function Editor() {
                 onPreset={p => commit(T.applyPreset(h.present, selInfo.clip.id, p))}
                 onFreeze={() => commit(T.freezeAt(h.present, selInfo.clip.id, t))} />}
             </div>) : <p className="text-mute">Select a clip.<br /><br />Press <b>?</b> (or the Keys button) for every keyboard shortcut.</p>}
+            {T.sortedMarkers(tl).length > 0 && (<div className="mt-4 space-y-1" data-testid="marker-list">
+              <div className="text-xs uppercase tracking-wide text-mute">Markers</div>
+              {T.sortedMarkers(tl).map((m, i) => (<div key={`${i}-${m.t}`} className="flex items-center gap-1 text-xs">
+                <button className="font-mono text-accent hover:underline" onClick={() => { setPlaying(false); setT(m.t); }} title="Jump here">{T.fmt(m.t).slice(0, -3)}</button>
+                <input aria-label={`Marker ${i + 1} label`} maxLength={60} defaultValue={m.label} placeholder="Label" className="min-w-0 flex-1 rounded border border-line bg-raised px-1 py-0.5" onBlur={e => { if (e.target.value !== m.label) commit(T.labelMarker(h.present, i, e.target.value)); }} onKeyDown={e => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+                <button aria-label={`Remove marker ${i + 1}`} className="text-mute hover:text-accent" onClick={() => commit(T.removeMarker(h.present, i))}>✕</button>
+              </div>))}
+            </div>)}
         </aside>
       </div>
 
@@ -568,6 +578,7 @@ export default function Editor() {
           <button className={btn} onClick={() => commit(T.addTrack(h.present, "video"))}>+ Video track</button>
           <button className={btn} onClick={() => commit(T.addTrack(h.present, "audio"))}>+ Audio track</button>
           <button className={btn} onClick={() => commit(T.addTrack(h.present, "text"))}>+ Text track</button>
+          <button className={btn} onClick={() => commit(T.toggleMarker(h.present, t))} title="Add a marker at the playhead, or remove the one there (M)">Marker</button>
           <button className={btn} onClick={() => setKeysOpen(true)} title="Keyboard shortcuts (?)">Keys</button>
           <button className={`${btn} ${snapOn ? "" : "opacity-60"}`} aria-pressed={snapOn} title="Snap clips to the playhead, other clips and the start (N)" onClick={() => setSnapOn(v => !v)}>Snap: {snapOn ? "on" : "off"}</button>
           <span className="ml-auto text-mute">Zoom</span>
@@ -578,6 +589,10 @@ export default function Editor() {
             <div className="sticky top-0 z-20 flex h-6 bg-panel">
               <div style={{ width: LABEL_W }} className="shrink-0 border-r border-b border-line" />
               <div className="relative flex-1 cursor-col-resize border-b border-line" onMouseDown={scrub}>
+                {T.sortedMarkers(tl).map((m, i) => (
+                  <button key={i} data-testid="marker" title={`${T.fmt(m.t)}${m.label ? ` · ${m.label}` : ""} (click to jump)`} className="absolute top-0 z-10 flex -translate-x-1/2 cursor-pointer items-start text-[10px] leading-none text-yellow-300"
+                    style={{ left: m.t * pps }} onMouseDown={e => { e.stopPropagation(); setPlaying(false); setT(m.t); }}>
+                    <span className="mt-0.5">▼</span>{m.label && <span className="ml-0.5 mt-0.5 max-w-24 truncate rounded bg-black/60 px-0.5">{m.label}</span>}</button>))}
                 {Array.from({ length: Math.ceil(width / pps / step) + 1 }, (_, i) => i * step).map(s => (
                   <div key={s} className="absolute top-0 h-full border-l border-line pl-1 text-[10px] text-mute" style={{ left: s * pps }}>{T.fmt(s).slice(0, -3)}</div>))}
               </div>
