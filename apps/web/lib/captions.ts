@@ -122,6 +122,17 @@ export function wordsInClip(words: Word[], clip: Pick<T.Clip, "duration" | "in_p
   return words.filter(([a, b]) => b > a && (a + b) / 2 >= w0 && (a + b) / 2 <= w1).sort((x, y) => x[0] - y[0]);
 }
 
+/** When a spoken word (source time) is heard on the timeline, through the clip that plays it: [start, end]. */
+export function wordOnTimeline(w: Word, clip: Pick<T.Clip, "start" | "in_point" | "speed">): [number, number] {
+  const sp = clip.speed || 1;
+  return [r3(clip.start + (w[0] - clip.in_point) / sp), r3(clip.start + (w[1] - clip.in_point) / sp)];
+}
+
+/** Which of `spans` (timeline [start, end] of each listed word) is being heard at time t; -1 between words. */
+export function wordAt(spans: [number, number][], t: number): number {
+  return spans.findIndex(([a, b]) => t >= a - 1e-6 && t < b);
+}
+
 export const WORD_PAD_BEFORE = 0.05, WORD_PAD_AFTER = 0.1;   // word edges from the model are a little tight
 /**
  * Source-time ranges that cut the picked words (indexes into `words`, in time order). Each cut is padded a little so no

@@ -1,13 +1,14 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, Asset, download } from "@/lib/api";
-import { captionsForClip, CAPTION_STYLES, CaptionClip, Seg, Word, wordCaptions, alignWords, wordCutRanges, wordsInClip } from "@/lib/captions";
+import { captionsForClip, CAPTION_STYLES, CaptionClip, Seg, Word, wordCaptions, alignWords, wordCutRanges, wordsInClip, wordOnTimeline, wordAt } from "@/lib/captions";
 import { loadPrefs, savePrefs } from "@/lib/prefs";
 import type { Clip, TextSpec } from "@/lib/timeline";
 
 type Tr = { status: "queued" | "running" | "ready" | "failed"; progress: number; segments: (Seg & { id: number })[]; error: string; edited: boolean; language: string };
 
-export default function CaptionsPanel({ ws, asset, clip, pieces, btn, onAdd, onCut, onCutMany: cutMany, onStatus }: { onStatus?: () => void; ws: string; asset: Asset; clip: Clip; pieces: Clip[]; btn: string; onAdd: (caps: CaptionClip[], style: Partial<TextSpec>) => number; onCut: (ranges: [number, number][]) => void; onCutMany?: (cuts: [string, [number, number][]][]) => void }) {
+export default function CaptionsPanel({ ws, asset, clip, pieces, btn, onAdd, onCut, onCutMany: cutMany, onStatus, playhead, onSeek }: { onStatus?: () => void; ws: string; asset: Asset; clip: Clip; pieces: Clip[]; btn: string; onAdd: (caps: CaptionClip[], style: Partial<TextSpec>) => number; onCut: (ranges: [number, number][]) => void; onCutMany?: (cuts: [string, [number, number][]][]) => void;
+  playhead?: number; onSeek?: (t: number) => void }) {
   const url = `/workspaces/${ws}/assets/${asset.id}/transcript`;
   // cuts in several pieces of the clip at once (one undo step); without the editor's handler, only this clip is cut
   const onCutMany = (cuts: [string, [number, number][]][]) => cutMany ? cutMany(cuts) : cuts.filter(([id]) => id === clip.id).forEach(([, r]) => onCut(r));
@@ -108,6 +109,8 @@ export default function CaptionsPanel({ ws, asset, clip, pieces, btn, onAdd, onC
             const parts = (pieces.length ? [...pieces] : [clip]).filter(p => !p.reverse && !p.freeze).sort((a, b) => a.start - b.start);
             const ws: Word[] = [], owner: number[] = [];
             parts.forEach((p, k) => wordsInClip(heard, p).forEach(w => { ws.push(w); owner.push(k); }));
+            const spans = ws.map((w, i) => wordOnTimeline(w, parts[owner[i]]));
+            const now = playhead === undefined ? -1 : wordAt(spans, playhead);   // the word being heard at the playhead
             const cuts = parts.map((p, k) => {
               const idx = ws.map((_, i) => i).filter(i => owner[i] === k), first = idx[0] ?? 0;
               const local = [...wpick].filter(i => owner[i] === k).map(i => i - first);
@@ -122,10 +125,11 @@ export default function CaptionsPanel({ ws, asset, clip, pieces, btn, onAdd, onC
               anchor.current = i; return n;
             });
             return <div className="space-y-1 rounded border border-line p-1" data-testid="word-picker">
-              <p className="text-mute">Click words to cut (Shift+click for a run of words). Reversed or frozen pieces are not listed.</p>
+              <p className="text-mute">Click words to cut (Shift+click for a run of words). Double-click a word to move the playhead to it; the word being heard is underlined. Reversed or frozen pieces are not listed.</p>
               <p className="flex flex-wrap gap-0.5 leading-6">{ws.map(([a, , w], i) => (
-                <button key={`${a}-${i}`} type="button" aria-pressed={wpick.has(i)} title={`${a.toFixed(2)}s`} onClick={e => toggle(i, e.shiftKey)}
-                  className={"rounded px-0.5 " + (wpick.has(i) ? "bg-accent text-black line-through" : "hover:bg-raised")}>{w}</button>))}
+                <button key={`${a}-${i}`} type="button" aria-pressed={wpick.has(i)} aria-current={i === now ? "true" : undefined} title={`${spans[i][0].toFixed(2)}s on the timeline`}
+                  onClick={e => { if (e.detail < 2) toggle(i, e.shiftKey); }} onDoubleClick={() => { toggle(i, false); onSeek?.(spans[i][0]); }}
+                  className={"rounded px-0.5 " + (wpick.has(i) ? "bg-accent text-black line-through" : "hover:bg-raised") + (i === now ? " underline decoration-2 underline-offset-4 outline outline-1 outline-accent" : "")}>{w}</button>))}
                 {!ws.length && <span className="text-mute">No words in the part of the clip you kept.</span>}</p>
               <div className="flex gap-2">
                 {wpick.size > 0 && <button className={btn + " flex-1 !bg-accent !text-black"} disabled={busy || !ranges.length}

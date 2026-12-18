@@ -51,6 +51,21 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## The transcript word list follows the playhead (v1.116.0)
+- **What it does:** in "Cut single words…", the word being heard at the playhead is underlined and outlined, and the highlight moves along during playback. **Double-click a word** to move the playhead to it (the double-click does not mark it for cutting). Hovering a word shows its time on the timeline. Together with cutting, this makes it easy to find a word, hear it, and cut it.
+- **How it works:**
+  - `wordOnTimeline` places each spoken word on the timeline through the piece of the clip that plays it (start, in point, speed).
+  - `wordAt` finds the word under the playhead; between words, none is highlighted.
+  - The editor passes the playhead and a seek handler to the Captions panel; seeking stops playback, as the silence list does.
+- **Verified:**
+  - 1 new editor test: timeline placement with and without speed, a word starting where the last ends, nothing during a pause, end edges. 176 editor tests, tsc/build clean; no API change.
+  - In the browser on the Feature check voice clip:
+    - Double-clicking "talking" moved the playhead to 4.94 s, highlighted "talking" and marked nothing.
+    - Double-clicking "Welcome" then pressing Play highlighted every word in order: "Welcome", "to", "the", "Sunday", "show.", none during the pause, then "we" … "Software.", then none.
+    - Two titles added by a mistaken click during testing were undone.
+- **Docs correction:** cut points were listed as "hard cuts (possible audio click)". The export already fades 12 ms either side of every join where the sound jumps. Only the preview can click, and KNOWN_ISSUES now says so.
+- **Not built / limits:** the word list does not scroll itself to keep the highlighted word in view (it fits a few hundred words before scrolling); the highlight follows the words as heard, not corrected text.
+
 ## Cut single words from the transcript (v1.115.0)
 - **What it does:** in the Captions panel's text view, **Cut single words…** lists every spoken word in the clip. Click words to mark them (Shift+click marks a run), then **Cut N words** removes just those words and closes the gaps, in one undo step. Before this, transcript editing could only cut whole captions.
   - The list covers every piece of the same file on the track, so after a cut has split the clip, the words of all pieces are still there and can be cut together.

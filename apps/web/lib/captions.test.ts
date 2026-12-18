@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as T from "./timeline.ts";
-import { addCaptionTrack, captionsForClip, CAPTION_STYLES, splitText, wordCaptions, alignWords, wordCutRanges, wordsInClip } from "./captions.ts";
+import { addCaptionTrack, captionsForClip, CAPTION_STYLES, splitText, wordCaptions, alignWords, wordCutRanges, wordsInClip, wordOnTimeline, wordAt } from "./captions.ts";
 import type { Word } from "./captions.ts";
 
 const COLOR = /^#[0-9a-fA-F]{6}$/;
@@ -139,5 +139,16 @@ test("cutting single words from the transcript", () => {
   assert.deepEqual(wordCutRanges(words, [0], 0.2, 10), [[0.2, 0.4]], "clamped to the clip's window");
   assert.deepEqual(wordCutRanges(words, [9, -1]), [], "out of range picks are ignored");
   assert.deepEqual(wordsInClip(words, { duration: 1, in_point: 0.5, speed: 2 }).map(w => w[2]), ["to", "the", "show.", "Local"], "words whose middle is inside source 0.5-2.5");
+});
+
+test("the word list follows the playhead", () => {
+  assert.deepEqual(wordOnTimeline([3, 3.5, "hi"], { start: 10, in_point: 2, speed: 1 }), [11, 11.5]);
+  assert.deepEqual(wordOnTimeline([3, 3.5, "hi"], { start: 10, in_point: 2, speed: 2 }), [10.5, 10.75], "speed shortens it");
+  const spans: [number, number][] = [[2, 2.4], [2.4, 2.6], [3, 3.5]];
+  assert.equal(wordAt(spans, 2), 0);
+  assert.equal(wordAt(spans, 2.4), 1, "a word starts where the last ends");
+  assert.equal(wordAt(spans, 2.8), -1, "nothing during a pause");
+  assert.equal(wordAt(spans, 3.49), 2);
+  assert.equal(wordAt(spans, 3.5), -1);
 });
 

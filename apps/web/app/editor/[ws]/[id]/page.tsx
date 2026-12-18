@@ -744,6 +744,7 @@ export default function Editor() {
                 ? <SilencePanel ws={ws} asset={a} clip={selInfo.clip} btn={btn} onCut={r => commit((cutAll ? T.cutRangesEverywhere : T.cutRanges)(h.present, selInfo.clip.id, r))} onSeek={x => { setPlaying(false); setT(x); }} /> : null; })()}
               {!selInfo.clip.text && selInfo.track.kind !== "text" && (() => { const a = assetMap.get(selInfo.clip.asset_id); return a && a.media_type !== "image" && a.meta?.has_audio !== false
                 ? <CaptionsPanel onStatus={loadAssets} ws={ws} asset={a} clip={selInfo.clip} pieces={selInfo.track.clips.filter(c => c.asset_id === a.id && !c.text)} btn={btn} onCut={r => commit((cutAll ? T.cutRangesEverywhere : T.cutRanges)(h.present, selInfo.clip.id, r))}
+                  playhead={t} onSeek={x => { setPlaying(false); setT(x); }}
                   onCutMany={cuts => commit([...cuts].sort((x, y) => (T.findClip(h.present, y[0])?.clip.start ?? 0) - (T.findClip(h.present, x[0])?.clip.start ?? 0))
                     .reduce((tl, [id, r]) => (cutAll ? T.cutRangesEverywhere : T.cutRanges)(tl, id, r), h.present))} onAdd={(caps, style) => { const r = addCaptionTrack(h.present, caps, style); commit(r.tl); return r.added; }} /> : null; })()}
               {selInfo.track.kind !== "text" && <ReverseToggle clip={selInfo.clip} onToggle={() => commit(T.toggleReverse(h.present, selInfo.clip.id))} />}
