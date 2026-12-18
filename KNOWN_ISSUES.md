@@ -30,7 +30,7 @@
 - 2FA: no QR code (manual key / setup link only); lose both the phone and recovery codes and the account cannot be recovered; the 2FA lockout counter and rate limits are per user, in the database/in memory (single instance).
 - Auto-captions: off by default; not retroactive; capped at 10 queued per workspace; a bulk upload of long files will keep the CPU busy for a while (one job at a time); no per-file opt-out (the media lists show a caption badge and refresh while captions are being made).
 - Edit by transcript: caption-level only, hard cuts (possible audio click), moves only the selected clip's track; add captions to the timeline after cutting, not before.
-- Remove silences: loudness-based only (background noise defeats it); each found silence can be kept or removed, but not shortened (no "leave 0.3 s" option); hard cuts; same single-track scope as transcript cuts.
+- Remove silences: loudness-based only (background noise defeats it); each found silence can be kept, removed, or shortened to leave 0.2 / 0.4 / 0.8 s (the same amount for every pause, not remembered between visits); hard cuts; same single-track scope as transcript cuts.
 - Filler removal: hesitation sounds only, English only, tested on synthetic speech; existing transcripts need a Redo to get word timings; hard cuts; single-track scope.
 - Enhance audio: export-only (preview is the original); modest noise reduction (~4 dB in testing); one-pass loudness lands near -16 LUFS; tested on synthetic audio only.
 - Auto-ducking: fixed sensitivity and depth (about -13 dB under steady speech); any other audio counts as the voice; export-only; tested on synthetic audio.

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { api, Asset } from "@/lib/api";
-import { silencesInClip, type Clip } from "@/lib/timeline";
+import { leavePause, silencesInClip, type Clip } from "@/lib/timeline";
 
 // How picky the detector is: quieter threshold + longer gap = only obvious dead air.
 const LEVELS = {
@@ -17,14 +17,15 @@ export default function SilencePanel({ ws, asset, clip, btn, onCut, onSeek }: { 
   const [level, setLevel] = useState<Level>("normal");
   const [found, setFound] = useState<[number, number][] | null>(null);
   const [msg, setMsg] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
+  const [leave, setLeave] = useState(0);                       // seconds of each pause to keep, as played
   const [skip, setSkip] = useState<Set<number>>(new Set());   // silences the user unticked (kept), by list position
   useEffect(() => { setFound(null); setMsg(""); setErr(""); setSkip(new Set()); }, [asset.id, clip.id, clip.in_point, clip.duration, clip.speed, level]);
 
   // only the part of each silence that falls inside what this clip actually plays
   const list = silencesInClip(found ?? [], clip);
   const chosen = list.filter((_, i) => !skip.has(i));
-  const inside = chosen.map(x => x.src);
-  const saved = chosen.reduce((n, x) => n + x.len, 0);
+  const inside = leavePause(chosen.map(x => x.src), leave, clip.speed || 1);
+  const saved = inside.reduce((n, [a, b]) => n + (b - a) / (clip.speed || 1), 0);
   const toggle = (i: number) => setSkip(s => { const n = new Set(s); if (n.has(i)) n.delete(i); else n.add(i); return n; });
   const disabled = !!clip.reverse || !!clip.freeze;
 
@@ -34,6 +35,10 @@ export default function SilencePanel({ ws, asset, clip, btn, onCut, onSeek }: { 
       {disabled ? <p className="text-mute">Not available on reversed or frozen clips.</p> : <>
         <select aria-label="Silence sensitivity" className="w-full rounded border border-line bg-raised p-1" value={level} onChange={e => setLevel(e.target.value as Level)}>
           {(Object.keys(LEVELS) as Level[]).map(k => <option key={k} value={k}>{LEVELS[k].label}</option>)}
+        </select>
+        <select aria-label="Pause to leave" className="w-full rounded border border-line bg-raised p-1" value={leave} onChange={e => setLeave(+e.target.value)}
+          title="Keeps this much of each pause, so the cut does not sound clipped">
+          {[[0, "Cut pauses completely"], [0.2, "Leave 0.2 s of each pause"], [0.4, "Leave 0.4 s of each pause"], [0.8, "Leave 0.8 s of each pause"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
         <button className={btn + " w-full"} disabled={busy} onClick={async () => {
           setBusy(true); setErr(""); setMsg("");
@@ -59,7 +64,7 @@ export default function SilencePanel({ ws, asset, clip, btn, onCut, onSeek }: { 
         {found && inside.length > 0 && <button className={btn + " w-full !bg-accent !text-black"} onClick={() => {
           onCut(inside); setMsg(`Removed ${inside.length} silence${inside.length > 1 ? "s" : ""} (${saved.toFixed(1)}s). Undo brings them back.`); setFound(null);
         }}>Remove {inside.length} silence{inside.length > 1 ? "s" : ""} ({saved.toFixed(1)}s)</button>}
-        {found && list.length > 0 && inside.length === 0 && <p className="text-mute">All unticked: nothing will be removed.</p>}
+        {found && list.length > 0 && inside.length === 0 && <p className="text-mute">{chosen.length ? "The ticked pauses are no longer than the pause to leave: nothing to remove." : "All unticked: nothing will be removed."}</p>}
         {found && found.length > 0 && list.length === 0 && <p className="text-mute">None in the part of the clip you kept.</p>}
       </>}
       {msg && <p role="status">{msg}</p>}

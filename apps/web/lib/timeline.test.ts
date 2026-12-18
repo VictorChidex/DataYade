@@ -931,3 +931,9 @@ test("silences are listed as the clip plays them", () => {
   assert.deepEqual(r.map(x => x.at), [10, 13, 14.75], "timeline start, speed applied");
   assert.deepEqual(r.map(x => x.len), [0.5, 0.5, 0.25]);
 });
+
+test("silences can leave a short pause", () => {
+  assert.deepEqual(T.leavePause([[2, 5], [7, 7.3]], 0.4), [[2.2, 4.8]], "0.2 s kept each side; a pause shorter than that is left alone");
+  assert.deepEqual(T.leavePause([[2, 5]], 0.4, 2), [[2.4, 4.6]], "at 2x speed, 0.4 s as played is 0.8 s of source");
+  assert.deepEqual(T.leavePause([[2, 5]], 0), [[2, 5]]);
+});

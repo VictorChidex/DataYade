@@ -932,6 +932,13 @@ export function placeMedia(tl: Timeline, files: { id: string; media_type: string
 
 /** Silences found in a clip's source (seconds of source), as the clip plays them: each clipped to the part the clip uses,
  * with where it starts on the timeline and how long it lasts there (speed applied). Tiny slivers are dropped. */
+/** Shorten silences so `leave` seconds of each pause (as played, so speed applies) stay in, split evenly before and after
+ * the cut. Pauses no longer than `leave` are dropped. Ranges are seconds of source. */
+export function leavePause(ranges: [number, number][], leave: number, speed = 1): [number, number][] {
+  const half = Math.max(0, leave) * (speed || 1) / 2;
+  return ranges.map(([a, b]) => [a + half, b - half] as [number, number]).filter(([a, b]) => b - a > 0.05);
+}
+
 export function silencesInClip(found: [number, number][], c: Clip): { src: [number, number]; at: number; len: number }[] {
   const sp = c.speed || 1, w0 = c.in_point, w1 = c.in_point + c.duration * sp;
   return found.map(([a, b]) => [Math.max(a, w0), Math.min(b, w1)] as [number, number]).filter(([a, b]) => b - a > 0.05)
