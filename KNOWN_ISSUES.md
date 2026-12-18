@@ -51,4 +51,4 @@
 - Smooth joins: fixed 12 ms de-click, not an adjustable crossfade.
 - Multi-select: group move/delete only; split/copy/duplicate/effects act on the main clip; no rubber-band.
 - Shuttle backwards is silent (browsers cannot play audio in reverse); range export renders from 0 then trims.
-- Speed ramp: stepped in 10 pieces, straight ease only; later clips on other tracks do not follow the new length.
+- Speed ramp: stepped (10 or 20 pieces), even or ease-in-out curve only; later clips on other tracks do not follow the new length.

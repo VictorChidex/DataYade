@@ -30,6 +30,8 @@ export default function Editor() {
   const [marks, setMarks] = useState<{ a: number | null; b: number | null }>({ a: null, b: null }); // In / Out marks (not saved with the project)
   const [loop, setLoop] = useState(false);
   const [rampTo, setRampTo] = useState(2);
+  const [rampCurve, setRampCurve] = useState<T.RampCurve>("linear");
+  const [rampSteps, setRampSteps] = useState(T.RAMP_STEPS);
   const rateRef = useRef(1); rateRef.current = rate;
   const range = T.markRange(marks.a, marks.b);
   const rangeRef = useRef(range); rangeRef.current = range;
@@ -406,13 +408,19 @@ export default function Editor() {
                   {[0.25, 0.5, 1, 1.5, 2, 4].map(s => <option key={s} value={s}>{s}×</option>)}
                 </select></label>
               {assetMap.get(selInfo.clip.asset_id)?.media_type !== "image" && !selInfo.clip.reverse && !selInfo.clip.freeze && (
-                <div className="flex items-center gap-1" data-testid="ramp">
+                <><div className="flex items-center gap-1" data-testid="ramp">
                   <span className="whitespace-nowrap">Ramp to</span>
                   <select aria-label="Ramp speed to" className="min-w-0 flex-1 rounded border border-line bg-raised p-1" value={rampTo} onChange={e => setRampTo(+e.target.value)}>
                     {[0.25, 0.5, 1, 1.5, 2, 4].map(s => <option key={s} value={s}>{s}×</option>)}</select>
-                  <button className={btn + " whitespace-nowrap"} title={`Eases the speed from ${selInfo.clip.speed}× to ${rampTo}× across this clip in ${T.RAMP_STEPS} steps (the clip is cut into ${T.RAMP_STEPS} pieces). Later clips on this track move to follow. Undo reverses it.`}
-                    onClick={() => { const n = T.rampSpeed(h.present, selInfo.clip.id, rampTo); if (n === h.present) setMsg("Pick a different speed than the current one, on a clip that is long enough and not locked"); else { commit(n); setSel(null); setMore([]); setMsg(`Speed ramped to ${rampTo}× in ${T.RAMP_STEPS} steps`); } }}>Ramp</button>
-                </div>)}
+                  <button className={btn + " whitespace-nowrap"} title={`Changes the speed from ${selInfo.clip.speed}× to ${rampTo}× across this clip in ${rampSteps} steps (the clip is cut into ${rampSteps} pieces). Later clips on this track move to follow. Undo reverses it.`}
+                    onClick={() => { const n = T.rampSpeed(h.present, selInfo.clip.id, rampTo, rampSteps, rampCurve); if (n === h.present) setMsg("Pick a different speed than the current one, on a clip that is long enough and not locked"); else { commit(n); setSel(null); setMore([]); setMsg(`Speed ramped to ${rampTo}× in ${rampSteps} steps`); } }}>Ramp</button>
+                </div>
+                <div className="flex items-center gap-1">
+                  <select aria-label="Ramp curve" className="min-w-0 flex-1 rounded border border-line bg-raised p-1" value={rampCurve} onChange={e => setRampCurve(e.target.value as T.RampCurve)}>
+                    <option value="linear">Even change</option><option value="smooth">Ease in and out</option></select>
+                  <select aria-label="Ramp steps" className="min-w-0 flex-1 rounded border border-line bg-raised p-1" value={rampSteps} onChange={e => setRampSteps(+e.target.value)}>
+                    <option value={10}>10 steps</option><option value={20}>20 steps (smoother)</option></select>
+                </div></>)}
               <label className="block">Volume {Math.round(selInfo.clip.volume * 100)}%
                 <input type="range" min={0} max={2} step={0.05} value={selInfo.clip.volume} className="w-full" onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { volume: +e.target.value }))} /></label>
               <div className="space-y-1" data-testid="volume-points">

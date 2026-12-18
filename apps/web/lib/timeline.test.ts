@@ -592,3 +592,18 @@ test("marksFromDoc reads saved marks and ignores anything invalid", () => {
   assert.deepEqual(T.marksFromDoc({ mark_in: NaN, mark_out: 99999 }), { a: null, b: null });
   assert.deepEqual(T.marksFromDoc({ mark_in: 1, mark_out: null }), { a: 1, b: null });
 });
+
+test("rampSpeed: smooth curve eases in and out, and more steps make more pieces", () => {
+  const mk = () => { let tl = T.addClip(T.emptyTimeline(), "V1", { asset_id: "x", start: 0, duration: 20, in_point: 0, speed: 1, volume: 1, muted: false }); return { tl, id: tl.tracks[0].clips[0].id }; };
+  const { tl, id } = mk();
+  const lin = T.rampSpeed(tl, id, 3, 10, "linear").tracks[0].clips.sort((a, b) => a.start - b.start).map(c => c.speed);
+  const smo = T.rampSpeed(tl, id, 3, 10, "smooth").tracks[0].clips.sort((a, b) => a.start - b.start).map(c => c.speed);
+  assert.equal(smo.length, 10);
+  for (let i = 1; i < 10; i++) assert.ok(smo[i] > smo[i - 1], "still rising");
+  assert.ok(smo[0] < lin[0] && smo[9] > lin[9], "smooth starts slower and finishes faster-settled: closer to the end values at both ends");
+  assert.ok(smo[0] - 1 < lin[0] - 1 && 3 - smo[9] < 3 - lin[9], "ends sit closer to the start and target speeds");
+  for (let i = 0; i < 10; i++) assert.ok(Math.abs(smo[i] + smo[9 - i] - 4) < 0.001, "symmetric around the middle speed");
+  const fine = T.rampSpeed(tl, id, 3, 20, "smooth").tracks[0].clips;
+  assert.equal(fine.length, 20);
+  assert.ok(Math.abs(fine.reduce((n, c) => n + c.duration * c.speed, 0) - 20) < 0.05, "same source whatever the steps");
+});

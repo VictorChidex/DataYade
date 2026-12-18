@@ -51,6 +51,11 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Speed ramp: ease curve and finer steps (v1.28.0)
+- **What it does:** next to **Ramp** there are two new choices: **Even change** or **Ease in and out** (starts and finishes gently, fastest change in the middle), and **10 steps** or **20 steps (smoother)**. Everything else is as in 1.24.0 (pieces are ordinary clips; one Undo reverses it).
+- **Verified:** 1 new editor test (smooth speeds rise, start and end closer to the start and target speeds than the even ramp, are symmetric around the middle, 20 steps make 20 pieces using the same source): 70 editor tests, tsc/build clean; no API change. In the browser: 1x to 4x, smooth, 20 steps gave 20 pieces from 1.0055x to 3.9945x, the project went from 14.00 s to 11.99 s, and Ctrl+Z restored 14.00 s.
+- **Not built / limits:** still stepped (20 pieces at most), not a truly continuous curve; the curve is a fixed smooth-step shape (no custom curve editor).
+
 ## Sound while shuttling forward (v1.27.0)
 - **What it does:** L at 2x, 4x and 8x now plays the sound (sped up, pitch kept, by the browser) along with the picture, instead of moving the picture silently. Going backwards (J) stays silent: browsers cannot play audio in reverse.
 - **Bug found and fixed:** pressing L (or Play) with the playhead exactly at 0:00 could stop immediately, because my "stop at the start" check also fired on the zero time step of the first frame; it now only applies when going backwards. This came from the shuttle code of 1.23.0.
