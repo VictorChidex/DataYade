@@ -1,6 +1,26 @@
 // Pure timeline-editing logic (no React, no imports) so it is unit-testable with `node --test`.
 export type TextSpec = { content: string; size: number; color: string; position: "top" | "center" | "bottom"; box: boolean; outline?: number; outline_color?: string; shadow?: number; offset_y?: number };
 
+const TEXT_LINE = { top: 0.12, center: 0.5, bottom: 0.88 };
+/** Largest nudge the server accepts (fraction of the picture height, up or down). */
+export const MAX_TEXT_NUDGE = 0.5;
+
+/** Where a title's centre sits, as a fraction of the picture height: its position line moved by its nudge (as the export draws it). */
+export function textCentre(tx: Pick<TextSpec, "position" | "offset_y">): number {
+  return TEXT_LINE[tx.position] + clampNudge(tx.offset_y ?? 0);
+}
+
+/** A nudge rounded to 1% and kept within what the server accepts. */
+export function clampNudge(v: number): number {
+  return Math.round(Math.max(-MAX_TEXT_NUDGE, Math.min(MAX_TEXT_NUDGE, v || 0)) * 100) / 100;
+}
+
+/** "Up 5%", "Down 12%" or "None" for the nudge control's label. */
+export function nudgeLabel(v: number | undefined): string {
+  const p = Math.round(clampNudge(v ?? 0) * 100);
+  return p === 0 ? "None" : p < 0 ? `Up ${-p}%` : `Down ${p}%`;
+}
+
 /** CSS text-shadow for the editor preview: an outline (ring of shadows around the letters) and/or a drop shadow, sizes in px on a 1080-high canvas converted with `unit(px)`. */
 export function textShadowCss(tx: Pick<TextSpec, "outline" | "outline_color" | "shadow">, unit: (px: number) => string): string | undefined {
   const parts: string[] = [];
@@ -543,8 +563,8 @@ export function setFitAll(tl: Timeline, fit: "contain" | "cover"): Timeline {
 export function restyleTrack(tl: Timeline, id: string): Timeline {
   const f = findClip(tl, id);
   if (!f || f.track.locked || f.track.kind !== "text" || !f.clip.text) return tl;
-  const { size, color, position, box, outline, outline_color, shadow } = f.clip.text;
-  return { ...tl, tracks: tl.tracks.map(t => (t.id !== f.track.id ? t : { ...t, clips: t.clips.map(c => (c.text ? { ...c, text: { ...c.text, size, color, position, box, outline, outline_color, shadow } } : c)) })) };
+  const { size, color, position, box, outline, outline_color, shadow, offset_y } = f.clip.text;
+  return { ...tl, tracks: tl.tracks.map(t => (t.id !== f.track.id ? t : { ...t, clips: t.clips.map(c => (c.text ? { ...c, text: { ...c.text, size, color, position, box, outline, outline_color, shadow, offset_y } } : c)) })) };
 }
 
 

@@ -855,3 +855,20 @@ test("edge scrolling speed while dragging", () => {
   assert.equal(T.edgeSpeed(900 - 24, 100, 900), 12, "halfway into the zone: half speed");
   assert.equal(T.edgeSpeed(130, 100, 160), 0, "a narrow timeline shrinks the zones so the middle still exists");
 });
+
+test("text nudge: centre, clamping, labels and restyle", () => {
+  assert.equal(T.textCentre({ position: "bottom" }), 0.88);
+  assert.equal(+T.textCentre({ position: "bottom", offset_y: -0.1 }).toFixed(4), 0.78);
+  assert.equal(+T.textCentre({ position: "top", offset_y: 0.9 }).toFixed(4), 0.62, "clamped to the server's 0.5");
+  assert.equal(T.clampNudge(-0.123), -0.12);
+  assert.equal(T.clampNudge(NaN), 0);
+  assert.equal(T.nudgeLabel(undefined), "None");
+  assert.equal(T.nudgeLabel(-0.05), "Up 5%");
+  assert.equal(T.nudgeLabel(0.12), "Down 12%");
+  const tl: T.Timeline = { width: 1920, height: 1080, fps: 30, tracks: [{ id: "T", kind: "text", clips: [
+    { id: "a", asset_id: "", start: 0, duration: 1, in_point: 0, speed: 1, volume: 1, text: { content: "A", size: 72, color: "#ffffff", position: "bottom", box: true, offset_y: -0.2 } },
+    { id: "b", asset_id: "", start: 2, duration: 1, in_point: 0, speed: 1, volume: 1, text: { content: "B", size: 72, color: "#ffffff", position: "bottom", box: true } }] }] } as unknown as T.Timeline;
+  const r = T.restyleTrack(tl, "a");
+  assert.equal(r.tracks[0].clips[1].text!.offset_y, -0.2, "Match style copies the nudge too");
+  assert.equal(r.tracks[0].clips[1].text!.content, "B");
+});
