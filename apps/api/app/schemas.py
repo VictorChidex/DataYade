@@ -57,6 +57,7 @@ class ProjectIn(BaseModel):
     name: str = Field(min_length=1, max_length=160)
     kind: str = Field(default="video", pattern=r"^(video|broadcast|audio|design)$")
     folder: str = Field(default="", max_length=80)
+    starter: str = Field(default="", max_length=32, description="Key of a built-in starter template (GET /starters); empty = a blank project")
 
 
 class ProjectUpdate(BaseModel):

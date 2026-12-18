@@ -41,6 +41,9 @@ export default function Dashboard() {
   const [usage, setUsage] = useState<Usage | null>(null);
   const [history, setHistory] = useState(false);
   const [name, setName] = useState("");
+  const [starters, setStarters] = useState<{ key: string; label: string; description: string; width: number; height: number }[]>([]);
+  const [starter, setStarter] = useState("");
+  useEffect(() => { api<typeof starters>("/starters").then(setStarters).catch(() => setStarters([])); }, []);
   const [studios, setStudios] = useState<{ id: string; name: string }[]>([]);
   const [sname, setSname] = useState("");
   const [err, setErr] = useState("");
@@ -77,7 +80,11 @@ export default function Dashboard() {
 
   async function create(e: React.FormEvent) {
     e.preventDefault(); setErr("");
-    try { await api(`/workspaces/${cur}/projects`, { method: "POST", body: JSON.stringify({ name, folder: vf === ALL_FOLDERS ? "" : vf }) }); setName(""); load(cur); }
+    try {
+      const p = await api<Project>(`/workspaces/${cur}/projects`, { method: "POST", body: JSON.stringify({ name, folder: vf === ALL_FOLDERS ? "" : vf, starter }) });
+      setName("");
+      if (starter) { setStarter(""); router.push(`/editor/${cur}/${p.id}`); } else load(cur);   // a starter opens straight in the editor
+    }
     catch (x) { setErr((x as Error).message); }
   }
   async function renameProject(e: React.FormEvent) {
@@ -179,8 +186,13 @@ export default function Dashboard() {
           <h2 className="mb-3 text-sm font-medium text-mute uppercase tracking-wide">Projects</h2>
           <form onSubmit={create} className="mb-4 flex gap-2">
             <input required value={name} onChange={e => setName(e.target.value)} placeholder="New project name" className="rounded-md bg-raised border border-line px-3 py-2 text-sm" />
+            {!!starters.length && <select aria-label="Start from" value={starter} onChange={e => setStarter(e.target.value)} title={starters.find(s => s.key === starter)?.description ?? "An empty project"}
+              className="rounded-md bg-raised border border-line px-2 py-2 text-sm">
+              <option value="">Blank project</option>
+              {starters.map(s => <option key={s.key} value={s.key}>{s.label} · {s.width}×{s.height}</option>)}</select>}
             <button className="rounded-md bg-accent px-4 text-sm font-medium text-black">Create</button>
           </form>
+          {starter && <p className="-mt-3 mb-4 text-xs text-mute" data-testid="starter-note">{starters.find(s => s.key === starter)?.description} Replace the placeholder titles with your own and drop your media on the timeline.</p>}
           {(templates.length > 0 || tplMsg) && <div className="mb-4" data-testid="templates">
             <div className="mb-2 flex items-center gap-3 text-xs"><span className="font-medium uppercase tracking-wide text-mute">Templates</span>
               <span className="text-mute" aria-live="polite">{tplMsg || "Start a new project from one: same tracks, titles, captions, markers and media."}</span></div>

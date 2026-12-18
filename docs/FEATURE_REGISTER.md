@@ -2,7 +2,7 @@
 
 Status values: `not-started` · `partial` · `done` (implemented AND covered by automated tests, plus a browser check where there is UI) · `blocked`.
 Evidence points at the tests (in `apps/api/tests/` and `apps/web/lib/*.test.ts`) and the PROJECT_STATUS.md section that records how it was checked.
-Last reviewed against the code: v1.86.0 (244 API tests, 130 editor tests).
+Last reviewed against the code: v1.87.0 (247 API tests, 130 editor tests).
 
 ## Module 1: Accounts and workspaces
 | ID | Feature | Status | Evidence / notes |
@@ -71,7 +71,7 @@ Last reviewed against the code: v1.86.0 (244 API tests, 130 editor tests).
 | ID | Feature | Status | Evidence / notes |
 |---|---|---|---|
 | M9-01 | Thumbnail maker (frame plus title) | done | `test_thumbnails.py` |
-| M5-01 | Template schema and library | partial | workspace project templates (save a project as a template, start projects from it): `test_templates.py`; no built-in starter library or sharing across workspaces |
+| M5-01 | Template schema and library | partial | workspace project templates (save a project as a template, start projects from it): `test_templates.py`; 4 built-in starters (vertical short, YouTube, podcast, square): `test_starters.py`; no sharing across workspaces |
 
 ## Module 10: Publishing
 | ID | Feature | Status | Evidence / notes |

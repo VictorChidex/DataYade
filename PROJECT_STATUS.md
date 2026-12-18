@@ -51,6 +51,17 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Starter templates (v1.87.0)
+- **What it does:** the new-project form has a **Start from** choice: Blank project, or one of 4 built-in starters. Choosing one shows what it contains, and Create opens the new project straight in the editor.
+  - **Vertical short:** 1080×1920, 30 s, a hook title and a "Follow for more" end card.
+  - **YouTube video:** 1920×1080, a title card, a name lower third and a "Thanks for watching" end screen.
+  - **Podcast episode:** 1920×1080 with host and guest audio tracks, a title card and a guest name.
+  - **Square post:** 1080×1080, a headline and a caption line.
+  Each starter has empty video and audio tracks, placeholder titles and section markers (which work as chapters), and no media.
+- **API:** `GET /api/v1/starters` (signed-in users) lists them; `POST …/projects` takes `starter`. Starters live in `app/starters.py`, are checked as valid timelines when the server starts, and are stored with every clip field filled in.
+- **Verified:** 3 new API tests: the list and shapes; a project from a starter gets its layout, and editing it does not change the starter; unknown keys are refused; and a starter project with no media exports (square, 1080×1080, 15 s). 247 API and 130 editor tests, tsc/build clean. In the browser, the vertical short and YouTube starters opened in the editor with the right frame shape, titles and markers. The first try showed "undefined×" on the title clips because the starter clips left out fields the editor reads (such as speed); storing them with every default fixed it, and a test now checks for it.
+- **Not built / limits:** 4 fixed starters with no media and no preview pictures in the picker; workspaces cannot add their own starters (save a project as a template instead).
+
 ## Project templates (v1.86.0)
 - **What it does:** any project can be **saved as a template** from its card on the dashboard. That keeps a separate copy (tracks, clips, titles, captions, markers, effects and the frame size) as a starting point. Templates get their own row above the projects. **Use template** makes a new, normal project from one and opens it in the editor. **Edit** opens the template itself, with a "Template" badge in the editor header, and Rename and Delete work as for projects (deleted templates go to the trash and come back as templates). Templates stay out of folders, search and sorting. Changing a project made from a template does not change the template, and changing the template does not change projects already made from it.
 - **API:** `projects.is_template` (migration 0014). `POST …/projects/{id}/duplicate` takes `{"template": true}` to make a template; copying a template without it makes a project. Templates and projects made from them keep the original name, without "(copy)".
@@ -599,7 +610,7 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - Known cost note: Egress is CPU-heavy (software x264 + headless Chrome; ~1.5 GB RAM, ~1 CPU per 720p stream on this machine). A public deployment will need a larger server than the $20 beta budget if several streams run at once.
 
 ## Not built yet (summary; see docs/FEATURE_REGISTER.md for the full list with evidence)
-Social sign-in, admin UI for plans, tags/folders for media, cloud storage adapter, live compositing in the editor preview, chat/polls/screen-share in the live studio, text to speech, AI video generation (blocked: no GPU), built-in starter templates, publishing to platforms, cost dashboard, desktop (blocked: no Rust) and mobile apps.
+Social sign-in, admin UI for plans, tags/folders for media, cloud storage adapter, live compositing in the editor preview, chat/polls/screen-share in the live studio, text to speech, AI video generation (blocked: no GPU), publishing to platforms, cost dashboard, desktop (blocked: no Rust) and mobile apps.
 
 ## Environment blockers found
 | Item | State | Needed for |

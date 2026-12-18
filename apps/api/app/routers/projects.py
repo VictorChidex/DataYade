@@ -13,6 +13,7 @@ from ..deps import current_user, require_role
 from ..models import Project, User
 from ..timeline import Timeline
 from ..schemas import ProjectIn, ProjectOut, ProjectUpdate, clean_folder
+from ..starters import STARTERS
 
 router = APIRouter(prefix="/workspaces/{workspace_id}/projects", tags=["projects"])
 
@@ -60,7 +61,10 @@ def list_trash(workspace_id: str, user: User = Depends(current_user), db: Sessio
 def create_project(workspace_id: str, body: ProjectIn, user: User = Depends(current_user),
                    db: Session = Depends(get_db)):
     require_role(db, user, workspace_id, "editor")
-    p = Project(workspace_id=workspace_id, name=body.name, kind=body.kind, folder=clean_folder(body.folder), document={})
+    if body.starter and body.starter not in STARTERS:
+        raise HTTPException(422, "Unknown starter template")
+    doc = copy.deepcopy(STARTERS[body.starter]["document"]) if body.starter else {}
+    p = Project(workspace_id=workspace_id, name=body.name, kind=body.kind, folder=clean_folder(body.folder), document=doc)
     db.add(p)
     db.commit()
     return p
