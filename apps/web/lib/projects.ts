@@ -34,3 +34,16 @@ export const inFolder = <P extends { folder?: string }>(projects: P[], folder: s
 /** A folder filter that still makes sense once projects have moved (a folder that emptied falls back to All). */
 export const validFolder = <P extends { folder?: string }>(projects: P[], folder: string): string =>
   folder === ALL_FOLDERS || folder === NO_FOLDER || projects.some(p => p.folder === folder) ? folder : ALL_FOLDERS;
+
+/** The folder last chosen on the dashboard, remembered per workspace in this browser ("All" is the default and is not stored). */
+type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+const folderKey = (ws: string) => `dy_folder:${ws}`;
+export function loadFolder(store: Store, ws: string): string {
+  try { const v = store.getItem(folderKey(ws)); return v !== null && v.length <= 80 ? v : ALL_FOLDERS; } catch { return ALL_FOLDERS; }
+}
+export function saveFolder(store: Store, ws: string, folder: string): void {
+  try { if (folder === ALL_FOLDERS) store.removeItem(folderKey(ws)); else store.setItem(folderKey(ws), folder); } catch { /* storage full or blocked: not remembered */ }
+}
+
+/** The drag type a project card carries when it is dragged onto a folder button. */
+export const PROJECT_DRAG = "application/x-dy-project";

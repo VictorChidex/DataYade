@@ -1,4 +1,5 @@
 # Changelog
+## 1.69.0 — Drag projects onto folders; the chosen folder is remembered
 ## 1.68.0 — Project folders: file, filter and rename on the dashboard
 ## 1.67.0 — Atomic storage quota: parallel and chunked uploads cannot overbook it
 ## 1.66.0 — Drag titles up or down on the preview

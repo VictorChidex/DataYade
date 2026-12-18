@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ALL_FOLDERS, cleanFolder, filterSortProjects, folderList, inFolder, isSortKey, NO_FOLDER, validFolder } from "./projects.ts";
+import { ALL_FOLDERS, cleanFolder, filterSortProjects, folderList, inFolder, isSortKey, loadFolder, NO_FOLDER, saveFolder, validFolder } from "./projects.ts";
 
 const ps = [{ name: "Summer Vlog 10" }, { name: "podcast intro" }, { name: "Summer Vlog 2" }, { name: "Brand reel" }]; // newest first, as the server sends them
 const names = (x: { name: string }[]) => x.map(p => p.name);
@@ -36,4 +36,19 @@ test("project folders", () => {
   assert.equal(validFolder(ps, NO_FOLDER), NO_FOLDER);
   assert.equal(cleanFolder("  Client \t work "), "Client work");
   assert.equal(cleanFolder("x".repeat(90)).length, 80);
+});
+
+test("the chosen folder is remembered per workspace", () => {
+  const m = new Map<string, string>();
+  const store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+  assert.equal(loadFolder(store, "w1"), ALL_FOLDERS);
+  saveFolder(store, "w1", "Clients"); saveFolder(store, "w2", NO_FOLDER);
+  assert.equal(loadFolder(store, "w1"), "Clients");
+  assert.equal(loadFolder(store, "w2"), NO_FOLDER, "No folder is remembered too");
+  saveFolder(store, "w1", ALL_FOLDERS);
+  assert.equal(m.has("dy_folder:w1"), false, "All is the default and is not stored");
+  m.set("dy_folder:w3", "x".repeat(81));
+  assert.equal(loadFolder(store, "w3"), ALL_FOLDERS, "a damaged value is ignored");
+  const broken = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); }, removeItem: () => {} };
+  assert.equal(loadFolder(broken, "w1"), ALL_FOLDERS); saveFolder(broken, "w1", "x");
 });

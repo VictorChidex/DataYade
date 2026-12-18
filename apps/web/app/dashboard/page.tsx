@@ -10,7 +10,7 @@ import { resetText, usageMeters } from "@/lib/usage";
 import UsageHistory from "@/components/UsageHistory";
 import ProxyBadge from "@/components/ProxyBadge";
 import { noMatchText, captionBadge, captionsPending, proxyWaiting, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagCounts, tagQuery } from "@/lib/media";
-import { ALL_FOLDERS, cleanFolder, filterSortProjects, folderList, inFolder, isSortKey, NO_FOLDER, SORT_LABELS, SortKey, validFolder } from "@/lib/projects";
+import { ALL_FOLDERS, cleanFolder, filterSortProjects, folderList, inFolder, isSortKey, loadFolder, NO_FOLDER, PROJECT_DRAG, saveFolder, SORT_LABELS, SortKey, validFolder } from "@/lib/projects";
 import { api, Asset, ensureSession, Project, signOut, Usage, Workspace } from "@/lib/api";
 
 export default function Dashboard() {
@@ -26,6 +26,10 @@ export default function Dashboard() {
   const shown = filterSortProjects(inFolder(projects, vf), q, sort);
   const [moving, setMoving] = useState<{ id: string; folder: string } | null>(null);
   const [folderEdit, setFolderEdit] = useState<string | null>(null);
+  const [dropOn, setDropOn] = useState<string | null>(null);
+  const [msgFolder, setMsgFolder] = useState("");
+  useEffect(() => { if (cur) setFolder(loadFolder(localStorage, cur)); }, [cur]);
+  const chooseFolder = (f: string) => { setFolder(f); setFolderEdit(null); if (cur) saveFolder(localStorage, cur, f); };
   useEffect(() => { const p = loadPrefs([]); if (isSortKey(p.projectSort)) setSort(p.projectSort); if (isMediaFilter(p.mediaFilter)) setMk(p.mediaFilter); if (isMediaSort(p.mediaSort)) setMs(p.mediaSort); }, []);
   const [assets, setAssets] = useState<Asset[]>([]);
   const [usage, setUsage] = useState<Usage | null>(null);
@@ -151,16 +155,22 @@ export default function Dashboard() {
           <datalist id="dy-folders">{fl.folders.map(f => <option key={f.name} value={f.name} />)}</datalist>
           {!!fl.folders.length && <div className="mb-3 flex flex-wrap items-center gap-2 text-xs" data-testid="folders" role="group" aria-label="Folders">
             {[{ key: ALL_FOLDERS, label: "All", n: projects.length }, ...(fl.loose ? [{ key: NO_FOLDER, label: "No folder", n: fl.loose }] : []), ...fl.folders.map(f => ({ key: f.name, label: f.name, n: f.count }))].map(f => (
-              <button key={f.key} aria-pressed={vf === f.key} onClick={() => { setFolder(f.key); setFolderEdit(null); }}
-                className={`rounded-full border px-2.5 py-1 ${vf === f.key ? "border-accent text-ink" : "border-line text-mute hover:text-ink"}`}>{f.key !== ALL_FOLDERS && f.key !== NO_FOLDER ? "📁 " : ""}{f.label} <span className="text-mute">{f.n}</span></button>))}
+              <button key={f.key} aria-pressed={vf === f.key} onClick={() => chooseFolder(f.key)}
+                onDragOver={e => { if (!canEdit || f.key === ALL_FOLDERS || !e.dataTransfer.types.includes(PROJECT_DRAG)) return; e.preventDefault(); e.dataTransfer.dropEffect = "move"; setDropOn(f.key); }}
+                onDragLeave={() => setDropOn(d => (d === f.key ? null : d))}
+                onDrop={async e => { e.preventDefault(); setDropOn(null); const id = e.dataTransfer.getData(PROJECT_DRAG); const p = projects.find(x => x.id === id);
+                  if (!p || f.key === ALL_FOLDERS || (p.folder || "") === f.key) return;
+                  try { await api(`/workspaces/${cur}/projects/${id}/folder`, { method: "PUT", body: JSON.stringify({ folder: f.key }) }); setMsgFolder(`Moved “${p.name}” to ${f.key ? f.key : "No folder"}`); load(cur); } catch (x) { setErr((x as Error).message); } }}
+                className={`rounded-full border px-2.5 py-1 ${dropOn === f.key ? "border-accent bg-accent/20 text-ink" : vf === f.key ? "border-accent text-ink" : "border-line text-mute hover:text-ink"}`}>{f.key !== ALL_FOLDERS && f.key !== NO_FOLDER ? "📁 " : ""}{f.label} <span className="text-mute">{f.n}</span></button>))}
             {canEdit && vf !== ALL_FOLDERS && vf !== NO_FOLDER && (folderEdit === null
               ? <button className="text-mute underline hover:text-ink" onClick={() => setFolderEdit(vf)}>Rename folder</button>
               : <form className="flex items-center gap-1" onSubmit={async e => { e.preventDefault(); const to = cleanFolder(folderEdit);
-                  try { await api(`/workspaces/${cur}/projects/folders/rename`, { method: "POST", body: JSON.stringify({ old: vf, new: to }) }); setFolder(to || ALL_FOLDERS); setFolderEdit(null); load(cur); } catch (x) { setErr((x as Error).message); } }}>
+                  try { await api(`/workspaces/${cur}/projects/folders/rename`, { method: "POST", body: JSON.stringify({ old: vf, new: to }) }); chooseFolder(to || ALL_FOLDERS); load(cur); } catch (x) { setErr((x as Error).message); } }}>
                   <input aria-label="Folder name" autoFocus maxLength={80} value={folderEdit} onChange={e => setFolderEdit(e.target.value)} onKeyDown={e => { if (e.key === "Escape") setFolderEdit(null); }} className="w-40 rounded border border-line bg-raised px-2 py-0.5" />
                   <button className="rounded bg-accent px-2 py-0.5 font-medium text-black">Save</button>
                   <button type="button" className="underline" onClick={() => setFolderEdit(null)}>Cancel</button>
                   <span className="text-mute">(empty = take the projects out of the folder)</span></form>)}
+            {canEdit && <span className="text-mute" aria-live="polite" data-testid="folder-msg">{msgFolder || "Tip: drag a project onto a folder to file it"}</span>}
           </div>}
           {projects.length > 1 && <div className="mb-3 flex flex-wrap gap-2">
             <input aria-label="Search projects" type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search projects" className="min-w-0 flex-1 rounded-md bg-raised border border-line px-3 py-1.5 text-sm" />
@@ -169,7 +179,10 @@ export default function Dashboard() {
           </div>}
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {shown.map(p => (
-              <li key={p.id} className="rounded-lg border border-line bg-panel hover:border-accent" data-testid="project-card">
+              <li key={p.id} className="rounded-lg border border-line bg-panel hover:border-accent" data-testid="project-card"
+                draggable={canEdit && !!fl.folders.length && renaming?.id !== p.id && moving?.id !== p.id}
+                onDragStart={e => { e.dataTransfer.setData(PROJECT_DRAG, p.id); e.dataTransfer.effectAllowed = "move"; setMsgFolder(""); }}
+                onDragEnd={() => setDropOn(null)}>
                 {renaming?.id === p.id ? (
                   <form onSubmit={renameProject} className="flex gap-2 p-4">
                     <input aria-label="Project name" autoFocus maxLength={160} className="min-w-0 flex-1 rounded border border-line bg-raised px-2 py-1 text-sm" value={renaming.name} onChange={e => setRenaming({ id: p.id, name: e.target.value })} onKeyDown={e => { if (e.key === "Escape") setRenaming(null); }} />

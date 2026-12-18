@@ -39,7 +39,7 @@
 - Chroma key: preview shows the clip unkeyed (export and Thumbnail are exact); no spill suppression, eyedropper or garbage mask; only tested on clean synthetic green.
 - Volume points: edited on the timeline (selected clip only) or in the clip panel; no multi-point selection; per clip; preview caps at 100%.
 - Audio export: MP3 192k / WAV only; no tags or cover art, no whole-file loudness target; counts toward the monthly export limit.
-- Project management: deleted projects go to a 30-day trash (viewers cannot see it, no email reminder before it expires, media/studios still delete at once); folders are one level deep (no sub-folders), the folder filter is not remembered between visits, and viewers see folders but cannot file projects; search covers names only (the sort choice is remembered per browser).
+- Project management: deleted projects go to a 30-day trash (viewers cannot see it, no email reminder before it expires, media/studios still delete at once); folders are one level deep (no sub-folders), the chosen folder is remembered per workspace in this browser only, drag-to-file needs a mouse (touch uses Move to folder), and viewers see folders but cannot file projects; search covers names only (the sort choice is remembered per browser).
 - Test suite: once, the second of two back-to-back full API runs stalled for over 20 minutes with almost no CPU use and had to be killed; three later full runs (one with a 4-minute hang detector) passed in about 2 minutes each. Cause not found; if it recurs, run `pytest -o faulthandler_timeout=240` to capture where it blocks.
 - Editor shortcuts: the clipboard is per page load (not shared between projects or tabs).
 - Fill frame: fixed focus point per clip (no subject tracking, no blurred-background fill).
