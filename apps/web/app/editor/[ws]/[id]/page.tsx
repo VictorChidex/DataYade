@@ -282,7 +282,26 @@ export default function Editor() {
     window.addEventListener("mousemove", move); window.addEventListener("mouseup", up);
   };
 
+  const [box, setBox] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
+  /** Shift+drag on an empty part of the timeline: draw a box and select every clip it touches. */
+  const marquee = (e: React.MouseEvent<HTMLDivElement>) => {
+    const inner = (e.currentTarget.closest("[data-testid=timeline]") as HTMLElement | null)?.firstElementChild as HTMLElement | null;
+    if (!inner) return;
+    e.preventDefault();
+    const o = inner.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, base = e.ctrlKey || e.metaKey ? selIds : [];
+    const pick = (x1: number, y1: number) => {
+      const lanes = [...inner.querySelectorAll<HTMLElement>("[data-track]")].filter(l => { const r = l.getBoundingClientRect(); return r.bottom > Math.min(y0, y1) && r.top < Math.max(y0, y1); }).map(l => l.dataset.track!);
+      const ids = T.boxSelect(h.present, (Math.min(x0, x1) - o.left - LABEL_W) / pps, (Math.max(x0, x1) - o.left - LABEL_W) / pps, lanes);
+      const all = [...new Set([...base, ...ids])];
+      setSel(all[0] ?? null); setMore(all.slice(1));
+    };
+    setPlaying(false); setBox({ x0: x0 - o.left, y0: y0 - o.top, x1: x0 - o.left, y1: y0 - o.top }); pick(x0, y0);
+    const mv = (ev: MouseEvent) => { setBox({ x0: x0 - o.left, y0: y0 - o.top, x1: ev.clientX - o.left, y1: ev.clientY - o.top }); pick(ev.clientX, ev.clientY); };
+    const up = () => { window.removeEventListener("mousemove", mv); window.removeEventListener("mouseup", up); setBox(null); };
+    window.addEventListener("mousemove", mv); window.addEventListener("mouseup", up);
+  };
   const scrub = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.shiftKey && (e.currentTarget as HTMLElement).dataset.track) return marquee(e);
     const el = e.currentTarget;
     const seek = (cx: number) => setT(Math.max(0, (cx - el.getBoundingClientRect().left) / pps));
     seek(e.clientX); setPlaying(false); setSel(null); setMore([]);
@@ -495,7 +514,7 @@ export default function Editor() {
                 onKeyEdit={(i, p) => commit(T.updateKeyframe(h.present, selInfo.clip.id, i, p))} onKeyDel={i => commit(T.deleteKeyframe(h.present, selInfo.clip.id, i))}
                 onPreset={p => commit(T.applyPreset(h.present, selInfo.clip.id, p))}
                 onFreeze={() => commit(T.freezeAt(h.present, selInfo.clip.id, t))} />}
-            </div>) : <p className="text-mute">Select a clip.<br /><br />Keys: Space play · J K L shuttle · I O X range · Shift+click or Ctrl+A multi-select · S split (Shift+S all tracks) · Del delete · Ctrl+Z/Y undo/redo · Ctrl+S save · Ctrl+C/V copy/paste clip · ←/→ one frame (Shift: 1 s) · Home/End · [ ] trim start/end to playhead</p>}
+            </div>) : <p className="text-mute">Select a clip.<br /><br />Keys: Space play · J K L shuttle · I O X range · Shift+click, Shift+drag a box, or Ctrl+A multi-select · S split (Shift+S all tracks) · Del delete · Ctrl+Z/Y undo/redo · Ctrl+S save · Ctrl+C/V copy/paste clip · ←/→ one frame (Shift: 1 s) · Home/End · [ ] trim start/end to playhead</p>}
         </aside>
       </div>
 
@@ -516,6 +535,7 @@ export default function Editor() {
                   <div key={s} className="absolute top-0 h-full border-l border-line pl-1 text-[10px] text-mute" style={{ left: s * pps }}>{T.fmt(s).slice(0, -3)}</div>))}
               </div>
             </div>
+            {box && <div className="pointer-events-none absolute z-30 border border-accent bg-accent/20" data-testid="marquee" style={{ left: Math.min(box.x0, box.x1), top: Math.min(box.y0, box.y1), width: Math.abs(box.x1 - box.x0), height: Math.abs(box.y1 - box.y0) }} />}
             {range && <div className="pointer-events-none absolute bottom-0 top-6 z-[5] border-x border-accent bg-accent/15" data-testid="range-overlay" style={{ left: LABEL_W + range[0] * pps, width: (range[1] - range[0]) * pps }} />}
             {!range && marks.a !== null && <div className="pointer-events-none absolute bottom-0 top-6 z-[5] border-l-2 border-accent" style={{ left: LABEL_W + marks.a * pps }} />}
             {!range && marks.b !== null && <div className="pointer-events-none absolute bottom-0 top-6 z-[5] border-r-2 border-accent" style={{ left: LABEL_W + marks.b * pps }} />}

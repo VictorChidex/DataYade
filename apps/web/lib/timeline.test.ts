@@ -702,3 +702,18 @@ test("group fades and enhance apply to every media clip and respect each clip's 
   const e = T.setClips(tl, ids, { enhance: true }).tracks[0].clips;
   assert.ok(e.every(c => c.enhance === true));
 });
+
+test("boxSelect picks clips that overlap the time span on the chosen unlocked tracks", () => {
+  const base = { in_point: 0, speed: 1, volume: 1, muted: false };
+  let tl = T.emptyTimeline();
+  tl = T.addClip(tl, "V1", { asset_id: "a", start: 0, duration: 4, ...base });
+  tl = T.addClip(tl, "V1", { asset_id: "b", start: 6, duration: 4, ...base });
+  tl = T.addClip(tl, "A1", { asset_id: "a", start: 3, duration: 4, ...base });
+  const [a, b] = tl.tracks[0].clips.map(c => c.id), au = tl.tracks[1].clips[0].id;
+  assert.deepEqual(T.boxSelect(tl, 3.5, 6.5, ["V1", "A1"]), [a, au, b], "touches all three, ordered by start");
+  assert.deepEqual(T.boxSelect(tl, 6.5, 3.5, ["V1"]), [a, b], "a box dragged right to left, one track only");
+  assert.deepEqual(T.boxSelect(tl, 4, 6, ["V1"]), [], "touching an edge is not overlapping");
+  const locked = { ...tl, tracks: tl.tracks.map(t => (t.id === "A1" ? { ...t, locked: true } : t)) };
+  assert.deepEqual(T.boxSelect(locked, 0, 20, ["V1", "A1"]), [a, b], "locked tracks are skipped");
+  assert.deepEqual(T.boxSelect(tl, 0, 20, []), []);
+});

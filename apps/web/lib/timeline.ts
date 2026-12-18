@@ -746,3 +746,11 @@ export function copyFxToClips(tl: Timeline, fromId: string, ids: string[]): Time
   for (const id of ids) if (id !== fromId) out = setFx(out, id, fx);
   return out;
 }
+
+
+/** Rubber-band selection: every clip on the listed (unlocked) tracks that overlaps the time span [t0, t1]; ordered by start time. */
+export function boxSelect(tl: Timeline, t0: number, t1: number, trackIds: string[]): string[] {
+  const lo = Math.min(t0, t1), hi = Math.max(t0, t1), want = new Set(trackIds);
+  return tl.tracks.filter(x => want.has(x.id) && !x.locked).flatMap(x => x.clips)
+    .filter(c => c.start < hi && c.start + c.duration > lo).sort((a, b) => a.start - b.start).map(c => c.id);
+}

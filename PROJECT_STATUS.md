@@ -51,6 +51,11 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Box (rubber-band) selection (v1.34.0)
+- **What it does:** **Shift+drag** on an empty part of a track draws a box and selects every clip it touches, across several tracks; the selection updates as you drag, in any direction. **Ctrl+Shift+drag** adds to the current selection. Locked tracks are skipped. A plain click or drag on empty space still moves the playhead as before. The group panel then works on the boxed clips.
+- **Verified:** 1 new editor test (overlap rule, any drag direction, edge-touching is not overlap, locked and unlisted tracks skipped, ordered by start): 77 editor tests, tsc/build clean; no API change. In the browser (scripted mouse events with Shift held): a box over the first two of three clips selected exactly those two, a box reaching only the middle clip selected only it, and a plain click moved the playhead and cleared the selection.
+- **Not built / limits:** the drag does not auto-scroll the timeline; starting a box on top of a clip still drags that clip (start from empty lane space); not tried with a real touch screen.
+
 ## Group fades and Enhance audio (v1.33.0)
 - **What it does:** the group panel (several clips selected) now also has **Fade in**, **Fade out** and **Enhance audio**, applied to every selected media clip at once. A fade longer than a clip allows is shortened for that clip (a 2 s fade on a 1 s clip cannot overrun it). Each change is one Undo step.
 - **Verified:** 1 new editor test (fades reach every media clip and are clamped per clip, enhance reaches every media clip): 76 editor tests, tsc/build clean; no API change. In the browser: Ctrl+A, then fade in 1.5 s, fade out 1 s and Enhance on in the group panel set all three clips; three Ctrl+Z reverted them.
