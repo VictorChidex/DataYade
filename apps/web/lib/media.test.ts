@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { captionBadge, captionsPending, filterAssets, isMediaFilter, isMediaSort, parseTagInput, sortAssets, tagCounts, tagQuery } from "./media.ts";
+import { noMatchText, captionBadge, captionsPending, filterAssets, isMediaFilter, isMediaSort, parseTagInput, sortAssets, tagCounts, tagQuery } from "./media.ts";
 
 const as = [
   { filename: "Interview Take 1.mp4", media_type: "video" },
@@ -75,4 +75,14 @@ test("caption badges and pending check", () => {
   assert.equal(captionBadge({ status: "weird", progress: 0, count: 0 }), null);
   assert.equal(captionsPending([{ captions: null }, {}, { captions: { status: "ready", progress: 1, count: 2 } }]), false);
   assert.equal(captionsPending([{ captions: { status: "running", progress: 0.1, count: 0 } }]), true);
+});
+
+test("noMatchText says which search and filter hide everything", () => {
+  assert.equal(noMatchText("  intro ", "audio"), 'No audio matches "intro".');
+  assert.equal(noMatchText("intro", "all"), 'No media matches "intro".');
+  assert.equal(noMatchText("", "image"), "No images.");
+  assert.equal(noMatchText("", "video"), "No video files.");
+  assert.equal(noMatchText("logo", "render"), 'No export matches "logo".');
+  assert.equal(noMatchText("", "render"), "No exports yet.");
+  assert.equal(noMatchText(" ", "all"), "No media matches.");
 });

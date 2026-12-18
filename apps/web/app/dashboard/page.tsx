@@ -6,7 +6,7 @@ import TeamPanel from "@/components/TeamPanel";
 import { uploadFile } from "@/lib/upload";
 import { loadPrefs, savePrefs } from "@/lib/prefs";
 import { TagEditor, TagManager } from "@/components/TagEditor";
-import { captionBadge, captionsPending, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagCounts, tagQuery } from "@/lib/media";
+import { noMatchText, captionBadge, captionsPending, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagCounts, tagQuery } from "@/lib/media";
 import { filterSortProjects, isSortKey, SORT_LABELS, SortKey } from "@/lib/projects";
 import { api, Asset, ensureSession, Project, signOut, Usage, Workspace } from "@/lib/api";
 
@@ -208,7 +208,7 @@ export default function Dashboard() {
         <section>
           <h2 className="mb-3 text-sm font-medium text-mute uppercase tracking-wide">Media library</h2>
           <input type="file" accept="video/*,audio/*,image/*" onChange={upload} className="mb-4 text-sm" />
-          {assets.length > 1 && (<div className="mb-3 flex flex-wrap gap-2">
+          {(assets.length > 1 || mk !== "all" || !!mq) && (<div className="mb-3 flex flex-wrap gap-2">
             <input aria-label="Search media" type="search" value={mq} onChange={e => setMq(e.target.value)} placeholder="Search media" className="min-w-0 flex-1 rounded-md bg-raised border border-line px-3 py-1.5 text-sm" />
             <select aria-label="Filter media" value={mk} onChange={e => { if (isMediaFilter(e.target.value)) { setMk(e.target.value); savePrefs({ mediaFilter: e.target.value }, []); } }} className="rounded-md bg-raised border border-line px-2 py-1.5 text-sm">
               {(Object.keys(MEDIA_FILTER_LABELS) as MediaFilter[]).map(k => <option key={k} value={k}>{MEDIA_FILTER_LABELS[k]}</option>)}</select>
@@ -227,7 +227,7 @@ export default function Dashboard() {
               {tagEdit === a.id && <TagEditor ws={cur} asset={a} onDone={saved => { setTagEdit(null); if (saved) load(cur); }} />}
             </li>)}
             {!assets.length && <li className="text-mute">No media uploaded.</li>}
-            {!!assets.length && !filterAssets(assets, mq, mk).length && <li className="text-mute" data-testid="no-media-match">No media matches.</li>}
+            {!!assets.length && !filterAssets(assets, mq, mk).length && <li className="text-mute" data-testid="no-media-match">{noMatchText(mq, mk)} <button className="text-accent hover:underline" onClick={() => { setMq(""); setMk("all"); savePrefs({ mediaFilter: "all" }, []); }}>Show all media ({assets.length})</button></li>}
           </ul>
         </section>
       </main>

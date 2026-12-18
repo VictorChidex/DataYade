@@ -1,4 +1,5 @@
 # Changelog
+## 1.53.0 — Media filter can no longer hide everything with no way back; empty lists explain themselves
 ## 1.52.0 — Rename/remove a tag everywhere; tag files from the editor
 ## 1.51.0 — Caption status badges in the media lists; no 404 for missing transcripts
 ## 1.50.0 — Disk sweep for orphaned files and a cache size cap; stale known issues corrected

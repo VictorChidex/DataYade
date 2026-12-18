@@ -6,7 +6,7 @@ import { addCaptionTrack, CAPTION_STYLES } from "@/lib/captions";
 import { loadPrefs, savePrefs } from "@/lib/prefs";
 import { SHORTCUT_GROUPS } from "@/lib/shortcuts";
 import { TagEditor } from "@/components/TagEditor";
-import { captionBadge, captionsPending, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagQuery } from "@/lib/media";
+import { noMatchText, captionBadge, captionsPending, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagQuery } from "@/lib/media";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -80,6 +80,7 @@ export default function Editor() {
         setProject(p); setRev(p.revision); setH(T.hist(doc)); setSaved(doc);
         const mk = T.marksFromDoc(p.document); setMarks(mk); setSavedMarks(`${mk.a ?? ""}|${mk.b ?? ""}`);
         await loadAssets();
+        api<{ id: string; role: string }[]>("/workspaces").then(l => setCanTag(["owner", "admin", "editor"].includes(l.find(x => x.id === ws)?.role ?? ""))).catch(() => {});
         const refresh = async () => setMtoken((await api<{ access_token: string }>("/auth/media-token")).access_token);
         await refresh();
         const iv = setInterval(refresh, 25 * 60 * 1000);
@@ -306,7 +307,7 @@ export default function Editor() {
     if (to !== null) el.scrollLeft = to;
   }, [t, pps, followOn]);
   const [keysOpen, setKeysOpen] = useState(false);
-  const [mq, setMq] = useState(""); const [mk, setMk] = useState<MediaFilter>("all"); const [ms, setMs] = useState<MediaSort>("newest"); const [tagEdit, setTagEdit] = useState<string | null>(null);
+  const [mq, setMq] = useState(""); const [mk, setMk] = useState<MediaFilter>("all"); const [ms, setMs] = useState<MediaSort>("newest"); const [tagEdit, setTagEdit] = useState<string | null>(null); const [canTag, setCanTag] = useState(false);
   const [snapOn, setSnapOn] = useState(true);
   // Remember snap and zoom in this browser: read once after the first render (so the server and client markup match), then save on change.
   useEffect(() => { const p = loadPrefs(Object.keys(CAPTION_STYLES)); setSnapOn(p.snap); setPps(p.pps); setFollowOn(p.follow); setWithChapters(p.chapters); if (isMediaSort(p.mediaSort)) setMs(p.mediaSort); if (isMediaFilter(p.mediaFilter)) setMk(p.mediaFilter); setPrefsLoaded(true); }, []);
@@ -417,7 +418,7 @@ export default function Editor() {
         <aside className="w-60 shrink-0 overflow-y-auto border-r border-line bg-panel p-3 text-sm">
           <div className="mb-2 text-xs uppercase tracking-wide text-mute">Media</div>
           <input type="file" accept="video/*,audio/*,image/*" onChange={upload} className="mb-3 w-full text-xs" />
-          {assets.length > 1 && (<div className="mb-2 flex gap-1">
+          {(assets.length > 1 || mk !== "all" || !!mq) && (<div className="mb-2 flex gap-1">
             <input aria-label="Search media" type="search" value={mq} onChange={e => setMq(e.target.value)} placeholder="Search media" className="min-w-0 flex-1 rounded border border-line bg-raised px-2 py-1 text-xs" />
             <select aria-label="Filter media" value={mk} onChange={e => { if (isMediaFilter(e.target.value)) { setMk(e.target.value); savePrefs({ mediaFilter: e.target.value }, Object.keys(CAPTION_STYLES)); } }} className="rounded border border-line bg-raised px-1 py-1 text-xs">
               {(Object.keys(MEDIA_FILTER_LABELS) as MediaFilter[]).map(k => <option key={k} value={k}>{MEDIA_FILTER_LABELS[k]}</option>)}</select>
@@ -432,11 +433,11 @@ export default function Editor() {
                   <div className="text-[10px] text-mute">{a.media_type}{a.media_type !== "image" && a.meta?.duration ? ` · ${a.meta.duration.toFixed(1)}s` : ""}{a.source === "render" ? " · render" : ""}</div>
                   {tagEdit === a.id && <TagEditor small ws={ws} asset={a} onDone={saved => { setTagEdit(null); if (saved) loadAssets(); }} />}
                   {!!a.tags?.length && tagEdit !== a.id && <div className="mt-0.5 flex flex-wrap gap-1">{a.tags.map(t => <button key={t} className="rounded-full bg-panel px-1.5 text-[10px] text-mute hover:text-fg" title="Show files with this tag" onClick={() => setMq(tagQuery(t))}>{t}</button>)}</div>}</div>
-                <button className="rounded px-1 text-[11px] text-mute hover:text-fg" aria-label={`Edit tags of ${a.filename}`} title="Edit tags" onClick={() => setTagEdit(tagEdit === a.id ? null : a.id)}>#</button>
+                {canTag && <button className="rounded px-1 text-[11px] text-mute hover:text-fg" aria-label={`Edit tags of ${a.filename}`} title="Edit tags" onClick={() => setTagEdit(tagEdit === a.id ? null : a.id)}>#</button>}
                 <button className="rounded bg-accent/20 px-1.5 text-accent hover:bg-accent hover:text-black" title="Add at playhead" onClick={() => addAsset(a)}>+</button>
               </li>))}
             {!assets.length && <li className="text-xs text-mute">Upload media to begin.</li>}
-            {!!assets.length && !filterAssets(assets, mq, mk).length && <li className="text-xs text-mute" data-testid="no-media-match">No media matches.</li>}
+            {!!assets.length && !filterAssets(assets, mq, mk).length && <li className="text-xs text-mute" data-testid="no-media-match">{noMatchText(mq, mk)} <button className="text-accent hover:underline" onClick={() => { setMq(""); setMk("all"); savePrefs({ mediaFilter: "all" }, Object.keys(CAPTION_STYLES)); }}>Show all media ({assets.length})</button></li>}
           </ul>
         </aside>
 

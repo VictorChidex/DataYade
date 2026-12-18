@@ -65,3 +65,13 @@ export function captionBadge(c: CaptionInfo): { label: string; tone: "busy" | "o
 
 /** True while any file's captions are still being made (the lists refresh until they finish). */
 export const captionsPending = (assets: { captions?: CaptionInfo }[]) => assets.some(a => a.captions?.status === "queued" || a.captions?.status === "running");
+
+/** Why the media list is empty although the library is not: names the search and the kind filter in force. */
+export function noMatchText(query: string, kind: MediaFilter): string {
+  const q = query.trim();
+  const k = { all: "", video: "video", audio: "audio", image: "image", render: "export" }[kind];
+  const none = { all: "", video: "No video files.", audio: "No audio files.", image: "No images.", render: "No exports yet." }[kind];
+  if (q && k) return `No ${k} matches "${q}".`;
+  if (q) return `No media matches "${q}".`;
+  return none || "No media matches.";
+}
