@@ -3347,6 +3347,58 @@
     ]
    }
   },
+  "/api/v1/system/capabilities": {
+   "get": {
+    "description": "In local mode (DY_ENV=dev) the person signed in owns the machine. On a hosted server the hardware is the\noperator's business, so only admins see it.",
+    "operationId": "capabilities_api_v1_system_capabilities_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "refresh",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Refresh",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Capabilities",
+    "tags": [
+     "system"
+    ]
+   }
+  },
   "/api/v1/workspaces": {
    "get": {
     "operationId": "list_workspaces_api_v1_workspaces_get",

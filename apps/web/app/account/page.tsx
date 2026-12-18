@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api, download, ensureSession, setToken, Workspace } from "@/lib/api";
+import SystemCheck from "@/components/SystemCheck";
 
 type Me = { id: string; email: string; name: string; email_verified: boolean; two_factor?: boolean };
 type Sess = { id: string; started: string; last_active: string; ip: string; device: string };
@@ -121,6 +122,8 @@ export default function Account() {
         <ul className="space-y-1">{sessions.map(s => <li key={s.id} className="text-mute">{s.device || "Unknown device"} · {s.ip || "?"} · started {new Date(s.started).toLocaleString()}</li>)}</ul>
         <button className={btn} disabled={busy} onClick={() => run(async () => { await api("/auth/logout-all", { method: "POST" }); setToken(null); router.replace("/"); })}>Sign out everywhere</button>
       </section>
+
+      <SystemCheck card={card} btn={btn} />
 
       <section className={card} aria-label="Your data">
         <h2 className="font-medium">Download your data</h2>

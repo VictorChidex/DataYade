@@ -58,21 +58,31 @@ def probe(path) -> dict:
     return out
 
 
+HW_H264 = ("h264_nvenc", "h264_qsv", "h264_amf", "h264_videotoolbox")  # NVIDIA, Intel, AMD, Apple
+
+
+@lru_cache
+def encoder_works(enc: str) -> bool:
+    """A listed encoder is not necessarily usable (no GPU or driver), so try a real one-frame encode."""
+    ff = find_bin("ffmpeg")
+    if not ff:
+        return False
+    try:
+        r = subprocess.run([ff, "-v", "error", "-f", "lavfi", "-i", "color=s=256x256:d=0.1",
+                            "-frames:v", "1", "-c:v", enc, "-f", "null", "-"],
+                           capture_output=True, timeout=20, creationflags=_NOWIN)
+        return r.returncode == 0
+    except subprocess.SubprocessError:
+        return False
+
+
 @lru_cache
 def pick_encoder(prefer_hw: bool = True) -> tuple[str, list[str]]:
-    """Choose an H.264 encoder. A listed encoder is not necessarily usable (no GPU/driver),
-    so each hardware candidate is verified with a real 1-frame test encode."""
-    ff = find_bin("ffmpeg")
-    if prefer_hw and ff:
-        for enc in ("h264_nvenc", "h264_qsv", "h264_videotoolbox"):
-            try:
-                r = subprocess.run([ff, "-v", "error", "-f", "lavfi", "-i", "color=s=256x256:d=0.1",
-                                    "-frames:v", "1", "-c:v", enc, "-f", "null", "-"],
-                                   capture_output=True, timeout=20, creationflags=_NOWIN)
-                if r.returncode == 0:
-                    return enc, ["-b:v", "8M"] if enc != "h264_qsv" else ["-global_quality", "23"]
-            except subprocess.SubprocessError:
-                pass
+    """Choose an H.264 encoder: the first hardware one that really works, else the CPU (libx264)."""
+    if prefer_hw:
+        for enc in HW_H264:
+            if encoder_works(enc):
+                return enc, ["-b:v", "8M"] if enc != "h264_qsv" else ["-global_quality", "23"]
     return "libx264", ["-preset", "veryfast", "-crf", "20"]
 
 

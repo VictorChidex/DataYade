@@ -32,6 +32,7 @@ Cost controls come first (owner's cloud-cost requirement: no single user may run
 8. **Webinars** (registration, event page, replay).
 
 ## Waiting on the owner
+- Desktop app: Rust toolchain, Tauri packages and MSVC build tools (downloads); code-signing certificate (Windows) and Apple Developer Program + a Mac (macOS) for signed releases (DESKTOP_INSTALLATION.md).
 - Mobile apps: new npm packages (Expo, LiveKit React Native and native modules), Android tooling (JDK, Android Studio) or an Expo account for cloud builds; Google Play and Apple Developer accounts for store releases (MOBILE_DEPLOYMENT.md).
 - Platform developer accounts / OAuth apps (YouTube, Facebook, LinkedIn, Twitch) for destinations, comments and publishing.
 - A paid AI generation provider, or a GPU, for text/image-to-video.

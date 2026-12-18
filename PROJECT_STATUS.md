@@ -51,6 +51,17 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Hardware compatibility check and desktop plan (v1.124.0)
+The owner asked for installable Windows and macOS apps (Tauri 2). The app itself can't be built here yet: no Rust toolchain (a download), and signed releases need paid certificates and a Mac. Plan written in `docs/DESKTOP_ARCHITECTURE.md` (UI separate from native services, local and cloud processing modes, the 15 requirements one by one with their real state, security, distribution risks including the FFmpeg licence) and `docs/DESKTOP_INSTALLATION.md` (build needs, outputs, install, upgrade, uninstall, release testing, troubleshooting).
+
+Built now, because the desktop app and the local web mode both need it:
+- **Hardware compatibility check** (`app/hardware.py`, `GET /api/v1/system/capabilities`). Reports the processor, threads, memory, free disk where media lives, graphics adapters, the FFmpeg version, every hardware encoder in the FFmpeg build (each confirmed by a real one-frame encode), local captions and live-studio keys. Pass/warn/fail rules live in a pure function. Processing modes are reported honestly: this computer available, cloud processing not configured.
+- **Who sees it:** in local mode, the signed-in user (they own the machine); on a hosted server, admins only.
+- **"This computer" on the account page**, with "Check again". Found while checking it: encoder results were cached for the life of the server, so a new driver or FFmpeg would have gone unnoticed. "Check again" now clears those caches, and exports pick up the change too.
+- **Export encoder chain** shares the same probe and now also tries AMD (`h264_amf`). Not tested on AMD hardware; the probe makes it safe, since an encoder is only used if a real test encode succeeds.
+
+How it was checked: 6 new tests (`test_hardware.py`); the contract test caught the new route until the contract was regenerated (97 paths); full API suite 278 passed. In the browser on this PC (Windows 11, i7-8550U, 15.8 GB, Intel UHD 620): every check passes, exports use Intel Quick Sync (h264_qsv, hevc_qsv), NVENC and AMF are listed in the FFmpeg build but correctly found unusable, cloud processing is shown as not configured, and "Check again" re-runs the check (new timestamp).
+
 ## Mobile groundwork: native sign-in and a shared API contract (v1.123.0)
 The owner asked for native Android and iOS apps (Expo, React Native) on the same backend. Plan written in `docs/MOBILE_ARCHITECTURE.md` (stack, shared code, permissions, background rules, poor networks, battery, accessibility, store purchase rules, feature-by-feature readiness) and `docs/MOBILE_DEPLOYMENT.md` (tools this machine lacks, setup, testing, Google Play and App Store steps). The app itself is not started: it needs new npm packages and Android/iOS tooling or an Expo account (owner).
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.124.0 — Hardware compatibility check
+- "This computer" on the account page: processor, memory, disk, graphics, FFmpeg and working hardware encoders, captions and live readiness, and where processing can run.
+- Exports also try AMD's hardware encoder; "Check again" picks up new drivers without a restart.
+- Desktop architecture and installation plans.
+
 ## 1.123.0 — Mobile groundwork
 - Native apps can sign in with the refresh token kept in the OS keychain (`X-DY-Client: native`); browsers can't use that mode.
 - The API contract is published to `packages/api-contract/openapi.json` and checked by a test.
