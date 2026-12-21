@@ -5,6 +5,7 @@ The host (or a co-host) opens a *take*; browsers in the room ask whether one is 
 Participants prove who they are with the room pass (LiveKit access token) they joined with: it is signed with the
 LiveKit secret, names the room and their identity, so guests need no account."""
 import hashlib
+import math
 import subprocess
 import time
 import uuid
@@ -21,7 +22,9 @@ from .. import quota
 from ..config import settings
 from ..db import get_db
 from ..mediatools import find_bin
-from ..models import AuditLog, LocalTake, LocalTrack, Studio, User
+from ..deps import current_user, require_role
+from ..models import Asset, AuditLog, LocalTake, LocalTrack, Project, Studio, User
+from ..timeline import Timeline
 from ..sniff import sniff
 from ..storage import storage
 from ..studio_access import Actor, aware, studio_actor
@@ -207,17 +210,72 @@ async def complete(workspace_id: str, studio_id: str, take_id: str, track_id: st
     stamp = aware(t.started_at).strftime("%Y-%m-%d %H-%M")
     name = f"{m.studio.name[:60]} - {tr.name or tr.identity} - local {stamp}.{ext}"
     owner = db.get(User, t.started_by)
-    tr.status = "ready"  # stops it counting as an upload in progress before the file is counted as an asset
+    tr.status = "saving"  # no longer counted as bytes in flight once the file itself is counted
     db.flush()
+
+    def link(s: Session, asset) -> None:  # same commit as the new library file
+        x = s.get(LocalTrack, track_id)
+        x.status, x.asset_id = "ready", asset.id
+
     try:
-        asset = await run_in_threadpool(register_asset, db, workspace_id, owner, key, name, media_type, mime, dst.stat().st_size, digest)
+        asset = await run_in_threadpool(register_asset, db, workspace_id, owner, key, name, media_type, mime, dst.stat().st_size,
+                                        digest, None, "local-recording", link)
     except HTTPException as e:
+        db.rollback()
         tr = db.get(LocalTrack, track_id)
         tr.status, tr.error = "failed", str(e.detail)[:200]
         db.commit()
         raise
-    tr = db.get(LocalTrack, track_id)
-    tr.asset_id = asset.id
-    asset.source = asset.source if asset.source not in (None, "", "upload") else "local-recording"
-    db.commit()
     return {"status": "ready", "asset_id": asset.id}
+
+
+# ---- one click from a take to an editor project with everyone lined up
+def grid_place(i: int, n: int) -> dict:
+    """Where person i of n sits: a grid filling the frame (1: full frame, 2: side by side, 3-4: 2x2, ...)."""
+    if n <= 1:
+        return {"t": 0, "scale": 1.0, "x": 0.0, "y": 0.0}
+    cols = math.ceil(math.sqrt(n))
+    rows = math.ceil(n / cols)
+    r, c = divmod(i, cols)
+    in_row = min(cols, n - r * cols)          # a short last row is centred
+    shift = (cols - in_row) / (2 * cols)
+    return {"t": 0, "scale": round(1 / max(cols, rows), 4), "x": round((c + 0.5) / cols - 0.5 + shift, 4),
+            "y": round((r + 0.5) / rows - 0.5, 4)}
+
+
+@router.post("/{take_id}/project", status_code=201)
+def take_project(workspace_id: str, studio_id: str, take_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """A new editor project with every saved file of the take, each starting when that person started recording."""
+    require_role(db, user, workspace_id, "editor")
+    s = db.get(Studio, studio_id)
+    if not s or s.workspace_id != workspace_id:
+        raise HTTPException(404, "Studio not found")
+    t = _take(db, studio_id, take_id)
+    rows = []
+    for tr in db.scalars(select(LocalTrack).where(LocalTrack.take_id == t.id, LocalTrack.status == "ready").order_by(LocalTrack.created_at)):
+        a = db.get(Asset, tr.asset_id) if tr.asset_id else None
+        dur = float((a.meta or {}).get("duration") or 0) if a else 0
+        if a and a.workspace_id == workspace_id and dur > 0:
+            rows.append((tr, a, dur))
+    if not rows:
+        raise HTTPException(409, "No saved files in this take yet")
+    t0 = min(aware(tr.created_at) for tr, _, _ in rows)
+    video = [r for r in rows if r[1].media_type == "video" and (r[1].meta or {}).get("width")]
+    audio = [r for r in rows if r not in video]
+    tracks, n = [], len(video)
+    # the first person ends up on top; each gets their own track so they can be trimmed or moved separately
+    for i, (tr, a, dur) in reversed(list(enumerate(video))):
+        tracks.append({"id": f"V{i + 1}", "kind": "video", "clips": [{
+            "id": f"p{i + 1}", "asset_id": a.id, "start": round((aware(tr.created_at) - t0).total_seconds(), 3), "duration": dur,
+            "in_point": 0, "speed": 1, "volume": 1, "muted": False, "keys": [grid_place(i, n)]}]})
+    tracks.append({"id": "A1", "kind": "audio", "clips": [{
+        "id": f"a{i + 1}", "asset_id": a.id, "start": round((aware(tr.created_at) - t0).total_seconds(), 3), "duration": dur,
+        "in_point": 0, "speed": 1, "volume": 1, "muted": False} for i, (tr, a, dur) in enumerate(audio)]})
+    doc = {"version": 1, "width": 1920 if n > 1 else (video[0][1].meta.get("width") if video else 1280),
+           "height": 1080 if n > 1 else (video[0][1].meta.get("height") if video else 720), "fps": 30, "tracks": tracks}
+    Timeline.model_validate(doc)
+    stamp = aware(t.started_at).strftime("%Y-%m-%d %H-%M")
+    p = Project(workspace_id=workspace_id, name=f"{s.name[:100]} - local recording {stamp}", kind="video", document=doc)
+    db.add(p)
+    db.commit()
+    return {"id": p.id, "name": p.name, "people": len(rows)}

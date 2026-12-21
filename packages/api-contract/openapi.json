@@ -8194,6 +8194,75 @@
     ]
    }
   },
+  "/api/v1/workspaces/{workspace_id}/studios/{studio_id}/local-takes/{take_id}/project": {
+   "post": {
+    "description": "A new editor project with every saved file of the take, each starting when that person started recording.",
+    "operationId": "take_project_api_v1_workspaces__workspace_id__studios__studio_id__local_takes__take_id__project_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "take_id",
+      "required": true,
+      "schema": {
+       "title": "Take Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Take Project",
+    "tags": [
+     "local recording"
+    ]
+   }
+  },
   "/api/v1/workspaces/{workspace_id}/studios/{studio_id}/local-takes/{take_id}/stop": {
    "post": {
     "operationId": "stop_api_v1_workspaces__workspace_id__studios__studio_id__local_takes__take_id__stop_post",

@@ -71,10 +71,11 @@ async def upload(workspace_id: str, file: UploadFile, user: User = Depends(curre
 
 
 def register_asset(db: Session, workspace_id: str, user: User, key: str, filename: str, media_type: str, mime: str,
-                   size: int, digest: str, upload=None) -> Asset:
+                   size: int, digest: str, upload=None, source: str = "upload", link=None) -> Asset:
     """The file is already stored under `key`: de-duplicate, check the quota, record, and kick off proxies / waveform /
     auto-captions. The duplicate check, quota check and save happen together under the workspace's quota lock.
-    `upload` is the finished chunked-upload session: its reserved space is handed over to the new file in the same commit."""
+    `upload` is the finished chunked-upload session: its reserved space is handed over to the new file in the same commit.
+    `link(db, asset)` runs inside that same commit, so whatever points at the new file can never be left half-saved."""
     meta = probe(storage.path(key))  # slow-ish: done before taking the lock
     with quota_mod.lock(workspace_id):
         existing = db.scalar(select(Asset).where(Asset.workspace_id == workspace_id, Asset.sha256 == digest))
@@ -82,7 +83,9 @@ def register_asset(db: Session, workspace_id: str, user: User, key: str, filenam
             storage.delete(key)
             if upload is not None:
                 db.delete(upload)
-                db.commit()
+            if link is not None:
+                link(db, existing)
+            db.commit()
             return existing
         try:
             quota_mod.check(db, workspace_id, size, exclude_upload=upload.id if upload is not None else None)
@@ -96,8 +99,11 @@ def register_asset(db: Session, workspace_id: str, user: User, key: str, filenam
             db.delete(upload)
         asset = Asset(workspace_id=workspace_id, uploader_id=user.id,
                       filename=filename[:255], media_type=media_type,
-                      mime=mime, size=size, sha256=digest, storage_key=key, meta=meta)
+                      mime=mime, size=size, sha256=digest, storage_key=key, meta=meta, source=source)
         db.add(asset)
+        if link is not None:
+            db.flush()
+            link(db, asset)
         db.add(UsageEvent(workspace_id=workspace_id, user_id=user.id, kind="storage.upload", quantity=size))
         db.commit()
     proxies.request(db, asset)

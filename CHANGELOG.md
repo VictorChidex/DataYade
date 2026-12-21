@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.140.0 — Edit a local take together
+- "Edit together" opens a local recording take as one project with everyone side by side and lined up.
+- Fixed: a local file finishing at the same moment as another could be left unlinked from its take.
+
 ## 1.139.0 — Local recording
 - "Record everyone locally": each person's browser records their own camera and microphone and uploads it as it goes; files land in the media library.
 

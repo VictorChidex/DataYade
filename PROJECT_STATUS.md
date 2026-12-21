@@ -51,6 +51,26 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Edit a local take together (v1.140.0)
+The follow-up to local recording: once a take is over and the files are in, the host's Local recording panel shows **Edit together →**.
+- **What it opens:** one new editor project with every saved file of the take.
+  - Each person is on their own video track, laid out in a grid that fills the frame: 2 people side by side, 3–4 in a 2×2 grid, and so on. The project is 1920×1080; one person alone keeps their own size.
+  - Each clip starts at the moment that person started recording, so everyone is lined up.
+  - Sound-only files go on an audio track.
+  - Every clip can be trimmed, moved or rearranged like any other.
+- **Who can use it:** workspace editors (co-hosts see the panel but not this button, as the project belongs to the workspace).
+- **Bug fixed along the way:** when two people's files finished at the same moment, the host's file reached the library but was left without a link to its track. That broke "Edit together" for that person.
+  - Adding the library file and linking it to the track are now one database write, so they can't get out of step. The same goes for a file that is already in the library.
+  - Local files are now marked as local recordings from the start.
+
+How it was checked:
+- **Tests:** 3 new API tests (grid layout stays inside the frame for 1–9 people, a 2-person take opens as a lined-up 1920×1080 project, outsiders refused, the same file twice links to one library item). Totals: 310 API, 203 web.
+- **In the live studio** (test pattern):
+  - The host and a guest (second tab, invite link) recorded for 10 seconds; both files were saved and linked, and the API logged no errors.
+  - **Edit together** opened the editor with both on their own tracks. The guest had started 1.3 s earlier, so the host's clip starts at 1.3 s.
+  - At 5 s the preview shows them side by side, with their burned-in clocks 20 ms apart.
+  - The test projects and files were deleted afterwards.
+
 ## Local per-participant recording (v1.139.0)
 Roadmap item 6, a Riverside-style feature: each person is recorded on their own computer at full quality, so a bad connection lowers the live picture but not the recording.
 - **Starting:** the host or a co-host clicks **Record everyone locally** in the studio's new Local recording panel. This opens a "take".

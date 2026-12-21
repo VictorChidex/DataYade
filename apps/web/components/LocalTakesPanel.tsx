@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { mb } from "@/lib/localrec";
 
-type Track = { id: string; name: string; status: "uploading" | "ready" | "failed"; received: number; asset_id: string | null; error: string };
+type Track = { id: string; name: string; status: "uploading" | "saving" | "ready" | "failed"; received: number; asset_id: string | null; error: string };
 type Take = { id: string; started_at: string; ended_at: string | null; tracks: Track[] };
 type Call = <T>(path: string, init?: RequestInit) => Promise<T>;
 
-export default function LocalTakesPanel({ base, call }: { base: string; call: Call }) {
+export default function LocalTakesPanel({ base, call, onEdit }: { base: string; call: Call; onEdit?: (takeId: string) => Promise<void> }) {
   const [takes, setTakes] = useState<Take[]>([]);
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const load = useCallback(async () => { try { setTakes(await call<Take[]>(`${base}/local-takes`)); } catch (e) { setErr((e as Error).message); } }, [base, call]);
@@ -34,8 +34,13 @@ export default function LocalTakesPanel({ base, call }: { base: string; call: Ca
       {last.tracks.map(t => <li key={t.id} className="flex gap-2">
         <span className="truncate">{t.name}</span>
         <span className={`ml-auto shrink-0 ${t.status === "failed" ? "text-accent" : t.status === "ready" ? "text-ok" : "text-mute"}`} title={t.error}>
-          {t.status === "ready" ? "Saved to library" : t.status === "failed" ? "Failed" : `${mb(t.received)}…`}</span>
+          {t.status === "ready" ? "Saved to library" : t.status === "failed" ? "Failed" : t.status === "saving" ? "Saving…" : `${mb(t.received)}…`}</span>
       </li>)}
     </ul>}
+    {onEdit && last && !open && last.tracks.some(t => t.status === "ready") && <button disabled={busy}
+      className="w-full rounded bg-accent px-2 py-1 font-medium text-black disabled:opacity-50"
+      onClick={async () => { setBusy(true); setErr(""); try { await onEdit(last.id); } catch (e) { setErr((e as Error).message); setBusy(false); } }}>
+      Edit together →</button>}
+    {onEdit && last && !open && last.tracks.some(t => t.status === "ready") && <p className="text-mute">Opens one editor project with everyone's file side by side, each starting when they started recording.</p>}
   </div>;
 }

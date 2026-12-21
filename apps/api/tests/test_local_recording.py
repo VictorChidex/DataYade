@@ -105,3 +105,63 @@ def test_bad_files_and_stale_uploads(c):
 def _h(c, email):
     r = c.post("/api/v1/auth/login", json={"email": email, "password": "correct-horse-1"})
     return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+
+def test_grid_places_people_inside_the_frame():
+    from app.routers.local_rec import grid_place
+    assert grid_place(0, 1) == {"t": 0, "scale": 1.0, "x": 0.0, "y": 0.0}
+    assert [(p["x"], p["y"], p["scale"]) for p in (grid_place(0, 2), grid_place(1, 2))] == [(-0.25, 0.0, 0.5), (0.25, 0.0, 0.5)]
+    three = [grid_place(i, 3) for i in range(3)]
+    assert [(p["x"], p["y"]) for p in three] == [(-0.25, -0.25), (0.25, -0.25), (0.0, 0.25)]  # short last row centred
+    for n in range(1, 10):
+        for i in range(n):
+            p = grid_place(i, n)
+            half = p["scale"] / 2
+            assert -0.5 <= p["x"] - half and p["x"] + half <= 0.5 + 1e-9 and -0.5 <= p["y"] - half and p["y"] + half <= 0.5 + 1e-9
+
+
+def test_take_opens_as_one_project_lined_up(c, monkeypatch):
+    from datetime import timedelta
+    from app.models import LocalTrack
+    h, w, s = mk(c, "lr5@x.com")
+    base = f"/api/v1/workspaces/{w}/studios/{s['id']}/local-takes"
+    take = c.post(base, headers=h).json()["id"]
+    assert c.post(f"{base}/{take}/project", headers=h).status_code == 409  # nothing saved yet
+    ids = []
+    for who, secs in (("Ada", 30.0), ("Bo", 20.0)):
+        g = {"X-Room-Token": join(c, invite(c, h, w, s)["token"], who).json()["token"]}
+        tid = c.post(f"{base}/{take}/tracks", headers=g, json={}).json()["id"]
+        c.put(f"{base}/{take}/tracks/{tid}?offset=0", headers=g, content=WEBM + who.encode())
+        monkeypatch.setattr("app.routers.media.probe", lambda p, d=secs: {"duration": d, "width": 1280, "height": 720})
+        assert c.post(f"{base}/{take}/tracks/{tid}/complete", headers=g).status_code == 200
+        ids.append(tid)
+    with SessionLocal() as db:  # Bo pressed record 1.5 s after Ada
+        a, b = db.get(LocalTrack, ids[0]), db.get(LocalTrack, ids[1])
+        b.created_at = a.created_at + timedelta(seconds=1.5)
+        db.commit()
+    other, _, _ = mk(c, "lr6@x.com")
+    assert c.post(f"{base}/{take}/project", headers=other).status_code == 404
+    r = c.post(f"{base}/{take}/project", headers=h)
+    assert r.status_code == 201 and r.json()["people"] == 2
+    doc = c.get(f"/api/v1/workspaces/{w}/projects/{r.json()['id']}", headers=h).json()["document"]
+    assert (doc["width"], doc["height"]) == (1920, 1080)
+    v = {t["id"]: t["clips"][0] for t in doc["tracks"] if t["kind"] == "video"}
+    assert v["V1"]["start"] == 0 and v["V2"]["start"] == 1.5 and v["V1"]["duration"] == 30.0
+    assert v["V1"]["keys"][0]["x"] == -0.25 and v["V2"]["keys"][0]["x"] == 0.25
+    assert [t["id"] for t in doc["tracks"]][-1] == "A1"
+
+
+def test_same_file_twice_links_to_the_existing_one(c):
+    h, w, s = mk(c, "lr7@x.com")
+    base = f"/api/v1/workspaces/{w}/studios/{s['id']}/local-takes"
+    hp = host_pass(c, h, w, s)
+    take = c.post(base, headers=h).json()["id"]
+    got = []
+    for _ in range(2):
+        tid = c.post(f"{base}/{take}/tracks", headers=hp, json={}).json()["id"]
+        c.put(f"{base}/{take}/tracks/{tid}?offset=0", headers=hp, content=WEBM + b"same")
+        got.append(c.post(f"{base}/{take}/tracks/{tid}/complete", headers=hp).json()["asset_id"])
+    assert got[0] == got[1]
+    assert [t["status"] for t in c.get(base, headers=h).json()[0]["tracks"]] == ["ready", "ready"]
+    with SessionLocal() as db:
+        assert db.get(Asset, got[0]).source == "local-recording"
