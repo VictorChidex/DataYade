@@ -51,6 +51,22 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Studio device controls (v1.133.0)
+Roadmap item 1 (StreamYard gap): better control of the devices people use in the studio. Browser APIs only, nothing new downloaded.
+- **Before joining (pre-broadcast check):**
+  - camera and microphone choice, as before;
+  - **Test microphone**, with a live level meter;
+  - switches for noise suppression, echo cancellation and automatic volume (gain), all on by default;
+  - a **Speaker** choice, shown only in browsers that can route sound (Chrome, Edge);
+  - **Mirror my video**, which flips only your own view; everyone else and the recording see you the right way round.
+- **In the room:** a level meter next to "Mute mic", and a **Devices** panel to change the speaker and mirroring without leaving.
+- **Remembered:** the choices are saved in this browser. A saved device that's been unplugged falls back to the default instead of blocking the join, and the lists refresh when devices are plugged in or out.
+
+How it was checked:
+- **Tests:** 5 new web tests (`lib/devices.test.ts`): saving and loading, with bad values falling back; the microphone options; unplugged devices; the level meter maths; detecting speaker support. Totals: 192 web, 291 API.
+- **In the browser:** all the controls showed on the pre-join screen. Turning off noise suppression stayed off after a reload, then the setting was cleared again. The browser pane blocks microphones, so "Test microphone" showed its refusal message ("Microphone unavailable: Permission denied"), as it should.
+- **Not checked:** the live meter moving, a speaker switch, and the switches' effect on a real microphone. They need a real microphone and the LiveKit room, and Docker isn't running right now.
+
 ## Recording retention, opt-in per workspace (v1.132.0)
 Cost control item 0d, which finishes roadmap item 0. Recordings are the largest files the platform keeps, so a workspace can now choose to delete old ones automatically. It's off unless the owner turns it on; nobody's media is deleted without that choice.
 - **Setting:** on the dashboard, owners and admins see "Delete studio recordings after", with "Never (keep them)" (the default) or 7, 14, 30, 60, 90, 180 or 365 days. Saving is audit-logged. Workspace settings now update only the fields sent.

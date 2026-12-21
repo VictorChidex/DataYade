@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.133.0 — Studio device controls
+- Microphone test with a level meter, speaker choice, noise suppression / echo cancellation / automatic gain switches, and mirrored self-view.
+- Device choices are remembered per browser; unplugged devices fall back to the default.
+
 ## 1.132.0 — Recording retention
 - Workspace owners can choose to delete studio recordings after 7–365 days (default: keep); recordings used in a project are kept.
 - Workspace settings update only the fields sent.
