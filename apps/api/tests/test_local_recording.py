@@ -142,7 +142,7 @@ def test_take_opens_as_one_project_lined_up(c, monkeypatch):
     other, _, _ = mk(c, "lr6@x.com")
     assert c.post(f"{base}/{take}/project", headers=other).status_code == 404
     r = c.post(f"{base}/{take}/project", headers=h)
-    assert r.status_code == 201 and r.json()["people"] == 2
+    assert r.status_code == 201 and r.json()["people"] == 2 and r.json()["files"] == 2
     doc = c.get(f"/api/v1/workspaces/{w}/projects/{r.json()['id']}", headers=h).json()["document"]
     assert (doc["width"], doc["height"]) == (1920, 1080)
     v = {t["id"]: t["clips"][0] for t in doc["tracks"] if t["kind"] == "video"}
@@ -165,3 +165,60 @@ def test_same_file_twice_links_to_the_existing_one(c):
     assert [t["status"] for t in c.get(base, headers=h).json()[0]["tracks"]] == ["ready", "ready"]
     with SessionLocal() as db:
         assert db.get(Asset, got[0]).source == "local-recording"
+
+
+
+def test_reload_leaves_a_file_the_server_saves(c, monkeypatch):
+    """A browser reloads mid-take: its first file stops getting chunks and a new one starts. The server saves the first
+    after a while, and Edit together puts both pieces on that person's track, one after the other."""
+    from datetime import datetime, timedelta, timezone
+    from app.routers import local_rec
+    h, w, s = mk(c, "lr8@x.com")
+    base = f"/api/v1/workspaces/{w}/studios/{s['id']}/local-takes"
+    take = c.post(base, headers=h).json()["id"]
+    g = {"X-Room-Token": join(c, invite(c, h, w, s)["token"], "Cy").json()["token"]}
+    monkeypatch.setattr("app.routers.media.probe", lambda p: {"duration": 10.0, "width": 1280, "height": 720})
+    first = c.post(f"{base}/{take}/tracks", headers=g, json={}).json()["id"]
+    c.put(f"{base}/{take}/tracks/{first}?offset=0", headers=g, content=WEBM + b"one")
+    later = datetime.now(timezone.utc) + timedelta(seconds=100)
+    with SessionLocal() as db:   # not replaced yet and the take is still on: left alone
+        assert local_rec.save_abandoned(db, now=later) == 0
+    second = c.post(f"{base}/{take}/tracks", headers=g, json={}).json()["id"]   # after the reload (same name)
+    c.put(f"{base}/{take}/tracks/{second}?offset=0", headers=g, content=WEBM + b"two")
+    with SessionLocal() as db:
+        db.get(LocalTrack, second).created_at = db.get(LocalTrack, first).created_at + timedelta(seconds=12)
+        db.commit()
+        assert local_rec.save_abandoned(db, now=datetime.now(timezone.utc) + timedelta(seconds=30)) == 0  # too soon
+        assert local_rec.save_abandoned(db, now=later) == 1
+        assert db.get(LocalTrack, first).status == "ready" and db.get(LocalTrack, second).status == "uploading"
+    # the old tab coming back can't add to a saved file; finishing it again just reports it
+    assert c.put(f"{base}/{take}/tracks/{first}?offset=100", headers=g, content=b"x").status_code == 409
+    assert c.post(f"{base}/{take}/tracks/{first}/complete", headers=g).json()["status"] == "ready"
+    assert c.post(f"{base}/{take}/tracks/{second}/complete", headers=g).status_code == 200
+    c.post(f"{base}/{take}/stop", headers=h)
+    doc = c.get(f"/api/v1/workspaces/{w}/projects/{c.post(f'{base}/{take}/project', headers=h).json()['id']}", headers=h).json()["document"]
+    clips = [t for t in doc["tracks"] if t["kind"] == "video"]
+    assert len(clips) == 1 and [x["start"] for x in clips[0]["clips"]] == [0.0, 12.0]
+
+
+def test_ended_take_and_empty_uploads(c):
+    from datetime import datetime, timedelta, timezone
+    from app.routers import local_rec
+    from app import sweep
+    h, w, s = mk(c, "lr9@x.com")
+    base = f"/api/v1/workspaces/{w}/studios/{s['id']}/local-takes"
+    hp = host_pass(c, h, w, s)
+    take = c.post(base, headers=h).json()["id"]
+    empty = c.post(f"{base}/{take}/tracks", headers=hp, json={}).json()["id"]
+    some = c.post(f"{base}/{take}/tracks", headers=hp, json={"name": "Other"}).json()["id"]
+    c.put(f"{base}/{take}/tracks/{some}?offset=0", headers=hp, content=WEBM + b"three")
+    with SessionLocal() as db:   # the sweep must not delete a recording that's still arriving
+        assert (sweep.settings.media_dir / db.get(LocalTrack, some).part_key).exists()
+        r = sweep.sweep(db, now=datetime.now(timezone.utc) + timedelta(days=1), apply=False)
+        assert not any(db.get(LocalTrack, some).part_key in str(p) for p in r.get("paths", r.get("orphan_paths", [])))
+    c.post(f"{base}/{take}/stop", headers=h)
+    with SessionLocal() as db:
+        assert local_rec.save_abandoned(db, now=datetime.now(timezone.utc) + timedelta(minutes=2)) == 0   # give late uploads time
+        assert local_rec.save_abandoned(db, now=datetime.now(timezone.utc) + timedelta(minutes=6)) == 1
+        assert db.get(LocalTrack, some).status == "ready"
+        assert db.get(LocalTrack, empty).status == "failed"

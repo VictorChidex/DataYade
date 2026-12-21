@@ -51,6 +51,30 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Local recording survives a reload (v1.141.0)
+Finishes roadmap item 6. Before this, a reload or a closed tab threw away that person's whole local file.
+- **The server saves abandoned uploads.** A check every 30 seconds saves a file that has stopped getting data, using everything that arrived, when:
+  - the same person has started a new file in the take (they came back after a reload) and nothing has arrived for 90 seconds;
+  - or the take has ended and nothing has arrived for 5 minutes (time for slow uploads to finish);
+  - or nothing has arrived for 30 minutes.
+- **The saved file is complete.** What arrived is a playable start of the WebM, and FFmpeg writes its length as usual.
+- **No double saves.** The browser and the server claim a file before saving it, so it can't be saved twice; an old tab coming back is told the file is already saved.
+- **Recording carries on after a reload.** Re-entering the studio while a take is on starts a new file as soon as the camera or microphone is up.
+  - *Bug fixed:* someone joining while a take was already running got "you have no camera or microphone to record" and was never recorded, because the check ran before their camera had started. This affected anyone joining late, not just reloads.
+- **Edit together** now puts all of a person's files on that person's one track, one after the other at their real times.
+- **Bug fixed:** the disk sweep (which removes files no database record points at) didn't know about local recordings still arriving, and could have deleted the partial file of a recording longer than an hour. It now keeps them.
+
+How it was checked:
+- **Tests:** 2 new API tests:
+  - a reload: left alone at first, saved once replaced and idle, an old tab can't add to a saved file, both pieces on one track at 0 s and 12 s;
+  - an ended take: saved only after 5 minutes, an empty upload marked failed, the sweep keeping the file.
+  - Totals: 312 API, 203 web.
+- **In the live studio** (test pattern):
+  - I started a take, recorded about 10 seconds, and reloaded the page. On re-entering, the new recorder hit the late-join bug above; after the fix, recording carried on straight away in a new file.
+  - About 90 seconds later the server saved the first file (8 seconds: the piece being recorded at the moment of the reload was lost, as expected).
+  - After stopping, Edit together showed one track with the 8-second clip at 0 s and the 48-second clip at 1:30, the real gap.
+  - The test files and project were deleted.
+
 ## Edit a local take together (v1.140.0)
 The follow-up to local recording: once a take is over and the files are in, the host's Local recording panel shows **Edit together →**.
 - **What it opens:** one new editor project with every saved file of the take.

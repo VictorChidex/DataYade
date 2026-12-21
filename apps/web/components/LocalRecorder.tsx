@@ -1,7 +1,7 @@
 "use client";
 // Records this participant's own camera + microphone in the browser while the host has local recording on, and
 // uploads it in chunks as it goes, so the saved file has full quality whatever the connection did to the live picture.
-import { Room, Track } from "livekit-client";
+import { Room, RoomEvent, Track } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BASE } from "@/lib/api";
 import { ChunkUploader, mb, pickMime } from "@/lib/localrec";
@@ -16,6 +16,15 @@ export default function LocalRecorder({ room, info }: { room: Room; info: Info }
   const [msg, setMsg] = useState("");
   const [, force] = useState(0);
   const cur = useRef<Cur | null>(null);
+  const starting = useRef(false);
+  const [devices, setDevices] = useState(0);   // bumps when this person's camera or microphone (re)appears
+
+  // someone joining while a take is on (or coming back after a reload) has no camera yet at the first check
+  useEffect(() => {
+    const bump = () => setDevices(n => n + 1);
+    room.on(RoomEvent.LocalTrackPublished, bump).on(RoomEvent.LocalTrackUnpublished, bump);
+    return () => { room.off(RoomEvent.LocalTrackPublished, bump).off(RoomEvent.LocalTrackUnpublished, bump); };
+  }, [room]);
   const finishing = useRef<ChunkUploader | null>(null);
 
   const req = useCallback((path: string, init: RequestInit = {}) =>
@@ -46,6 +55,13 @@ export default function LocalRecorder({ room, info }: { room: Room; info: Info }
   }, [req]);
 
   const begin = useCallback(async (takeId: string) => {
+    if (starting.current) return;
+    starting.current = true;
+    try { await start(takeId); } finally { starting.current = false; }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [room, req]);
+
+  const start = async (takeId: string) => {
     const lp = room.localParticipant;
     const tracks = [lp.getTrackPublication(Track.Source.Camera)?.track?.mediaStreamTrack, lp.getTrackPublication(Track.Source.Microphone)?.track?.mediaStreamTrack]
       .filter((t): t is MediaStreamTrack => !!t && t.readyState === "live");
@@ -70,13 +86,13 @@ export default function LocalRecorder({ room, info }: { room: Room; info: Info }
     rec.onerror = () => { setMsg("Recording stopped unexpectedly; what was recorded is being saved"); void finish(c); };
     rec.start(4000);
     cur.current = c; setState("recording"); setMsg("");
-  }, [room, req, finish]);
+  };
 
   useEffect(() => {
     const c = cur.current;
     if (take && !c) void begin(take);
     else if (c && c.take !== take) void finish(c);
-  }, [take, begin, finish]);
+  }, [take, devices, begin, finish]);
 
   // leaving the studio stops the recording and sends what's left; closing the tab mid-upload asks first
   useEffect(() => () => { if (cur.current) void finish(cur.current); }, [finish]);

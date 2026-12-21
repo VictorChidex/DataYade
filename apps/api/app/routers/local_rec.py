@@ -5,7 +5,9 @@ The host (or a co-host) opens a *take*; browsers in the room ask whether one is 
 Participants prove who they are with the room pass (LiveKit access token) they joined with: it is signed with the
 LiveKit secret, names the room and their identity, so guests need no account."""
 import hashlib
+import logging
 import math
+import threading
 import subprocess
 import time
 import uuid
@@ -15,7 +17,7 @@ import jwt
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 
 from .. import quota
@@ -30,6 +32,7 @@ from ..storage import storage
 from ..studio_access import Actor, aware, studio_actor
 from .media import register_asset
 
+log = logging.getLogger("dy.localrec")
 router = APIRouter(prefix="/workspaces/{workspace_id}/studios/{studio_id}/local-takes", tags=["local recording"])
 
 MAX_CHUNK = 16 * 1024 * 1024
@@ -175,58 +178,117 @@ def _fix_duration(src, dst) -> bool:
     return r.returncode == 0 and dst.exists() and dst.stat().st_size > 0
 
 
-@router.post("/{take_id}/tracks/{track_id}/complete")
-async def complete(workspace_id: str, studio_id: str, take_id: str, track_id: str, m: RoomMember = Depends(room_member),
-                   db: Session = Depends(get_db)):
-    t, tr = _track(db, m, take_id, track_id)
-    if tr.status == "ready":
-        return {"status": "ready", "asset_id": tr.asset_id}
-    if tr.status != "uploading" or tr.received == 0:
-        raise HTTPException(409, "Nothing was recorded")
+def save_track(db: Session, track_id: str) -> str | None:
+    """Turn a track's uploaded bytes into a library file. Claims the track first (uploading -> saving), so the browser's
+    'complete' and the server's abandoned-upload check never both save it. Returns the asset id, or None if another
+    caller has it. Raises HTTPException when the bytes aren't a recording or don't fit the quota (the track is failed)."""
+    if db.execute(update(LocalTrack).where(LocalTrack.id == track_id, LocalTrack.status == "uploading", LocalTrack.received > 0)
+                  .values(status="saving")).rowcount != 1:  # "saving" no longer counts as bytes in flight: the file itself is counted
+        db.commit()
+        return None
+    db.commit()
+    tr = db.get(LocalTrack, track_id)
+    t = db.get(LocalTake, tr.take_id)
+    studio = db.get(Studio, t.studio_id)
+
+    def fail(code: int, msg: str):
+        db.rollback()
+        x = db.get(LocalTrack, track_id)
+        x.status, x.error = "failed", msg[:200]
+        db.commit()
+        raise HTTPException(code, msg)
+
     part = storage.path(tr.part_key)
     with open(part, "rb") as f:
         kind = sniff(f.read(32))
     if not kind or kind[0] not in ("video", "audio"):
         storage.delete(tr.part_key)
-        tr.status, tr.error = "failed", "Not a video or audio recording"
-        db.commit()
-        raise HTTPException(415, tr.error)
+        fail(415, "Not a video or audio recording")
     media_type, mime, ext = kind
     key = f"{uuid.uuid4().hex}.{ext}"
     dst = storage.path(key)
-
-    def finish() -> str:
-        if not _fix_duration(part, dst):
-            part.rename(dst)
-        else:
-            part.unlink(missing_ok=True)
-        h = hashlib.sha256()
-        with open(dst, "rb") as f:
-            while block := f.read(1 << 20):
-                h.update(block)
-        return h.hexdigest()
-
-    digest = await run_in_threadpool(finish)
+    if not _fix_duration(part, dst):
+        part.rename(dst)
+    else:
+        part.unlink(missing_ok=True)
+    h = hashlib.sha256()
+    with open(dst, "rb") as f:
+        while block := f.read(1 << 20):
+            h.update(block)
     stamp = aware(t.started_at).strftime("%Y-%m-%d %H-%M")
-    name = f"{m.studio.name[:60]} - {tr.name or tr.identity} - local {stamp}.{ext}"
-    owner = db.get(User, t.started_by)
-    tr.status = "saving"  # no longer counted as bytes in flight once the file itself is counted
-    db.flush()
+    name = f"{studio.name[:60]} - {tr.name or tr.identity} - local {stamp}.{ext}"
 
     def link(s: Session, asset) -> None:  # same commit as the new library file
         x = s.get(LocalTrack, track_id)
         x.status, x.asset_id = "ready", asset.id
 
     try:
-        asset = await run_in_threadpool(register_asset, db, workspace_id, owner, key, name, media_type, mime, dst.stat().st_size,
-                                        digest, None, "local-recording", link)
+        asset = register_asset(db, t.workspace_id, db.get(User, t.started_by), key, name, media_type, mime, dst.stat().st_size,
+                               h.hexdigest(), None, "local-recording", link)
     except HTTPException as e:
-        db.rollback()
-        tr = db.get(LocalTrack, track_id)
-        tr.status, tr.error = "failed", str(e.detail)[:200]
-        db.commit()
-        raise
-    return {"status": "ready", "asset_id": asset.id}
+        fail(e.status_code, str(e.detail))
+    return asset.id
+
+
+@router.post("/{take_id}/tracks/{track_id}/complete")
+async def complete(workspace_id: str, studio_id: str, take_id: str, track_id: str, m: RoomMember = Depends(room_member),
+                   db: Session = Depends(get_db)):
+    t, tr = _track(db, m, take_id, track_id)
+    if tr.status == "ready":
+        return {"status": "ready", "asset_id": tr.asset_id}
+    if tr.status == "saving":
+        return {"status": "saving", "asset_id": None}
+    if tr.status != "uploading" or tr.received == 0:
+        raise HTTPException(409, "Nothing was recorded")
+    aid = await run_in_threadpool(save_track, db, track_id)
+    if aid is None:
+        return {"status": "saving", "asset_id": None}
+    return {"status": "ready", "asset_id": aid}
+
+
+# ---- uploads nobody will finish: a reload, a closed tab, a crash. What arrived is a playable start of the file.
+IDLE_REPLACED = timedelta(seconds=90)    # the same person has started a new file in the take (they reloaded)
+IDLE_ENDED = timedelta(minutes=5)        # the take is over and nothing more has come
+IDLE_ANY = timedelta(minutes=30)
+
+
+def save_abandoned(db: Session, now: datetime | None = None) -> int:
+    now = now or datetime.now(timezone.utc)
+    n = 0
+    for tr in db.scalars(select(LocalTrack).where(LocalTrack.status == "uploading", LocalTrack.updated_at < now - IDLE_REPLACED)).all():
+        t = db.get(LocalTake, tr.take_id)
+        idle = now - aware(tr.updated_at)
+        replaced = db.scalar(select(LocalTrack.id).where(LocalTrack.take_id == tr.take_id, LocalTrack.id != tr.id,
+                                                         LocalTrack.created_at > tr.created_at,
+                                                         or_(LocalTrack.identity == tr.identity, LocalTrack.name == tr.name)).limit(1))
+        if not (replaced or (t.ended_at and idle > IDLE_ENDED) or idle > IDLE_ANY):
+            continue
+        if tr.received == 0:
+            tr.status, tr.error = "failed", "Nothing was recorded"
+            db.commit()
+            continue
+        try:
+            if save_track(db, tr.id):
+                n += 1
+                log.info("saved abandoned local recording %s (%s bytes)", tr.id, tr.received)
+        except HTTPException as e:
+            log.warning("abandoned local recording %s not saved: %s", tr.id, e.detail)
+    return n
+
+
+def start_watch(every: int = 30) -> threading.Event:
+    from ..db import SessionLocal
+    stop = threading.Event()
+
+    def run():
+        while not stop.wait(every):
+            try:
+                with SessionLocal() as db:
+                    save_abandoned(db)
+            except Exception:  # noqa: BLE001
+                log.exception("local recording check failed")
+    threading.Thread(target=run, name="local-rec-watch", daemon=True).start()
+    return stop
 
 
 # ---- one click from a take to an editor project with everyone lined up
@@ -262,12 +324,20 @@ def take_project(workspace_id: str, studio_id: str, take_id: str, user: User = D
     t0 = min(aware(tr.created_at) for tr, _, _ in rows)
     video = [r for r in rows if r[1].media_type == "video" and (r[1].meta or {}).get("width")]
     audio = [r for r in rows if r not in video]
-    tracks, n = [], len(video)
+    # one place per person: someone who reloaded mid-take has several files, which go one after another on their track
+    people: dict[str, list] = {}
+    for r in video:
+        people.setdefault(r[0].name or r[0].identity, []).append(r)
+    tracks, n = [], len(people)
     # the first person ends up on top; each gets their own track so they can be trimmed or moved separately
-    for i, (tr, a, dur) in reversed(list(enumerate(video))):
-        tracks.append({"id": f"V{i + 1}", "kind": "video", "clips": [{
-            "id": f"p{i + 1}", "asset_id": a.id, "start": round((aware(tr.created_at) - t0).total_seconds(), 3), "duration": dur,
-            "in_point": 0, "speed": 1, "volume": 1, "muted": False, "keys": [grid_place(i, n)]}]})
+    for i, files in reversed(list(enumerate(people.values()))):
+        clips, end = [], 0.0
+        for j, (tr, a, dur) in enumerate(files):
+            start = max(end, round((aware(tr.created_at) - t0).total_seconds(), 3))  # never overlap on the same track
+            clips.append({"id": f"p{i + 1}-{j + 1}", "asset_id": a.id, "start": start, "duration": dur,
+                          "in_point": 0, "speed": 1, "volume": 1, "muted": False, "keys": [grid_place(i, n)]})
+            end = start + dur
+        tracks.append({"id": f"V{i + 1}", "kind": "video", "clips": clips})
     tracks.append({"id": "A1", "kind": "audio", "clips": [{
         "id": f"a{i + 1}", "asset_id": a.id, "start": round((aware(tr.created_at) - t0).total_seconds(), 3), "duration": dur,
         "in_point": 0, "speed": 1, "volume": 1, "muted": False} for i, (tr, a, dur) in enumerate(audio)]})
@@ -278,4 +348,4 @@ def take_project(workspace_id: str, studio_id: str, take_id: str, user: User = D
     p = Project(workspace_id=workspace_id, name=f"{s.name[:100]} - local recording {stamp}", kind="video", document=doc)
     db.add(p)
     db.commit()
-    return {"id": p.id, "name": p.name, "people": len(rows)}
+    return {"id": p.id, "name": p.name, "people": n + len(audio), "files": len(rows)}

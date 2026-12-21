@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.141.0 — Local recording survives a reload
+- After a reload or closed tab, the server saves what had arrived and recording carries on in a new file; Edit together keeps a person's pieces on one track.
+- Fixed: joining a studio while local recording was already on didn't record you.
+- Fixed: the disk sweep could delete a long local recording while it was still arriving.
+
 ## 1.140.0 — Edit a local take together
 - "Edit together" opens a local recording take as one project with everyone side by side and lined up.
 - Fixed: a local file finishing at the same moment as another could be left unlinked from its take.

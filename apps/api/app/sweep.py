@@ -1,7 +1,7 @@
 """Disk sweep: remove files that no database record points at, and keep the rebuildable cache under a size cap.
 
 What counts as in use:
-- media folder: an asset's storage key, or an unfinished chunked upload's part file;
+- media folder: an asset's storage key, or the part file of an unfinished chunked upload or local recording;
 - cache folder: thumbnails/waveforms/proxies whose stem is a live asset's storage key (the `exports` folder is left to the purge);
 - renders folder: the output file and work folder of a queued or running job.
 Only files older than `sweep_min_age_minutes` are touched, so a file written moments before its row is committed is safe.
@@ -19,7 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .config import settings
-from .models import Asset, Job, UploadSession
+from .models import Asset, Job, LocalTrack, UploadSession
 
 log = logging.getLogger("dy.sweep")
 REBUILDABLE = (".thumb.jpg", ".peaks.json")
@@ -46,6 +46,7 @@ def sweep(db: Session, now: datetime | None = None, apply: bool = True) -> dict:
     keys = set(db.scalars(select(Asset.storage_key)))
     stems = {k.split(".")[0] for k in keys}
     parts = {u.part_key for u in db.scalars(select(UploadSession))}
+    parts |= {t.part_key for t in db.scalars(select(LocalTrack).where(LocalTrack.status.in_(("uploading", "saving"))))}
     active_jobs = set(db.scalars(select(Job.id).where(Job.status.in_(("queued", "running")))))
 
     orphans: list[Path] = []

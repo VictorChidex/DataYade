@@ -54,8 +54,10 @@ async def lifespan(_: FastAPI):
     watch = broadcast.start_watch()
     from . import guard
     alerts = guard.start_alert_loop()
+    local_watch = local_rec.start_watch()
     yield
     alerts.set()
+    local_watch.set()
     if watch:
         watch.set()
 
