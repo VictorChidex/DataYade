@@ -51,6 +51,23 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Desktop app: development shell on Windows (v1.130.0)
+The owner approved installing Rust and Tauri (Windows desktop first, mobile later). Installed: Rust via `winget install Rustlang.Rustup` (Rust 1.100.1, stable MSVC toolchain) and the Tauri 2 CLI in `apps/desktop`. The MSVC build tools, Windows SDK and WebView2 were already on this PC.
+- **`apps/desktop`** (Tauri 2): a native DataYade window.
+  - **Start-up:** a start-up page shows progress while the app starts the local API (Python, `127.0.0.1:8000`) and the web app (Next.js, port 3000) from this checkout. It waits until both answer, then opens the dashboard.
+  - **Reuse:** a service already running is reused, not started twice.
+  - **Exit:** on close, the app stops only the processes it started.
+  - **Missing setup:** if the API's `.venv` is missing, the web packages aren't installed, or the web app isn't built, the start-up page says exactly what to run.
+- **Why a shell first:** the web build has the API address built in, and packaging Python and Node into the installer is its own piece of work. Next: packaged sidecars, native commands (files, notifications, keychain sign-in), the updater, then an installer test on a clean machine.
+- **Icons:** placeholders, generated locally with FFmpeg and `tauri icon`.
+
+How it was checked:
+- 6 Rust unit tests (`npm test` in `apps/desktop`): the start commands point into the checkout and the API listens on this computer only; missing setup is explained; a port that already answers is reused; waiting gives up with a reason; status text is escaped.
+- Real runs on this Windows 11 PC:
+  - **Nothing running:** the app started both services as its own child processes and showed the sign-in page. Signing in to the local test account inside the window loaded the dashboard (studios and media library from the API). Closing the window stopped the web app, the venv launcher and the API's Python, and freed both ports.
+  - **Dev servers already running:** the app started nothing, showed DataYade, and on close left both servers running with the same process ids.
+- Not tested: macOS (no Mac), an installer, a clean machine.
+
 ## Export queue priority by plan (v1.129.0)
 Cost control item 0c (part two). Exports still run one at a time, which keeps the CPU load predictable, but the next one is no longer simply the oldest.
 - **Queue order:** the worker always takes the queued export whose plan has the highest `queue_priority` (a new plan limit: Free 0, Creator 1, Professional 2, Business 3, Enterprise 4; admins can edit it on the admin page). Within the same priority, the oldest goes first. A running export is never interrupted.

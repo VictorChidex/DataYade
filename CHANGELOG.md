@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.130.0 — Desktop shell (Windows)
+- New `apps/desktop` (Tauri 2): a native DataYade window that starts or reuses the local API and web app and stops what it started on exit.
+- Rust and the Tauri CLI installed (owner approved).
+
 ## 1.129.0 — Export queue priority
 - Queued exports run in plan priority order (admin-editable), oldest first within a priority.
 - The editor shows how many exports are ahead of yours.

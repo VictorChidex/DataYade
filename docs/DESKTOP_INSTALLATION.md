@@ -1,14 +1,28 @@
 # Desktop: Build, Installation, Upgrade and Troubleshooting
 
-**Status: no installer exists yet.** Items marked **(owner)** are downloads, paid certificates or accounts that need the owner's go-ahead.
+**Status: a development desktop shell runs on Windows 11 (v1.130.0); no installer exists yet.** Items marked **(owner)** are paid certificates or accounts that need the owner's go-ahead.
+
+## Run the desktop shell (Windows, from this checkout)
+It needs: Rust (installed here with `winget install Rustlang.Rustup`), the MSVC build tools and WebView2 (already on this PC), the API's `.venv` set up and the web app built (`npx next build` in `apps/web`).
+```powershell
+cd apps\desktop
+npm install          # once: the Tauri CLI
+npm test             # Rust unit tests
+npx tauri dev        # build and open the app (first build downloads the Rust crates, a few minutes)
+```
+- The app opens a DataYade window, starts the API (port 8000, this computer only) and the web app (port 3000) from the checkout, waits until both answer, then shows the dashboard.
+- If either is already running (for example `npm run dev`), it is reused, and it is left running when the app closes. The services the app started itself are stopped when it closes.
+- If something is missing (no `.venv`, packages not installed, web app not built), the start-up page says what to run.
+- `DATAYADE_ROOT` points it at a different checkout.
+- Limits of this shell: it runs from the checkout (Python and Node are not packaged), it has no native commands yet (files, notifications, keychain), and it is unsigned. `npx tauri build` makes an NSIS installer, but that installer still needs the checkout on the same machine.
 
 ## What the build needs
 | Need | Windows | macOS |
 |---|---|---|
-| Rust toolchain (rustup, stable) | **(owner)** not installed here | **(owner)** |
-| Tauri CLI and the Tauri npm packages | **(owner)** new packages | same |
+| Rust toolchain (rustup, stable) | installed (rustup 1.29.3, Rust 1.100.1) | needs a Mac |
+| Tauri CLI and the Tauri npm packages | installed in `apps/desktop` (Tauri 2) | same |
 | WebView | WebView2 (built into Windows 11; the installer bootstraps it on Windows 10) | WKWebView (built in) |
-| C/C++ build tools | Visual Studio Build Tools (MSVC) **(owner)** | Xcode command line tools |
+| C/C++ build tools | Visual Studio Build Tools 2022/2026 (already on this PC) | Xcode command line tools |
 | A machine to build on | this PC | a Mac (Apple Silicon builds a universal binary for Intel too) **(owner)** |
 | Code signing | Authenticode certificate (OV or EV; paid) **(owner)** | Apple Developer Program (paid yearly) for Developer ID signing and notarization **(owner)** |
 | Python sidecar packaging | PyInstaller or similar (new package) **(owner)** | same |

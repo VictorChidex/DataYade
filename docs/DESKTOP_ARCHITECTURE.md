@@ -1,6 +1,6 @@
 # Desktop Architecture (Windows and macOS)
 
-**Status: the desktop app is not built.** Tauri needs the Rust toolchain (not installed: a download needing the owner's go-ahead). Signed installers need code-signing certificates (paid). A macOS build needs a Mac. Per the owner's rule, no desktop feature is marked complete until it has been tested on real Windows and macOS machines.
+**Status: a development shell runs on Windows 11 (v1.130.0, `apps/desktop`).** It opens a native Tauri window, starts the local API and web app from the checkout (or reuses ones already running) and stops what it started on exit. Packaging Python and Node, native commands and signing come next (DESKTOP_INSTALLATION.md). Signed installers need code-signing certificates (paid). A macOS build needs a Mac. Per the owner's rule, no desktop feature is marked complete until it has been tested on real Windows and macOS machines.
 
 **Already built and usable by the desktop app:**
 - local FFmpeg processing with hardware encoders, verified by a real test encode (NVIDIA, Intel Quick Sync, AMD, Apple VideoToolbox, CPU fallback);
