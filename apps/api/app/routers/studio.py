@@ -63,7 +63,7 @@ class GuestJoinOut(BaseModel):
     request_id: str = ""
     wait_token: str = ""     # the guest's secret for asking whether they were let in
     cohost_key: str = ""     # only for co-hosts: sent as X-Studio-Key to run the studio
-    workspace_id: str = ""   # co-hosts need these to call the studio's endpoints
+    workspace_id: str = ""   # needed to call the studio's endpoints (local recording uploads; co-hosts: running the studio)
     studio_id: str = ""
 
 
@@ -271,8 +271,10 @@ def _guest_token(studio: Studio, inv: StudioInvite, identity: str, name: str) ->
     role = "cohost" if inv.cohost else "guest"
     tok = _lk(livekit.access_token, identity, name, studio.room_name, admin=False, can_publish=bool(sources),
               publish_sources=sources, ttl=3 * 3600, metadata={"role": role, "invite": inv.id})
-    extra = {"cohost_key": cohost_key(studio, identity, inv.id), "workspace_id": studio.workspace_id, "studio_id": studio.id} if inv.cohost else {}
-    return GuestJoinOut(studio_name=studio.name, url=settings.livekit_url, token=tok, room=studio.room_name, identity=identity, **extra)
+    extra = {"cohost_key": cohost_key(studio, identity, inv.id)} if inv.cohost else {}
+    # the ids alone open nothing: guests use them with their room pass (local recording uploads), co-hosts with their key
+    return GuestJoinOut(studio_name=studio.name, url=settings.livekit_url, token=tok, room=studio.room_name, identity=identity,
+                        workspace_id=studio.workspace_id, studio_id=studio.id, **extra)
 
 
 class WaitIn(BaseModel):

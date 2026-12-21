@@ -275,6 +275,38 @@ class Recording(Base):
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class LocalTake(Base):
+    """A 'record everyone locally' session: while it is open each participant's browser records its own camera and
+    microphone at full quality and uploads the file, so the result does not depend on anyone's connection."""
+    __tablename__ = "local_takes"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    studio_id: Mapped[str] = mapped_column(ForeignKey("studios.id"), index=True)
+    workspace_id: Mapped[str] = mapped_column(String(32), index=True)
+    started_by: Mapped[str] = mapped_column(String(32))  # the account the files are filed under
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class LocalTrack(Base):
+    """One participant's file in a local take, arriving in chunks into a .part file."""
+    __tablename__ = "local_tracks"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    take_id: Mapped[str] = mapped_column(ForeignKey("local_takes.id"), index=True)
+    workspace_id: Mapped[str] = mapped_column(String(32), index=True)
+    identity: Mapped[str] = mapped_column(String(64))
+    name: Mapped[str] = mapped_column(String(80), default="")
+    received: Mapped[int] = mapped_column(BigInteger, default=0)
+    status: Mapped[str] = mapped_column(String(12), default="uploading")  # uploading|ready|failed
+    asset_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    error: Mapped[str] = mapped_column(String(200), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+    @property
+    def part_key(self) -> str:
+        return f"{self.id}.part"
+
+
 class RefreshToken(Base):
     """One row per issued refresh token. Tokens rotate on every use; a family is one login session."""
     __tablename__ = "refresh_tokens"

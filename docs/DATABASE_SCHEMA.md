@@ -19,6 +19,8 @@ erDiagram
     workspaces ||--o{ stream_destinations : "workspace_id"
     studios ||--o{ studio_invites : "studio_id"
     studios ||--o{ studio_requests : "studio_id"
+    studios ||--o{ local_takes : "studio_id"
+    local_takes ||--o{ local_tracks : "take_id"
     workspaces ||--o{ studios : "workspace_id"
     workspaces ||--o{ workspace_invites : "workspace_id"
     plans ||--o{ workspaces : "plan_key"
@@ -199,6 +201,33 @@ unique(token_hash)
 | key_hint | varchar(8) | no |  |
 | created_by | varchar(32) | no |  |
 | created_at | datetime | no |  |
+
+### `local_takes`
+A "record everyone locally" session in a studio (migration 0021). Deleted with the studio.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | string(32) | no | primary key |
+| studio_id | string(32) | no | FK studios.id, index |
+| workspace_id | string(32) | no | index |
+| started_by | string(32) | no | the account the files are filed under (the studio's creator when a co-host starts it) |
+| started_at | datetime | no |  |
+| ended_at | datetime | yes | null while recording |
+
+### `local_tracks`
+One participant's file in a local take, arriving in chunks into a `.part` file (migration 0021). Unfinished ones idle for a day are dropped by the purge; bytes in flight count against the storage quota.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | string(32) | no | primary key |
+| take_id | string(32) | no | FK local_takes.id, index |
+| workspace_id | string(32) | no | index |
+| identity | string(64) | no | room identity of the person recording |
+| name | string(80) | no | their display name |
+| received | bigint | no | bytes so far |
+| status | string(12) | no | uploading, ready or failed |
+| asset_id | string(32) | yes | the library file once ready |
+| error | string(200) | no |  |
+| created_at | datetime | no |  |
+| updated_at | datetime | no |  |
 
 ### `studio_requests`
 Guests in a studio's waiting room (migration 0019). Deleted after a day by the purge, and with the studio.

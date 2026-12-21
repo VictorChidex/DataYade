@@ -1,4 +1,5 @@
 "use client";
+import LocalRecorder from "@/components/LocalRecorder";
 import { ConnectionQuality, LocalVideoTrack, Participant, Room, RoomEvent, Track } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import StudioChat from "@/components/StudioChat";
@@ -7,7 +8,7 @@ import StudioQA from "@/components/StudioQA";
 import { leaveNotice } from "@/lib/leave";
 import { DevicePrefs, canPickSpeaker, level, loadPrefs, micOptions, present, savePrefs } from "@/lib/devices";
 
-export type RoomInfo = { url: string; token: string; identity: string; studio_name: string };
+export type RoomInfo = { url: string; token: string; identity: string; studio_name: string; workspace_id?: string; studio_id?: string };
 type Props = { info: RoomInfo; role: "host" | "guest"; cohost?: boolean; onRemove?: (identity: string) => void; onInvite?: () => void; inviteLink?: string; onLeave?: () => void; panel?: React.ReactNode | ((ctx: { room: Room | null; tick: number }) => React.ReactNode) };
 
 const QUALITY: Record<string, string> = { [ConnectionQuality.Excellent]: "excellent", [ConnectionQuality.Good]: "good", [ConnectionQuality.Poor]: "poor", [ConnectionQuality.Lost]: "lost", [ConnectionQuality.Unknown]: "…" };
@@ -112,6 +113,7 @@ export default function StudioRoom({ info, role, cohost = false, onRemove, onInv
         <b>{info.studio_name}</b>
         <span className={`rounded px-2 py-0.5 text-[10px] uppercase ${status === "live" ? "bg-ok text-black" : "bg-raised text-mute"}`}>{status === "live" ? "● live room" : status}</span>
         {room?.isRecording && <span data-testid="rec-badge" className="rounded bg-accent px-2 py-0.5 text-[10px] font-bold uppercase text-black" title="This studio is being recorded or streamed">● REC</span>}
+        {status === "live" && room && info.workspace_id && info.studio_id && <LocalRecorder room={room} info={info} />}
         <span className="text-xs text-mute">{role === "host" ? "Host" : cohost ? "Co-host" : "Guest"} · {parts.length} in room</span>
         <div className="ml-auto flex gap-2">
           {status === "live" && <>

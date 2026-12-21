@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.139.0 — Local recording
+- "Record everyone locally": each person's browser records their own camera and microphone and uploads it as it goes; files land in the media library.
+
 ## 1.138.0 — Brand kits
 - Save a studio's colours, logo and pictures as a workspace brand kit and apply it to any studio in one step.
 

@@ -51,6 +51,31 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Local per-participant recording (v1.139.0)
+Roadmap item 6, a Riverside-style feature: each person is recorded on their own computer at full quality, so a bad connection lowers the live picture but not the recording.
+- **Starting:** the host or a co-host clicks **Record everyone locally** in the studio's new Local recording panel. This opens a "take".
+- **While a take is on:**
+  - Every browser in the room records its own camera and microphone (WebM, about 5 Mbit/s video and 128 kbit/s sound) and uploads it in 4-second pieces as it goes.
+  - Everyone sees a red "● Recording you locally" badge with how much has been sent.
+  - The host's panel lists each person's upload.
+- **Ending a file:** stopping the take, or a person leaving, ends their file. The rest is sent, and the file goes to the workspace's media library as "Studio - Name - local date.webm", with its duration written in by FFmpeg so the editor can use it.
+- **Network trouble:** the uploader waits and retries (up to about 10 minutes) and never sends a piece twice. If an answer was lost, it asks the server what it already has and sends only the rest. Closing the tab with an upload pending asks first.
+- **Guests need no account:** they prove who they are with the room pass they joined with. It's signed by the live server, names the room and the person, and only that person can write to their own file.
+- **Limits:** bytes in flight count against the workspace's storage quota. Unfinished uploads are cleared after a day, and takes are deleted with the studio (migration 0021).
+
+Not done yet: carrying on after a page reload, and lining up everyone's files on a timeline. See KNOWN_ISSUES.
+
+How it was checked:
+- **Tests:**
+  - 3 API tests (`test_local_recording.py`): the take, ordered and resent chunks, other people refused, quota, the file in the library, room-pass rules including forged and expired passes, co-hosts, bad files, stale uploads cleaned.
+  - 5 web tests (`lib/localrec.test.ts`): ordering, retries through network errors and a lost answer, resending only the missing part, giving up.
+  - Totals: 307 API, 203 web.
+- **In a live room** (test pattern):
+  - The host recorded alone, and got a 17.9-second, 640×360 WebM in the library.
+  - Then the host and a guest (in a second tab, through an invite link) were recorded together. The guest left partway through and their 13.7-second file was saved straight away; the host's 27-second file was saved when the take stopped.
+  - A frame from the guest's file shows the guest's own picture.
+  - The test files were deleted afterwards.
+
 ## Brand kits (v1.138.0)
 Roadmap item 5 (StreamYard gap): a workspace's look, saved once and applied to any of its studios in one step.
 - **Saving:** in the studio's **Brand kits** section, a host saves the current look under a name (up to 10 per workspace; saving under the same name updates the kit).

@@ -31,7 +31,10 @@ def used_bytes(db: Session, workspace_id: str, exclude_upload: str | None = None
     q = select(func.coalesce(func.sum(UploadSession.size), 0)).where(UploadSession.workspace_id == workspace_id)
     if exclude_upload:
         q = q.where(UploadSession.id != exclude_upload)
-    return stored + (db.scalar(q) or 0)
+    from .models import LocalTrack
+    local = db.scalar(select(func.coalesce(func.sum(LocalTrack.received), 0)).where(LocalTrack.workspace_id == workspace_id,
+                                                                                LocalTrack.status == "uploading")) or 0
+    return stored + (db.scalar(q) or 0) + local
 
 
 def check(db: Session, workspace_id: str, extra: int, exclude_upload: str | None = None) -> None:

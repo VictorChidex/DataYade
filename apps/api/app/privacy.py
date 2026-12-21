@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from . import livekit
 from .config import settings
 from .models import (UploadSession, Asset, AuditLog, Broadcast, EmailToken, Job, Membership, Project, Recording, Transcript, RefreshToken, Studio,
-                     StreamDestination, StudioInvite, StudioRequest, UsageEvent, User, Workspace, WorkspaceInvite, LoginThrottle)
+                     StreamDestination, StudioInvite, StudioRequest, LocalTake, LocalTrack, UsageEvent, User, Workspace, WorkspaceInvite, LoginThrottle)
 from .storage import remove_file, storage
 
 log = logging.getLogger("dy.privacy")
@@ -120,6 +120,7 @@ def delete_workspace_data(db: Session, ws_id: str) -> dict:
         db.execute(delete(Broadcast).where(Broadcast.studio_id == s.id))
         db.execute(delete(StudioInvite).where(StudioInvite.studio_id == s.id))
         db.execute(delete(StudioRequest).where(StudioRequest.studio_id == s.id))
+        _drop_local_takes(db, LocalTake.studio_id == s.id)
         db.delete(s)
         counts["studios"] += 1
     db.execute(delete(Transcript).where(Transcript.workspace_id == ws_id))
@@ -250,6 +251,25 @@ def _tmpdir() -> str:
 
 
 # ---------------------------------------------------------------- retention
+def _drop_local_tracks(db: Session, *conds) -> int:
+    """Unfinished local-recording uploads: delete their part files and mark them failed (finished ones are in the library)."""
+    n = 0
+    for t in db.scalars(select(LocalTrack).where(*conds)):
+        try:
+            storage.delete(t.part_key)
+        except ValueError:
+            pass
+        t.status, t.error, n = "failed", "The upload never finished", n + 1
+    return n
+
+
+def _drop_local_takes(db: Session, *conds) -> None:
+    for take in db.scalars(select(LocalTake).where(*conds)).all():
+        _drop_local_tracks(db, LocalTrack.take_id == take.id, LocalTrack.status == "uploading")
+        db.execute(delete(LocalTrack).where(LocalTrack.take_id == take.id))
+        db.delete(take)
+
+
 def _drop_uploads(db: Session, *conds) -> int:
     rows = db.scalars(select(UploadSession).where(*conds)).all()
     for u in rows:
@@ -270,6 +290,7 @@ def purge(db: Session, now: datetime | None = None) -> dict:
     r["refresh_tokens"] = db.execute(delete(RefreshToken).where(or_(RefreshToken.expires_at < tok, RefreshToken.revoked_at < tok))).rowcount
     r["login_throttle"] = db.execute(delete(LoginThrottle).where(LoginThrottle.updated_at < now - day)).rowcount
     r["studio_invites"] = db.execute(delete(StudioInvite).where(StudioInvite.expires_at < tok)).rowcount
+    r["local_tracks"] = _drop_local_tracks(db, LocalTrack.status == "uploading", LocalTrack.updated_at < now - day)  # unfinished local uploads
     r["studio_requests"] = db.execute(delete(StudioRequest).where(StudioRequest.created_at < now - day)).rowcount  # waiting-room entries: names of guests
     r["workspace_invites"] = db.execute(delete(WorkspaceInvite).where(or_(WorkspaceInvite.expires_at < tok, WorkspaceInvite.accepted_at < tok))).rowcount
     r["audit_log"] = db.execute(delete(AuditLog).where(AuditLog.created_at < now - settings.retention_audit_days * day)).rowcount

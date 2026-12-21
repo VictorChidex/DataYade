@@ -2,6 +2,7 @@
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import LobbyPanel from "@/components/LobbyPanel";
+import LocalTakesPanel from "@/components/LocalTakesPanel";
 import ScenesPanel from "@/components/ScenesPanel";
 import StudioRoom from "@/components/StudioRoom";
 import { BASE } from "@/lib/api";
@@ -46,7 +47,7 @@ export default function GuestJoinPage() {
     const base = `/workspaces/${info.workspace_id}/studios/${info.studio_id}`;
     return <StudioRoom info={info} role="guest" cohost={!!call}
       onRemove={call ? async identity => { await call(`${base}/participants/${identity}/remove`, { method: "POST" }); } : undefined}
-      panel={call ? ({ room, tick }) => <><LobbyPanel base={base} call={call} /><ScenesPanel ws={info.workspace_id} studio={info.studio_id} room={room} tick={tick} call={call} /></> : undefined} />;
+      panel={call ? ({ room, tick }) => <><LobbyPanel base={base} call={call} /><LocalTakesPanel base={base} call={call} /><ScenesPanel ws={info.workspace_id} studio={info.studio_id} room={room} tick={tick} call={call} /></> : undefined} />;
   }
   if (waitFor) return (
     <main className="grid min-h-screen place-items-center p-6">
