@@ -428,3 +428,42 @@ def test_an_output_that_egress_had_to_retry_is_restarted(c, fake, monkeypatch):
     assert st["restarts"] == 2 and st["retry_in"] == 10, st
     c.post(base + "/stop", headers=h)
 
+
+
+def test_one_dead_destination_does_not_take_down_the_others(c, fake, monkeypatch):
+    """Seen live: a second destination with nothing listening made us restart the whole stream, cutting off the first."""
+    monkeypatch.setattr(bc, "RETRY_DELAYS", (0, 10, 30))
+    h, w, s = setup(c, "b-partial@x.com")
+    good = dest(c, h, w, name="Main", platform="custom", rtmp_url="rtmp://good.example/live").json()
+    bad = dest(c, h, w, name="Backup", platform="custom", rtmp_url="rtmp://bad.example/live").json()
+    base = f"/api/v1/workspaces/{w}/studios/{s['id']}/broadcast"
+    c.post(base + "/start", json={"destination_ids": [good["id"], bad["id"]]}, headers=h)
+    eid = f"EG_{len(fake.started)}"
+    # Egress hides the key in its urls ("{d...y}"), so matching is on the server address
+    fake.results[eid] = [{"status": "ACTIVE", "retries": 0, "url": "rtmp://good.example/live/{l...y}"},
+                         {"status": "FAILED", "retries": 0, "url": "rtmp://bad.example/live/{l...y}"}]
+    st = c.get(base, headers=h).json()
+    assert st["status"] == "live" and st["restarts"] == 0 and eid not in fake.stopped, st
+    assert st["error"].startswith("Not reaching: Backup.") and "Main" not in st["error"] and KEY not in st["error"]
+    # results without urls: fall back to the order the destinations were sent in
+    fake.results[eid] = [{"status": "FAILED", "retries": 0}, {"status": "ACTIVE", "retries": 0}]
+    assert c.get(base, headers=h).json()["error"].startswith("Not reaching: Main.")
+    # every destination down: the whole stream reconnects as before
+    fake.results[eid] = [{"status": "FAILED", "retries": 0}, {"status": "FAILED", "retries": 0}]
+    st = c.get(base, headers=h).json()
+    assert eid in fake.stopped and st["restarts"] == 1, st
+    c.post(base + "/stop", headers=h)
+
+
+def test_a_stream_stopped_for_lack_of_cpu_is_explained_and_not_restarted(c, fake, monkeypatch):
+    """Seen live: Egress ended the stream with "End reason: CPU exhausted" while a recording also ran."""
+    monkeypatch.setattr(bc, "RETRY_DELAYS", (0, 10, 30))
+    h, w, s = setup(c, "b-cpu@x.com")
+    d = dest(c, h, w).json()
+    base = f"/api/v1/workspaces/{w}/studios/{s['id']}/broadcast"
+    c.post(base + "/start", json={"destination_ids": [d["id"]]}, headers=h)
+    eid = f"EG_{len(fake.started)}"
+    n = len(fake.started)
+    monkeypatch.setattr(bc.livekit, "list_egress", lambda room, e: [{"egress_id": e, "status": "EGRESS_COMPLETE", "details": "End reason: CPU exhausted"}])
+    st = c.get(base, headers=h).json()
+    assert st["status"] == "failed" and "processing power" in st["error"] and st["restarts"] == 0 and len(fake.started) == n, st

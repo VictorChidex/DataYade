@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.136.0 — Go live fixes
+- One failing destination no longer stops the stream to the others; the panel names the one not reached.
+- A stream stopped because the PC ran out of CPU is explained instead of retried.
+- "Service unreachable" errors say how to start the live output service.
+
 ## 1.135.0 — Scene management
 - Rename, duplicate and reorder saved studio scenes; the order sets the number keys.
 - Saving under an existing name updates that scene in place.

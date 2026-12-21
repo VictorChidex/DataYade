@@ -51,6 +51,22 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Fix: Go live and recording errors in the studio (v1.136.0)
+Reported from the studio: "Last stream failed: Live output service unreachable" and "Recording service unreachable".
+- **Cause:** the live output and recording service (LiveKit Egress, plus the local test RTMP receiver) wasn't running. Only LiveKit and Redis had been started. I started it from the images already on this PC (`docker compose … --profile output up -d`; nothing downloaded).
+- **Clearer errors:** when it isn't running, the errors now say so, with the command that starts it.
+- **Bug found while retrying:** with two destinations checked, one with nothing listening (local test receiver B, port 1936), Egress reported that destination failed. DataYade then stopped and restarted the whole broadcast, cutting off the working destination as well, until it gave up after 4 tries.
+  - **Now:** when some destinations fail and at least one still streams, the broadcast stays on air, and the panel says "Not reaching: <name>. Still live on the others…". Only when every destination drops does it reconnect as before.
+  - Egress hides stream keys in its addresses, so destinations are matched by server address, then by the order they were sent in.
+- **CPU limit:** Egress ended the stream with "CPU exhausted" while a recording was running at the same time. The panel now says the PC ran out of processing power and suggests one at a time or 720p, and doesn't make pointless reconnect attempts.
+
+How it was checked:
+- **Tests:** 2 new API tests (`test_broadcast.py`: one dead destination among two, including matching by address and by order, and the all-down case still reconnecting; a CPU stop explained and not restarted). Totals: 301 API, 196 web.
+- **In the live studio** (test pattern):
+  - Recording started, ran 5 minutes, and arrived in the media library (MP4, 298 s, about 107 MB).
+  - Going live to the two local receivers stayed on air with "Not reaching: Local test receiver B", and receiver A received the stream (H.264 and AAC).
+  - After about 30 s Egress stopped the stream for lack of CPU, which is what led to the second fix.
+
 ## Scene management (v1.135.0)
 Roadmap item 3 (StreamYard gap): saved studio scenes can now be managed, not just saved and deleted.
 - **Rename** (✎): spaces are tidied, and a name another scene already uses is refused.

@@ -64,7 +64,8 @@ def start(workspace_id: str, studio_id: str, body: RecIn, user: User = Depends(v
     except livekit.EgressError:
         rec.status, rec.error = "failed", "Recording service refused the request (is the room empty or egress down?)"
     except Exception:  # noqa: BLE001
-        rec.status, rec.error = "failed", "Recording service unreachable"
+        rec.status, rec.error = "failed", ("Recording service unreachable: the Egress service isn't running. On this computer, start it with "
+                                           "docker compose --env-file .env -f infra/docker-compose.yml --profile output up -d")
     db.add(AuditLog(actor_id=user.id, action="recording.start", detail={"studio": s.id, "recording": rec.id, "status": rec.status}))
     db.commit()
     if rec.status == "failed":

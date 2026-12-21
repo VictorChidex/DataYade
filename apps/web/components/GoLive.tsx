@@ -62,6 +62,7 @@ export default function GoLive({ ws, studio }: { ws: string; studio: string }) {
           {!!cast!.restarts && <p role="status" className="text-mute" data-testid="live-reconnects">{cast!.status === "live"
             ? `The stream dropped and was reconnected (${cast!.restarts} time${cast!.restarts > 1 ? "s" : ""}). Viewers may have seen a short gap.`
             : cast!.retry_in ? `${cast!.error}: next try in ${cast!.retry_in} s` : cast!.error}</p>}
+          {cast!.error.startsWith("Not reaching: ") && <p role="alert" className="text-accent" data-testid="live-partial">{cast!.error}</p>}
           <button disabled={busy} onClick={stop} className="w-full rounded border border-accent py-1.5 text-accent disabled:opacity-50">Stop broadcast</button>
         </div>
       ) : (

@@ -121,6 +121,14 @@ class BroadcastOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+OUTPUT_DOWN = ("Live output service unreachable: the Egress service isn't running. On this computer, start it with "
+               "docker compose --env-file .env -f infra/docker-compose.yml --profile output up -d")
+
+
+CPU_OUT = ("The live output service ran out of processing power on this computer and stopped the stream. A stream and a "
+           "recording at the same time can be too much for one PC: try one at a time, or 720p.")
+
+
 def _studio(db, user, workspace_id, studio_id) -> Studio:
     require_role(db, user, workspace_id, "editor")
     s = db.get(Studio, studio_id)
@@ -146,7 +154,14 @@ def _sync(db: Session, studio: Studio, b: Broadcast) -> Broadcast:
     except Exception:
         return b  # keep last known state if LiveKit is briefly unreachable
     st = (items[0].get("status") if items else "EGRESS_COMPLETE") or ""
-    if st in ("EGRESS_ACTIVE", "EGRESS_STARTING") and _output_broken(items[0]):
+    if st in ("EGRESS_ACTIVE", "EGRESS_STARTING") and _partly_broken(items[0]):
+        # some destinations failed but others are still receiving: stay on air for them and say which ones dropped,
+        # rather than restarting everything (which would cut off the working ones too)
+        msg = _not_reaching(db, b, items[0])
+        if b.error != msg:
+            b.error = msg
+            db.add(AuditLog(actor_id=b.started_by, action="broadcast.partial", detail={"studio": studio.id, "broadcast": b.id, "error": msg}))
+    elif st in ("EGRESS_ACTIVE", "EGRESS_STARTING") and _output_broken(items[0]):
         # Egress lost the connection to a destination: it retries once on its own, then keeps reporting the stream as
         # active while nothing reaches the platform (seen with a receiver that went away and came back). End it and
         # start a fresh one, with our own waiting between attempts.
@@ -165,10 +180,17 @@ def _sync(db: Session, studio: Studio, b: Broadcast) -> Broadcast:
         db.add(AuditLog(actor_id=b.started_by, action="broadcast.limit", detail={"studio": studio.id, "broadcast": b.id}))
         db.commit()
         return b
+    cpu = "cpu exhausted" in str((items[0].get("details") or items[0].get("error") or "") if items else "").lower()
     if st == "EGRESS_ACTIVE" and b.status != "live":
         b.status = "live"
+    elif cpu and st in ("EGRESS_COMPLETE", "EGRESS_FAILED", "EGRESS_ABORTED"):
+        # Egress stops a job itself when the machine runs out of CPU; restarting would only hit the same wall
+        b.status, b.ended_at, b.error = "failed", datetime.now(timezone.utc), CPU_OUT
+        db.add(AuditLog(actor_id=b.started_by, action="broadcast.failed", detail={"studio": studio.id, "broadcast": b.id, "reason": "cpu"}))
     elif st == "EGRESS_COMPLETE":
         b.status, b.ended_at = "ended", datetime.now(timezone.utc)
+        if b.error.startswith(PARTIAL):
+            b.error = ""   # a warning about one destination isn't why the stream ended
     elif st in ("EGRESS_FAILED", "EGRESS_ABORTED"):
         _reconnect(db, studio, b)
     elif st == "EGRESS_LIMIT_REACHED":
@@ -178,16 +200,40 @@ def _sync(db: Session, studio: Studio, b: Broadcast) -> Broadcast:
     return b
 
 
+def _bad(r: dict) -> bool:
+    try:
+        retries = int(r.get("retries") or 0)
+    except (TypeError, ValueError):
+        retries = 0
+    return r.get("status") == "FAILED" or retries > 0
+
+
 def _output_broken(item: dict) -> bool:
     """Whether Egress says a destination connection failed or had to be retried (see _sync)."""
-    for r in item.get("stream_results") or []:
-        try:
-            retries = int(r.get("retries") or 0)
-        except (TypeError, ValueError):
-            retries = 0
-        if r.get("status") == "FAILED" or retries > 0:
-            return True
-    return False
+    return any(_bad(r) for r in item.get("stream_results") or [])
+
+
+def _partly_broken(item: dict) -> bool:
+    """Some destinations failed while at least one is still streaming normally."""
+    res = item.get("stream_results") or []
+    return any(_bad(r) for r in res) and any(not _bad(r) and r.get("status") == "ACTIVE" for r in res)
+
+
+PARTIAL = "Not reaching: "
+
+
+def _not_reaching(db: Session, b: Broadcast, item: dict) -> str:
+    """Names the destinations that failed. Egress hides the stream key in its urls, so match on the server address
+    (falling back to the order the destinations were sent in)."""
+    dests = [db.get(StreamDestination, i) for i in b.destination_ids]
+    names = []
+    for i, r in enumerate(item.get("stream_results") or []):
+        if not _bad(r):
+            continue
+        url = str(r.get("url") or "")
+        d = next((d for d in dests if d and url.startswith(d.rtmp_url.rstrip("/") + "/")), None) or (dests[i] if i < len(dests) else None)
+        names.append(d.name if d else "a destination")
+    return (PARTIAL + ", ".join(names) + ". Still live on the others; check that destination's address and stream key.")[:300]
 
 
 def _launch(studio: Studio, urls: list[str], layout: str, quality: str) -> str:
@@ -277,7 +323,7 @@ def start(workspace_id: str, studio_id: str, body: StartIn, user: User = Depends
     except livekit.EgressError as e:
         b.status, b.error = "failed", "Live output service refused the request (is the room empty or egress down?)"
     except Exception:
-        b.status, b.error = "failed", "Live output service unreachable"
+        b.status, b.error = "failed", OUTPUT_DOWN
     db.add(AuditLog(actor_id=user.id, action="broadcast.start", detail={"studio": s.id, "broadcast": b.id, "status": b.status,
                                                                          "destinations": b.destination_ids}))
     db.commit()
