@@ -703,6 +703,21 @@
     "title": "JoinOut",
     "type": "object"
    },
+   "KitIn": {
+    "properties": {
+     "name": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "KitIn",
+    "type": "object"
+   },
    "Login2In": {
     "properties": {
      "code": {
@@ -7087,6 +7102,285 @@
     "summary": "Create Studio",
     "tags": [
      "studio"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/studios/{studio_id}/brand-kits": {
+   "get": {
+    "operationId": "list_kits_api_v1_workspaces__workspace_id__studios__studio_id__brand_kits_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-studio-key",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Studio-Key",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Kits",
+    "tags": [
+     "stage"
+    ]
+   },
+   "post": {
+    "description": "Save this studio's current look as a brand kit for the whole workspace (same name: updated in place).",
+    "operationId": "save_kit_api_v1_workspaces__workspace_id__studios__studio_id__brand_kits_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/KitIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Save Kit",
+    "tags": [
+     "stage"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/studios/{studio_id}/brand-kits/{kit_id}": {
+   "delete": {
+    "operationId": "delete_kit_api_v1_workspaces__workspace_id__studios__studio_id__brand_kits__kit_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "kit_id",
+      "required": true,
+      "schema": {
+       "title": "Kit Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Kit",
+    "tags": [
+     "stage"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/studios/{studio_id}/brand-kits/{kit_id}/apply": {
+   "post": {
+    "description": "Put a brand kit's look on this studio's stage. Images deleted since the kit was saved are dropped quietly.",
+    "operationId": "apply_kit_api_v1_workspaces__workspace_id__studios__studio_id__brand_kits__kit_id__apply_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "kit_id",
+      "required": true,
+      "schema": {
+       "title": "Kit Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-studio-key",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Studio-Key",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Apply Kit",
+    "tags": [
+     "stage"
     ]
    }
   },

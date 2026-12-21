@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session
 from .. import livekit
 from ..storage import storage
 from ..db import get_db
-from ..models import Asset, AuditLog, Studio, User
+from ..deps import current_user, require_role
+from ..models import Asset, AuditLog, Studio, User, Workspace
 from ..studio_access import Actor, studio_actor
 from ..stage import OVERLAY_MIMES, Stage, check_sig, sign
 
@@ -197,3 +198,88 @@ def order_scenes(workspace_id: str, studio_id: str, body: OrderIn, a: Actor = De
     s.scenes = [by_id[i] for i in body.ids]
     db.commit()
     return _view(s)
+
+
+# ---- brand kits: a workspace's saved looks (colours, logo, picture and lower-third/banner styles) ----
+MAX_KITS = 10
+KIT_FIELDS = ("background", "names", "logo", "bg_image", "overlay")
+
+
+def kit_look(stage: dict) -> dict:
+    """The branding part of a stage: never who is on it, the layout, texts or anything that is showing right now."""
+    look = {k: stage[k] for k in KIT_FIELDS}
+    look["lower_third"] = {"color": stage["lower_third"]["color"]}
+    look["banner"] = {"color": stage["banner"]["color"]}
+    for k in ("logo", "bg_image", "overlay"):
+        look[k] = {**look[k], "url": None}
+    return look
+
+
+def apply_look(stage: dict, look: dict) -> dict:
+    out = {**stage, **{k: look[k] for k in KIT_FIELDS if k in look}}
+    out["lower_third"] = {**stage["lower_third"], "color": look.get("lower_third", {}).get("color", stage["lower_third"]["color"])}
+    out["banner"] = {**stage["banner"], "color": look.get("banner", {}).get("color", stage["banner"]["color"])}
+    return out
+
+
+def _kits(db: Session, workspace_id: str) -> list:
+    ws = db.get(Workspace, workspace_id)
+    return list(ws.brand_kits or []) if ws else []
+
+
+@router.get("/brand-kits")
+def list_kits(workspace_id: str, studio_id: str, a: Actor = Depends(studio_actor), db: Session = Depends(get_db)):
+    return [{"id": k["id"], "name": k["name"], "look": k["look"]} for k in _kits(db, workspace_id)]
+
+
+class KitIn(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+
+
+@router.post("/brand-kits", status_code=201)
+def save_kit(workspace_id: str, studio_id: str, body: KitIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Save this studio's current look as a brand kit for the whole workspace (same name: updated in place)."""
+    require_role(db, user, workspace_id, "editor")
+    s = db.get(Studio, studio_id)
+    if not s or s.workspace_id != workspace_id:
+        raise HTTPException(404, "Studio not found")
+    ws = db.get(Workspace, workspace_id)
+    kits = list(ws.brand_kits or [])
+    name = " ".join(body.name.split())
+    look = kit_look(normalize(db, s, s.stage or {}, strict=False))
+    same = next((i for i, k in enumerate(kits) if k["name"].lower() == name.lower()), None)
+    if same is None:
+        if len(kits) >= MAX_KITS:
+            raise HTTPException(409, f"At most {MAX_KITS} brand kits; delete one first")
+        kits.append({"id": uuid4().hex[:12], "name": name, "look": look})
+    else:
+        kits[same] = {**kits[same], "name": name, "look": look}
+    ws.brand_kits = kits
+    db.add(AuditLog(actor_id=user.id, action="brand_kit.saved", detail={"workspace": workspace_id, "name": name}))
+    db.commit()
+    return list_kits(workspace_id, studio_id, None, db)
+
+
+@router.delete("/brand-kits/{kit_id}", status_code=204)
+def delete_kit(workspace_id: str, studio_id: str, kit_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require_role(db, user, workspace_id, "editor")
+    ws = db.get(Workspace, workspace_id)
+    keep = [k for k in (ws.brand_kits or []) if k["id"] != kit_id]
+    if len(keep) == len(ws.brand_kits or []):
+        raise HTTPException(404, "Brand kit not found")
+    ws.brand_kits = keep
+    db.add(AuditLog(actor_id=user.id, action="brand_kit.deleted", detail={"workspace": workspace_id, "kit": kit_id}))
+    db.commit()
+
+
+@router.post("/brand-kits/{kit_id}/apply")
+def apply_kit(workspace_id: str, studio_id: str, kit_id: str, a: Actor = Depends(studio_actor), db: Session = Depends(get_db)):
+    """Put a brand kit's look on this studio's stage. Images deleted since the kit was saved are dropped quietly."""
+    kit = next((k for k in _kits(db, workspace_id) if k["id"] == kit_id), None)
+    if not kit:
+        raise HTTPException(404, "Brand kit not found")
+    s = a.studio
+    cur = normalize(db, s, s.stage or {}, strict=False)
+    s.stage = normalize(db, s, apply_look(cur, kit["look"]), strict=False)
+    db.commit()
+    return _view(s, push(s))

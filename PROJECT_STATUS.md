@@ -51,6 +51,25 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Brand kits (v1.138.0)
+Roadmap item 5 (StreamYard gap): a workspace's look, saved once and applied to any of its studios in one step.
+- **Saving:** in the studio's **Brand kits** section, a host saves the current look under a name (up to 10 per workspace; saving under the same name updates the kit).
+- **What a kit holds:** the background colour, name tags on or off, the logo (image, position, size), the background image, the overlay, and the lower-third and banner colours.
+- **What it never holds:** the layout, who's on stage, texts, or anything showing right now (lower third, banner, countdown).
+- **Applying:** a kit applies to any studio in the workspace and leaves that studio's layout, texts and what's showing alone. Images deleted since the kit was saved are dropped quietly. Co-hosts can apply kits but not save or delete them.
+- **Storage:** kits are stored with the workspace (migration 0020), and saving and deleting are audit-logged.
+
+How it was checked:
+- **Tests:** 2 new API tests (`test_stage.py`):
+  - saving, and what is and isn't kept;
+  - applying in a second studio keeps its layout and lower-third text;
+  - saving under the same name updates the kit, shared across studios;
+  - a deleted image is dropped when applying;
+  - outsiders refused, and deleting a kit;
+  - co-hosts can apply but not save or delete.
+  - Totals: 304 API, 198 web.
+- **In the live studio:** I set the background to a test blue and saved it as "Check kit", then changed the colour back. Applying the kit made the background blue again, in both the colour control and the stream preview, and the studio's saved stage had it. The colour was then restored and the kit deleted.
+
 ## Studio branding media: background image, overlay, countdown (v1.137.0)
 Roadmap item 4 (StreamYard gap), except QR codes, which need a library or an encoder and are left for later.
 - **Background image:** an image from the workspace's library fills the picture behind everyone.

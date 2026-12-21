@@ -25,6 +25,8 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
   const [scenes, setScenes] = useState<Scene[]>([]);
   const [images, setImages] = useState<Asset[]>([]);
   const [name, setName] = useState("");
+  const [kits, setKits] = useState<{ id: string; name: string }[]>([]);
+  const [kitName, setKitName] = useState("");
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);   // scene being renamed
   const [err, setErr] = useState(""); const [saving, setSaving] = useState(false);
   const base = `/workspaces/${ws}/studios/${studio}`;
@@ -37,6 +39,7 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
       try {
         const r = await call<{ state: StageState; scenes: Scene[] }>(`${base}/stage/sync`, { method: "POST" }); // also pushes the saved look into the room
         setState(r.state); setScenes(r.scenes);
+        call<{ id: string; name: string }[]>(`${base}/brand-kits`).then(setKits).catch(() => {});
         if (call === api) setImages((await call<Asset[]>(`/workspaces/${ws}/assets`)).filter(a => a.media_type === "image" && LOGO_MIMES.includes((a as Asset & { mime?: string }).mime ?? "image/png")));
       } catch (e) { setErr((e as Error).message); }
     })();
@@ -135,6 +138,23 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
             <select aria-label={label} className={inp} value={state[k].asset_id ?? ""} onChange={e => change(s => ({ ...s, [k]: { ...s[k], asset_id: e.target.value || null, visible: true } }), true)}>
               <option value="">None</option>{images.map(a => <option key={a.id} value={a.id}>{a.filename}</option>)}</select></label>)}
         {!images.length && <p className="text-mute">{call === api ? "Upload a PNG/JPEG/WebP on the dashboard to use it as a logo, background or overlay." : "The host picks the images."}</p>}
+      </div>
+
+      <div className={sec} data-testid="brand-kits">
+        <div className={lbl}>Brand kits</div>
+        {kits.length === 0 && <p className="text-mute">{call === api ? "Save this studio's colours, logo and pictures to reuse them in any studio in the workspace." : "No brand kits saved yet."}</p>}
+        {kits.map(k => <div key={k.id} className="flex items-center gap-2">
+          <span className="truncate">{k.name}</span>
+          <button className="ml-auto rounded border border-line px-2 hover:border-accent" aria-label={`Apply brand kit ${k.name}`}
+            onClick={async () => { try { const r = await call<{ state: StageState }>(`${base}/brand-kits/${k.id}/apply`, { method: "POST" }); setState(r.state); setErr(""); } catch (e) { setErr((e as Error).message); } }}>Apply</button>
+          {call === api && <button className="text-accent" aria-label={`Delete brand kit ${k.name}`}
+            onClick={async () => { if (!confirm(`Delete brand kit "${k.name}" for the whole workspace?`)) return; try { await call(`${base}/brand-kits/${k.id}`, { method: "DELETE" }); setKits(l => l.filter(x => x.id !== k.id)); } catch (e) { setErr((e as Error).message); } }}>✕</button>}
+        </div>)}
+        {call === api && <form className="flex gap-2" onSubmit={async e => { e.preventDefault(); if (timer.current) clearTimeout(timer.current); await flush();
+          try { setKits(await call(`${base}/brand-kits`, { method: "POST", body: JSON.stringify({ name: kitName }) })); setKitName(""); setErr(""); } catch (x) { setErr((x as Error).message); } }}>
+          <input aria-label="Brand kit name" required className={inp} placeholder="Save this look as a kit" maxLength={40} value={kitName} onChange={e => setKitName(e.target.value)} />
+          <button className="rounded border border-line px-2 hover:border-accent">Save</button></form>}
+        <p className="text-mute">A kit keeps the background, name tags, logo, pictures and the lower-third and banner colours, not the layout or what's showing.</p>
       </div>
 
       <div className={sec}>

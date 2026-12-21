@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.138.0 — Brand kits
+- Save a studio's colours, logo and pictures as a workspace brand kit and apply it to any studio in one step.
+
 ## 1.137.0 — Studio backgrounds, overlays and countdown
 - Background image and full-frame overlay from the media library.
 - "Starting soon" countdown over the whole picture (1–15 minutes).

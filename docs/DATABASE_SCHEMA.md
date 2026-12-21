@@ -337,6 +337,7 @@ unique(token_hash)
 | kind | varchar(16) | no |  |
 | plan_key | varchar(32) | no | FK → plans.key |
 | auto_captions | boolean | no |  |
+| brand_kits | json | no | saved looks for the workspace's studios (migration 0020) |
 | recording_retention_days | integer | no | delete studio recordings this old; 0 = keep (migration 0018) |
 | created_at | datetime | no |  |
 

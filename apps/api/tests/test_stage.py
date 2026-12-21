@@ -233,3 +233,52 @@ def test_background_image_overlay_and_countdown(c, pushed):
     c.delete(f"/api/v1/workspaces/{w}/assets/{img}", headers=h)
     r = c.post(base + f"/scenes/{sc['id']}/apply", headers=h).json()["state"]
     assert r["bg_image"]["asset_id"] is None and r["bg_image"]["url"] is None and r["overlay"]["visible"] is False
+
+
+def test_brand_kits_save_and_apply_across_studios(c, pushed):
+    h, w, s, base = setup(c, "st-kit@x.com")
+    s2 = c.post(f"/api/v1/workspaces/{w}/studios", json={"name": "Second"}, headers=h).json()
+    base2 = f"/api/v1/workspaces/{w}/studios/{s2['id']}"
+    img = upload(c, h, w, "brand.png", PNG, "image/png")
+    c.put(base + "/stage", headers=h, json={"layout": "side", "background": "#123456", "logo": {"asset_id": img, "pos": "bl", "size": 20},
+                                            "lower_third": {"visible": True, "title": "Ada", "color": "#00aa00"}, "banner": {"text": "Hi", "color": "#222222"},
+                                            "bg_image": {"asset_id": img}, "countdown": {"visible": True}})
+    kits = c.post(base + "/brand-kits", headers=h, json={"name": " Company "}).json()
+    look = kits[0]["look"]
+    assert kits[0]["name"] == "Company" and look["background"] == "#123456" and look["logo"]["asset_id"] == img and look["logo"]["url"] is None
+    assert look["lower_third"] == {"color": "#00aa00"} and "layout" not in look and "countdown" not in look and "offstage" not in look
+    # the second studio keeps its own layout, texts and what is showing; only the branding changes
+    c.put(base2 + "/stage", headers=h, json={"layout": "solo", "lower_third": {"visible": True, "title": "Bo"}})
+    r = c.post(base2 + f"/brand-kits/{kits[0]['id']}/apply", headers=h).json()["state"]
+    assert r["layout"] == "solo" and r["lower_third"]["title"] == "Bo" and r["lower_third"]["visible"] is True
+    assert r["background"] == "#123456" and r["lower_third"]["color"] == "#00aa00" and r["banner"]["color"] == "#222222"
+    assert r["logo"]["pos"] == "bl" and r["logo"]["url"].startswith(f"/overlay/{img}/") and r["bg_image"]["url"]
+    assert pushed[-1][1]["background"] == "#123456"
+    # same name updates in place; list is shared by every studio in the workspace
+    c.put(base + "/stage", headers=h, json={"background": "#654321"})
+    assert len(c.post(base + "/brand-kits", headers=h, json={"name": "company"}).json()) == 1
+    assert c.get(base2 + "/brand-kits", headers=h).json()[0]["look"]["background"] == "#654321"
+    # a deleted image is dropped quietly when applying
+    c.delete(f"/api/v1/workspaces/{w}/assets/{img}", headers=h)
+    r = c.post(base2 + f"/brand-kits/{kits[0]['id']}/apply", headers=h).json()["state"]
+    assert r["logo"]["asset_id"] is None and r["bg_image"]["url"] is None
+    # outsiders can't see, save or apply; deleting works once
+    other, _, _, _ = setup(c, "st-kit2@x.com")
+    assert c.get(base + "/brand-kits", headers=other).status_code == 404
+    assert c.post(base + "/brand-kits", headers=other, json={"name": "x"}).status_code == 404
+    assert c.post(base2 + f"/brand-kits/{kits[0]['id']}/apply", headers=other).status_code == 404
+    assert c.delete(base + f"/brand-kits/{kits[0]['id']}", headers=h).status_code == 204
+    assert c.delete(base + f"/brand-kits/{kits[0]['id']}", headers=h).status_code == 404
+    assert c.post(base + "/brand-kits/nope/apply", headers=h).status_code == 404
+
+
+def test_cohosts_can_apply_but_not_save_brand_kits(c, pushed):
+    from tests.test_studio import invite, join
+    h, w, s, base = setup(c, "st-kit3@x.com")
+    kid = c.post(base + "/brand-kits", headers=h, json={"name": "K"}).json()[0]["id"]
+    co = join(c, invite(c, h, w, {"id": s["id"]}, cohost=True)["token"]).json()
+    k = {"X-Studio-Key": co["cohost_key"]}
+    assert c.get(base + "/brand-kits", headers=k).status_code == 200
+    assert c.post(base + f"/brand-kits/{kid}/apply", headers=k).status_code == 200
+    assert c.post(base + "/brand-kits", headers=k, json={"name": "Mine"}).status_code == 401
+    assert c.delete(base + f"/brand-kits/{kid}", headers=k).status_code == 401

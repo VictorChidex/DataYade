@@ -46,7 +46,8 @@ class Workspace(Base):
     kind: Mapped[str] = mapped_column(String(16), default="personal")  # personal | team
     plan_key: Mapped[str] = mapped_column(ForeignKey("plans.key"), default="free")
     auto_captions: Mapped[bool] = mapped_column(default=False)  # transcribe new uploads/recordings automatically (opt-in: CPU heavy)
-    recording_retention_days: Mapped[int] = mapped_column(default=0)  # delete studio recordings this old (0 = keep; opt-in)
+    recording_retention_days: Mapped[int] = mapped_column(default=0)
+    brand_kits: Mapped[list] = mapped_column(JSON, default=list)  # saved looks any studio here can apply: [{id, name, look}]  # delete studio recordings this old (0 = keep; opt-in)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     members: Mapped[list["Membership"]] = relationship(back_populates="workspace")
 
