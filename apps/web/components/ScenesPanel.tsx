@@ -3,6 +3,7 @@ import { Room } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import SceneStage, { partsFromRoom } from "@/components/SceneStage";
 import { api, Asset, BASE } from "@/lib/api";
+import { START, step, type Director } from "@/lib/director";
 import { DEFAULT_STAGE, H, Layout, moved, onStage, sceneForKey, sceneThumb, StageState, W } from "@/lib/stage";
 
 type Scene = { id: string; name: string; state: StageState };
@@ -69,6 +70,30 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
 
   const parts = partsFromRoom(room).filter(p => !p.identity.startsWith("EG_"));
   const live = onStage(state, parts);
+
+  // Auto-director: follow whoever is speaking (this browser decides; remembered per studio on this computer)
+  const dirKey = `dy.director.${studio}`;
+  const [auto, setAuto] = useState(false);
+  useEffect(() => { setAuto(localStorage.getItem(dirKey) === "1"); }, [dirKey]);
+  const dir = useRef<Director>(START);
+  const liveIds = live.map(p => p.identity).join(",");
+  useEffect(() => {
+    if (!auto || !room) return;
+    dir.current = { ...START, current: state.focus };
+    const eligible = liveIds ? liveIds.split(",") : [];
+    const t = setInterval(() => {
+      const r = step(dir.current, room.activeSpeakers.map(p => p.identity), eligible, Date.now());
+      dir.current = r.d;
+      if (r.cut) change({ focus: r.cut }, true);
+    }, 300);
+    return () => clearInterval(t);
+  // state.focus is read once on start; the director owns it while on
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auto, room, liveIds, change]);
+  function setDirector(on: boolean) {
+    setAuto(on); localStorage.setItem(dirKey, on ? "1" : "0");
+    if (on && state.layout !== "speaker" && state.layout !== "solo") change({ layout: "speaker" }, true);
+  }
   const inp = "w-full rounded border border-line bg-raised p-1.5";
   const sec = "space-y-1.5 rounded border border-line p-2";
   const lbl = "text-[10px] uppercase tracking-wide text-mute";
@@ -107,8 +132,11 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
         <div className="flex flex-wrap gap-1">{LAYOUTS.map(([k, label]) => <button key={k} aria-pressed={state.layout === k} onClick={() => change({ layout: k }, true)}
           className={`rounded border px-2 py-1 ${state.layout === k ? "border-accent text-accent" : "border-line hover:border-accent"}`}>{label}</button>)}</div>
         <label className="block">Featured person
-          <select aria-label="Featured person" className={inp} value={state.focus ?? ""} onChange={e => change({ focus: e.target.value || null }, true)}>
+          <select aria-label="Featured person" className={inp} value={state.focus ?? ""} onChange={e => { if (auto) setDirector(false); change({ focus: e.target.value || null }, true); }}>
             <option value="">Automatic (first)</option>{live.map(p => <option key={p.identity} value={p.identity}>{p.name}</option>)}</select></label>
+        <label className="flex items-center gap-2" title="Cuts to whoever is talking once they've spoken for 1.5 s, at most every 4 s. Silence keeps the shot. Picking a featured person yourself turns it off.">
+          <input type="checkbox" aria-label="Follow the speaker" checked={auto} onChange={e => setDirector(e.target.checked)} />
+          Follow the speaker (auto-director){auto && <span className="ml-auto rounded bg-accent px-1.5 text-black">on</span>}</label>
       </div>
 
       <div className={sec}>

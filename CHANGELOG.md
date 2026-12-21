@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.142.0 — Auto-director
+- "Follow the speaker": the studio cuts to whoever is talking, without flicker.
+- "Test tone" microphone option for trying a studio without a microphone.
+
 ## 1.141.0 — Local recording survives a reload
 - After a reload or closed tab, the server saves what had arrived and recording carries on in a new file; Edit together keeps a person's pieces on one track.
 - Fixed: joining a studio while local recording was already on didn't record you.

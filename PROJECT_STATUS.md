@@ -51,6 +51,24 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Auto-director: follow the speaker (v1.142.0)
+Roadmap item 7, rule-based first: the studio can cut to whoever is talking, like a live producer would.
+- **Turning it on:** tick **Follow the speaker (auto-director)** under the Layout in the studio's Scenes panel (host or co-host). It switches the stream to the Speaker layout and from then on picks the featured person.
+- **How it decides** (`lib/director.ts`, a small set of fixed rules, no AI model):
+  - Someone new must speak for 1.5 s before the cut, and cuts are at least 4 s apart, so a cough or an "mm-hm" doesn't cut away.
+  - Silence keeps the current shot, and only people on stage count.
+  - If the featured person leaves the stage, the next speaker is taken straight away.
+- **Manual control wins:** picking a featured person by hand turns the director off. The setting is remembered per studio on that computer.
+- **Test tone:** a new microphone option, "Test tone (no microphone needed)", publishes a quiet steady tone, so a studio (and the director) can be tried without a microphone, like the video test pattern.
+
+How it was checked:
+- **Tests:** 5 web tests for the rules (first speaker at once, holding the floor and spacing cuts, a quick interjection not cutting, silence, people off stage, the featured person leaving). Totals: 312 API (unchanged), 208 web.
+- **In the live studio**, with the host and a guest (second tab) both on test tones:
+  - With only the guest sounding, turning the director on set the Speaker layout and featured the guest.
+  - Muting the guest and unmuting the host cut to the host 2.1 s later, exactly once; the studio's saved stage had the host featured.
+  - Picking the guest by hand turned the director off and kept the guest featured.
+  - The studio was then set back to Side by side with the automatic featured person, and the test-tone choice undone.
+
 ## Local recording survives a reload (v1.141.0)
 Finishes roadmap item 6. Before this, a reload or a closed tab threw away that person's whole local file.
 - **The server saves abandoned uploads.** A check every 30 seconds saves a file that has stopped getting data, using everything that arrived, when:

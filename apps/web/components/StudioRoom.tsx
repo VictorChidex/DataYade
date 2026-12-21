@@ -1,6 +1,6 @@
 "use client";
 import LocalRecorder from "@/components/LocalRecorder";
-import { ConnectionQuality, LocalVideoTrack, Participant, Room, RoomEvent, Track } from "livekit-client";
+import { ConnectionQuality, LocalAudioTrack, LocalVideoTrack, Participant, Room, RoomEvent, Track } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import StudioChat from "@/components/StudioChat";
 import StudioPoll from "@/components/StudioPoll";
@@ -14,6 +14,15 @@ type Props = { info: RoomInfo; role: "host" | "guest"; cohost?: boolean; onRemov
 const QUALITY: Record<string, string> = { [ConnectionQuality.Excellent]: "excellent", [ConnectionQuality.Good]: "good", [ConnectionQuality.Poor]: "poor", [ConnectionQuality.Lost]: "lost", [ConnectionQuality.Unknown]: "…" };
 
 /** Animated canvas used as a camera when no webcam is available (dev, demos, automated tests). */
+/** A steady quiet tone as a "microphone": lets a studio be tried (speaker detection, the director) without one. */
+function testToneTrack(): { track: MediaStreamTrack; stop: () => void } {
+  const ctx = new AudioContext(); const osc = ctx.createOscillator(); const gain = ctx.createGain();
+  osc.frequency.value = 330; gain.gain.value = 0.15;
+  const out = ctx.createMediaStreamDestination(); osc.connect(gain).connect(out); osc.start();
+  const track = out.stream.getAudioTracks()[0];
+  return { track, stop: () => { osc.stop(); track.stop(); void ctx.close(); } };
+}
+
 function testPatternTrack(label: string): { track: MediaStreamTrack; stop: () => void } {
   const cv = document.createElement("canvas"); cv.width = 640; cv.height = 360;
   const g = cv.getContext("2d")!; let timer = 0, n = 0;
@@ -33,6 +42,7 @@ function testPatternTrack(label: string): { track: MediaStreamTrack; stop: () =>
 export default function StudioRoom({ info, role, cohost = false, onRemove, onInvite, inviteLink, onLeave, panel }: Props) {
   const roomRef = useRef<Room | null>(null);
   const patternStop = useRef<(() => void) | null>(null);
+  const toneStop = useRef<(() => void) | null>(null);
   const [tick, bump] = useState(0);
   const [status, setStatus] = useState<"idle" | "connecting" | "live" | "error">("idle");
   const [muted, setMuted] = useState<ReadonlySet<string>>(new Set());   // guests whose chat (and questions) the host turned off
@@ -54,7 +64,7 @@ export default function StudioRoom({ info, role, cohost = false, onRemove, onInv
       const c = d.filter(x => x.kind === "videoinput"), m = d.filter(x => x.kind === "audioinput"), o = d.filter(x => x.kind === "audiooutput");
       setCams(c); setMics(m); setSpeakers(o);
       // device ids are only listed once the browser has granted access, so only forget a saved one when the list has real ids
-      if (d.some(x => x.deviceId)) setPrefsState(p => ({ ...p, camId: present(p.camId, c), micId: present(p.micId, m, ["off"]), speakerId: present(p.speakerId, o) }));
+      if (d.some(x => x.deviceId)) setPrefsState(p => ({ ...p, camId: present(p.camId, c), micId: present(p.micId, m, ["off", "tone"]), speakerId: present(p.speakerId, o) }));
     }).catch(() => {});
     list();
     navigator.mediaDevices?.addEventListener?.("devicechange", list);
@@ -80,7 +90,7 @@ export default function StudioRoom({ info, role, cohost = false, onRemove, onInv
     for (const ev of [RoomEvent.ParticipantConnected, RoomEvent.ParticipantDisconnected, RoomEvent.TrackSubscribed, RoomEvent.TrackUnsubscribed,
       RoomEvent.TrackMuted, RoomEvent.TrackUnmuted, RoomEvent.LocalTrackPublished, RoomEvent.LocalTrackUnpublished, RoomEvent.ConnectionQualityChanged, RoomEvent.TrackPublished, RoomEvent.RecordingStatusChanged])
       room.on(ev, refresh);
-    room.on(RoomEvent.Disconnected, reason => { patternStop.current?.(); setNotice(leaveNotice(reason, role)); setStatus("idle"); refresh(); });
+    room.on(RoomEvent.Disconnected, reason => { patternStop.current?.(); toneStop.current?.(); setNotice(leaveNotice(reason, role)); setStatus("idle"); refresh(); });
     try {
       await room.connect(info.url, info.token);
       setStatus("live");
@@ -92,14 +102,17 @@ export default function StudioRoom({ info, role, cohost = false, onRemove, onInv
       } else if (source === "camera") {
         await lp.setCameraEnabled(true, camId ? { deviceId: camId } : undefined).catch(e => setErr(`Camera unavailable: ${e.message}`));
       }
-      if (micId !== "off") await lp.setMicrophoneEnabled(true, micOptions(prefs)).catch(e => setErr(x => x || `Microphone unavailable: ${e.message}`));
+      if (micId === "tone") {
+        const t = testToneTrack(); toneStop.current = t.stop;
+        await lp.publishTrack(new LocalAudioTrack(t.track), { source: Track.Source.Microphone });
+      } else if (micId !== "off") await lp.setMicrophoneEnabled(true, micOptions(prefs)).catch(e => setErr(x => x || `Microphone unavailable: ${e.message}`));
       setMicOn(lp.isMicrophoneEnabled); setCamOn(lp.isCameraEnabled);
       refresh();
     } catch (e) { setStatus("error"); setErr((e as Error).message); }
   }
 
-  async function leave() { patternStop.current?.(); await roomRef.current?.disconnect(); setStatus("idle"); onLeave?.(); }
-  useEffect(() => () => { patternStop.current?.(); roomRef.current?.disconnect(); }, []);
+  async function leave() { patternStop.current?.(); toneStop.current?.(); await roomRef.current?.disconnect(); setStatus("idle"); onLeave?.(); }
+  useEffect(() => () => { patternStop.current?.(); toneStop.current?.(); roomRef.current?.disconnect(); }, []);
 
   const room = roomRef.current;
   const sharing = !!room?.localParticipant.getTrackPublication(Track.Source.ScreenShare);
@@ -118,7 +131,7 @@ export default function StudioRoom({ info, role, cohost = false, onRemove, onInv
         <div className="ml-auto flex gap-2">
           {status === "live" && <>
             {micOn && <MicMeter track={room?.localParticipant.getTrackPublication(Track.Source.Microphone)?.track?.mediaStreamTrack} />}
-            <button className={btn} onClick={async () => { const on = !micOn; await room!.localParticipant.setMicrophoneEnabled(on, micOptions(prefs)); setMicOn(on); refresh(); }}>{micOn ? "Mute mic" : "Unmute mic"}</button>
+            <button className={btn} onClick={async () => { const on = !micOn; if (micId === "tone") { await room!.localParticipant.getTrackPublication(Track.Source.Microphone)?.[on ? "unmute" : "mute"](); } else await room!.localParticipant.setMicrophoneEnabled(on, micOptions(prefs)); setMicOn(on); refresh(); }}>{micOn ? "Mute mic" : "Unmute mic"}</button>
             <button className={btn} onClick={async () => { const on = !camOn; if (source === "pattern") { room!.localParticipant.getTrackPublication(Track.Source.Camera)?.[on ? "unmute" : "mute"](); } else await room!.localParticipant.setCameraEnabled(on); setCamOn(on); refresh(); }}>{camOn ? "Camera off" : "Camera on"}</button>
             {canShare && <button className={btn} onClick={async () => { try { await room!.localParticipant.setScreenShareEnabled(!sharing); } catch (e) { setErr(`Screen share: ${(e as Error).message}`); } refresh(); }}>{sharing ? "Stop sharing" : "Share screen"}</button>}
             {role === "host" && <button className={btn} onClick={onInvite}>Invite guest</button>}
@@ -139,12 +152,12 @@ export default function StudioRoom({ info, role, cohost = false, onRemove, onInv
               <option value="">Default</option>{cams.filter(d => d.deviceId).map(d => <option key={d.deviceId} value={d.deviceId}>{d.label || "Camera"}</option>)}</select></label>}
           <label className="block">Microphone
             <select aria-label="Microphone" className="mt-1 w-full rounded border border-line bg-raised p-2" value={micId} onChange={e => { testMic?.stop(); setTestMic(null); setPrefs({ micId: e.target.value }); }}>
-              <option value="">Default</option><option value="off">No microphone (listen only)</option>{mics.filter(d => d.deviceId).map(d => <option key={d.deviceId} value={d.deviceId}>{d.label || "Microphone"}</option>)}</select></label>
-          {micId !== "off" && <div className="flex items-center gap-2 text-xs">
+              <option value="">Default</option><option value="off">No microphone (listen only)</option><option value="tone">Test tone (no microphone needed)</option>{mics.filter(d => d.deviceId).map(d => <option key={d.deviceId} value={d.deviceId}>{d.label || "Microphone"}</option>)}</select></label>
+          {micId !== "off" && micId !== "tone" && <div className="flex items-center gap-2 text-xs">
             {testMic ? <><MicMeter track={testMic} wide /><button className="underline" onClick={() => { testMic.stop(); setTestMic(null); }}>Stop test</button></>
               : <button className="underline" onClick={startMicTest}>Test microphone</button>}
           </div>}
-          {micId !== "off" && <fieldset className="space-y-1 text-xs"><legend className="mb-1 text-mute">Microphone processing</legend>
+          {micId !== "off" && micId !== "tone" && <fieldset className="space-y-1 text-xs"><legend className="mb-1 text-mute">Microphone processing</legend>
             {([["noiseSuppression", "Noise suppression"], ["echoCancellation", "Echo cancellation"], ["autoGainControl", "Automatic volume (gain)"]] as const).map(([k, label]) =>
               <label key={k} className="flex items-center gap-2"><input type="checkbox" aria-label={label} checked={prefs[k]} onChange={e => { testMic?.stop(); setTestMic(null); setPrefs({ [k]: e.target.checked }); }} />{label}</label>)}
           </fieldset>}

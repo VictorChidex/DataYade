@@ -28,7 +28,7 @@ Cost controls come first (owner's cloud-cost requirement: no single user may run
 4. **Studio branding media** (background image, overlay and countdown done in v1.137.0; QR codes still to do, they need a library or an encoder): background images, full-frame overlays, countdown, QR codes (QR needs a library or a small encoder: decide when there).
 5. ~~**Brand kits**~~ (done, v1.138.0): saved colours, logo and lower-third styles applied to a studio in one step.
 6. ~~**Local per-participant recording**~~ (done: v1.139.0 recording and chunked upload; v1.140.0 tracks lined up in one project; v1.141.0 recovery after a reload): MediaRecorder in each browser, chunks through the existing resumable upload, recovery after a reload, tracks aligned on the server.
-7. **AI production director** (rule-based first), then **repurposing** (highlight finder from transcripts).
+7. **AI production director** (rule-based first: "Follow the speaker" done in v1.142.0), then **repurposing** (highlight finder from transcripts).
 8. **Webinars** (registration, event page, replay).
 
 ## Waiting on the owner
