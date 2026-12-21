@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.135.0 — Scene management
+- Rename, duplicate and reorder saved studio scenes; the order sets the number keys.
+- Saving under an existing name updates that scene in place.
+
 ## 1.134.0 — Studio waiting room and co-hosts
 - Per-studio waiting room: guests wait until a host or co-host lets them in or turns them away.
 - Co-host links: co-hosts skip the waiting room, can admit and remove guests, and can run the stage and scenes.

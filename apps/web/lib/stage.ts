@@ -137,3 +137,12 @@ export function sceneForKey(e: KeyLike, count: number): number | null {
   const i = Number(e.key) - 1;
   return i < count ? i : null;
 }
+
+/** The list with item i moved by delta (-1 up, +1 down); unchanged at the ends. */
+export function moved<T>(list: readonly T[], i: number, delta: number): T[] {
+  const j = i + delta;
+  if (i < 0 || i >= list.length || j < 0 || j >= list.length) return [...list];
+  const out = [...list];
+  [out[i], out[j]] = [out[j], out[i]];
+  return out;
+}

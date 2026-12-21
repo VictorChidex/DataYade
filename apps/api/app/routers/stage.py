@@ -80,13 +80,17 @@ class SceneIn(BaseModel):
 def save_scene(workspace_id: str, studio_id: str, body: SceneIn, a: Actor = Depends(studio_actor), db: Session = Depends(get_db)):
     s = a.studio
     scenes = list(s.scenes or [])
-    if len(scenes) >= MAX_SCENES:
+    if len(scenes) >= MAX_SCENES and not any(x["name"].lower() == " ".join(body.name.split()).lower() for x in scenes):
         raise HTTPException(409, f"At most {MAX_SCENES} saved scenes; delete one first")
     state = normalize(db, s, s.stage or {}, strict=False)
     state["offstage"] = []       # who is backstage is a live decision, not part of a look
     state["lower_third"]["visible"] = state["banner"]["visible"] = False
     name = " ".join(body.name.split())
-    scenes = [x for x in scenes if x["name"].lower() != name.lower()] + [{"id": uuid4().hex[:12], "name": name, "state": state}]
+    same = next((i for i, x in enumerate(scenes) if x["name"].lower() == name.lower()), None)
+    if same is None:
+        scenes.append({"id": uuid4().hex[:12], "name": name, "state": state})
+    else:   # saving under an existing name updates that scene where it is (same id, same number key)
+        scenes[same] = {**scenes[same], "name": name, "state": state}
     s.scenes = scenes
     db.add(AuditLog(actor_id=a.user_id, action="stage.scene_saved", detail={"studio": s.id, "name": name, **a.audit()}))
     db.commit()
@@ -124,3 +128,67 @@ def overlay_image(asset_id: str, sig: str, db: Session = Depends(get_db)):
         raise HTTPException(404, "Not found")
     return FileResponse(storage.path(a.storage_key), media_type=a.mime,
                         headers={"Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff"})
+
+
+def _scene_index(s: Studio, scene_id: str) -> int:
+    i = next((i for i, x in enumerate(s.scenes or []) if x["id"] == scene_id), None)
+    if i is None:
+        raise HTTPException(404, "Scene not found")
+    return i
+
+
+def copy_name(name: str, taken: list[str]) -> str:
+    """"Interview" -> "Interview copy", then "Interview copy 2", ... (at most 40 characters, never a taken name)."""
+    low = {t.lower() for t in taken}
+    n = 1
+    while True:
+        tail = " copy" if n == 1 else f" copy {n}"
+        cand = name[:40 - len(tail)].rstrip() + tail
+        if cand.lower() not in low:
+            return cand
+        n += 1
+
+
+@router.patch("/scenes/{scene_id}")
+def rename_scene(workspace_id: str, studio_id: str, scene_id: str, body: SceneIn, a: Actor = Depends(studio_actor), db: Session = Depends(get_db)):
+    s = a.studio
+    i = _scene_index(s, scene_id)
+    name = " ".join(body.name.split())
+    if any(x["name"].lower() == name.lower() and j != i for j, x in enumerate(s.scenes)):
+        raise HTTPException(409, f'There is already a scene called "{name}"')
+    scenes = list(s.scenes)
+    scenes[i] = {**scenes[i], "name": name}
+    s.scenes = scenes
+    db.commit()
+    return _view(s)
+
+
+@router.post("/scenes/{scene_id}/duplicate", status_code=201)
+def duplicate_scene(workspace_id: str, studio_id: str, scene_id: str, a: Actor = Depends(studio_actor), db: Session = Depends(get_db)):
+    s = a.studio
+    i = _scene_index(s, scene_id)
+    scenes = list(s.scenes)
+    if len(scenes) >= MAX_SCENES:
+        raise HTTPException(409, f"At most {MAX_SCENES} saved scenes; delete one first")
+    src = scenes[i]
+    scenes.insert(i + 1, {"id": uuid4().hex[:12], "name": copy_name(src["name"], [x["name"] for x in scenes]),
+                          "state": json.loads(json.dumps(src["state"]))})
+    s.scenes = scenes
+    db.commit()
+    return _view(s)
+
+
+class OrderIn(BaseModel):
+    ids: list[str] = Field(max_length=MAX_SCENES)
+
+
+@router.put("/scenes/order")
+def order_scenes(workspace_id: str, studio_id: str, body: OrderIn, a: Actor = Depends(studio_actor), db: Session = Depends(get_db)):
+    """Put the saved scenes in this order (it decides the number keys). Must list every scene exactly once."""
+    s = a.studio
+    by_id = {x["id"]: x for x in (s.scenes or [])}
+    if sorted(body.ids) != sorted(by_id):
+        raise HTTPException(409, "The scenes changed while you were reordering; reload and try again")
+    s.scenes = [by_id[i] for i in body.ids]
+    db.commit()
+    return _view(s)

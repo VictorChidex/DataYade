@@ -811,6 +811,23 @@
     "title": "MfaRequired",
     "type": "object"
    },
+   "OrderIn": {
+    "properties": {
+     "ids": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 12,
+      "title": "Ids",
+      "type": "array"
+     }
+    },
+    "required": [
+     "ids"
+    ],
+    "title": "OrderIn",
+    "type": "object"
+   },
    "PasswordCodeIn": {
     "properties": {
      "code": {
@@ -8019,6 +8036,86 @@
     ]
    }
   },
+  "/api/v1/workspaces/{workspace_id}/studios/{studio_id}/scenes/order": {
+   "put": {
+    "description": "Put the saved scenes in this order (it decides the number keys). Must list every scene exactly once.",
+    "operationId": "order_scenes_api_v1_workspaces__workspace_id__studios__studio_id__scenes_order_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-studio-key",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Studio-Key",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OrderIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Order Scenes",
+    "tags": [
+     "stage"
+    ]
+   }
+  },
   "/api/v1/workspaces/{workspace_id}/studios/{studio_id}/scenes/{scene_id}": {
    "delete": {
     "operationId": "delete_scene_api_v1_workspaces__workspace_id__studios__studio_id__scenes__scene_id__delete",
@@ -8087,6 +8184,92 @@
      }
     },
     "summary": "Delete Scene",
+    "tags": [
+     "stage"
+    ]
+   },
+   "patch": {
+    "operationId": "rename_scene_api_v1_workspaces__workspace_id__studios__studio_id__scenes__scene_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "scene_id",
+      "required": true,
+      "schema": {
+       "title": "Scene Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-studio-key",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Studio-Key",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SceneIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Rename Scene",
     "tags": [
      "stage"
     ]
@@ -8165,6 +8348,84 @@
      }
     },
     "summary": "Apply Scene",
+    "tags": [
+     "stage"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/studios/{studio_id}/scenes/{scene_id}/duplicate": {
+   "post": {
+    "operationId": "duplicate_scene_api_v1_workspaces__workspace_id__studios__studio_id__scenes__scene_id__duplicate_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "scene_id",
+      "required": true,
+      "schema": {
+       "title": "Scene Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-studio-key",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Studio-Key",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Duplicate Scene",
     "tags": [
      "stage"
     ]

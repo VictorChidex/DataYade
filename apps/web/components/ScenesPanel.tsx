@@ -3,7 +3,7 @@ import { Room } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import SceneStage, { partsFromRoom } from "@/components/SceneStage";
 import { api, Asset, BASE } from "@/lib/api";
-import { DEFAULT_STAGE, H, Layout, onStage, sceneForKey, sceneThumb, StageState, W } from "@/lib/stage";
+import { DEFAULT_STAGE, H, Layout, moved, onStage, sceneForKey, sceneThumb, StageState, W } from "@/lib/stage";
 
 type Scene = { id: string; name: string; state: StageState };
 const LAYOUTS: [Layout, string][] = [["grid", "Grid"], ["speaker", "Speaker"], ["side", "Side by side"], ["solo", "Solo"], ["screen", "Screen"]];
@@ -25,6 +25,7 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
   const [scenes, setScenes] = useState<Scene[]>([]);
   const [images, setImages] = useState<Asset[]>([]);
   const [name, setName] = useState("");
+  const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);   // scene being renamed
   const [err, setErr] = useState(""); const [saving, setSaving] = useState(false);
   const base = `/workspaces/${ws}/studios/${studio}`;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -160,8 +161,19 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
               onClick={() => applyScene(sc)} aria-keyshortcuts={i < 9 ? String(i + 1) : undefined}>
               {i < 9 && <kbd className="w-3 shrink-0 text-center text-[10px] text-mute" data-testid="scene-key">{i + 1}</kbd>}
               <SceneThumb state={sc.state} people={parts} /><span className="truncate">{sc.name} <span className="text-mute">· {sc.state.layout}</span></span></button>
+            <button aria-label={`Move ${sc.name} up`} title="Move up" className="text-mute hover:text-ink disabled:opacity-30" disabled={i === 0}
+              onClick={() => sceneCall(() => call(`${base}/scenes/order`, { method: "PUT", body: JSON.stringify({ ids: moved(scenes.map(x => x.id), i, -1) }) }))}>↑</button>
+            <button aria-label={`Move ${sc.name} down`} title="Move down" className="text-mute hover:text-ink disabled:opacity-30" disabled={i === scenes.length - 1}
+              onClick={() => sceneCall(() => call(`${base}/scenes/order`, { method: "PUT", body: JSON.stringify({ ids: moved(scenes.map(x => x.id), i, 1) }) }))}>↓</button>
+            <button aria-label={`Rename ${sc.name}`} title="Rename" className="text-mute hover:text-ink" onClick={() => setEditing({ id: sc.id, name: sc.name })}>✎</button>
+            <button aria-label={`Duplicate ${sc.name}`} title="Duplicate" className="text-mute hover:text-ink" onClick={() => sceneCall(() => call(`${base}/scenes/${sc.id}/duplicate`, { method: "POST" }))}>⧉</button>
             <button aria-label={`Delete scene ${sc.name}`} className="text-accent" onClick={() => confirm(`Delete scene "${sc.name}"?`) && sceneCall(async () => { await call(`${base}/scenes/${sc.id}`, { method: "DELETE" }); return { scenes: scenes.filter(x => x.id !== sc.id) }; })}>✕</button>
           </div>))}
+        {editing && <form className="flex gap-2" onSubmit={e => { e.preventDefault(); const ed = editing; sceneCall(() => call(`${base}/scenes/${ed.id}`, { method: "PATCH", body: JSON.stringify({ name: ed.name }) })).then(() => setEditing(null)); }}>
+          <input aria-label="New scene name" autoFocus required className={inp} maxLength={40} value={editing.name} onChange={e => setEditing({ ...editing, name: e.target.value })}
+            onKeyDown={e => { if (e.key === "Escape") setEditing(null); }} />
+          <button className="rounded border border-line px-2 hover:border-accent">Rename</button>
+          <button type="button" className="text-mute" onClick={() => setEditing(null)}>Cancel</button></form>}
         <form className="flex gap-2" onSubmit={e => { e.preventDefault(); if (timer.current) { clearTimeout(timer.current); } flush().then(() => sceneCall(() => call(`${base}/scenes`, { method: "POST", body: JSON.stringify({ name }) }))).then(() => setName("")); }}>
           <input aria-label="Scene name" required className={inp} placeholder="Name this look" maxLength={40} value={name} onChange={e => setName(e.target.value)} />
           <button className="rounded border border-line px-2 hover:border-accent">Save</button></form>

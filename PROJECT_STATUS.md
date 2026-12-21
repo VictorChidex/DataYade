@@ -51,6 +51,24 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Scene management (v1.135.0)
+Roadmap item 3 (StreamYard gap): saved studio scenes can now be managed, not just saved and deleted.
+- **Rename** (✎): spaces are tidied, and a name another scene already uses is refused.
+- **Duplicate** (⧉): the copy is placed right after the original and named "<name> copy", then "copy 2", and so on, within the 40-character limit. It counts toward the 12-scene limit.
+- **Reorder** (↑ ↓): the order decides the number keys 1–9. The API accepts only a complete list of the current scenes, so two people reordering at once can't lose or duplicate one; the second is asked to reload.
+- **Saving under an existing name** now updates that scene where it is (same position, same number key) instead of moving it to the end, and is allowed at the 12-scene limit.
+- **Co-hosts** can do all of this too, through the same co-host access as the rest of the stage.
+
+How it was checked:
+- **Tests:** 2 new API tests (`test_stage.py`): rename including clashes and case changes, duplicate placement and naming, reorder including incomplete or unknown lists, update-in-place, outsiders refused, and the scene limit for duplicate and update. Also 1 web test (`moved`). Totals: 299 API, 196 web.
+- **In a live room** (LiveKit running locally, host with the test pattern):
+  - I saved two scenes, duplicated one ("Intro copy" appeared right after "Intro"), moved one up, and renamed the copy to "Closing".
+  - The list and its 1–4 keys followed each change.
+  - The same visit showed the host's waiting-room panel and the Devices panel from the last two versions in a live room for the first time. The test pattern correctly isn't mirrored; mirroring applies only to a camera.
+- **Local setup changed for this check:**
+  - Docker Desktop was started, along with the LiveKit and Redis containers.
+  - `DY_NODE_IP` in `.env` was updated from 172.30.11.254 to the PC's current Wi-Fi address, 172.30.9.96, because media couldn't connect with the old one (as KNOWN_ISSUES warns).
+
 ## Studio waiting room and co-hosts (v1.134.0)
 Roadmap item 2 (StreamYard gap): hosts decide who comes in, and can share the running of a show.
 - **Waiting room:** a per-studio switch in the room's sidebar, off by default.

@@ -164,3 +164,50 @@ def test_custom_layout_page_is_used_when_configured(c, monkeypatch):
     d = c.post(f"/api/v1/workspaces/{w}/destinations", headers=h, json={"name": "t", "platform": "youtube", "stream_key": "abcd1234"}).json()
     assert c.post(base + "/broadcast/start", headers=h, json={"destination_ids": [d["id"]]}).status_code == 201
     assert seen == {"layout": "scene", "base": "http://web.test/egress-layout"}
+
+
+def test_rename_duplicate_and_reorder_scenes(c, pushed):
+    from app.routers.stage import copy_name
+    h, w, s, base = setup(c, "st-manage@x.com")
+    for name, layout in (("Intro", "solo"), ("Talk", "side"), ("Outro", "grid")):
+        c.put(base + "/stage", headers=h, json={"layout": layout})
+        c.post(base + "/scenes", headers=h, json={"name": name})
+    ids = {x["name"]: x["id"] for x in c.get(base + "/stage", headers=h).json()["scenes"]}
+    # rename (spaces tidied), but never onto another scene's name
+    r = c.patch(base + f"/scenes/{ids['Talk']}", headers=h, json={"name": "  Interview "})
+    assert [x["name"] for x in r.json()["scenes"]] == ["Intro", "Interview", "Outro"]
+    assert c.patch(base + f"/scenes/{ids['Talk']}", headers=h, json={"name": "intro"}).status_code == 409
+    assert c.patch(base + f"/scenes/{ids['Talk']}", headers=h, json={"name": "INTERVIEW"}).status_code == 200, "changing case of its own name"
+    assert c.patch(base + "/scenes/nope", headers=h, json={"name": "X"}).status_code == 404
+    # duplicate lands right after the original, with its own id and a free name
+    r = c.post(base + f"/scenes/{ids['Intro']}/duplicate", headers=h)
+    sc = r.json()["scenes"]
+    assert r.status_code == 201 and [x["name"] for x in sc] == ["Intro", "Intro copy", "INTERVIEW", "Outro"]
+    assert sc[1]["id"] != ids["Intro"] and sc[1]["state"]["layout"] == "solo"
+    assert c.post(base + f"/scenes/{ids['Intro']}/duplicate", headers=h).json()["scenes"][1]["name"] == "Intro copy 2"
+    # reorder: every scene exactly once
+    cur = [x["id"] for x in c.get(base + "/stage", headers=h).json()["scenes"]]
+    r = c.put(base + "/scenes/order", headers=h, json={"ids": list(reversed(cur))})
+    assert [x["id"] for x in r.json()["scenes"]] == list(reversed(cur))
+    assert c.put(base + "/scenes/order", headers=h, json={"ids": cur[:-1]}).status_code == 409
+    assert c.put(base + "/scenes/order", headers=h, json={"ids": cur[:-1] + ["zzz"]}).status_code == 409
+    # saving under an existing name updates it in place (keeps its position and id)
+    c.put(base + "/stage", headers=h, json={"layout": "grid"})
+    before = c.get(base + "/stage", headers=h).json()["scenes"]
+    after = c.post(base + "/scenes", headers=h, json={"name": "intro"}).json()["scenes"]
+    k = next(i for i, x in enumerate(before) if x["name"] == "Intro")
+    assert after[k]["id"] == before[k]["id"] and after[k]["state"]["layout"] == "grid" and len(after) == len(before)
+    # outsiders can't
+    other, _, _, _ = setup(c, "st-manage2@x.com")
+    assert c.put(base + "/scenes/order", headers=other, json={"ids": cur}).status_code == 404
+    assert copy_name("x" * 40, []) == "x" * 35 + " copy" and len(copy_name("x" * 40, ["x" * 35 + " copy"])) <= 40
+
+
+def test_duplicate_respects_the_scene_limit(c, pushed):
+    from app.routers.stage import MAX_SCENES
+    h, w, s, base = setup(c, "st-limit2@x.com")
+    for i in range(MAX_SCENES):
+        c.post(base + "/scenes", headers=h, json={"name": f"S{i}"})
+    sid = c.get(base + "/stage", headers=h).json()["scenes"][0]["id"]
+    assert c.post(base + f"/scenes/{sid}/duplicate", headers=h).status_code == 409
+    assert c.post(base + "/scenes", headers=h, json={"name": "s0"}).status_code == 201, "updating an existing scene at the limit is fine"

@@ -24,7 +24,7 @@ Cost controls come first (owner's cloud-cost requirement: no single user may run
 0. **Cost controls:** (a) ~~per-unit costs on the admin dashboard~~ (done, v1.126.0); (b) ~~an admin spending limit that refuses new heavy jobs once the projection passes the budget, plus an emergency stop switch~~ (done, v1.125.0); (c) ~~maximum render duration per job~~ (done, v1.127.0) and ~~job priorities~~ (done, v1.129.0); (d) ~~configurable recording retention~~ (done, v1.132.0, opt-in per workspace); (e) ~~spending alerts to admins~~ (done, v1.128.0). Then, for the cloud: the R2 storage adapter, a separate worker process, a PostgreSQL test run (DEPLOYMENT_GUIDE.md step 1).
 1. ~~**Studio device controls**~~ (done, v1.133.0; live-room check pending): speaker choice, mic level meter, noise suppression / echo cancellation / auto gain switches, camera mirror. Browser APIs only.
 2. ~~**Waiting room and co-host role**~~ (done, v1.134.0; in-room panels not yet seen live): guests wait until admitted; a co-host can run the stage.
-3. **Scene management**: duplicate, rename, reorder scenes.
+3. ~~**Scene management**~~ (done, v1.135.0): duplicate, rename, reorder scenes.
 4. **Studio branding media**: background images, full-frame overlays, countdown, QR codes (QR needs a library or a small encoder: decide when there).
 5. **Brand kits**: saved colours, logo and lower-third styles applied to a studio in one step.
 6. **Local per-participant recording**: MediaRecorder in each browser, chunks through the existing resumable upload, recovery after a reload, tracks aligned on the server.

@@ -101,3 +101,11 @@ test("scene hotkeys: 1-9 pick saved scenes, but not while typing or with modifie
   assert.equal(k("2", { target: { tagName: "INPUT", type: "checkbox" } }), 1, "a ticked box is not typing");
   assert.equal(k("2", { target: { tagName: "BUTTON" } }), 1);
 });
+
+test("moved: swaps with the neighbour, stays put at the ends", () => {
+  assert.deepEqual(S.moved(["a", "b", "c"], 1, -1), ["b", "a", "c"]);
+  assert.deepEqual(S.moved(["a", "b", "c"], 1, 1), ["a", "c", "b"]);
+  assert.deepEqual(S.moved(["a", "b", "c"], 0, -1), ["a", "b", "c"]);
+  assert.deepEqual(S.moved(["a", "b", "c"], 2, 1), ["a", "b", "c"]);
+  const src = ["a", "b"]; S.moved(src, 0, 1); assert.deepEqual(src, ["a", "b"], "the original isn't changed");
+});
