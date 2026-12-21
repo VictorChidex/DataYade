@@ -1,5 +1,8 @@
 """In-process render worker. Single concurrent render (CPU-friendly); the same Job table
-will feed a Redis-backed worker later without API changes."""
+will feed a Redis-backed worker later without API changes.
+
+Queue order: the worker always takes the queued export whose plan has the highest `queue_priority`, oldest first
+within the same priority. A running export is never interrupted."""
 import hashlib
 import logging
 import time
@@ -7,19 +10,19 @@ import shutil
 import subprocess
 import threading
 import uuid
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 from .config import settings
 from .db import SessionLocal
 from .mediatools import find_bin, find_font, graph_file_flag, pick_encoder
-from .models import Asset, Job, UsageEvent
+from .models import Asset, Job, Plan, UsageEvent, Workspace
 from .renderer import AssetRef, build_command, export_filename
 from .storage import storage
 from .timeline import Timeline
 
 log = logging.getLogger("dataYade.jobs")
-_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="render")
+_wake = threading.Event()
+_worker: threading.Thread | None = None
 _procs: dict[str, subprocess.Popen] = {}
 _cancel: set[str] = set()
 _lock = threading.Lock()
@@ -34,8 +37,57 @@ def recover_stale() -> None:
         db.commit()
 
 
+def queue(db) -> list[Job]:
+    """Queued exports in the order they will run: plan priority (high first), then oldest first."""
+    prio = {p.key: int(p.limits.get("queue_priority", 0)) for p in db.query(Plan)}
+    plan_of = dict(db.query(Workspace.id, Workspace.plan_key))
+    q = db.query(Job).filter(Job.status == "queued", Job.kind == "render").all()
+    return sorted(q, key=lambda j: (-prio.get(plan_of.get(j.workspace_id), 0), _aware(j.created_at)))
+
+
+def _aware(d):
+    return d if d is None or d.tzinfo else d.replace(tzinfo=timezone.utc)
+
+
+def ahead(db, job: Job) -> int:
+    """How many exports will run before this queued one (the running one included)."""
+    if job.status != "queued":
+        return 0
+    order = [j.id for j in queue(db)]
+    running = db.query(Job).filter(Job.status == "running", Job.kind == "render").count()
+    return running + (order.index(job.id) if job.id in order else 0)
+
+
+def _loop() -> None:
+    while True:
+        _wake.wait(5)   # also wakes on its own, so nothing waits forever if a signal is missed
+        _wake.clear()
+        last = None
+        while True:
+            with SessionLocal() as db:
+                nxt = queue(db)
+                job_id = nxt[0].id if nxt else None
+            if not job_id or job_id == last:   # nothing queued, or the same job came back still queued: don't spin
+                break
+            last = job_id
+            try:
+                _run(job_id)
+            except Exception:  # noqa: BLE001  one bad job must not stop the worker
+                log.exception("render worker: job %s", job_id)
+                with SessionLocal() as db:
+                    j = db.get(Job, job_id)
+                    if j and j.status in ("queued", "running"):
+                        _finish(db, j, "failed", "Internal error")
+
+
 def submit(job_id: str) -> None:
-    _pool.submit(_run, job_id)
+    """Wake the worker; it picks the highest-priority queued export (not necessarily this one)."""
+    global _worker
+    with _lock:
+        if _worker is None or not _worker.is_alive():
+            _worker = threading.Thread(target=_loop, name="render", daemon=True)
+            _worker.start()
+    _wake.set()
 
 
 def request_cancel(job_id: str) -> None:

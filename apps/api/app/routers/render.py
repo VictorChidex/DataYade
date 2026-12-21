@@ -34,6 +34,7 @@ class JobOut(BaseModel):
     progress: float
     error: str
     result_asset_id: str | None
+    ahead: int = 0          # exports that will run before this one while it is queued
     model_config = {"from_attributes": True}
 
 
@@ -114,7 +115,8 @@ def _job(db, user, workspace_id, job_id) -> Job:
 @router.get("/jobs/{job_id}", response_model=JobOut)
 def job_status(workspace_id: str, job_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
     db.expire_all()
-    return _job(db, user, workspace_id, job_id)
+    j = _job(db, user, workspace_id, job_id)
+    return {**JobOut.model_validate(j).model_dump(), "ahead": jobs.ahead(db, j)}
 
 
 @router.post("/jobs/{job_id}/cancel", response_model=JobOut)

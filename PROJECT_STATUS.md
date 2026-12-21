@@ -51,6 +51,15 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Export queue priority by plan (v1.129.0)
+Cost control item 0c (part two). Exports still run one at a time, which keeps the CPU load predictable, but the next one is no longer simply the oldest.
+- **Queue order:** the worker always takes the queued export whose plan has the highest `queue_priority` (a new plan limit: Free 0, Creator 1, Professional 2, Business 3, Enterprise 4; admins can edit it on the admin page). Within the same priority, the oldest goes first. A running export is never interrupted.
+- **Place in the queue:** the job status now includes `ahead`, the number of exports that will run first. While an export waits, the editor shows "Export: queued (N exports ahead of yours)".
+- **Robustness:** the worker is a single background thread that also wakes every 5 seconds on its own, so nothing waits forever if a signal is missed. One failing job doesn't stop it, and it won't spin on a job that stays queued.
+- Transcription is still first come, first served.
+
+How it was checked: 2 new API tests in `test_queue.py`. One uses the real worker with FFmpeg stubbed: two older Free exports and a newer Business export run Business first, then the Free ones oldest first, and `ahead` matches. The other confirms the worker doesn't spin on a stuck job. Full suites: 288 API, 184 web. In the browser: a long 8-minute 1080p export was started through the API as the test account, then Export MP4 in the editor showed "Export: queued (1 export ahead of yours)". Cancelling the long export let the queued one run and finish. The admin plans table shows "Export queue priority" 0–4. The test account's temporary admin rights were removed afterwards.
+
 ## Spending alerts (v1.128.0)
 Cost control item 0e: admins now hear about cost before the budget is hit, instead of having to open the dashboard.
 - **When:** each time this month's expected cost crosses an alert threshold (default 50%, 80% and 100% of the budget; `DY_COST_ALERT_PERCENTS`), every admin gets one email. If several thresholds are crossed at once, one email names the highest. Each threshold goes out at most once a month and starts again the next month.

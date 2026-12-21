@@ -19,7 +19,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, Asset, BASE, ensureSession, Project } from "@/lib/api";
 import * as T from "@/lib/timeline";
 
-type Job = { id: string; status: string; progress: number; error: string; result_asset_id: string | null };
+type Job = { id: string; status: string; progress: number; error: string; result_asset_id: string | null; ahead?: number };
 type Drag = { mode: "move" | "left" | "right"; id: string; x0: number; sx0: number; start0: number; base: T.Timeline; group?: string[]; moved?: boolean };
 const CANVAS: Record<string, [number, number]> = { "16:9 · 1080p": [1920, 1080], "16:9 · 720p": [1280, 720], "9:16 · vertical": [1080, 1920], "1:1 · square": [1080, 1080], "4:5 · portrait": [1080, 1350] };
 const LABEL_W = 56;
@@ -551,7 +551,7 @@ export default function Editor() {
 
       {job && (
         <div className="flex items-center gap-3 border-b border-line bg-raised px-3 py-1.5 text-xs" role="status">
-          <span>Export: {job.status}</span>
+          <span>Export: {job.status}{job.status === "queued" && job.ahead ? ` (${job.ahead} export${job.ahead === 1 ? "" : "s"} ahead of yours)` : ""}</span>
           <div className="h-1.5 w-48 rounded bg-bg"><div className="h-full rounded bg-ok" style={{ width: `${job.progress * 100}%` }} /></div>
           {["queued", "running"].includes(job.status) && <button className="underline" onClick={() => api(`/workspaces/${ws}/jobs/${job.id}/cancel`, { method: "POST" })}>Cancel</button>}
           {job.status === "failed" && <span className="text-accent">{job.error.slice(0, 160)}</span>}

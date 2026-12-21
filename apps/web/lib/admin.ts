@@ -4,6 +4,7 @@ export const LIMIT_LABELS: Record<string, { label: string; unit: string }> = {
   exports: { label: "Exports a month", unit: "" },
   max_export_height: { label: "Export resolution", unit: "px high" },
   max_export_minutes: { label: "Longest export", unit: "min" },
+  queue_priority: { label: "Export queue priority", unit: "higher first" },
   transcription_minutes: { label: "Transcription a month", unit: "min" },
   broadcast_minutes: { label: "Live a month", unit: "min" },
   max_upload_mb: { label: "Largest upload", unit: "MB" },

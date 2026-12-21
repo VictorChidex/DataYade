@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.129.0 — Export queue priority
+- Queued exports run in plan priority order (admin-editable), oldest first within a priority.
+- The editor shows how many exports are ahead of yours.
+
 ## 1.128.0 — Spending alerts
 - Admins are emailed once a month as the expected cost crosses 50%, 80% and 100% of the budget (configurable).
 - Admin page: the thresholds, alerts sent this month, and a Check now button.

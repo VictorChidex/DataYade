@@ -528,6 +528,11 @@
    },
    "JobOut": {
     "properties": {
+     "ahead": {
+      "default": 0,
+      "title": "Ahead",
+      "type": "integer"
+     },
      "error": {
       "title": "Error",
       "type": "string"
