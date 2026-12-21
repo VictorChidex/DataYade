@@ -51,6 +51,24 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Studio branding media: background image, overlay, countdown (v1.137.0)
+Roadmap item 4 (StreamYard gap), except QR codes, which need a library or an encoder and are left for later.
+- **Background image:** an image from the workspace's library fills the picture behind everyone.
+- **Overlay:** a full-frame image on top of the video, under the logo, lower third and banner. A PNG with transparency makes a frame.
+- **Countdown:** a "Starting soon" card (the title can be edited) over the whole picture, with a timer.
+  - Started with 1, 2, 5, 10 or 15 minute buttons; it says "Starting now" at zero and stays up until hidden.
+  - Applying a scene keeps a running countdown, and saved scenes never include a running one.
+- **Checks:** pictures are checked like the logo: this workspace's PNG, JPEG or WebP only, and drawn only from server-signed addresses (the stream page ignores anything else in the room's shared state). A picture deleted later is dropped quietly when a scene is applied.
+- **Co-hosts** can start and hide the countdown; picking images stays with the host (it needs the media library).
+- **Also fixed:** an ended stream no longer shows an old "Not reaching" warning from while it was on air.
+
+How it was checked:
+- **Tests:** 1 new API test (signed URLs, a forged URL ignored, bad inputs refused, scenes and the running countdown, a deleted image dropped) and 2 web tests (safe parsing of the new fields, countdown formatting). Totals: 302 API, 198 web.
+- **In the live studio** (test pattern):
+  - I set a background image and started a 1-minute countdown; the preview showed "Starting soon 0:57" and counted down.
+  - A 21-second test recording, checked frame by frame, shows the countdown ("Starting soon 0:28") drawn by the stream page that Egress records.
+  - Both were then hidden or removed again.
+
 ## Fix: Go live and recording errors in the studio (v1.136.0)
 Reported from the studio: "Last stream failed: Live output service unreachable" and "Recording service unreachable".
 - **Cause:** the live output and recording service (LiveKit Egress, plus the local test RTMP receiver) wasn't running. Only LiveKit and Redis had been started. I started it from the images already on this PC (`docker compose … --profile output up -d`; nothing downloaded).

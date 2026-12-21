@@ -232,6 +232,36 @@
     "title": "ConfirmIn",
     "type": "object"
    },
+   "Countdown": {
+    "description": "A \"starting soon\" card over the whole picture, counting down to ends_at (then it says the show is starting).",
+    "properties": {
+     "ends_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ends At"
+     },
+     "title": {
+      "default": "Starting soon",
+      "maxLength": 60,
+      "title": "Title",
+      "type": "string"
+     },
+     "visible": {
+      "default": false,
+      "title": "Visible",
+      "type": "boolean"
+     }
+    },
+    "title": "Countdown",
+    "type": "object"
+   },
    "DeleteAccountIn": {
     "properties": {
      "code": {
@@ -862,6 +892,42 @@
     "title": "PasswordIn",
     "type": "object"
    },
+   "Picture": {
+    "description": "A full-frame image from the workspace's library: the background behind everyone, or an overlay on top.",
+    "properties": {
+     "asset_id": {
+      "anyOf": [
+       {
+        "maxLength": 32,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Asset Id"
+     },
+     "url": {
+      "anyOf": [
+       {
+        "maxLength": 120,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Url"
+     },
+     "visible": {
+      "default": true,
+      "title": "Visible",
+      "type": "boolean"
+     }
+    },
+    "title": "Picture",
+    "type": "object"
+   },
    "PlanChange": {
     "properties": {
      "plan_key": {
@@ -1350,6 +1416,12 @@
      "banner": {
       "$ref": "#/components/schemas/Banner"
      },
+     "bg_image": {
+      "$ref": "#/components/schemas/Picture"
+     },
+     "countdown": {
+      "$ref": "#/components/schemas/Countdown"
+     },
      "focus": {
       "anyOf": [
        {
@@ -1392,6 +1464,9 @@
       "maxItems": 50,
       "title": "Offstage",
       "type": "array"
+     },
+     "overlay": {
+      "$ref": "#/components/schemas/Picture"
      }
     },
     "title": "Stage",

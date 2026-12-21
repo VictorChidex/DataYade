@@ -109,3 +109,21 @@ test("moved: swaps with the neighbour, stays put at the ends", () => {
   assert.deepEqual(S.moved(["a", "b", "c"], 2, 1), ["a", "b", "c"]);
   const src = ["a", "b"]; S.moved(src, 0, 1); assert.deepEqual(src, ["a", "b"], "the original isn't changed");
 });
+
+test("parseStage: pictures only from signed paths; countdown checked", () => {
+  const ok = "/overlay/" + "a".repeat(32) + "/" + "b".repeat(32);
+  const s = S.parseStage(JSON.stringify({ bg_image: { url: ok }, overlay: { url: "https://evil.example/x.png" }, countdown: { visible: true, title: "x".repeat(99), ends_at: "nonsense" } }));
+  assert.equal(s.bg_image.url, ok); assert.equal(s.overlay.url, null);
+  assert.equal(s.countdown.visible, true); assert.equal(s.countdown.title.length, 60); assert.equal(s.countdown.ends_at, null);
+  assert.deepEqual(S.parseStage("{}").countdown, S.DEFAULT_STAGE.countdown, "older room metadata without a countdown");
+});
+
+test("countdownText", () => {
+  const t0 = Date.parse("2030-01-01T12:00:00Z");
+  assert.equal(S.countdownText("2030-01-01T12:05:00Z", t0), "5:00");
+  assert.equal(S.countdownText("2030-01-01T12:00:09Z", t0 + 0.5), "0:09");
+  assert.equal(S.countdownText("2030-01-01T13:02:03Z", t0), "1:02:03");
+  assert.equal(S.countdownText("2030-01-01T12:00:00Z", t0), "");
+  assert.equal(S.countdownText("2030-01-01T11:00:00Z", t0), "");
+  assert.equal(S.countdownText(null, t0), "");
+});

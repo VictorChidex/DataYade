@@ -1,6 +1,7 @@
 """The 'stage': what the live stream looks like. Validated server-side because the stream page renders it verbatim."""
 import hashlib
 import hmac
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -32,6 +33,20 @@ class Banner(BaseModel):
     color: str = Field(default="#111318", pattern=HEX)
 
 
+class Picture(BaseModel):
+    """A full-frame image from the workspace's library: the background behind everyone, or an overlay on top."""
+    asset_id: str | None = Field(default=None, max_length=32)
+    url: str | None = Field(default=None, max_length=120)  # server-filled, ignored on input
+    visible: bool = True
+
+
+class Countdown(BaseModel):
+    """A "starting soon" card over the whole picture, counting down to ends_at (then it says the show is starting)."""
+    visible: bool = False
+    title: str = Field(default="Starting soon", max_length=60)
+    ends_at: datetime | None = None
+
+
 class Stage(BaseModel):
     layout: Literal["grid", "speaker", "side", "solo", "screen"] = "grid"
     focus: str | None = Field(default=None, max_length=64)       # participant identity for speaker/solo/screen
@@ -41,6 +56,9 @@ class Stage(BaseModel):
     logo: Logo = Field(default_factory=Logo)
     lower_third: LowerThird = Field(default_factory=LowerThird)
     banner: Banner = Field(default_factory=Banner)
+    bg_image: Picture = Field(default_factory=Picture)
+    overlay: Picture = Field(default_factory=Picture)
+    countdown: Countdown = Field(default_factory=Countdown)
 
 
 def sign(asset_id: str) -> str:

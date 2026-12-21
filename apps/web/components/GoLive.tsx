@@ -68,7 +68,7 @@ export default function GoLive({ ws, studio }: { ws: string; studio: string }) {
       ) : (
         <div className="space-y-2">
           {cast?.status === "failed" && <p role="alert" className="text-accent">Last stream failed: {cast.error}</p>}
-          {cast?.status === "ended" && (cast.error ? <p role="alert" className="text-accent" data-testid="live-stopped">{cast.error}</p> : <p className="text-mute">Last broadcast ended.</p>)}
+          {cast?.status === "ended" && (cast.error && !cast.error.startsWith("Not reaching: ") ? <p role="alert" className="text-accent" data-testid="live-stopped">{cast.error}</p> : <p className="text-mute">Last broadcast ended.</p>)}
           {dests.map(d => (
             <label key={d.id} className="flex items-center gap-2">
               <input type="checkbox" checked={picked.includes(d.id)} onChange={e => setPicked(p => e.target.checked ? [...p, d.id] : p.filter(x => x !== d.id))} />

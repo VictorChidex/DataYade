@@ -5,13 +5,21 @@ export type StageState = {
   logo: { asset_id: string | null; url: string | null; pos: "tl" | "tr" | "bl" | "br"; size: number; visible: boolean };
   lower_third: { visible: boolean; title: string; subtitle: string; color: string };
   banner: { visible: boolean; text: string; color: string };
+  bg_image: Picture; overlay: Picture;
+  countdown: { visible: boolean; title: string; ends_at: string | null };
 };
+export type Picture = { asset_id: string | null; url: string | null; visible: boolean };
 export const DEFAULT_STAGE: StageState = {
   layout: "grid", focus: null, offstage: [], background: "#0b0c0f", names: true,
   logo: { asset_id: null, url: null, pos: "tr", size: 12, visible: true },
   lower_third: { visible: false, title: "", subtitle: "", color: "#e5484d" },
   banner: { visible: false, text: "", color: "#111318" },
+  bg_image: { asset_id: null, url: null, visible: true },
+  overlay: { asset_id: null, url: null, visible: true },
+  countdown: { visible: false, title: "Starting soon", ends_at: null },
 };
+
+const OVERLAY_URL = /^\/overlay\/[a-f0-9]{32}\/[a-f0-9]{32}$/;
 
 /** Parse room metadata defensively: it is shared state anyone in the room could have influenced. */
 export function parseStage(raw: string | undefined | null): StageState {
@@ -25,13 +33,31 @@ export function parseStage(raw: string | undefined | null): StageState {
       focus: typeof o.focus === "string" ? o.focus.slice(0, 64) : null,
       offstage: Array.isArray(o.offstage) ? o.offstage.filter((x: unknown) => typeof x === "string").slice(0, 50) : [],
       background: hex(o.background, D.background), names: o.names !== false,
-      logo: { asset_id: null, url: typeof o.logo?.url === "string" && /^\/overlay\/[a-f0-9]{32}\/[a-f0-9]{32}$/.test(o.logo.url) ? o.logo.url : null,
+      logo: { asset_id: null, url: typeof o.logo?.url === "string" && OVERLAY_URL.test(o.logo.url) ? o.logo.url : null,
         pos: ["tl", "tr", "bl", "br"].includes(o.logo?.pos) ? o.logo.pos : D.logo.pos,
         size: Math.min(40, Math.max(4, Number(o.logo?.size) || D.logo.size)), visible: o.logo?.visible !== false },
       lower_third: { visible: !!o.lower_third?.visible, title: str(o.lower_third?.title, 80), subtitle: str(o.lower_third?.subtitle, 120), color: hex(o.lower_third?.color, D.lower_third.color) },
       banner: { visible: !!o.banner?.visible, text: str(o.banner?.text, 200), color: hex(o.banner?.color, D.banner.color) },
+      bg_image: pic(o.bg_image), overlay: pic(o.overlay),
+      countdown: { visible: !!o.countdown?.visible, title: str(o.countdown?.title, 60) || D.countdown.title,
+        ends_at: typeof o.countdown?.ends_at === "string" && !Number.isNaN(Date.parse(o.countdown.ends_at)) ? o.countdown.ends_at : null },
     };
   } catch { return DEFAULT_STAGE; }
+}
+
+/** Only a server-signed image path from this API is ever drawn (room metadata is shared state). */
+function pic(o: { url?: unknown; visible?: unknown } | undefined): Picture {
+  return { asset_id: null, url: typeof o?.url === "string" && OVERLAY_URL.test(o.url) ? o.url : null, visible: o?.visible !== false };
+}
+
+/** Time left on a countdown as "m:ss" (or "h:mm:ss"); "" once it has run out or with no end time. */
+export function countdownText(endsAt: string | null, now: number): string {
+  if (!endsAt) return "";
+  const left = Math.ceil((Date.parse(endsAt) - now) / 1000);
+  if (!(left > 0)) return "";
+  const h = Math.floor(left / 3600), m = Math.floor((left % 3600) / 60), sec = left % 60;
+  const ss = String(sec).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
 }
 
 export const W = 1280, H = 720, BANNER_H = 72;

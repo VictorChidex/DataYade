@@ -22,16 +22,19 @@ def normalize(db: Session, studio: Studio, raw: dict | Stage, strict: bool) -> d
     """Validate, then (re)sign the logo. strict=False (applying an old scene) quietly drops a logo whose image is gone."""
     st = raw if isinstance(raw, Stage) else Stage.model_validate(raw)
     st.logo.url = None
-    if st.logo.asset_id:
-        a = db.get(Asset, st.logo.asset_id)
+    for label, pic in (("Logo", st.logo), ("Background image", st.bg_image), ("Overlay", st.overlay)):
+        pic.url = None
+        if not pic.asset_id:
+            continue
+        a = db.get(Asset, pic.asset_id)
         ok = a and a.workspace_id == studio.workspace_id and a.media_type == "image" and a.mime in OVERLAY_MIMES
         if ok:
-            st.logo.url = f"/overlay/{a.id}/{sign(a.id)}"
+            pic.url = f"/overlay/{a.id}/{sign(a.id)}"
         elif strict:
-            raise HTTPException(422, "Logo must be a PNG, JPEG or WebP image from this workspace's library")
+            raise HTTPException(422, f"{label} must be a PNG, JPEG or WebP image from this workspace's library")
         else:
-            st.logo.asset_id, st.logo.visible = None, False
-    out = st.model_dump()
+            pic.asset_id, pic.visible = None, False
+    out = st.model_dump(mode="json")
     if len(json.dumps(out)) > 8000:
         raise HTTPException(422, "Stage settings are too large")
     return out
@@ -84,7 +87,7 @@ def save_scene(workspace_id: str, studio_id: str, body: SceneIn, a: Actor = Depe
         raise HTTPException(409, f"At most {MAX_SCENES} saved scenes; delete one first")
     state = normalize(db, s, s.stage or {}, strict=False)
     state["offstage"] = []       # who is backstage is a live decision, not part of a look
-    state["lower_third"]["visible"] = state["banner"]["visible"] = False
+    state["lower_third"]["visible"] = state["banner"]["visible"] = state["countdown"]["visible"] = False   # timed things are live decisions
     name = " ".join(body.name.split())
     same = next((i for i, x in enumerate(scenes) if x["name"].lower() == name.lower()), None)
     if same is None:
@@ -115,6 +118,8 @@ def apply_scene(workspace_id: str, studio_id: str, scene_id: str, a: Actor = Dep
         raise HTTPException(404, "Scene not found")
     new = normalize(db, s, sc["state"], strict=False)
     new["offstage"] = (s.stage or {}).get("offstage", [])  # keep who is backstage right now
+    if (s.stage or {}).get("countdown"):
+        new["countdown"] = s.stage["countdown"]               # and a countdown that is running
     s.stage = new
     db.commit()
     return _view(s, push(s))

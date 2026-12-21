@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.137.0 — Studio backgrounds, overlays and countdown
+- Background image and full-frame overlay from the media library.
+- "Starting soon" countdown over the whole picture (1–15 minutes).
+- Ended streams no longer show an old destination warning.
+
 ## 1.136.0 — Go live fixes
 - One failing destination no longer stops the stream to the others; the panel names the one not reached.
 - A stream stopped because the PC ran out of CPU is explained instead of retried.

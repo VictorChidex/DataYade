@@ -211,3 +211,25 @@ def test_duplicate_respects_the_scene_limit(c, pushed):
     sid = c.get(base + "/stage", headers=h).json()["scenes"][0]["id"]
     assert c.post(base + f"/scenes/{sid}/duplicate", headers=h).status_code == 409
     assert c.post(base + "/scenes", headers=h, json={"name": "s0"}).status_code == 201, "updating an existing scene at the limit is fine"
+
+
+def test_background_image_overlay_and_countdown(c, pushed):
+    h, w, s, base = setup(c, "st-media@x.com")
+    img = upload(c, h, w, "bg.png", PNG, "image/png")
+    st = c.put(base + "/stage", headers=h, json={"bg_image": {"asset_id": img}, "overlay": {"asset_id": img, "url": "http://evil.example/x.png"},
+                                                  "countdown": {"visible": True, "title": "Back in", "ends_at": "2030-01-01T12:00:00Z"}}).json()["state"]
+    assert st["bg_image"]["url"].startswith(f"/overlay/{img}/") and st["overlay"]["url"].startswith(f"/overlay/{img}/"), "server-signed, input url ignored"
+    assert st["countdown"] == {"visible": True, "title": "Back in", "ends_at": "2030-01-01T12:00:00Z"}
+    assert pushed[-1][1]["countdown"]["ends_at"] == "2030-01-01T12:00:00Z", "pushed to the stream page as JSON"
+    for bad in ({"bg_image": {"asset_id": "nope"}}, {"overlay": {"asset_id": "nope"}}, {"countdown": {"title": "x" * 61}}, {"countdown": {"ends_at": "soon"}}):
+        assert c.put(base + "/stage", headers=h, json=bad).status_code == 422, bad
+    _, w2, _, _ = setup(c, "st-media2@x.com")
+    # a saved scene keeps the pictures but not a running countdown; applying a scene keeps the running countdown
+    sc = c.post(base + "/scenes", headers=h, json={"name": "Branded"}).json()["scenes"][0]
+    assert sc["state"]["countdown"]["visible"] is False and sc["state"]["bg_image"]["asset_id"] == img
+    r = c.post(base + f"/scenes/{sc['id']}/apply", headers=h).json()["state"]
+    assert r["countdown"]["visible"] is True and r["countdown"]["title"] == "Back in"
+    # an image deleted later is dropped quietly when a scene is applied
+    c.delete(f"/api/v1/workspaces/{w}/assets/{img}", headers=h)
+    r = c.post(base + f"/scenes/{sc['id']}/apply", headers=h).json()["state"]
+    assert r["bg_image"]["asset_id"] is None and r["bg_image"]["url"] is None and r["overlay"]["visible"] is False

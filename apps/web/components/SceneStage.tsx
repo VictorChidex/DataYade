@@ -1,7 +1,7 @@
 "use client";
 import { Participant, Room, Track } from "livekit-client";
 import { useEffect, useRef, useState } from "react";
-import { computeTiles, H, logoBox, onStage, PartLite, StageState, W } from "@/lib/stage";
+import { computeTiles, countdownText, H, logoBox, onStage, PartLite, StageState, W } from "@/lib/stage";
 
 export type PartView = PartLite & { name: string; cam?: Track; screen?: Track; mic?: Track; screenAudio?: Track };
 
@@ -39,6 +39,14 @@ export default function SceneStage({ state, parts, apiBase, playAudio = false, f
     fit(); const ro = new ResizeObserver(fit); ro.observe(el); return () => ro.disconnect();
   }, [fill]);
 
+  const cd = state.countdown;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!cd.visible) return;
+    const t = window.setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(t);
+  }, [cd.visible]);
+  const left = countdownText(cd.ends_at, now);
   const tiles = computeTiles(state, parts);
   const byId = new Map(parts.map(p => [p.identity, p]));
   const lt = state.lower_third, bn = state.banner, lg = state.logo;
@@ -49,6 +57,8 @@ export default function SceneStage({ state, parts, apiBase, playAudio = false, f
       : { position: "relative", width: "100%", aspectRatio: "16 / 9", overflow: "hidden", background: "#000" }} data-testid="scene-stage" data-layout={state.layout}>
       <div style={{ position: fill ? "relative" : "absolute", left: 0, top: 0, width: W, height: H, transform: `scale(${k})`, transformOrigin: fill ? "center center" : "top left",
         background: state.background, fontFamily: font, overflow: "hidden", ...(fill ? { margin: `${-(H - H * k) / 2}px ${-(W - W * k) / 2}px` } : {}) }}>
+        {state.bg_image.visible && state.bg_image.url && /* eslint-disable-next-line @next/next/no-img-element */
+          <img src={apiBase + state.bg_image.url} alt="" data-testid="stage-bg" style={{ position: "absolute", inset: 0, width: W, height: H, objectFit: "cover" }} />}
         {tiles.map(t => {
           const p = byId.get(t.identity)!;
           return (
@@ -61,6 +71,8 @@ export default function SceneStage({ state, parts, apiBase, playAudio = false, f
                 {p.name}{t.kind === "screen" ? " · screen" : ""}</div>}
             </div>);
         })}
+        {state.overlay.visible && state.overlay.url && /* eslint-disable-next-line @next/next/no-img-element */
+          <img src={apiBase + state.overlay.url} alt="" data-testid="stage-overlay" style={{ position: "absolute", inset: 0, width: W, height: H, objectFit: "cover", pointerEvents: "none" }} />}
         {lg.visible && lg.url && /* eslint-disable-next-line @next/next/no-img-element */ <img src={apiBase + lg.url} alt="" style={{ position: "absolute", ...logoBox(lg.pos, lg.size), height: "auto", objectFit: "contain" }} />}
         <div aria-hidden={!lt.visible} data-testid="lower-third" style={{ position: "absolute", left: 56, bottom: bn.visible ? 112 : 64, maxWidth: 840, display: "flex", background: "rgba(10,11,14,.88)", color: "#fff", borderRadius: 6,
           overflow: "hidden", transform: lt.visible ? "translateX(0)" : "translateX(-120%)", opacity: lt.visible ? 1 : 0, transition: "transform 500ms cubic-bezier(.2,.8,.2,1), opacity 300ms, bottom 300ms" }}>
@@ -72,6 +84,11 @@ export default function SceneStage({ state, parts, apiBase, playAudio = false, f
         </div>
         <div aria-hidden={!bn.visible} data-testid="banner" style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 64, background: bn.color, color: "#fff", display: "grid", placeItems: "center",
           fontSize: 28, fontWeight: 600, padding: "0 40px", transform: bn.visible ? "translateY(0)" : "translateY(100%)", transition: "transform 450ms cubic-bezier(.2,.8,.2,1)" }}>{bn.text}</div>
+        {cd.visible && <div data-testid="stage-countdown" style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", alignContent: "center", gap: 8,
+          background: "rgba(8,9,12,.72)", color: "#fff", textAlign: "center" }}>
+          <div style={{ fontSize: 56, fontWeight: 700 }}>{cd.title}</div>
+          <div style={{ fontSize: 120, fontWeight: 800, fontVariantNumeric: "tabular-nums", lineHeight: 1 }}>{left || (cd.ends_at ? "Starting now" : "")}</div>
+        </div>}
         {playAudio && onStage(state, parts).map(p => <span key={p.identity}><Sound track={p.mic} /><Sound track={p.screenAudio} /></span>)}
       </div>
     </div>

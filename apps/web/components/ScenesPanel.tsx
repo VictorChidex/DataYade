@@ -130,7 +130,22 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
             <option value="tl">Top left</option><option value="tr">Top right</option><option value="bl">Bottom left</option><option value="br">Bottom right</option></select>
           <input aria-label="Logo size" type="range" min={4} max={40} value={state.logo.size} onChange={e => change(s => ({ ...s, logo: { ...s.logo, size: +e.target.value } }))} />
         </div>}
-        {!images.length && <p className="text-mute">{call === api ? "Upload a PNG/JPEG/WebP on the dashboard to use it as a logo." : "The host picks the logo image."}</p>}
+        {([["bg_image", "Background image", "Fills the picture behind everyone"], ["overlay", "Overlay", "A full-frame PNG on top (use transparency for frames)"]] as const).map(([k, label, hint]) =>
+          <label key={k} className="block" title={hint}>{label}
+            <select aria-label={label} className={inp} value={state[k].asset_id ?? ""} onChange={e => change(s => ({ ...s, [k]: { ...s[k], asset_id: e.target.value || null, visible: true } }), true)}>
+              <option value="">None</option>{images.map(a => <option key={a.id} value={a.id}>{a.filename}</option>)}</select></label>)}
+        {!images.length && <p className="text-mute">{call === api ? "Upload a PNG/JPEG/WebP on the dashboard to use it as a logo, background or overlay." : "The host picks the images."}</p>}
+      </div>
+
+      <div className={sec}>
+        <div className={lbl}>Countdown</div>
+        <input aria-label="Countdown title" className={inp} maxLength={60} value={state.countdown.title} onChange={e => change(s => ({ ...s, countdown: { ...s.countdown, title: e.target.value } }))} />
+        {state.countdown.visible
+          ? <button className="w-full rounded border border-accent py-1 text-accent" onClick={() => change(s => ({ ...s, countdown: { ...s.countdown, visible: false } }), true)}>Hide countdown</button>
+          : <div className="flex flex-wrap gap-1">{[1, 2, 5, 10, 15].map(m =>
+              <button key={m} className="rounded border border-line px-2 py-1 hover:border-accent" aria-label={`Start a ${m} minute countdown`}
+                onClick={() => change(s => ({ ...s, countdown: { ...s.countdown, visible: true, ends_at: new Date(Date.now() + m * 60000).toISOString() } }), true)}>{m} min</button>)}</div>}
+        <p className="text-mute">Covers the whole picture until you hide it; says "Starting now" when it reaches zero.</p>
       </div>
 
       <div className={sec}>
