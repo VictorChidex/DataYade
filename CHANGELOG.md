@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.131.0 — Desktop notifications
+- The desktop app shows a Windows notification when an export finishes or fails.
+- `lib/native.ts` bridge (no-op on the web); only the local web app may call the two native commands.
+- The desktop app waits for real HTTP answers before showing DataYade.
+
 ## 1.130.0 — Desktop shell (Windows)
 - New `apps/desktop` (Tauri 2): a native DataYade window that starts or reuses the local API and web app and stops what it started on exit.
 - Rust and the Tauri CLI installed (owner approved).

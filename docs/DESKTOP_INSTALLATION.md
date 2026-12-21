@@ -14,6 +14,9 @@ npx tauri dev        # build and open the app (first build downloads the Rust cr
 - If either is already running (for example `npm run dev`), it is reused, and it is left running when the app closes. The services the app started itself are stopped when it closes.
 - If something is missing (no `.venv`, packages not installed, web app not built), the start-up page says what to run.
 - `DATAYADE_ROOT` points it at a different checkout.
+- Native commands: the screens call them only through `apps/web/lib/native.ts` (a no-op on the web). The local web app may call only the commands its capability grants (`capabilities/local-web.json`: `desktop_info`, `notify`).
+- Self-test (development builds): set `DATAYADE_SELFTEST=1` before starting the app. Once the page loads, it calls `notify` from the page and writes the outcome to `datayade-selftest.txt` in the temp folder.
+- While it runs from the build folder, Windows names the notification sender after the program that launched it (for example "Windows PowerShell"); an installed app shows DataYade.
 - Limits of this shell: it runs from the checkout (Python and Node are not packaged), it has no native commands yet (files, notifications, keychain), and it is unsigned. `npx tauri build` makes an NSIS installer, but that installer still needs the checkout on the same machine.
 
 ## What the build needs

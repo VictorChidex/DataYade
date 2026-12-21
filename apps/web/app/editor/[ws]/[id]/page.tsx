@@ -18,6 +18,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, Asset, BASE, ensureSession, Project } from "@/lib/api";
 import * as T from "@/lib/timeline";
+import { exportNotice, notify } from "@/lib/native";
 
 type Job = { id: string; status: string; progress: number; error: string; result_asset_id: string | null; ahead?: number };
 type Drag = { mode: "move" | "left" | "right"; id: string; x0: number; sx0: number; start0: number; base: T.Timeline; group?: string[]; moved?: boolean };
@@ -162,10 +163,14 @@ export default function Editor() {
     if (!job || ["done", "failed", "cancelled"].includes(job.status)) return;
     const iv = setInterval(async () => {
       const j = await api<Job>(`/workspaces/${ws}/jobs/${job.id}`).catch(() => null);
-      if (j) { setJob(j); if (j.status === "done") loadAssets(); }
+      if (j) {
+        const n = exportNotice(job.status, j.status, project?.name ?? "", j.error);
+        if (n) notify(n.title, n.body);  // desktop app only; nothing happens on the web
+        setJob(j); if (j.status === "done") loadAssets();
+      }
     }, 700);
     return () => clearInterval(iv);
-  }, [job, ws, loadAssets]);
+  }, [job, ws, loadAssets, project?.name]);
 
   // ---- playback clock ----
   useEffect(() => {

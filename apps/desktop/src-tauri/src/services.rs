@@ -108,11 +108,44 @@ pub fn start(plan: &Plan) -> Result<Option<Child>, String> {
     cmd.spawn().map(Some).map_err(|e| format!("Could not start the {}: {e}", plan.name))
 }
 
-/// Wait until the port answers, or the time runs out, or `child` exits early.
-pub fn wait_ready(port: u16, child: &mut Option<Child>, limit: Duration) -> Result<(), String> {
+/// Whether an HTTP GET of `path` on 127.0.0.1:port gets a real answer (status 2xx, 3xx or 4xx). A port that is
+/// open but not yet serving pages (a web server still starting) does not count.
+pub fn http_ready(port: u16, path: &str) -> bool {
+    use std::io::{Read, Write};
+    let addr = SocketAddr::from(([127, 0, 0, 1], port));
+    let Ok(mut s) = TcpStream::connect_timeout(&addr, Duration::from_millis(500)) else { return false };
+    let _ = s.set_read_timeout(Some(Duration::from_secs(5)));
+    let req = format!("GET {path} HTTP/1.1\r\nHost: localhost:{port}\r\nConnection: close\r\n\r\n");
+    if s.write_all(req.as_bytes()).is_err() {
+        return false;
+    }
+    let mut head = [0u8; 16];
+    let mut got = 0;
+    while got < head.len() {
+        match s.read(&mut head[got..]) {
+            Ok(0) | Err(_) => break,
+            Ok(n) => got += n,
+        }
+    }
+    let line = String::from_utf8_lossy(&head[..got]);
+    line.starts_with("HTTP/1.") && matches!(line.as_bytes().get(9), Some(b'2' | b'3' | b'4'))
+}
+
+/// The address checked to decide a service is ready.
+pub fn ready_path(plan: &Plan) -> &'static str {
+    if plan.name == "API" { "/api/v1/health" } else { "/" }
+}
+
+#[cfg(test)]
+fn wait_ready(port: u16, child: &mut Option<Child>, limit: Duration) -> Result<(), String> {
+    wait_ready_at(port, "/", child, limit)
+}
+
+/// Wait until the service answers HTTP requests at `path`, or the time runs out, or `child` exits early.
+pub fn wait_ready_at(port: u16, path: &str, child: &mut Option<Child>, limit: Duration) -> Result<(), String> {
     let end = Instant::now() + limit;
     while Instant::now() < end {
-        if listening(port) {
+        if http_ready(port, path) {
             return Ok(());
         }
         if let Some(c) = child.as_mut() {
@@ -160,6 +193,27 @@ mod tests {
         drop(l);
         assert!(!listening(port));
         assert!(start(&p).is_err(), "and with nothing running, a missing setup is reported, not started");
+    }
+
+    #[test]
+    fn ready_means_a_real_http_answer() {
+        use std::io::{Read, Write};
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        let t = std::thread::spawn(move || {
+            let (mut c, _) = l.accept().unwrap();   // first: accepts and closes without answering (still starting)
+            drop(c);
+            let (mut c2, _) = l.accept().unwrap();
+            let mut buf = [0u8; 256];
+            let _ = c2.read(&mut buf);
+            c2.write_all(b"HTTP/1.1 307 Temporary Redirect\r\nLocation: /dashboard\r\n\r\n").unwrap();
+            c = c2;
+            drop(c);
+        });
+        assert!(!http_ready(port, "/"), "open port, no answer: not ready");
+        assert!(http_ready(port, "/"), "a redirect is a real answer");
+        t.join().unwrap();
+        assert_eq!(ready_path(&plans(Path::new("C:/r"))[0]), "/api/v1/health");
     }
 
     #[test]

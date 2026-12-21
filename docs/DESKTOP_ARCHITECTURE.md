@@ -69,7 +69,7 @@ The UI never calls Rust directly from components. `lib/native.ts` exposes `isDes
 | 11 | Background, resumable uploads | chunked resumable upload API (built) run from the native side so it continues with the window closed | API built; native runner not built |
 | 12 | Offline editing | local mode works offline; cloud projects cached for offline edits | local built; offline cache not built |
 | 13 | Sync across desktop, web, mobile | projects are revisioned documents (409 on conflict) and media is content-addressed (SHA-256): sync pushes changed documents and missing media by hash | design only |
-| 14 | Notifications, files, system integration | Tauri plugins | not built |
+| 14 | Notifications, files, system integration | Tauri plugins | notifications built (v1.131.0: export finished/failed); files and system integration not built |
 | 15 | Updates and crash reporting | Tauri updater with signed update manifests; crash adapter | not built |
 
 ## Security

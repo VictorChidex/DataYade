@@ -51,6 +51,20 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Desktop: native notifications when an export ends (v1.131.0)
+The desktop app's first native feature. Exports take minutes, so when one finishes or fails the desktop app now shows a Windows notification ("Export finished: <project> is ready to download", or "Export failed" with the reason). A cancelled export gets none (you did it yourself), and neither does an export that had already ended when the page opened.
+- **Bridge:** `apps/web/lib/native.ts` (`isDesktop`, `notify`, `exportNotice`). It's the only way screens reach native features, and on the web it does nothing.
+- **Native side:** the commands are `desktop_info` and `notify`, which uses Tauri's notification plugin and caps the title and body lengths. Only the local web app (`http://localhost:3000`) may call them, and only these two, through declared command permissions (`capabilities/local-web.json`). No file-system or other plugin access is granted to the pages.
+- **Web app policy:** it now allows the desktop command channel (`http://ipc.localhost`, which a browser can't reach).
+- **Start-up fix:** the app now waits for a real HTTP answer (the API's health check, the web app's first page) instead of just an open port, so it doesn't show the window before the web app serves pages. In one run, WebView2's "This page couldn't load" appeared once and Reload fixed it.
+
+How it was checked:
+- Tests: 4 new Rust tests (length capping, the readiness check against a port that is open but not answering, reading the self-test outcome) and 3 web tests (`native.test.ts`: no-op on the web, calls the command in the desktop app, a refused command is reported rather than thrown, which export changes get a notice). Totals: 10 desktop, 187 web, 288 API.
+- **On this PC:** a development-only self-test (`DATAYADE_SELFTEST=1`) runs the same call from the loaded page that the editor makes.
+  - The first run reported "desktop_info not allowed". That's how the missing command permissions were found and fixed.
+  - After the fix it reported "notify ok", and the Windows notification "DataYade self-test" appeared on screen.
+- **Not checked:** an export finishing inside the desktop window. The editor uses the same `notify` call, but I didn't drive the window with clicks; an early attempt that did sent keystrokes to the wrong window, so that approach was dropped.
+
 ## Desktop app: development shell on Windows (v1.130.0)
 The owner approved installing Rust and Tauri (Windows desktop first, mobile later). Installed: Rust via `winget install Rustlang.Rustup` (Rust 1.100.1, stable MSVC toolchain) and the Tauri 2 CLI in `apps/desktop`. The MSVC build tools, Windows SDK and WebView2 were already on this PC.
 - **`apps/desktop`** (Tauri 2): a native DataYade window.
