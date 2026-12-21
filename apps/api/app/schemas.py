@@ -48,6 +48,7 @@ class WorkspaceOut(ORM):
     plan_key: str
     role: str | None = None
     auto_captions: bool = False
+    recording_retention_days: int = 0
 
 
 def clean_folder(v: str) -> str:

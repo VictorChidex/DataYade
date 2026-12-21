@@ -1217,15 +1217,31 @@
     "type": "object"
    },
    "SettingsIn": {
+    "description": "Only the settings sent are changed.",
     "properties": {
      "auto_captions": {
-      "title": "Auto Captions",
-      "type": "boolean"
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Auto Captions"
+     },
+     "recording_retention_days": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Recording Retention Days"
      }
     },
-    "required": [
-     "auto_captions"
-    ],
     "title": "SettingsIn",
     "type": "object"
    },
@@ -1722,6 +1738,11 @@
      "plan_key": {
       "title": "Plan Key",
       "type": "string"
+     },
+     "recording_retention_days": {
+      "default": 0,
+      "title": "Recording Retention Days",
+      "type": "integer"
      },
      "role": {
       "anyOf": [

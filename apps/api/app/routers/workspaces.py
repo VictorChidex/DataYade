@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -17,7 +17,7 @@ router = APIRouter(prefix="/workspaces", tags=["workspaces"])
 def list_workspaces(user: User = Depends(current_user), db: Session = Depends(get_db)):
     rows = db.execute(select(Workspace, Membership.role).join(Membership)
                       .where(Membership.user_id == user.id)).all()
-    return [WorkspaceOut(id=w.id, name=w.name, kind=w.kind, plan_key=w.plan_key, role=r, auto_captions=w.auto_captions) for w, r in rows]
+    return [WorkspaceOut(id=w.id, name=w.name, kind=w.kind, plan_key=w.plan_key, role=r, auto_captions=w.auto_captions, recording_retention_days=w.recording_retention_days) for w, r in rows]
 
 
 @router.post("", response_model=WorkspaceOut, status_code=201)
@@ -69,15 +69,25 @@ def usage_history(workspace_id: str, months: int = 6, user: User = Depends(curre
     return out
 
 
+RETENTION_CHOICES = (0, 7, 14, 30, 60, 90, 180, 365)
+
+
 class SettingsIn(BaseModel):
-    auto_captions: bool
+    """Only the settings sent are changed."""
+    auto_captions: bool | None = None
+    recording_retention_days: int | None = None
 
 
 @router.patch("/{workspace_id}/settings", response_model=WorkspaceOut)
 def update_settings(workspace_id: str, body: SettingsIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     m = require_role(db, user, workspace_id, "admin")
     ws = db.get(Workspace, workspace_id)
-    ws.auto_captions = body.auto_captions
-    db.add(AuditLog(actor_id=user.id, action="workspace.settings", detail={"workspace": workspace_id, "auto_captions": body.auto_captions}))
+    changed = body.model_dump(exclude_none=True)
+    if "recording_retention_days" in changed and changed["recording_retention_days"] not in RETENTION_CHOICES:
+        raise HTTPException(422, f"Keep recordings for one of: {', '.join(str(d) for d in RETENTION_CHOICES if d)} days, or 0 to keep them")
+    for k, v in changed.items():
+        setattr(ws, k, v)
+    db.add(AuditLog(actor_id=user.id, action="workspace.settings", detail={"workspace": workspace_id, **changed}))
     db.commit()
-    return WorkspaceOut(id=ws.id, name=ws.name, kind=ws.kind, plan_key=ws.plan_key, role=m.role, auto_captions=ws.auto_captions)
+    return WorkspaceOut(id=ws.id, name=ws.name, kind=ws.kind, plan_key=ws.plan_key, role=m.role, auto_captions=ws.auto_captions,
+                        recording_retention_days=ws.recording_retention_days)

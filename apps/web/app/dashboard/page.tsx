@@ -14,6 +14,9 @@ import { MEDIA_DRAG, pickDropped, noMatchText, captionBadge, captionsPending, pr
 import { ALL_FOLDERS, cleanFolder, filterSortProjects, folderList, inFolder, isSortKey, loadFolder, NO_FOLDER, PROJECT_DRAG, saveFolder, SORT_LABELS, SortKey, splitTemplates, validFolder } from "@/lib/projects";
 import { api, Asset, ensureSession, Project, signOut, Usage, Workspace } from "@/lib/api";
 
+/** Choices for deleting old studio recordings (days; 0 = keep). Must match RETENTION_CHOICES in the API. */
+const RETENTION = [0, 7, 14, 30, 60, 90, 180, 365];
+
 export default function Dashboard() {
   const router = useRouter();
   const [ws, setWs] = useState<Workspace[]>([]);
@@ -172,6 +175,15 @@ export default function Dashboard() {
             <input type="checkbox" aria-label="Auto-transcribe new uploads" className="mt-0.5" checked={!!w.auto_captions}
               onChange={async e => { try { const u = await api<Workspace>(`/workspaces/${w.id}/settings`, { method: "PATCH", body: JSON.stringify({ auto_captions: e.target.checked }) }); setWs(l => l.map(x => x.id === u.id ? { ...x, auto_captions: u.auto_captions } : x)); } catch (x) { setErr((x as Error).message); } }} />
             <span>Auto-transcribe new uploads and recordings</span></label>) : null; })()}
+        {(() => { const w = ws.find(x => x.id === cur); return w && (w.role === "owner" || w.role === "admin") ? (
+          <label className="block space-y-1 text-xs text-mute" title="Studio recordings older than this are deleted automatically, once a day. Recordings used in any project are kept.">
+            <span className="block">Delete studio recordings after</span>
+            <select aria-label="Delete studio recordings after" className="w-full rounded border border-line bg-raised px-1 py-0.5 text-ink" value={w.recording_retention_days ?? 0}
+              onChange={async e => { try { const u = await api<Workspace>(`/workspaces/${w.id}/settings`, { method: "PATCH", body: JSON.stringify({ recording_retention_days: Number(e.target.value) }) }); setWs(l => l.map(x => x.id === u.id ? { ...x, recording_retention_days: u.recording_retention_days } : x)); } catch (x) { setErr((x as Error).message); } }}>
+              {RETENTION.map(d => <option key={d} value={d}>{d ? `${d} days` : "Never (keep them)"}</option>)}
+            </select>
+            {!!w.recording_retention_days && <span className="block">Recordings used in a project are kept.</span>}
+          </label>) : null; })()}
         <Link href="/account" className="text-xs text-mute hover:text-ink">Account</Link>
         {me?.is_admin && <Link href="/admin" className="text-xs text-mute hover:text-ink">Admin</Link>}
         <button onClick={async () => { await signOut(); router.push("/"); }} className="text-xs text-mute hover:text-ink">Sign out</button>

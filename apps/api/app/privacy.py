@@ -53,6 +53,55 @@ def _delete_job_files(job_id: str) -> None:
     shutil.rmtree(settings.render_dir / f"{job_id}-work", ignore_errors=True)
 
 
+# ---------------------------------------------------------------- recording retention (opt-in per workspace)
+def _asset_ids(doc) -> set[str]:
+    """Every asset id a project document points at (clips on any track, at any depth)."""
+    out: set[str] = set()
+    stack = [doc]
+    while stack:
+        x = stack.pop()
+        if isinstance(x, dict):
+            v = x.get("asset_id")
+            if isinstance(v, str):
+                out.add(v)
+            stack.extend(x.values())
+        elif isinstance(x, list):
+            stack.extend(x)
+    return out
+
+
+def expire_recordings(db: Session, now: datetime | None = None) -> dict:
+    """In workspaces that chose a recording retention, delete studio recordings older than it. A recording used in
+    any project (trashed ones included, since they can be restored) is kept. Caller commits."""
+    now = now or _now()
+    out = {"deleted": 0, "deleted_bytes": 0, "kept_in_use": 0}
+    for ws in db.scalars(select(Workspace).where(Workspace.recording_retention_days > 0)).all():
+        cutoff = now - timedelta(days=ws.recording_retention_days)
+        old = db.scalars(select(Asset).where(Asset.workspace_id == ws.id, Asset.source == "recording", Asset.created_at < cutoff)).all()
+        if not old:
+            continue
+        used: set[str] = set()
+        for doc in db.scalars(select(Project.document).where(Project.workspace_id == ws.id)):
+            used |= _asset_ids(doc)
+        gone = []
+        for a in old:
+            if a.id in used:
+                out["kept_in_use"] += 1
+                continue
+            delete_asset_files(a)
+            db.execute(delete(Transcript).where(Transcript.asset_id == a.id))
+            for r in db.scalars(select(Recording).where(Recording.asset_id == a.id)):
+                r.asset_id = None
+            gone.append(a.filename)
+            out["deleted_bytes"] += a.size or 0
+            db.delete(a)
+        if gone:
+            out["deleted"] += len(gone)
+            db.add(AuditLog(actor_id=None, action="recording.expired",
+                            detail={"workspace": ws.id, "days": ws.recording_retention_days, "count": len(gone), "files": gone[:50]}))
+    return out
+
+
 # ---------------------------------------------------------------- workspace deletion
 def delete_workspace_data(db: Session, ws_id: str) -> dict:
     """Irreversibly remove a workspace and everything in it. Caller commits."""
@@ -209,7 +258,9 @@ def _drop_uploads(db: Session, *conds) -> int:
 
 
 def purge(db: Session, now: datetime | None = None) -> dict:
-    """Delete operational records past their retention. User content (media, live projects) is never touched here; only projects that have sat in the trash past their retention are removed."""
+    """Delete operational records past their retention. User content (media, live projects) is not touched, with two
+    exceptions: projects that have sat in the trash past their retention, and studio recordings in workspaces whose
+    owner chose a recording retention (never ones used in a project)."""
     now = now or _now()
     day = timedelta(days=1)
     tok = now - settings.retention_token_days * day
@@ -229,6 +280,8 @@ def purge(db: Session, now: datetime | None = None) -> dict:
     r["jobs"] = len(old_jobs)
     r["trashed_projects"] = db.execute(delete(Project).where(Project.deleted_at.is_not(None), Project.deleted_at < now - settings.retention_trash_days * day)).rowcount
     r["upload_sessions"] = _drop_uploads(db, UploadSession.updated_at < now - day)
+    e = expire_recordings(db, now)   # only in workspaces whose owner chose a retention
+    r.update({"expired_recordings": e["deleted"], "expired_recording_bytes": e["deleted_bytes"]})
     db.commit()
     # stale export files that a crashed request left behind
     for f in (settings.cache_dir / "exports").glob("dy-export-*.zip") if (settings.cache_dir / "exports").exists() else []:

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.132.0 — Recording retention
+- Workspace owners can choose to delete studio recordings after 7–365 days (default: keep); recordings used in a project are kept.
+- Workspace settings update only the fields sent.
+
 ## 1.131.0 — Desktop notifications
 - The desktop app shows a Windows notification when an export finishes or fails.
 - `lib/native.ts` bridge (no-op on the web); only the local web app may call the two native commands.

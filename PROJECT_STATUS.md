@@ -51,6 +51,18 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Recording retention, opt-in per workspace (v1.132.0)
+Cost control item 0d, which finishes roadmap item 0. Recordings are the largest files the platform keeps, so a workspace can now choose to delete old ones automatically. It's off unless the owner turns it on; nobody's media is deleted without that choice.
+- **Setting:** on the dashboard, owners and admins see "Delete studio recordings after", with "Never (keep them)" (the default) or 7, 14, 30, 60, 90, 180 or 365 days. Saving is audit-logged. Workspace settings now update only the fields sent.
+- **Cleanup:** the daily purge deletes studio recordings older than the chosen age, along with their files, previews and transcripts, and logs each deletion with the file names.
+- **What's kept:**
+  - any recording used in a project, including trashed projects, which can be restored;
+  - uploads and exports, which are never touched by this;
+  - recordings in workspaces that didn't opt in.
+- **Not built yet:** a per-plan maximum retention, and a warning before deletion.
+
+How it was checked: 3 new API tests in `test_recording_retention.py`. The setting is off by default, a partial update keeps the other settings, odd values are refused, and other users can't change it. With 30 days chosen, the purge deletes a 45-day-old unused recording (file, transcript, link from the recording row). It keeps a 45-day-old recording used in a trashed project, a 5-day-old one, an old upload, and another workspace's 400-day-old recording. Plus a check that project documents are searched at any depth. Full suites: 291 API (migration 0018 included), 187 web. In the browser, choosing 30 days on the dashboard showed the note and stayed set after a reload; it was then set back to "Never" for the test account.
+
 ## Desktop: native notifications when an export ends (v1.131.0)
 The desktop app's first native feature. Exports take minutes, so when one finishes or fails the desktop app now shows a Windows notification ("Export finished: <project> is ready to download", or "Export failed" with the reason). A cancelled export gets none (you did it yourself), and neither does an export that had already ended when the page opened.
 - **Bridge:** `apps/web/lib/native.ts` (`isDesktop`, `notify`, `exportNotice`). It's the only way screens reach native features, and on the web it does nothing.
