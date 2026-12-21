@@ -51,6 +51,31 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Webinars: event page, registration, live watch, replay (v1.144.0)
+Roadmap item 8. A studio can now host a public event that people sign up for, watch live and replay later.
+- **Hosts (dashboard, "Webinars"):** schedule a webinar on a studio (title, start, length, description). Each one has:
+  - an event page link (copy it);
+  - **Open doors (go live)**, **End webinar** and **Reopen**;
+  - a "Registration open" switch;
+  - a **Replay** picker (any video or audio in the library);
+  - the registrations list (name, email, when, watched live / watched the replay) and a CSV download (spreadsheet formulas are neutralised);
+  - Delete.
+- **Event page `/e/{slug}`** (no account; the slug is random): the host's workspace name, title, time in the visitor's own time zone, a countdown, **Add to calendar** (.ics) and the description.
+  - **Register** takes a name and email. A personal link is emailed (only its hash is stored) and this browser remembers it. A link opened from the email moves into the browser and out of the address bar.
+- **Live:** when the doors open, the page shows **Watch live now** within 10 s. The viewer gets a watch-only, hidden room token: they see and hear the same composed stage as the stream (layout, overlays, branding), can't publish or send chat, and never appear to the host or on stage.
+  - Ending the webinar removes everyone still watching.
+- **Replay:** once ended with a replay picked, registered people get a player. The file is served only with a valid personal link, and seeking works.
+- **Privacy:** registrations are deleted with the webinar or the workspace, and are part of a member's data export (without link hashes).
+
+How it was checked:
+- **Tests:** 3 API tests (the whole lifecycle with token checks, capacity and closed registration, CSV, permissions, account deletion) and 4 web tests (countdown text, local time input, which link wins, calendar file). Totals: 321 API, 212 web.
+- **In the browser** (host in the studio on the test pattern and test tone, a second tab as the attendee):
+  - Scheduling from the dashboard worked; the event page showed the countdown; registering worked and the email (with the link) landed in the dev outbox.
+  - Opening the doors brought up "Watch live now" on the attendee's page. The live stage showed the host's picture with sound playing, and the host's page didn't list the viewer.
+  - The first viewer got only 320x180. Adaptive streaming judged the video by its scaled-down size, so viewers now always take the best layer (640x360 here, the source size).
+  - Ending sent the viewer out and the page said it had ended. Picking a studio recording as the replay brought up a player (1280x720, seeking to 0:05 worked).
+  - The test webinar and its registration were deleted afterwards.
+
 ## Highlight finder and one-click shorts (v1.143.0)
 The second half of roadmap item 7 (repurposing): find the parts of a long recording worth posting on their own.
 - **Find highlights**, in the editor's Captions panel for a transcribed clip (`app/highlights.py`, rules that run here, no AI service, nothing leaves the computer). It suggests up to 5 stretches of 15-60 s, best first, never overlapping, each with:

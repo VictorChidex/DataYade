@@ -19,6 +19,8 @@ erDiagram
     workspaces ||--o{ stream_destinations : "workspace_id"
     studios ||--o{ studio_invites : "studio_id"
     studios ||--o{ studio_requests : "studio_id"
+    studios ||--o{ webinars : "studio_id"
+    webinars ||--o{ webinar_registrations : "webinar_id"
     studios ||--o{ local_takes : "studio_id"
     local_takes ||--o{ local_tracks : "take_id"
     workspaces ||--o{ studios : "workspace_id"
@@ -228,6 +230,38 @@ One participant's file in a local take, arriving in chunks into a `.part` file (
 | error | string(200) | no |  |
 | created_at | datetime | no |  |
 | updated_at | datetime | no |  |
+
+### `webinars`
+A scheduled event broadcast from a studio, with a public page (migration 0022). Deleted with its workspace, or by the host.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | string(32) | no | primary key |
+| workspace_id | string(32) | no | FK workspaces.id, index |
+| studio_id | string(32) | no | FK studios.id, index |
+| slug | string(24) | no | unique; the public link /e/{slug} (random, 12 characters) |
+| title | string(140) | no |  |
+| description | string(2000) | no |  |
+| starts_at | datetime | no |  |
+| duration_minutes | int | no | 5-600 |
+| status | string(12) | no | scheduled, live (registered people can watch) or ended |
+| registration_open | bool | no |  |
+| max_attendees | int | no | default 500 |
+| replay_asset_id | string(32) | yes | library video or audio shown after the event |
+| created_by | string(32) | no |  |
+| created_at | datetime | no |  |
+
+### `webinar_registrations`
+People who signed up for a webinar (migration 0022): personal data of people without an account, visible to the workspace's editors. Deleted with the webinar or the workspace; exported (without the link hash) in a member's data export.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | string(32) | no | primary key |
+| webinar_id | string(32) | no | FK webinars.id, index; unique with email |
+| name | string(80) | no |  |
+| email | string(254) | no | lower-cased |
+| token_hash | string(64) | no | SHA-256 of the personal watch link's secret, index |
+| created_at | datetime | no |  |
+| watched_live_at | datetime | yes | first time they joined live |
+| watched_replay_at | datetime | yes | first time they opened the replay |
 
 ### `studio_requests`
 Guests in a studio's waiting room (migration 0019). Deleted after a day by the purge, and with the studio.

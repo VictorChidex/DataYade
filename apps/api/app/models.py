@@ -158,6 +158,39 @@ class Studio(Base):
     waiting_room: Mapped[bool] = mapped_column(default=False)    # guests wait until a host or co-host admits them
 
 
+class Webinar(Base):
+    """A scheduled live event in a studio: a public page people register on, watch live and then replay."""
+    __tablename__ = "webinars"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    studio_id: Mapped[str] = mapped_column(ForeignKey("studios.id"), index=True)
+    slug: Mapped[str] = mapped_column(String(24), unique=True)        # public, unguessable part of the event link
+    title: Mapped[str] = mapped_column(String(140))
+    description: Mapped[str] = mapped_column(String(2000), default="")
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    duration_minutes: Mapped[int] = mapped_column(default=60)
+    status: Mapped[str] = mapped_column(String(12), default="scheduled")  # scheduled|live|ended
+    registration_open: Mapped[bool] = mapped_column(default=True)
+    max_attendees: Mapped[int] = mapped_column(default=500)
+    replay_asset_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    created_by: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class WebinarRegistration(Base):
+    """Someone signed up for a webinar. Their personal watch link carries a secret; only its hash is kept."""
+    __tablename__ = "webinar_registrations"
+    __table_args__ = (UniqueConstraint("webinar_id", "email"),)
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    webinar_id: Mapped[str] = mapped_column(ForeignKey("webinars.id"), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    email: Mapped[str] = mapped_column(String(254))
+    token_hash: Mapped[str] = mapped_column(String(64), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    watched_live_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    watched_replay_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class StudioRequest(Base):
     """A guest waiting to be let into a studio (waiting room). The guest polls with a secret; only its hash is kept."""
     __tablename__ = "studio_requests"

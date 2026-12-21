@@ -1,0 +1,277 @@
+"""Webinars: a scheduled event in a studio with a public page, registration, a live watch view and a replay.
+
+Hosts manage events under the workspace. The public side (/events/{slug}) needs no account: people register with a
+name and email and get a personal link (its secret is shown once and emailed; only a hash is kept). While the event is
+live, the link gives a watch-only, hidden LiveKit token, so viewers see the composed stage and never appear on it.
+After it ends, the link plays the replay the host picked from the library.
+"""
+import csv
+import hashlib
+import io
+import logging
+import secrets
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session
+
+from .. import livekit, mailer, ratelimit
+from ..storage import storage
+from ..config import settings
+from ..db import get_db
+from ..deps import current_user, require_role
+from ..models import Asset, AuditLog, Studio, User, Webinar, WebinarRegistration, Workspace
+
+log = logging.getLogger("dy.webinars")
+router = APIRouter(prefix="/workspaces/{workspace_id}/webinars", tags=["webinars"])
+public = APIRouter(prefix="/events", tags=["webinars"])
+STATUSES = ("scheduled", "live", "ended")
+
+
+def _hash(secret: str) -> str:
+    return hashlib.sha256(secret.encode()).hexdigest()
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _aware(d: datetime) -> datetime:
+    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+
+
+class WebinarIn(BaseModel):
+    studio_id: str = Field(min_length=1, max_length=32)
+    title: str = Field(min_length=1, max_length=140)
+    description: str = Field(default="", max_length=2000)
+    starts_at: datetime
+    duration_minutes: int = Field(default=60, ge=5, le=600)
+    max_attendees: int = Field(default=500, ge=1, le=5000)
+
+
+class WebinarPatch(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=140)
+    description: str | None = Field(default=None, max_length=2000)
+    starts_at: datetime | None = None
+    duration_minutes: int | None = Field(default=None, ge=5, le=600)
+    max_attendees: int | None = Field(default=None, ge=1, le=5000)
+    status: str | None = Field(default=None, pattern="^(scheduled|live|ended)$")
+    registration_open: bool | None = None
+    replay_asset_id: str | None = Field(default=None, max_length=32, description="Library video or audio to replay; empty = none")
+
+
+def _count(db, w: Webinar) -> int:
+    return db.scalar(select(func.count()).select_from(WebinarRegistration).where(WebinarRegistration.webinar_id == w.id)) or 0
+
+
+def out(db, w: Webinar) -> dict:
+    return {"id": w.id, "studio_id": w.studio_id, "slug": w.slug, "title": w.title, "description": w.description,
+            "starts_at": _aware(w.starts_at).isoformat(), "duration_minutes": w.duration_minutes, "status": w.status,
+            "registration_open": w.registration_open, "max_attendees": w.max_attendees, "replay_asset_id": w.replay_asset_id,
+            "registrations": _count(db, w), "path": f"/e/{w.slug}"}
+
+
+def _get(db, user, workspace_id, webinar_id, role) -> Webinar:
+    require_role(db, user, workspace_id, role)
+    w = db.get(Webinar, webinar_id)
+    if not w or w.workspace_id != workspace_id:
+        raise HTTPException(404, "Webinar not found")
+    return w
+
+
+def _replay(db, w: Webinar) -> Asset | None:
+    a = db.get(Asset, w.replay_asset_id) if w.replay_asset_id else None
+    return a if a and a.workspace_id == w.workspace_id and a.media_type in ("video", "audio") else None
+
+
+@router.get("")
+def list_webinars(workspace_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require_role(db, user, workspace_id, "viewer")
+    rows = db.scalars(select(Webinar).where(Webinar.workspace_id == workspace_id).order_by(Webinar.starts_at.desc())).all()
+    return [out(db, w) for w in rows]
+
+
+@router.post("", status_code=201)
+def create_webinar(workspace_id: str, body: WebinarIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require_role(db, user, workspace_id, "editor")
+    s = db.get(Studio, body.studio_id)
+    if not s or s.workspace_id != workspace_id:
+        raise HTTPException(404, "Studio not found")
+    w = Webinar(workspace_id=workspace_id, studio_id=s.id, slug=secrets.token_urlsafe(9), title=body.title.strip(),
+                description=body.description.strip(), starts_at=_aware(body.starts_at), duration_minutes=body.duration_minutes,
+                max_attendees=body.max_attendees, created_by=user.id)
+    db.add(w)
+    db.add(AuditLog(actor_id=user.id, action="webinar.create", detail={"studio": s.id}))
+    db.commit()
+    return out(db, w)
+
+
+@router.patch("/{webinar_id}")
+def update_webinar(workspace_id: str, webinar_id: str, body: WebinarPatch, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    w = _get(db, user, workspace_id, webinar_id, "editor")
+    data = body.model_dump(exclude_unset=True)
+    if "replay_asset_id" in data:
+        rid = data.pop("replay_asset_id") or None
+        if rid:
+            a = db.get(Asset, rid)
+            if not a or a.workspace_id != workspace_id or a.media_type not in ("video", "audio"):
+                raise HTTPException(422, "Pick a video or audio file from this workspace's library for the replay")
+        w.replay_asset_id = rid
+    was_live = w.status == "live"
+    for k, v in data.items():
+        if v is None:
+            continue
+        setattr(w, k, _aware(v) if k == "starts_at" else v.strip() if isinstance(v, str) and k != "status" else v)
+    db.commit()
+    if was_live and w.status != "live":
+        _send_viewers_out(db, w)
+    return out(db, w)
+
+
+def _send_viewers_out(db, w: Webinar) -> int:
+    """Ending the event closes the doors for people already watching too (their room tokens would last hours)."""
+    s = db.get(Studio, w.studio_id)
+    gone = 0
+    try:
+        for p in livekit.list_participants(s.room_name):
+            if str(p.get("identity", "")).startswith("viewer-"):
+                livekit.remove_participant(s.room_name, p["identity"])
+                gone += 1
+    except Exception:  # noqa: BLE001 - best effort: the live server may be down; new viewers are refused anyway
+        log.warning("could not remove webinar viewers from studio %s", s.id)
+    return gone
+
+
+@router.delete("/{webinar_id}", status_code=204)
+def delete_webinar(workspace_id: str, webinar_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    w = _get(db, user, workspace_id, webinar_id, "editor")
+    db.execute(delete(WebinarRegistration).where(WebinarRegistration.webinar_id == w.id))
+    db.delete(w)
+    db.commit()
+
+
+@router.get("/{webinar_id}/registrations")
+def registrations(workspace_id: str, webinar_id: str, format: str = "json", user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Who signed up (names and emails: editors only). format=csv for a spreadsheet."""
+    w = _get(db, user, workspace_id, webinar_id, "editor")
+    rows = db.scalars(select(WebinarRegistration).where(WebinarRegistration.webinar_id == w.id).order_by(WebinarRegistration.created_at)).all()
+    items = [{"name": r.name, "email": r.email, "registered_at": _aware(r.created_at).isoformat(),
+              "watched_live": r.watched_live_at is not None, "watched_replay": r.watched_replay_at is not None} for r in rows]
+    if format == "csv":
+        buf = io.StringIO()
+        wr = csv.writer(buf)
+        wr.writerow(["name", "email", "registered_at", "watched_live", "watched_replay"])
+        for i in items:  # a leading = + - @ would run as a formula in a spreadsheet
+            wr.writerow([("'" + str(v)) if str(v)[:1] in "=+-@" else v for v in i.values()])
+        return Response(buf.getvalue(), media_type="text/csv",
+                        headers={"Content-Disposition": f'attachment; filename="registrations-{w.slug}.csv"'})
+    return {"registrations": items}
+
+
+# ---------------------------------------------------------------- public side
+def _event(db, slug: str) -> Webinar:
+    w = db.scalar(select(Webinar).where(Webinar.slug == slug))
+    if not w:
+        raise HTTPException(404, "Event not found")
+    return w
+
+
+def _can_register(db, w: Webinar) -> str:
+    """Empty when registration is possible, else why not."""
+    if w.status == "ended":
+        return "This event has ended."
+    if not w.registration_open:
+        return "Registration is closed."
+    if _count(db, w) >= w.max_attendees:
+        return "This event is full."
+    return ""
+
+
+@public.get("/{slug}")
+def event_page(slug: str, db: Session = Depends(get_db)):
+    w = _event(db, slug)
+    ws = db.get(Workspace, w.workspace_id)
+    why = _can_register(db, w)
+    return {"title": w.title, "description": w.description, "starts_at": _aware(w.starts_at).isoformat(),
+            "duration_minutes": w.duration_minutes, "status": w.status, "host": ws.name if ws else "",
+            "can_register": not why, "registration_note": why, "has_replay": w.status == "ended" and _replay(db, w) is not None}
+
+
+class RegisterIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$", max_length=254)
+
+
+@public.post("/{slug}/register", status_code=201)
+def register(slug: str, body: RegisterIn, request: Request, db: Session = Depends(get_db)):
+    ip = request.client.host if request.client else "?"
+    ratelimit.hit(f"webinar-register:{ip}", 20, 3600, "Too many sign-ups from this network; try later")
+    w = _event(db, slug)
+    email = str(body.email).strip().lower()
+    secret = secrets.token_urlsafe(24)
+    r = db.scalar(select(WebinarRegistration).where(WebinarRegistration.webinar_id == w.id, WebinarRegistration.email == email))
+    if r:   # signing up again sends a fresh link (the old one stops working); the answer is the same as for a new sign-up
+        if w.status == "ended" and not _replay(db, w):
+            raise HTTPException(409, "This event has ended.")
+        r.name, r.token_hash = body.name.strip(), _hash(secret)
+    else:
+        why = _can_register(db, w)
+        if why:
+            raise HTTPException(409, why)
+        r = WebinarRegistration(webinar_id=w.id, name=body.name.strip(), email=email, token_hash=_hash(secret))
+        db.add(r)
+    db.commit()
+    link = f"{settings.app_url}/e/{w.slug}?t={secret}"
+    when = _aware(w.starts_at).strftime("%A %d %B %Y, %H:%M UTC")
+    mailer.send(email, f"You're registered: {w.title}",
+                f"Hi {r.name},\n\nYou're registered for \"{w.title}\" on {when}.\n\nYour personal link (keep it to yourself):\n{link}\n\n"
+                "Open it at the start time to watch live, or later for the replay if the host shares one.\n")
+    return {"token": secret, "name": r.name}
+
+
+class WatchIn(BaseModel):
+    token: str = Field(min_length=10, max_length=80)
+
+
+def _registration(db, w: Webinar, token: str) -> WebinarRegistration:
+    r = db.scalar(select(WebinarRegistration).where(WebinarRegistration.webinar_id == w.id, WebinarRegistration.token_hash == _hash(token)))
+    if not r:
+        raise HTTPException(403, "This link isn't valid for this event. Register to get your own link.")
+    return r
+
+
+@public.post("/{slug}/watch")
+def watch(slug: str, body: WatchIn, request: Request, db: Session = Depends(get_db)):
+    """What a registered person can see now: the live stage, the replay, or nothing yet."""
+    ip = request.client.host if request.client else "?"
+    ratelimit.hit(f"webinar-watch:{ip}", 120, 3600)
+    w = _event(db, slug)
+    r = _registration(db, w, body.token)
+    if w.status == "live":
+        s = db.get(Studio, w.studio_id)
+        try:
+            tok = livekit.access_token(f"viewer-{r.id[:12]}", r.name, s.room_name, can_publish=False, can_publish_data=False,
+                                       hidden=True, ttl=4 * 3600, metadata={"role": "viewer"})
+        except livekit.LiveKitNotConfigured as e:
+            raise HTTPException(503, str(e))
+        r.watched_live_at = r.watched_live_at or _now()
+        db.commit()
+        return {"mode": "live", "url": settings.livekit_url, "token": tok, "name": r.name}
+    if w.status == "ended" and _replay(db, w):
+        r.watched_replay_at = r.watched_replay_at or _now()
+        db.commit()
+        return {"mode": "replay", "src": f"/api/v1/events/{w.slug}/replay?t={body.token}", "name": r.name}
+    return {"mode": "wait", "status": w.status, "name": r.name}
+
+
+@public.get("/{slug}/replay")
+def replay(slug: str, t: str, db: Session = Depends(get_db)):
+    w = _event(db, slug)
+    _registration(db, w, t)
+    a = _replay(db, w) if w.status == "ended" else None
+    if not a:
+        raise HTTPException(404, "No replay")
+    return FileResponse(storage.path(a.storage_key), media_type=a.mime, headers={"Cache-Control": "private, no-store"})

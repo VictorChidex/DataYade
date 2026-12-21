@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.144.0 — Webinars
+- Schedule a webinar on a studio and share its public event page.
+- People register with name and email, then watch the live stage from the page.
+- Ending the webinar sends viewers out, and a replay from the library plays afterwards.
+- Hosts see the registrations list and can download it as a CSV.
+
 ## 1.143.0 — Highlight finder
 - "Find highlights" suggests stand-alone 15-60 s moments from a transcript, with reasons.
 - One click turns a highlight into a vertical short or a clip, with short captions that fit.

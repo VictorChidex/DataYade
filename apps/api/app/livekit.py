@@ -18,11 +18,14 @@ def _need_keys() -> None:
 
 
 def access_token(identity: str, name: str, room: str, *, admin: bool = False, publish_sources: list[str] | None = None,
-                 can_publish: bool = True, ttl: int = 3600, metadata: dict | None = None) -> str:
+                 can_publish: bool = True, ttl: int = 3600, metadata: dict | None = None, hidden: bool = False,
+                 can_publish_data: bool = True) -> str:
     _need_keys()
     now = int(time.time())
-    grant: dict = {"room": room, "roomJoin": True, "canSubscribe": True, "canPublishData": True,
+    grant: dict = {"room": room, "roomJoin": True, "canSubscribe": True, "canPublishData": can_publish_data,
                    "canPublish": can_publish, "roomAdmin": admin}
+    if hidden:
+        grant["hidden"] = True  # an audience member: not listed to the others, so never put on the stage
     if can_publish and publish_sources is not None:
         grant["canPublishSources"] = publish_sources  # e.g. ["camera", "microphone"]
     claims = {"iss": settings.livekit_key, "sub": identity, "name": name, "nbf": now, "exp": now + ttl,

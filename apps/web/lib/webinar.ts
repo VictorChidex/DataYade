@@ -1,0 +1,36 @@
+/** Webinar helpers shared by the host panel and the public event page (pure, tested in webinar.test.ts). */
+export type EventInfo = { title: string; description: string; starts_at: string; duration_minutes: number; status: "scheduled" | "live" | "ended";
+  host: string; can_register: boolean; registration_note: string; has_replay: boolean };
+
+/** "in 2 days", "in 3 h 5 min", "in 45 s", or "" once it has started. */
+export function startsIn(startsAt: string, now: number): string {
+  const s = Math.floor((Date.parse(startsAt) - now) / 1000);
+  if (!(s > 0)) return "";
+  if (s >= 2 * 86400) return `in ${Math.floor(s / 86400)} days`;
+  if (s >= 3600) return `in ${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
+  if (s >= 60) return `in ${Math.floor(s / 60)} min ${s % 60} s`;
+  return `in ${s} s`;
+}
+
+/** Value for <input type="datetime-local"> in the viewer's own time zone. */
+export function toLocalInput(iso: string): string {
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/** The personal watch secret: from the link (?t=) first, else saved earlier for this event. */
+export function pickToken(search: string, saved: string | null): string | null {
+  const t = new URLSearchParams(search).get("t");
+  return t && t.length >= 10 ? t : saved;
+}
+
+/** Calendar file (.ics) so people can add the event to their calendar. */
+export function ics(ev: { title: string; description: string; starts_at: string; duration_minutes: number }, url: string): string {
+  const f = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/[,;]/g, m => "\\" + m).replace(/\r?\n/g, "\\n");
+  const start = Date.parse(ev.starts_at);
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//DataYade//Webinar//EN", "BEGIN:VEVENT", `UID:${f(start)}-${encodeURIComponent(url).slice(-40)}@datayade`,
+    `DTSTAMP:${f(Date.now())}`, `DTSTART:${f(start)}`, `DTEND:${f(start + ev.duration_minutes * 60000)}`, `SUMMARY:${esc(ev.title)}`,
+    `DESCRIPTION:${esc((ev.description ? ev.description + "\n\n" : "") + "Watch: " + url)}`, `URL:${url}`, "END:VEVENT", "END:VCALENDAR", ""].join("\r\n");
+}

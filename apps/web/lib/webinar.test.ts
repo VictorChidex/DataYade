@@ -1,0 +1,34 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { ics, pickToken, startsIn, toLocalInput } from "./webinar.ts";
+
+test("startsIn counts down and goes quiet once started", () => {
+  const now = Date.parse("2027-01-01T10:00:00Z");
+  assert.equal(startsIn("2027-01-04T10:00:00Z", now), "in 3 days");
+  assert.equal(startsIn("2027-01-01T13:05:00Z", now), "in 3 h 5 min");
+  assert.equal(startsIn("2027-01-01T10:02:30Z", now), "in 2 min 30 s");
+  assert.equal(startsIn("2027-01-01T10:00:09Z", now), "in 9 s");
+  assert.equal(startsIn("2027-01-01T09:00:00Z", now), "");
+  assert.equal(startsIn("not a date", now), "");
+});
+
+test("toLocalInput round-trips through the local time zone", () => {
+  const v = toLocalInput("2027-03-04T05:06:00Z");
+  assert.match(v, /^\d{4}-\d\d-\d\dT\d\d:\d\d$/);
+  assert.equal(new Date(v).toISOString(), "2027-03-04T05:06:00.000Z");
+});
+
+test("pickToken prefers the link, then the saved one", () => {
+  assert.equal(pickToken("?t=abcdefghijkl", "saved-token"), "abcdefghijkl");
+  assert.equal(pickToken("", "saved-token"), "saved-token");
+  assert.equal(pickToken("?t=short", null), null);
+});
+
+test("ics has the event, an end time and escaped text", () => {
+  const s = ics({ title: "Tips, tricks; more", description: "Line 1\nLine 2", starts_at: "2027-01-01T10:00:00Z", duration_minutes: 90 }, "http://x/e/abc");
+  assert.match(s, /DTSTART:20270101T100000Z\r\n/);
+  assert.match(s, /DTEND:20270101T113000Z\r\n/);
+  assert.match(s, /SUMMARY:Tips\\, tricks\\; more\r\n/);
+  assert.match(s, /DESCRIPTION:Line 1\\nLine 2\\n\\nWatch: http:\/\/x\/e\/abc\r\n/);
+  assert.ok(s.startsWith("BEGIN:VCALENDAR\r\n") && s.endsWith("END:VCALENDAR\r\n"));
+});

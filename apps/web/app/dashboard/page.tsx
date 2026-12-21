@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import TeamPanel from "@/components/TeamPanel";
+import WebinarsPanel from "@/components/WebinarsPanel";
 import { uploadFile } from "@/lib/upload";
 import { loadPrefs, savePrefs } from "@/lib/prefs";
 import { TagEditor, TagManager } from "@/components/TagEditor";
@@ -300,6 +301,7 @@ export default function Dashboard() {
             {!studios.length && <li className="text-sm text-mute">No studios yet.</li>}
           </ul>
         </section>
+        {cur && <WebinarsPanel key={cur} ws={cur} studios={studios} assets={assets} />}
         {!!trash.length && (<section data-testid="trash">
           <div className="mb-3 flex flex-wrap items-center gap-3">
             <h2 className="text-sm font-medium text-mute uppercase tracking-wide">Trash</h2>

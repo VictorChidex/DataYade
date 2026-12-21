@@ -1,0 +1,134 @@
+"""Webinars: hosting an event, public registration, live watch tokens, replay, permissions and privacy."""
+import hashlib
+import json
+from datetime import datetime, timedelta, timezone
+
+import jwt
+from sqlalchemy import select
+
+from app import livekit, mailer, privacy
+from app.config import settings
+from app.db import SessionLocal
+from app.models import User, Webinar, WebinarRegistration
+from tests.test_stage import PNG, c, setup, upload  # noqa: F401  (module-scoped client fixture)
+
+WAV = b"RIFF" + (36).to_bytes(4, "little") + b"WAVEfmt " + (16).to_bytes(4, "little") + (1).to_bytes(2, "little") + (1).to_bytes(2, "little") \
+    + (8000).to_bytes(4, "little") + (16000).to_bytes(4, "little") + (2).to_bytes(2, "little") + (16).to_bytes(2, "little") + b"data" + (16000).to_bytes(4, "little") + bytes(16000)
+
+
+def make(c, h, w, s, **kw):  # noqa: F811
+    body = {"studio_id": s["id"], "title": "Editing tips live", "description": "Q&A at the end",
+            "starts_at": (datetime.now(timezone.utc) + timedelta(days=1)).isoformat(), **kw}
+    r = c.post(f"/api/v1/workspaces/{w}/webinars", headers=h, json=body)
+    assert r.status_code == 201, r.text
+    return r.json(), f"/api/v1/workspaces/{w}/webinars/{r.json()['id']}"
+
+
+def test_event_lifecycle_register_watch_replay(c, monkeypatch):  # noqa: F811
+    sent = []
+    monkeypatch.setattr(mailer, "send", lambda to, subject, body: sent.append((to, subject, body)))
+    h, w, s, _ = setup(c, "web1@x.com")
+    ev, url = make(c, h, w, s)
+    assert ev["status"] == "scheduled" and ev["registrations"] == 0 and len(ev["slug"]) >= 12 and ev["path"] == f"/e/{ev['slug']}"
+    pub = f"/api/v1/events/{ev['slug']}"
+    page = c.get(pub).json()   # no login needed
+    assert page["title"] == "Editing tips live" and page["can_register"] and page["status"] == "scheduled" and not page["has_replay"]
+    assert "email" not in json.dumps(page) and c.get("/api/v1/events/nope").status_code == 404
+
+    r = c.post(pub + "/register", json={"name": "Ada", "email": "Ada@Example.com"})
+    assert r.status_code == 201 and r.json()["name"] == "Ada"
+    tok = r.json()["token"]
+    assert sent and sent[-1][0] == "ada@example.com" and f"/e/{ev['slug']}?t={tok}" in sent[-1][2]
+    with SessionLocal() as db:   # only the hash is kept
+        reg = db.scalar(select(WebinarRegistration).where(WebinarRegistration.email == "ada@example.com"))
+        assert reg.token_hash == hashlib.sha256(tok.encode()).hexdigest() and tok not in json.dumps([reg.name, reg.email, reg.token_hash])
+    assert c.post(pub + "/register", json={"name": "Bad", "email": "not-an-email"}).status_code == 422
+
+    # before it starts: wait; a wrong link is refused
+    assert c.post(pub + "/watch", json={"token": tok}).json()["mode"] == "wait"
+    assert c.post(pub + "/watch", json={"token": "x" * 20}).status_code == 403
+
+    # live: a hidden, watch-only token for this studio's room
+    assert c.patch(url, headers=h, json={"status": "live"}).json()["status"] == "live"
+    lv = c.post(pub + "/watch", json={"token": tok}).json()
+    assert lv["mode"] == "live"
+    claims = jwt.decode(lv["token"], settings.livekit_secret, algorithms=["HS256"], options={"verify_aud": False})
+    g = claims["video"]
+    assert g["room"] == s["room_name"] and g["canPublish"] is False and g["canPublishData"] is False and g["hidden"] is True
+    assert g["roomAdmin"] is False and claims["sub"].startswith("viewer-")
+
+    # signing up again: a new link, the old one stops working; same answer as a new sign-up
+    r2 = c.post(pub + "/register", json={"name": "Ada L", "email": "ada@example.com"})
+    assert r2.status_code == 201 and r2.json()["token"] != tok
+    assert c.post(pub + "/watch", json={"token": tok}).status_code == 403
+    tok = r2.json()["token"]
+
+    # ended without a replay: people still watching are sent out; nothing to watch, no new sign-ups
+    removed = []
+    monkeypatch.setattr(livekit, "list_participants", lambda room: [{"identity": "host-abc"}, {"identity": claims["sub"]}])
+    monkeypatch.setattr(livekit, "remove_participant", lambda room, ident: removed.append((room, ident)))
+    c.patch(url, headers=h, json={"status": "ended"})
+    assert removed == [(s["room_name"], claims["sub"])]   # the host stays
+    assert c.post(pub + "/watch", json={"token": tok}).json()["mode"] == "wait"
+    assert c.post(pub + "/register", json={"name": "Late", "email": "late@example.com"}).status_code == 409
+    assert c.get(pub).json()["can_register"] is False
+
+    # replay: only video/audio from this workspace; served to registered people only
+    img = upload(c, h, w, "logo.png", PNG, "image/png")
+    assert c.patch(url, headers=h, json={"replay_asset_id": img}).status_code == 422
+    aud = upload(c, h, w, "talk.wav", WAV, "audio/wav")
+    assert c.patch(url, headers=h, json={"replay_asset_id": aud}).json()["replay_asset_id"] == aud
+    assert c.get(pub).json()["has_replay"] is True
+    rp = c.post(pub + "/watch", json={"token": tok}).json()
+    assert rp["mode"] == "replay"
+    got = c.get(rp["src"].replace("/api/v1", "/api/v1", 1))
+    assert got.status_code == 200 and got.content[:4] == b"RIFF"
+    assert c.get(pub + "/replay?t=" + "y" * 20).status_code == 403
+    part = c.get(rp["src"], headers={"Range": "bytes=0-9"})   # seeking in the player
+    assert part.status_code == 206 and len(part.content) == 10
+
+    regs = c.get(url + "/registrations", headers=h).json()["registrations"]
+    assert regs == [{"name": "Ada L", "email": "ada@example.com", "registered_at": regs[0]["registered_at"], "watched_live": True, "watched_replay": True}]
+    assert c.patch(url, headers=h, json={"replay_asset_id": ""}).json()["replay_asset_id"] is None
+
+
+def test_capacity_closed_registration_and_csv(c, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(mailer, "send", lambda *a: None)
+    h, w, s, _ = setup(c, "web2@x.com")
+    ev, url = make(c, h, w, s, max_attendees=1)
+    pub = f"/api/v1/events/{ev['slug']}"
+    assert c.post(pub + "/register", json={"name": "=HYPERLINK(1)", "email": "one@example.com"}).status_code == 201
+    full = c.post(pub + "/register", json={"name": "Two", "email": "two@example.com"})
+    assert full.status_code == 409 and "full" in full.json()["detail"]
+    csv_text = c.get(url + "/registrations?format=csv", headers=h).text
+    assert csv_text.splitlines()[0] == "name,email,registered_at,watched_live,watched_replay" and "'=HYPERLINK(1)" in csv_text
+    c.patch(url, headers=h, json={"max_attendees": 10, "registration_open": False})
+    assert "closed" in c.post(pub + "/register", json={"name": "Two", "email": "two@example.com"}).json()["detail"]
+    assert c.get(f"/api/v1/workspaces/{w}/webinars", headers=h).json()[0]["registrations"] == 1
+
+
+def test_permissions_and_privacy(c, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(mailer, "send", lambda *a: None)
+    h, w, s, _ = setup(c, "web3@x.com")
+    ev, url = make(c, h, w, s)
+    other, w2, s2, _ = setup(c, "web4@x.com")
+    assert c.get(url + "/registrations", headers=other).status_code in (403, 404)
+    assert c.patch(url, headers=other, json={"status": "live"}).status_code in (403, 404)
+    assert c.post(f"/api/v1/workspaces/{w}/webinars", headers=h, json={"studio_id": s2["id"], "title": "x",
+                  "starts_at": "2027-01-01T10:00:00Z"}).status_code == 404   # someone else's studio
+    assert c.post(f"/api/v1/workspaces/{w}/webinars", headers=h, json={"studio_id": s["id"], "title": "",
+                  "starts_at": "2027-01-01T10:00:00Z"}).status_code == 422
+    c.post(f"/api/v1/events/{ev['slug']}/register", json={"name": "Zed", "email": "zed@example.com"})
+    with SessionLocal() as db:   # exported without the link hash; deleted with the account's workspace
+        u = db.scalar(select(User).where(User.email == "web3@x.com"))
+        assert privacy.delete_user_data(db, u)
+        db.commit()
+        assert not db.scalars(select(Webinar).where(Webinar.workspace_id == w)).all()
+        assert not db.scalars(select(WebinarRegistration).where(WebinarRegistration.email == "zed@example.com")).all()
+    assert c.get(f"/api/v1/events/{ev['slug']}").status_code == 404
+    # deleting one event removes its sign-ups
+    ev2, url2 = make(c, other, w2, s2)
+    c.post(f"/api/v1/events/{ev2['slug']}/register", json={"name": "Q", "email": "q@example.com"})
+    assert c.delete(url2, headers=other).status_code == 204
+    with SessionLocal() as db:
+        assert not db.scalars(select(WebinarRegistration).where(WebinarRegistration.email == "q@example.com")).all()
