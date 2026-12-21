@@ -154,6 +154,21 @@ class Studio(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     stage: Mapped[dict] = mapped_column(JSON, default=dict)      # what the stream shows right now (layout, overlays, backstage)
     scenes: Mapped[list] = mapped_column(JSON, default=list)     # saved presets: [{id, name, state}]
+    waiting_room: Mapped[bool] = mapped_column(default=False)    # guests wait until a host or co-host admits them
+
+
+class StudioRequest(Base):
+    """A guest waiting to be let into a studio (waiting room). The guest polls with a secret; only its hash is kept."""
+    __tablename__ = "studio_requests"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    studio_id: Mapped[str] = mapped_column(ForeignKey("studios.id"), index=True)
+    invite_id: Mapped[str] = mapped_column(String(32))
+    name: Mapped[str] = mapped_column(String(60))
+    poll_hash: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(12), default="waiting")  # waiting|admitted|denied
+    identity: Mapped[str] = mapped_column(String(40))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class StudioInvite(Base):
@@ -166,6 +181,7 @@ class StudioInvite(Base):
     allow_video: Mapped[bool] = mapped_column(default=True)
     allow_audio: Mapped[bool] = mapped_column(default=True)
     allow_screen: Mapped[bool] = mapped_column(default=False)
+    cohost: Mapped[bool] = mapped_column(default=False)  # joins as co-host: skips the waiting room, can admit guests and run the stage
     max_uses: Mapped[int] = mapped_column(Integer, default=5)
     uses: Mapped[int] = mapped_column(Integer, default=0)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

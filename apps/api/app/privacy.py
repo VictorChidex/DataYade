@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from . import livekit
 from .config import settings
 from .models import (UploadSession, Asset, AuditLog, Broadcast, EmailToken, Job, Membership, Project, Recording, Transcript, RefreshToken, Studio,
-                     StreamDestination, StudioInvite, UsageEvent, User, Workspace, WorkspaceInvite, LoginThrottle)
+                     StreamDestination, StudioInvite, StudioRequest, UsageEvent, User, Workspace, WorkspaceInvite, LoginThrottle)
 from .storage import remove_file, storage
 
 log = logging.getLogger("dy.privacy")
@@ -119,6 +119,7 @@ def delete_workspace_data(db: Session, ws_id: str) -> dict:
         db.execute(delete(Recording).where(Recording.studio_id == s.id))
         db.execute(delete(Broadcast).where(Broadcast.studio_id == s.id))
         db.execute(delete(StudioInvite).where(StudioInvite.studio_id == s.id))
+        db.execute(delete(StudioRequest).where(StudioRequest.studio_id == s.id))
         db.delete(s)
         counts["studios"] += 1
     db.execute(delete(Transcript).where(Transcript.workspace_id == ws_id))
@@ -269,6 +270,7 @@ def purge(db: Session, now: datetime | None = None) -> dict:
     r["refresh_tokens"] = db.execute(delete(RefreshToken).where(or_(RefreshToken.expires_at < tok, RefreshToken.revoked_at < tok))).rowcount
     r["login_throttle"] = db.execute(delete(LoginThrottle).where(LoginThrottle.updated_at < now - day)).rowcount
     r["studio_invites"] = db.execute(delete(StudioInvite).where(StudioInvite.expires_at < tok)).rowcount
+    r["studio_requests"] = db.execute(delete(StudioRequest).where(StudioRequest.created_at < now - day)).rowcount  # waiting-room entries: names of guests
     r["workspace_invites"] = db.execute(delete(WorkspaceInvite).where(or_(WorkspaceInvite.expires_at < tok, WorkspaceInvite.accepted_at < tok))).rowcount
     r["audit_log"] = db.execute(delete(AuditLog).where(AuditLog.created_at < now - settings.retention_audit_days * day)).rowcount
     r["usage_events"] = db.execute(delete(UsageEvent).where(UsageEvent.created_at < now - settings.retention_usage_days * day)).rowcount

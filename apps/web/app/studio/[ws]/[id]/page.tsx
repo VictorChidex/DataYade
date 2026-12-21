@@ -2,6 +2,7 @@
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import GoLive from "@/components/GoLive";
+import LobbyPanel from "@/components/LobbyPanel";
 import RecordPanel from "@/components/RecordPanel";
 import ScenesPanel from "@/components/ScenesPanel";
 import StudioRoom, { RoomInfo } from "@/components/StudioRoom";
@@ -22,5 +23,6 @@ export default function HostStudio() {
   return <StudioRoom info={info} role="host"
     onInvite={async () => { const r = await api<{ path: string }>(`/workspaces/${ws}/studios/${id}/invites`, { method: "POST", body: JSON.stringify({ label: "Guest", expires_minutes: 120, max_uses: 5 }) }); setLink(`${location.origin}${r.path}`); }}
     onRemove={async identity => { await api(`/workspaces/${ws}/studios/${id}/participants/${identity}/remove`, { method: "POST" }); }}
-    inviteLink={link} panel={({ room, tick }) => <><GoLive ws={ws} studio={id} /><RecordPanel ws={ws} studio={id} /><ScenesPanel ws={ws} studio={id} room={room} tick={tick} /></>} onLeave={() => router.push("/dashboard")} />;
+    inviteLink={link} panel={({ room, tick }) => <><LobbyPanel base={`/workspaces/${ws}/studios/${id}`} call={api}
+      onCohostLink={async () => { const r = await api<{ path: string }>(`/workspaces/${ws}/studios/${id}/invites`, { method: "POST", body: JSON.stringify({ label: "Co-host", expires_minutes: 240, max_uses: 2, cohost: true, allow_screen: true }) }); return `${location.origin}${r.path}`; }} /><GoLive ws={ws} studio={id} /><RecordPanel ws={ws} studio={id} /><ScenesPanel ws={ws} studio={id} room={room} tick={tick} /></>} onLeave={() => router.push("/dashboard")} />;
 }

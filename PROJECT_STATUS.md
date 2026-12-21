@@ -51,6 +51,36 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Studio waiting room and co-hosts (v1.134.0)
+Roadmap item 2 (StreamYard gap): hosts decide who comes in, and can share the running of a show.
+- **Waiting room:** a per-studio switch in the room's sidebar, off by default.
+  - **For the guest:** when it's on, a guest who opens their link sees "Waiting for the host to let you in…". They join as soon as they're let in, or are told when turned away. Waiting expires after 30 minutes.
+  - **For the host:** the panel lists who's waiting, with **Let in** and **Turn away**.
+  - **Records:** every decision is audit-logged. The waiting records (guest names) are deleted after a day.
+- **Co-hosts:** the host makes a separate **co-host link**. A co-host:
+  - skips the waiting room;
+  - can let guests in or turn them away;
+  - can remove guests, but not hosts or other co-hosts;
+  - can run the stage: layout, who's on stage, lower thirds and banners, saving and switching scenes.
+  - **Can't:** make links, start a recording or broadcast, or see the workspace's files.
+  - **How it works:** co-hosts don't need an account. They carry a co-host key that lasts 3 hours, is tied to that studio and link, and is never accepted as a sign-in. Revoking the link ends their access.
+
+How it was checked:
+- **Tests:** 6 new API tests (`test_waiting_room.py`):
+  - joining straight away when the switch is off;
+  - wait, then let in (the guest gets a normal, non-admin guest pass);
+  - turned away, a wrong secret, and expiry after 30 minutes;
+  - a co-host skipping the waiting room, letting a guest in, changing the layout (the host sees the change), saving a scene, and removing a guest but not a co-host or host;
+  - what co-hosts can't do (make links, see files);
+  - co-host keys tied to one studio, refused as sign-in tokens, and ending when the link is revoked.
+  - Also 3 web tests (`lib/lobby.test.ts`).
+  - Totals: 297 API, 195 web.
+- **In the browser (as a guest):** I turned on the test studio's waiting room and opened a link.
+  - The guest saw the waiting screen. The host's lobby listed them, and after "let in" the guest reached the studio's pre-join screen within two seconds.
+  - A second guest, turned away, saw "The host didn't let you in this time."
+  - The waiting room was then switched off and the link revoked.
+- **Not checked:** the host's waiting-room panel and the co-host's controls inside a live room, which needs the LiveKit server (Docker isn't running).
+
 ## Studio device controls (v1.133.0)
 Roadmap item 1 (StreamYard gap): better control of the devices people use in the studio. Browser APIs only, nothing new downloaded.
 - **Before joining (pre-broadcast check):**

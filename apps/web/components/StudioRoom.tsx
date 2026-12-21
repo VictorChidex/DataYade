@@ -8,7 +8,7 @@ import { leaveNotice } from "@/lib/leave";
 import { DevicePrefs, canPickSpeaker, level, loadPrefs, micOptions, present, savePrefs } from "@/lib/devices";
 
 export type RoomInfo = { url: string; token: string; identity: string; studio_name: string };
-type Props = { info: RoomInfo; role: "host" | "guest"; onRemove?: (identity: string) => void; onInvite?: () => void; inviteLink?: string; onLeave?: () => void; panel?: React.ReactNode | ((ctx: { room: Room | null; tick: number }) => React.ReactNode) };
+type Props = { info: RoomInfo; role: "host" | "guest"; cohost?: boolean; onRemove?: (identity: string) => void; onInvite?: () => void; inviteLink?: string; onLeave?: () => void; panel?: React.ReactNode | ((ctx: { room: Room | null; tick: number }) => React.ReactNode) };
 
 const QUALITY: Record<string, string> = { [ConnectionQuality.Excellent]: "excellent", [ConnectionQuality.Good]: "good", [ConnectionQuality.Poor]: "poor", [ConnectionQuality.Lost]: "lost", [ConnectionQuality.Unknown]: "…" };
 
@@ -29,7 +29,7 @@ function testPatternTrack(label: string): { track: MediaStreamTrack; stop: () =>
   return { track, stop: () => { clearInterval(timer); track.stop(); } };
 }
 
-export default function StudioRoom({ info, role, onRemove, onInvite, inviteLink, onLeave, panel }: Props) {
+export default function StudioRoom({ info, role, cohost = false, onRemove, onInvite, inviteLink, onLeave, panel }: Props) {
   const roomRef = useRef<Room | null>(null);
   const patternStop = useRef<(() => void) | null>(null);
   const [tick, bump] = useState(0);
@@ -112,7 +112,7 @@ export default function StudioRoom({ info, role, onRemove, onInvite, inviteLink,
         <b>{info.studio_name}</b>
         <span className={`rounded px-2 py-0.5 text-[10px] uppercase ${status === "live" ? "bg-ok text-black" : "bg-raised text-mute"}`}>{status === "live" ? "● live room" : status}</span>
         {room?.isRecording && <span data-testid="rec-badge" className="rounded bg-accent px-2 py-0.5 text-[10px] font-bold uppercase text-black" title="This studio is being recorded or streamed">● REC</span>}
-        <span className="text-xs text-mute">{role === "host" ? "Host" : "Guest"} · {parts.length} in room</span>
+        <span className="text-xs text-mute">{role === "host" ? "Host" : cohost ? "Co-host" : "Guest"} · {parts.length} in room</span>
         <div className="ml-auto flex gap-2">
           {status === "live" && <>
             {micOn && <MicMeter track={room?.localParticipant.getTrackPublication(Track.Source.Microphone)?.track?.mediaStreamTrack} />}
@@ -160,7 +160,7 @@ export default function StudioRoom({ info, role, onRemove, onInvite, inviteLink,
         <div className="flex min-h-0 flex-1">
           <main className="grid flex-1 auto-rows-fr gap-3 overflow-auto p-4" style={{ gridTemplateColumns: `repeat(${Math.min(3, Math.max(1, Math.ceil(Math.sqrt(parts.length))))}, minmax(0, 1fr))` }}>
             {parts.flatMap(p => [
-              <Tile key={p.identity} p={p} local={p.isLocal} mirror={p.isLocal && source === "camera" && prefs.mirror} canRemove={role === "host" && !p.isLocal && !p.identity.startsWith("host-")} onRemove={onRemove} />,
+              <Tile key={p.identity} p={p} local={p.isLocal} mirror={p.isLocal && source === "camera" && prefs.mirror} canRemove={!p.isLocal && (role === "host" ? !p.identity.startsWith("host-") : cohost && p.identity.startsWith("guest-"))} onRemove={onRemove} />,
               ...(p.getTrackPublication(Track.Source.ScreenShare)?.track ? [<Tile key={p.identity + ":screen"} p={p} local={p.isLocal} source="screen" canRemove={false} />] : []),
             ])}
           </main>

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.134.0 — Studio waiting room and co-hosts
+- Per-studio waiting room: guests wait until a host or co-host lets them in or turns them away.
+- Co-host links: co-hosts skip the waiting room, can admit and remove guests, and can run the stage and scenes.
+
 ## 1.133.0 — Studio device controls
 - Microphone test with a level meter, speaker choice, noise suppression / echo cancellation / automatic gain switches, and mirrored self-view.
 - Device choices are remembered per browser; unplugged devices fall back to the default.

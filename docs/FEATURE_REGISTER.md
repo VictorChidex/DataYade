@@ -2,7 +2,7 @@
 
 Status values: `not-started` · `partial` · `done` (implemented AND covered by automated tests, plus a browser check where there is UI) · `blocked`.
 Evidence points at the tests (in `apps/api/tests/` and `apps/web/lib/*.test.ts`) and the PROJECT_STATUS.md section that records how it was checked.
-Last reviewed against the code: v1.133.0 (291 API tests, 192 editor tests, 10 desktop tests).
+Last reviewed against the code: v1.134.0 (297 API tests, 195 editor tests, 10 desktop tests).
 StreamYard parity and differentiation, with availability (functional, needs credentials, needs infrastructure): FEATURE_PARITY.md and PRODUCT_DIFFERENTIATION.md.
 
 ## Module 1: Accounts and workspaces
@@ -57,7 +57,7 @@ StreamYard parity and differentiation, with availability (functional, needs cred
 | M2-02 | Output to custom RTMP | partial | `test_broadcast.py` against a fake Egress; never exercised against a real platform |
 | M2-03 | Scenes, overlays, logo | done | `test_stage.py`; scene thumbnails `lib/stage.test.ts` (v1.107.0); scene hotkeys 1–9 (v1.108.0) |
 | M2-04 | Recording to the library | done | `test_recordings.py` (mixed audio and video only) |
-| M2-05 | Chat, polls, Q&A, screen-share UI, waiting room | partial | screen-share buttons in the studio; host/guest chat over the room data channel (`lib/chat.test.ts`, checked live with two tabs, v1.88.0; slow mode v1.103.0; blocked words v1.104.0; host's settings and Q&A remembered across a reload, `lib/hostmemory.test.ts`, v1.105.0; the poll too, v1.106.0); live polls (`lib/polls.test.ts`, checked live, v1.92.0); host chat moderation: delete a message, turn a guest's chat off (`lib/chat.test.ts`, checked live, v1.93.0); Q&A with upvotes (`lib/qa.test.ts`, checked live, v1.94.0); no waiting room |
+| M2-05 | Chat, polls, Q&A, screen-share UI, waiting room | partial | screen-share buttons in the studio; host/guest chat over the room data channel (`lib/chat.test.ts`, checked live with two tabs, v1.88.0; slow mode v1.103.0; blocked words v1.104.0; host's settings and Q&A remembered across a reload, `lib/hostmemory.test.ts`, v1.105.0; the poll too, v1.106.0); live polls (`lib/polls.test.ts`, checked live, v1.92.0); host chat moderation: delete a message, turn a guest's chat off (`lib/chat.test.ts`, checked live, v1.93.0); Q&A with upvotes (`lib/qa.test.ts`, checked live, v1.94.0); no waiting room |; waiting room and co-host links (`test_waiting_room.py`, `lib/lobby.test.ts`, v1.134.0: the guest's waiting, admitted and turned-away screens checked in the browser; the host and co-host panels inside a live room not yet seen)
 | M2-06 | Studio device controls | partial | camera, microphone and speaker choice, mic level meter, noise suppression / echo cancellation / automatic gain switches, mirrored self-view; remembered per browser (`lib/devices.test.ts`, v1.133.0). Controls checked in the browser pane; the live meter, speaker switching and the switches' effect on a real microphone not yet checked (the pane blocks microphones and LiveKit wasn't running) |
 
 ## Modules 4, 6, 7, 8: AI

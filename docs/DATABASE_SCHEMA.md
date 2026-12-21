@@ -18,6 +18,7 @@ erDiagram
     users ||--o{ refresh_tokens : "user_id"
     workspaces ||--o{ stream_destinations : "workspace_id"
     studios ||--o{ studio_invites : "studio_id"
+    studios ||--o{ studio_requests : "studio_id"
     workspaces ||--o{ studios : "workspace_id"
     workspaces ||--o{ workspace_invites : "workspace_id"
     plans ||--o{ workspaces : "plan_key"
@@ -199,6 +200,20 @@ unique(token_hash)
 | created_by | varchar(32) | no |  |
 | created_at | datetime | no |  |
 
+### `studio_requests`
+Guests in a studio's waiting room (migration 0019). Deleted after a day by the purge, and with the studio.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | string(32) | no | primary key |
+| studio_id | string(32) | no | FK studios.id, index |
+| invite_id | string(32) | no | the link they used |
+| name | string(60) | no | display name the guest typed |
+| poll_hash | string(64) | no | SHA-256 of the guest's waiting secret |
+| status | string(12) | no | waiting, admitted or denied |
+| identity | string(40) | no | room identity they get once admitted |
+| created_at | datetime | no |  |
+| decided_at | datetime | yes |  |
+
 ### `studio_invites`
 
 | Column | Type | Null | Key / constraint |
@@ -210,6 +225,7 @@ unique(token_hash)
 | allow_video | boolean | no |  |
 | allow_audio | boolean | no |  |
 | allow_screen | boolean | no |  |
+| cohost | boolean | no | co-host link (migration 0019) |
 | max_uses | integer | no |  |
 | uses | integer | no |  |
 | expires_at | datetime | no |  |
@@ -229,6 +245,7 @@ unique(token_hash)
 | created_at | datetime | no |  |
 | stage | json | no |  |
 | scenes | json | no |  |
+| waiting_room | boolean | no | guests wait until admitted (migration 0019) |
 
 unique(room_name)
 

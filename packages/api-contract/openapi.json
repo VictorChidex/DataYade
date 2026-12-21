@@ -492,6 +492,70 @@
     "title": "GuestJoinIn",
     "type": "object"
    },
+   "GuestJoinOut": {
+    "description": "Either the room details (url, token, ...) or, when the studio has a waiting room, a place in it.",
+    "properties": {
+     "cohost_key": {
+      "default": "",
+      "title": "Cohost Key",
+      "type": "string"
+     },
+     "identity": {
+      "default": "",
+      "title": "Identity",
+      "type": "string"
+     },
+     "request_id": {
+      "default": "",
+      "title": "Request Id",
+      "type": "string"
+     },
+     "room": {
+      "default": "",
+      "title": "Room",
+      "type": "string"
+     },
+     "studio_id": {
+      "default": "",
+      "title": "Studio Id",
+      "type": "string"
+     },
+     "studio_name": {
+      "title": "Studio Name",
+      "type": "string"
+     },
+     "token": {
+      "default": "",
+      "title": "Token",
+      "type": "string"
+     },
+     "url": {
+      "default": "",
+      "title": "Url",
+      "type": "string"
+     },
+     "wait_token": {
+      "default": "",
+      "title": "Wait Token",
+      "type": "string"
+     },
+     "waiting": {
+      "default": false,
+      "title": "Waiting",
+      "type": "boolean"
+     },
+     "workspace_id": {
+      "default": "",
+      "title": "Workspace Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "studio_name"
+    ],
+    "title": "GuestJoinOut",
+    "type": "object"
+   },
    "HTTPValidationError": {
     "properties": {
      "detail": {
@@ -1372,6 +1436,11 @@
      "room_name": {
       "title": "Room Name",
       "type": "string"
+     },
+     "waiting_room": {
+      "default": false,
+      "title": "Waiting Room",
+      "type": "boolean"
      }
     },
     "required": [
@@ -1380,6 +1449,19 @@
      "room_name"
     ],
     "title": "StudioOut",
+    "type": "object"
+   },
+   "StudioSettingsIn": {
+    "properties": {
+     "waiting_room": {
+      "title": "Waiting Room",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "waiting_room"
+    ],
+    "title": "StudioSettingsIn",
     "type": "object"
    },
    "TagRenameIn": {
@@ -1701,6 +1783,28 @@
     "title": "ValidationError",
     "type": "object"
    },
+   "WaitIn": {
+    "properties": {
+     "request_id": {
+      "maxLength": 32,
+      "minLength": 1,
+      "title": "Request Id",
+      "type": "string"
+     },
+     "wait_token": {
+      "maxLength": 100,
+      "minLength": 20,
+      "title": "Wait Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "request_id",
+     "wait_token"
+    ],
+    "title": "WaitIn",
+    "type": "object"
+   },
    "WorkspaceIn": {
     "properties": {
      "name": {
@@ -1801,6 +1905,11 @@
      "allow_video": {
       "default": true,
       "title": "Allow Video",
+      "type": "boolean"
+     },
+     "cohost": {
+      "default": false,
+      "title": "Cohost",
       "type": "boolean"
      },
      "expires_minutes": {
@@ -3409,7 +3518,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/JoinOut"
+         "$ref": "#/components/schemas/GuestJoinOut"
         }
        }
       },
@@ -3427,6 +3536,46 @@
      }
     },
     "summary": "Guest Join",
+    "tags": [
+     "guest"
+    ]
+   }
+  },
+  "/api/v1/guest/wait": {
+   "post": {
+    "description": "A waiting guest asks whether they were let in. Returns {status: waiting|denied|expired} or the room details.",
+    "operationId": "guest_wait_api_v1_guest_wait_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WaitIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Guest Wait",
     "tags": [
      "guest"
     ]
@@ -7300,6 +7449,158 @@
     ]
    }
   },
+  "/api/v1/workspaces/{workspace_id}/studios/{studio_id}/lobby": {
+   "get": {
+    "description": "Guests waiting to be let in, oldest first.",
+    "operationId": "lobby_api_v1_workspaces__workspace_id__studios__studio_id__lobby_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-studio-key",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Studio-Key",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Lobby",
+    "tags": [
+     "studio"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/studios/{studio_id}/lobby/{request_id}/{decision}": {
+   "post": {
+    "operationId": "decide_api_v1_workspaces__workspace_id__studios__studio_id__lobby__request_id___decision__post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "request_id",
+      "required": true,
+      "schema": {
+       "title": "Request Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "decision",
+      "required": true,
+      "schema": {
+       "title": "Decision",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-studio-key",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Studio-Key",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Decide",
+    "tags": [
+     "studio"
+    ]
+   }
+  },
   "/api/v1/workspaces/{workspace_id}/studios/{studio_id}/participants": {
    "get": {
     "operationId": "participants_api_v1_workspaces__workspace_id__studios__studio_id__participants_get",
@@ -7329,6 +7630,16 @@
       "schema": {
        "default": "",
        "title": "Authorization",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-studio-key",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Studio-Key",
        "type": "string"
       }
      }
@@ -7397,6 +7708,16 @@
       "schema": {
        "default": "",
        "title": "Authorization",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-studio-key",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Studio-Key",
        "type": "string"
       }
      }
@@ -7650,6 +7971,16 @@
        "title": "Authorization",
        "type": "string"
       }
+     },
+     {
+      "in": "header",
+      "name": "x-studio-key",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Studio-Key",
+       "type": "string"
+      }
      }
     ],
     "requestBody": {
@@ -7728,6 +8059,16 @@
        "title": "Authorization",
        "type": "string"
       }
+     },
+     {
+      "in": "header",
+      "name": "x-studio-key",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Studio-Key",
+       "type": "string"
+      }
      }
     ],
     "responses": {
@@ -7791,6 +8132,16 @@
        "title": "Authorization",
        "type": "string"
       }
+     },
+     {
+      "in": "header",
+      "name": "x-studio-key",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Studio-Key",
+       "type": "string"
+      }
      }
     ],
     "responses": {
@@ -7816,6 +8167,87 @@
     "summary": "Apply Scene",
     "tags": [
      "stage"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/studios/{studio_id}/settings": {
+   "patch": {
+    "operationId": "studio_settings_api_v1_workspaces__workspace_id__studios__studio_id__settings_patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-studio-key",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Studio-Key",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StudioSettingsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StudioOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Studio Settings",
+    "tags": [
+     "studio"
     ]
    }
   },
@@ -7848,6 +8280,16 @@
       "schema": {
        "default": "",
        "title": "Authorization",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-studio-key",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Studio-Key",
        "type": "string"
       }
      }
@@ -7905,6 +8347,16 @@
       "schema": {
        "default": "",
        "title": "Authorization",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-studio-key",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Studio-Key",
        "type": "string"
       }
      }
@@ -7974,6 +8426,16 @@
       "schema": {
        "default": "",
        "title": "Authorization",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-studio-key",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Studio-Key",
        "type": "string"
       }
      }

@@ -9,21 +9,13 @@ from sqlalchemy.orm import Session
 from .. import livekit
 from ..storage import storage
 from ..db import get_db
-from ..deps import current_user, require_role
 from ..models import Asset, AuditLog, Studio, User
+from ..studio_access import Actor, studio_actor
 from ..stage import OVERLAY_MIMES, Stage, check_sig, sign
 
 router = APIRouter(prefix="/workspaces/{workspace_id}/studios/{studio_id}", tags=["stage"])
 public = APIRouter(prefix="/overlay", tags=["overlay"])
 MAX_SCENES = 12
-
-
-def _studio(db: Session, user: User, workspace_id: str, studio_id: str) -> Studio:
-    require_role(db, user, workspace_id, "editor")
-    s = db.get(Studio, studio_id)
-    if not s or s.workspace_id != workspace_id:
-        raise HTTPException(404, "Studio not found")
-    return s
 
 
 def normalize(db: Session, studio: Studio, raw: dict | Stage, strict: bool) -> dict:
@@ -60,21 +52,21 @@ def _view(studio: Studio, synced: bool | None = None) -> dict:
 
 
 @router.get("/stage")
-def get_stage(workspace_id: str, studio_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    return _view(_studio(db, user, workspace_id, studio_id))
+def get_stage(workspace_id: str, studio_id: str, a: Actor = Depends(studio_actor)):
+    return _view(a.studio)
 
 
 @router.put("/stage")
-def put_stage(workspace_id: str, studio_id: str, body: Stage, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    s = _studio(db, user, workspace_id, studio_id)
+def put_stage(workspace_id: str, studio_id: str, body: Stage, a: Actor = Depends(studio_actor), db: Session = Depends(get_db)):
+    s = a.studio
     s.stage = normalize(db, s, body, strict=True)
     db.commit()
     return _view(s, push(s))
 
 
 @router.post("/stage/sync")
-def sync(workspace_id: str, studio_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    s = _studio(db, user, workspace_id, studio_id)
+def sync(workspace_id: str, studio_id: str, a: Actor = Depends(studio_actor), db: Session = Depends(get_db)):
+    s = a.studio
     s.stage = normalize(db, s, s.stage or {}, strict=False)
     db.commit()
     return _view(s, push(s))
@@ -85,8 +77,8 @@ class SceneIn(BaseModel):
 
 
 @router.post("/scenes", status_code=201)
-def save_scene(workspace_id: str, studio_id: str, body: SceneIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    s = _studio(db, user, workspace_id, studio_id)
+def save_scene(workspace_id: str, studio_id: str, body: SceneIn, a: Actor = Depends(studio_actor), db: Session = Depends(get_db)):
+    s = a.studio
     scenes = list(s.scenes or [])
     if len(scenes) >= MAX_SCENES:
         raise HTTPException(409, f"At most {MAX_SCENES} saved scenes; delete one first")
@@ -96,14 +88,14 @@ def save_scene(workspace_id: str, studio_id: str, body: SceneIn, user: User = De
     name = " ".join(body.name.split())
     scenes = [x for x in scenes if x["name"].lower() != name.lower()] + [{"id": uuid4().hex[:12], "name": name, "state": state}]
     s.scenes = scenes
-    db.add(AuditLog(actor_id=user.id, action="stage.scene_saved", detail={"studio": s.id, "name": name}))
+    db.add(AuditLog(actor_id=a.user_id, action="stage.scene_saved", detail={"studio": s.id, "name": name, **a.audit()}))
     db.commit()
     return _view(s)
 
 
 @router.delete("/scenes/{scene_id}", status_code=204)
-def delete_scene(workspace_id: str, studio_id: str, scene_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    s = _studio(db, user, workspace_id, studio_id)
+def delete_scene(workspace_id: str, studio_id: str, scene_id: str, a: Actor = Depends(studio_actor), db: Session = Depends(get_db)):
+    s = a.studio
     keep = [x for x in (s.scenes or []) if x["id"] != scene_id]
     if len(keep) == len(s.scenes or []):
         raise HTTPException(404, "Scene not found")
@@ -112,8 +104,8 @@ def delete_scene(workspace_id: str, studio_id: str, scene_id: str, user: User = 
 
 
 @router.post("/scenes/{scene_id}/apply")
-def apply_scene(workspace_id: str, studio_id: str, scene_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    s = _studio(db, user, workspace_id, studio_id)
+def apply_scene(workspace_id: str, studio_id: str, scene_id: str, a: Actor = Depends(studio_actor), db: Session = Depends(get_db)):
+    s = a.studio
     sc = next((x for x in (s.scenes or []) if x["id"] == scene_id), None)
     if not sc:
         raise HTTPException(404, "Scene not found")

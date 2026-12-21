@@ -20,7 +20,7 @@ function SceneThumb({ state, people }: { state: StageState; people: { identity: 
     </svg>);
 }
 
-export default function ScenesPanel({ ws, studio, room, tick }: { ws: string; studio: string; room: Room | null; tick: number }) {
+export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws: string; studio: string; room: Room | null; tick: number; call?: <T>(path: string, init?: RequestInit) => Promise<T> }) {
   const [state, setState] = useState<StageState>(DEFAULT_STAGE);
   const [scenes, setScenes] = useState<Scene[]>([]);
   const [images, setImages] = useState<Asset[]>([]);
@@ -34,13 +34,13 @@ export default function ScenesPanel({ ws, studio, room, tick }: { ws: string; st
   useEffect(() => {
     (async () => {
       try {
-        const r = await api<{ state: StageState; scenes: Scene[] }>(`${base}/stage/sync`, { method: "POST" }); // also pushes the saved look into the room
+        const r = await call<{ state: StageState; scenes: Scene[] }>(`${base}/stage/sync`, { method: "POST" }); // also pushes the saved look into the room
         setState(r.state); setScenes(r.scenes);
-        setImages((await api<Asset[]>(`/workspaces/${ws}/assets`)).filter(a => a.media_type === "image" && LOGO_MIMES.includes((a as Asset & { mime?: string }).mime ?? "image/png")));
+        if (call === api) setImages((await call<Asset[]>(`/workspaces/${ws}/assets`)).filter(a => a.media_type === "image" && LOGO_MIMES.includes((a as Asset & { mime?: string }).mime ?? "image/png")));
       } catch (e) { setErr((e as Error).message); }
     })();
     return () => { if (timer.current) clearTimeout(timer.current); if (hideTimer.current) clearTimeout(hideTimer.current); };
-  }, [base, ws]);
+  }, [base, ws, call]);
 
   // Latest-wins sender: rapid edits collapse into one request, and requests never overlap/reorder.
   const flush = useCallback(async () => {
@@ -48,11 +48,11 @@ export default function ScenesPanel({ ws, studio, room, tick }: { ws: string; st
     try {
       while (q.next) {
         const body = q.next; q.next = null;
-        try { const r = await api<{ state: StageState }>(`${base}/stage`, { method: "PUT", body: JSON.stringify(body) }); if (!q.next) setState(r.state); setErr(""); }
+        try { const r = await call<{ state: StageState }>(`${base}/stage`, { method: "PUT", body: JSON.stringify(body) }); if (!q.next) setState(r.state); setErr(""); }
         catch (e) { setErr((e as Error).message); }
       }
     } finally { q.busy = false; setSaving(false); }
-  }, [base]);
+  }, [base, call]);
   const change = useCallback((patch: Partial<StageState> | ((s: StageState) => StageState), immediate = false) => {
     setState(prev => {
       const next = typeof patch === "function" ? patch(prev) : { ...prev, ...patch };
@@ -72,7 +72,7 @@ export default function ScenesPanel({ ws, studio, room, tick }: { ws: string; st
   async function sceneCall(fn: () => Promise<{ state?: StageState; scenes: Scene[] }>) {
     try { const r = await fn(); if (r.state) setState(r.state); setScenes(r.scenes); setErr(""); } catch (e) { setErr((e as Error).message); }
   }
-  const applyScene = (sc: Scene) => sceneCall(() => api(`${base}/scenes/${sc.id}/apply`, { method: "POST" }));
+  const applyScene = (sc: Scene) => sceneCall(() => call(`${base}/scenes/${sc.id}/apply`, { method: "POST" }));
   // keys 1-9 switch to the first nine saved scenes (not while typing, not with Ctrl/Alt/Cmd)
   const applyRef = useRef(applyScene); applyRef.current = applyScene;
   const scenesRef = useRef(scenes); scenesRef.current = scenes;
@@ -129,7 +129,7 @@ export default function ScenesPanel({ ws, studio, room, tick }: { ws: string; st
             <option value="tl">Top left</option><option value="tr">Top right</option><option value="bl">Bottom left</option><option value="br">Bottom right</option></select>
           <input aria-label="Logo size" type="range" min={4} max={40} value={state.logo.size} onChange={e => change(s => ({ ...s, logo: { ...s.logo, size: +e.target.value } }))} />
         </div>}
-        {!images.length && <p className="text-mute">Upload a PNG/JPEG/WebP on the dashboard to use it as a logo.</p>}
+        {!images.length && <p className="text-mute">{call === api ? "Upload a PNG/JPEG/WebP on the dashboard to use it as a logo." : "The host picks the logo image."}</p>}
       </div>
 
       <div className={sec}>
@@ -160,9 +160,9 @@ export default function ScenesPanel({ ws, studio, room, tick }: { ws: string; st
               onClick={() => applyScene(sc)} aria-keyshortcuts={i < 9 ? String(i + 1) : undefined}>
               {i < 9 && <kbd className="w-3 shrink-0 text-center text-[10px] text-mute" data-testid="scene-key">{i + 1}</kbd>}
               <SceneThumb state={sc.state} people={parts} /><span className="truncate">{sc.name} <span className="text-mute">· {sc.state.layout}</span></span></button>
-            <button aria-label={`Delete scene ${sc.name}`} className="text-accent" onClick={() => confirm(`Delete scene "${sc.name}"?`) && sceneCall(async () => { await api(`${base}/scenes/${sc.id}`, { method: "DELETE" }); return { scenes: scenes.filter(x => x.id !== sc.id) }; })}>✕</button>
+            <button aria-label={`Delete scene ${sc.name}`} className="text-accent" onClick={() => confirm(`Delete scene "${sc.name}"?`) && sceneCall(async () => { await call(`${base}/scenes/${sc.id}`, { method: "DELETE" }); return { scenes: scenes.filter(x => x.id !== sc.id) }; })}>✕</button>
           </div>))}
-        <form className="flex gap-2" onSubmit={e => { e.preventDefault(); if (timer.current) { clearTimeout(timer.current); } flush().then(() => sceneCall(() => api(`${base}/scenes`, { method: "POST", body: JSON.stringify({ name }) }))).then(() => setName("")); }}>
+        <form className="flex gap-2" onSubmit={e => { e.preventDefault(); if (timer.current) { clearTimeout(timer.current); } flush().then(() => sceneCall(() => call(`${base}/scenes`, { method: "POST", body: JSON.stringify({ name }) }))).then(() => setName("")); }}>
           <input aria-label="Scene name" required className={inp} placeholder="Name this look" maxLength={40} value={name} onChange={e => setName(e.target.value)} />
           <button className="rounded border border-line px-2 hover:border-accent">Save</button></form>
       </div>
