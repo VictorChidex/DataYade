@@ -51,6 +51,24 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Highlight finder and one-click shorts (v1.143.0)
+The second half of roadmap item 7 (repurposing): find the parts of a long recording worth posting on their own.
+- **Find highlights**, in the editor's Captions panel for a transcribed clip (`app/highlights.py`, rules that run here, no AI service, nothing leaves the computer). It suggests up to 5 stretches of 15-60 s, best first, never overlapping, each with:
+  - its time range and text;
+  - the reasons it scored well: starts cleanly (not on "and", "so", "but"), ends on a full sentence, asks a question, promises a list ("three tips"), hook words ("mistake", "secret", "never"...), strong words, lively pace, no um or uh.
+  - Stretches are built from sentences, using the word timings, so a long caption segment doesn't hide a good start. Stretches that score below zero aren't suggested.
+- **Play here** moves the playhead to the highlight.
+- **Make a vertical short** opens a new 1080x1920 project with just that part (picture cropped to fill) and captions in short word-timed lines broken to fit the width. **Make a clip** does the same in the source's own shape. Endpoints: `GET .../transcript/highlights` and `POST .../transcript/highlights/project`.
+- **Preview fix:** the editor preview now sizes text like the export (per 1080 px of height). Before, on canvases that aren't 1080 high (vertical, 4K), the preview showed text smaller than it came out.
+
+How it was checked:
+- **Tests:** 6 API tests (scores and reasons, picking without overlap, sentence building from word timings, short caption lines trimmed to the clip, line wrapping, the endpoints with permissions and bad ranges). Totals: 318 API, 208 web.
+- **Live, on a 42 s talk spoken by Windows' built-in voice** (a rambly start, three editing tips, a lunch aside, a question-led ending), transcribed locally:
+  - It found one highlight, 0:09-0:41, starting exactly at "Here are three tips", with its reasons.
+  - Play here moved the playhead to 0:09.88.
+  - Make a vertical short opened a 9:16 project of 31.5 s with short captions. The first export showed the captions running off the sides (the export doesn't wrap text), so lines are now broken to fit; the second export's frame showed them fitting.
+  - The test projects and files were deleted afterwards.
+
 ## Auto-director: follow the speaker (v1.142.0)
 Roadmap item 7, rule-based first: the studio can cut to whoever is talking, like a live producer would.
 - **Turning it on:** tick **Follow the speaker (auto-director)** under the Layout in the studio's Scenes panel (host or co-host). It switches the stream to the Speaker layout and from then on picks the featured person.

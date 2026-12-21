@@ -204,6 +204,37 @@
     "title": "ChangeIn",
     "type": "object"
    },
+   "ClipIn": {
+    "properties": {
+     "captions": {
+      "default": true,
+      "title": "Captions",
+      "type": "boolean"
+     },
+     "end": {
+      "exclusiveMinimum": 0.0,
+      "title": "End",
+      "type": "number"
+     },
+     "shape": {
+      "default": "vertical",
+      "pattern": "^(vertical|original)$",
+      "title": "Shape",
+      "type": "string"
+     },
+     "start": {
+      "minimum": 0.0,
+      "title": "Start",
+      "type": "number"
+     }
+    },
+    "required": [
+     "start",
+     "end"
+    ],
+    "title": "ClipIn",
+    "type": "object"
+   },
    "CodeIn": {
     "properties": {
      "code": {
@@ -5135,6 +5166,146 @@
      }
     },
     "summary": "Fillers",
+    "tags": [
+     "transcripts"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/assets/{asset_id}/transcript/highlights": {
+   "get": {
+    "description": "Stretches of 15-60 s that could stand alone as short clips, best first, each with the reasons it scored well.\nRule-based (see app/highlights.py): runs here, no AI service.",
+    "operationId": "find_highlights_api_v1_workspaces__workspace_id__assets__asset_id__transcript_highlights_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "asset_id",
+      "required": true,
+      "schema": {
+       "title": "Asset Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "count",
+      "required": false,
+      "schema": {
+       "default": 5,
+       "title": "Count",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Find Highlights",
+    "tags": [
+     "transcripts"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/assets/{asset_id}/transcript/highlights/project": {
+   "post": {
+    "description": "A new project holding just this stretch: vertical 1080x1920 (picture cropped to fill) or the source's own shape,\nwith the transcript's captions for it on a text track.",
+    "operationId": "highlight_project_api_v1_workspaces__workspace_id__assets__asset_id__transcript_highlights_project_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "asset_id",
+      "required": true,
+      "schema": {
+       "title": "Asset Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ClipIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Highlight Project",
     "tags": [
      "transcripts"
     ]

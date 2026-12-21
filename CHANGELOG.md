@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.143.0 — Highlight finder
+- "Find highlights" suggests stand-alone 15-60 s moments from a transcript, with reasons.
+- One click turns a highlight into a vertical short or a clip, with short captions that fit.
+- The editor preview now sizes text the same as the export on vertical and 4K canvases.
+
 ## 1.142.0 — Auto-director
 - "Follow the speaker": the studio cuts to whoever is talking, without flicker.
 - "Test tone" microphone option for trying a studio without a microphone.

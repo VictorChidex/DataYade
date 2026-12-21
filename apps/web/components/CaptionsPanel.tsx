@@ -1,10 +1,13 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, Asset, download } from "@/lib/api";
 import { captionsForClip, CAPTION_STYLES, HIGHLIGHTS, CaptionClip, Seg, Word, wordCaptions, lineCaptions, alignWords, wordCutRanges, wordsInClip, wordOnTimeline, wordAt, findWords } from "@/lib/captions";
 import { loadPrefs, savePrefs } from "@/lib/prefs";
 import type { Clip, TextSpec } from "@/lib/timeline";
 
+type Hl = { start: number; end: number; score: number; reasons: string[]; text: string };
+const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 type Tr = { status: "queued" | "running" | "ready" | "failed"; progress: number; segments: (Seg & { id: number })[]; error: string; edited: boolean; language: string };
 
 export default function CaptionsPanel({ ws, asset, clip, pieces, btn, onAdd, onCut, onCutMany: cutMany, onStatus, playhead, onSeek }: { onStatus?: () => void; ws: string; asset: Asset; clip: Clip; pieces: Clip[]; btn: string; onAdd: (caps: CaptionClip[], style: Partial<TextSpec>) => number; onCut: (ranges: [number, number][]) => void; onCutMany?: (cuts: [string, [number, number][]][]) => void;
@@ -13,6 +16,8 @@ export default function CaptionsPanel({ ws, asset, clip, pieces, btn, onAdd, onC
   // cuts in several pieces of the clip at once (one undo step); without the editor's handler, only this clip is cut
   const onCutMany = (cuts: [string, [number, number][]][]) => cutMany ? cutMany(cuts) : cuts.filter(([id]) => id === clip.id).forEach(([, r]) => onCut(r));
   const [tr, setTr] = useState<Tr | null>(null);
+  const router = useRouter();
+  const [hls, setHls] = useState<Hl[] | null>(null);   // highlight suggestions (loaded on demand)
   const [draft, setDraft] = useState<Seg[] | null>(null);
   const [pick, setPick] = useState<Set<number>>(new Set());
   const [msg, setMsg] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false); const [open, setOpen] = useState(false);
@@ -92,6 +97,24 @@ export default function CaptionsPanel({ ws, asset, clip, pieces, btn, onAdd, onC
           if (!ranges.length) { setMsg(r.fillers.length ? "No filler words in the part of the clip you kept." : "No filler words (um, uh, hmm) found."); return; }
           onCut(ranges); setMsg(`Removed ${ranges.length} filler word${ranges.length > 1 ? "s" : ""} (${ranges.reduce((n, [x, y]) => n + (y - x) / sp, 0).toFixed(1)}s). Undo brings them back.`);
         })}>Remove filler words (um, uh)</button>
+        <button className={btn + " w-full"} disabled={busy} title="Suggests 15-60 s stretches that could stand alone as short clips: a clean start and end, a hook, energy, few um/uh. Rules, not an AI service; nothing leaves this computer."
+          onClick={() => run(async () => { const r = await api<{ highlights: Hl[] }>(`${url}/highlights`); setHls(r.highlights); if (!r.highlights.length) setMsg("No stretch stood out (15-60 s with a clean start and end). Try a longer recording."); })}>Find highlights</button>
+        {hls && hls.length > 0 && <ol className="space-y-2" data-testid="highlights">
+          {hls.map((h, i) => { const sp = clip.speed || 1, tl = clip.start + (h.start - clip.in_point) / sp;
+            const inClip = h.start >= clip.in_point && h.start < clip.in_point + clip.duration * sp;
+            const make = (shape: "vertical" | "original") => run(async () => {
+              const p = await api<{ id: string }>(`${url}/highlights/project`, { method: "POST", body: JSON.stringify({ start: h.start, end: h.end, shape }) });
+              router.push(`/editor/${ws}/${p.id}`); });
+            return <li key={h.start} className="rounded border border-line p-2">
+              <div className="flex items-center gap-2"><b>{i + 1}.</b><span>{mmss(h.start)}–{mmss(h.end)} · {Math.round(h.end - h.start)} s</span>
+                {inClip && onSeek && <button className="ml-auto text-mute underline" onClick={() => onSeek(tl)}>Play here</button>}</div>
+              <p className="mt-1 line-clamp-3 text-mute">“{h.text}”</p>
+              <p className="mt-1 text-[11px] text-mute">{h.reasons.join(" · ")}</p>
+              <div className="mt-1 flex gap-2">
+                <button className={btn + " flex-1"} disabled={busy} title="New 1080×1920 project with this part, picture cropped to fill, captions added" onClick={() => make("vertical")}>Make a vertical short</button>
+                <button className={btn + " flex-1"} disabled={busy} title="New project with this part in the original shape, captions added" onClick={() => make("original")}>Make a clip</button></div>
+            </li>; })}
+        </ol>}
         <div className="flex gap-2">
           <button className={btn + " flex-1"} onClick={() => run(() => download(`${url}/srt`, `${asset.filename.replace(/\.[^.]+$/, "")}.srt`))}>SRT</button>
           <button className={btn + " flex-1"} onClick={() => run(() => download(`${url}/vtt`, `${asset.filename.replace(/\.[^.]+$/, "")}.vtt`))}>VTT</button>
