@@ -1806,6 +1806,52 @@
     "title": "SettingsIn",
     "type": "object"
    },
+   "Slot": {
+    "description": "One box of a custom layout, in percent of the picture (so it fits any size). People fill the person boxes in\norder (the featured person first); a screen box shows a shared screen. Later boxes sit on top of earlier ones.",
+    "properties": {
+     "h": {
+      "maximum": 100.0,
+      "minimum": 5.0,
+      "title": "H",
+      "type": "number"
+     },
+     "kind": {
+      "default": "person",
+      "enum": [
+       "person",
+       "screen"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "w": {
+      "maximum": 100.0,
+      "minimum": 5.0,
+      "title": "W",
+      "type": "number"
+     },
+     "x": {
+      "maximum": 95.0,
+      "minimum": 0.0,
+      "title": "X",
+      "type": "number"
+     },
+     "y": {
+      "maximum": 95.0,
+      "minimum": 0.0,
+      "title": "Y",
+      "type": "number"
+     }
+    },
+    "required": [
+     "x",
+     "y",
+     "w",
+     "h"
+    ],
+    "title": "Slot",
+    "type": "object"
+   },
    "SpendLimitIn": {
     "properties": {
      "on": {
@@ -1839,6 +1885,14 @@
      "countdown": {
       "$ref": "#/components/schemas/Countdown"
      },
+     "custom": {
+      "items": {
+       "$ref": "#/components/schemas/Slot"
+      },
+      "maxItems": 9,
+      "title": "Custom",
+      "type": "array"
+     },
      "focus": {
       "anyOf": [
        {
@@ -1858,7 +1912,8 @@
        "speaker",
        "side",
        "solo",
-       "screen"
+       "screen",
+       "custom"
       ],
       "title": "Layout",
       "type": "string"

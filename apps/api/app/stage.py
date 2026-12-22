@@ -4,7 +4,7 @@ import hmac
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from .config import settings
 
@@ -72,8 +72,29 @@ class StageClip(BaseModel):
     name: str = Field(default="", max_length=120)              # server-filled: the file name, for the host
 
 
+MAX_SLOTS = 9
+
+
+class Slot(BaseModel):
+    """One box of a custom layout, in percent of the picture (so it fits any size). People fill the person boxes in
+    order (the featured person first); a screen box shows a shared screen. Later boxes sit on top of earlier ones."""
+    x: float = Field(ge=0, le=95)
+    y: float = Field(ge=0, le=95)
+    w: float = Field(ge=5, le=100)
+    h: float = Field(ge=5, le=100)
+    kind: Literal["person", "screen"] = "person"
+
+    @model_validator(mode="after")
+    def _inside(self):
+        if self.x + self.w > 100.001 or self.y + self.h > 100.001:
+            raise ValueError("A box must stay inside the picture")
+        self.x, self.y, self.w, self.h = (round(v, 2) for v in (self.x, self.y, self.w, self.h))
+        return self
+
+
 class Stage(BaseModel):
-    layout: Literal["grid", "speaker", "side", "solo", "screen"] = "grid"
+    layout: Literal["grid", "speaker", "side", "solo", "screen", "custom"] = "grid"
+    custom: list[Slot] = Field(default_factory=list, max_length=MAX_SLOTS)   # the boxes of the "custom" layout
     focus: str | None = Field(default=None, max_length=64)       # participant identity for speaker/solo/screen
     offstage: list[str] = Field(default_factory=list, max_length=50)  # backstage: not shown, not heard on the stream
     background: str = Field(default="#0b0c0f", pattern=HEX)
@@ -86,6 +107,12 @@ class Stage(BaseModel):
     countdown: Countdown = Field(default_factory=Countdown)
     qr: Qr = Field(default_factory=Qr)
     clip: StageClip = Field(default_factory=StageClip)
+
+    @model_validator(mode="after")
+    def _custom_needs_boxes(self):
+        if self.layout == "custom" and not self.custom:
+            self.layout = "grid"   # nothing designed yet: everyone in a grid rather than nobody on screen
+        return self
 
 
 def sign(asset_id: str) -> str:

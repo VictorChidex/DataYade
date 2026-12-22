@@ -1,5 +1,6 @@
 "use client";
 import { qrOk } from "@/lib/qr";
+import LayoutDesigner from "./LayoutDesigner";
 import { checkSteps, EXAMPLES, runCommands } from "@/lib/commands";
 import { Room, RoomEvent } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -135,6 +136,7 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
   }, []);
 
   // Typed commands ("focus on Alice; lower third Alice Smith, Host"): rules, applied through the same save as the buttons
+  const [designing, setDesigning] = useState(false);
   const [cmd, setCmd] = useState("");
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
   const [undo, setUndo] = useState<StageState[]>([]);
@@ -261,7 +263,13 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
       <div className={sec}>
         <div className={lbl}>Layout</div>
         <div className="flex flex-wrap gap-1">{LAYOUTS.map(([k, label]) => <button key={k} aria-pressed={state.layout === k} onClick={() => change({ layout: k }, true)}
-          className={`rounded border px-2 py-1 ${state.layout === k ? "border-accent text-accent" : "border-line hover:border-accent"}`}>{label}</button>)}</div>
+          className={`rounded border px-2 py-1 ${state.layout === k ? "border-accent text-accent" : "border-line hover:border-accent"}`}>{label}</button>)}
+          {state.custom.length > 0 && <button aria-pressed={state.layout === "custom"} onClick={() => change({ layout: "custom" }, true)}
+            className={`rounded border px-2 py-1 ${state.layout === "custom" ? "border-accent text-accent" : "border-line hover:border-accent"}`}>Custom</button>}
+          {!designing && <button className="rounded border border-dashed border-line px-2 py-1 text-mute hover:border-accent hover:text-fg" onClick={() => setDesigning(true)}>
+            {state.custom.length ? "Edit custom…" : "Design a layout…"}</button>}</div>
+        {designing && <LayoutDesigner initial={state.custom} onCancel={() => setDesigning(false)}
+          onUse={custom => { setUndo(u => [...u.slice(-19), state]); change({ layout: "custom", custom }, true); setDesigning(false); }} />}
         <label className="block">Featured person
           <select aria-label="Featured person" className={inp} value={state.focus ?? ""} onChange={e => { if (auto) setDirector(false); change({ focus: e.target.value || null }, true); }}>
             <option value="">Automatic (first)</option>{live.map(p => <option key={p.identity} value={p.identity}>{p.name}</option>)}</select></label>

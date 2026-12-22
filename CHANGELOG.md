@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.178.0 — Custom layouts
+- Design your own studio layout: drag and size boxes for people and a shared screen (four starting points), use it on the stream, keep it in scenes, or switch to it by typing "custom layout".
+
 ## 1.177.0 — Pause and resume recording
 - Pause a studio recording and resume it later; the library gets one file without the paused part, and paused time isn't counted as cost.
 

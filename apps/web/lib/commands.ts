@@ -55,6 +55,8 @@ function one(cmd: string, s: StageState, people: Person[], now: number, media: B
   // layouts: "grid", "switch to speaker view", "layout side by side"
   const lay = c.replace(/^(switch|change|go|cut)( back)? to /, "").replace(/^(layout|use|show) /, "").replace(/ (layout|view|mode)$/, "");
   for (const [re, layout, label] of LAYOUT_WORDS) if (re.test(lay)) return { state: { ...s, layout }, said: `Layout: ${label}` };
+  if (/^(custom|my|my own|designed)$/.test(lay)) return s.custom.length ? { state: { ...s, layout: "custom" }, said: "Layout: custom" }
+    : "No custom layout is designed yet: make one under “Custom layout” in the Scenes panel.";
 
   // people
   let m;
@@ -166,7 +168,7 @@ export function checkSteps(steps: { command: string }[], state: StageState, peop
   return steps.map(st => {
     const r = runCommands(st.command, s, people, scenes, now, media);
     if (r.ok) { if ("state" in r) s = r.state; return { level: "ok" as const }; }
-    const soft = /(^|: )(Nobody|No saved scene|No scenes|No (intro|outro) is chosen|No logo|“[^”]*” could be)/.test(r.error);
+    const soft = /(^|: )(Nobody|No saved scene|No scenes|No (intro|outro) is chosen|No logo|No custom layout|“[^”]*” could be)/.test(r.error);
     return { level: soft ? "warning" as const : "blocking" as const, text: r.error };
   });
 }

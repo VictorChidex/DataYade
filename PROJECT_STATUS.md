@@ -51,6 +51,29 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Custom layouts (v1.178.0)
+Hosts can now draw their own arrangement of people on screen, as well as using the five built-in layouts. This was the last listed item for the live-studio phase.
+
+**In the studio:** the Layout section has "Design a layout…" (or "Edit custom…" once one exists).
+- **Starting points:** Picture in picture, Screen and two, Interview, Three across.
+- **Editing:** drag a box to move it, and drag its corner to resize. "keep boxes 16:9" is on by default. Each box shows a person or a shared screen. Boxes can be removed, brought to the front, or added, up to 9.
+- "Use on stream" switches to it, and Undo works. A "Custom" button then sits next to the built-in layouts. Saved scenes keep their custom layout.
+- The director understands "custom layout" and "switch to my layout". It refuses with a reason when no custom layout has been designed yet; in a rundown that's a show-time warning.
+
+**How it works:**
+- The stage has `custom`: up to 9 boxes `{x, y, w, h, kind}` in percent of the picture.
+  - The server checks that each box is inside the picture and at least 5% each way, and rounds values to 2 places.
+  - A "custom" layout with no boxes becomes a grid, so the picture is never empty.
+- The shared layout code fills person boxes in order, featured person first. A screen box shows the first shared screen and stays empty without one. Later boxes are drawn on top. When the banner is up, the boxes shrink to make room for it.
+- The preview, the stream page and the scene thumbnails all use this same code.
+
+**How it was checked:**
+- **Tests:** 1 new API test and 6 new web tests. Totals: 368 API, 252 web.
+- **In the studio** (my feat-check account):
+  - I started from "Picture in picture", removed the full-frame box, dragged the small box to the top-left, and resized it by a quarter. It read "0,0 50×50%".
+  - "Use on stream" switched to custom. Live to the local RTMP receiver, a frame from the stream showed the host's tile filling exactly the top-left quarter.
+  - The director's "grid" and "switch to custom layout" worked, and the broadcast was stopped afterwards.
+
 ## Pause and resume a recording (v1.177.0)
 A cloud recording can now be paused (for a break, a technical problem or an off-the-record moment) and resumed. The library still gets one file.
 

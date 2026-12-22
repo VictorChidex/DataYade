@@ -1,7 +1,10 @@
 // Stage state (mirrors the API's `Stage` model) and pure layout math. No React, no LiveKit: unit-testable.
-export type Layout = "grid" | "speaker" | "side" | "solo" | "screen";
+export type Layout = "grid" | "speaker" | "side" | "solo" | "screen" | "custom";
+/** A box of a custom layout in percent of the picture; people fill person boxes in order, a screen box shows a shared screen. */
+export type Slot = { x: number; y: number; w: number; h: number; kind: "person" | "screen" };
+export const MAX_SLOTS = 9;
 export type StageState = {
-  layout: Layout; focus: string | null; offstage: string[]; background: string; names: boolean;
+  layout: Layout; custom: Slot[]; focus: string | null; offstage: string[]; background: string; names: boolean;
   logo: { asset_id: string | null; url: string | null; pos: "tl" | "tr" | "bl" | "br"; size: number; visible: boolean };
   lower_third: { visible: boolean; title: string; subtitle: string; color: string };
   banner: { visible: boolean; text: string; color: string };
@@ -24,7 +27,7 @@ export function clipAt(c: StageClip, now: number): { playing: boolean; offset: n
 }
 export type Picture = { asset_id: string | null; url: string | null; visible: boolean };
 export const DEFAULT_STAGE: StageState = {
-  layout: "grid", focus: null, offstage: [], background: "#0b0c0f", names: true,
+  layout: "grid", custom: [], focus: null, offstage: [], background: "#0b0c0f", names: true,
   logo: { asset_id: null, url: null, pos: "tr", size: 12, visible: true },
   lower_third: { visible: false, title: "", subtitle: "", color: "#e5484d" },
   banner: { visible: false, text: "", color: "#111318" },
@@ -46,7 +49,9 @@ export function parseStage(raw: string | undefined | null): StageState {
     const str = (v: unknown, n: number) => (typeof v === "string" ? v.slice(0, n) : "");
     const D = DEFAULT_STAGE;
     return {
-      layout: (["grid", "speaker", "side", "solo", "screen"] as const).includes(o.layout) ? o.layout : D.layout,
+      ...(() => { const custom = slots(o.custom);
+        const layout = (["grid", "speaker", "side", "solo", "screen", "custom"] as const).includes(o.layout) ? o.layout : D.layout;
+        return { custom, layout: layout === "custom" && !custom.length ? "grid" as const : layout }; })(),
       focus: typeof o.focus === "string" ? o.focus.slice(0, 64) : null,
       offstage: Array.isArray(o.offstage) ? o.offstage.filter((x: unknown) => typeof x === "string").slice(0, 50) : [],
       background: hex(o.background, D.background), names: o.names !== false,
@@ -69,6 +74,38 @@ export function parseStage(raw: string | undefined | null): StageState {
     };
   } catch { return DEFAULT_STAGE; }
 }
+
+/** Custom-layout boxes from shared state: numbers only, kept inside the picture, at most MAX_SLOTS. */
+export function slots(v: unknown): Slot[] {
+  if (!Array.isArray(v)) return [];
+  return v.slice(0, MAX_SLOTS).flatMap((b): Slot[] => {
+    const n = (k: string) => Number((b as Record<string, unknown>)?.[k]);
+    const [x, y, w, h] = ["x", "y", "w", "h"].map(n);
+    if (![x, y, w, h].every(Number.isFinite) || w < 5 || h < 5 || x < 0 || y < 0 || x + w > 100.001 || y + h > 100.001) return [];
+    return [{ x, y, w, h, kind: (b as { kind?: unknown }).kind === "screen" ? "screen" : "person" }];
+  });
+}
+
+/** A box after dragging it (mode "move") or its bottom-right corner ("size") by dx/dy percent: kept inside the
+ * picture, at least 5% each way, on whole-percent steps. "size" with keep16x9 keeps the box 16:9 (the picture's shape). */
+export function placeSlot(b: Slot, dx: number, dy: number, mode: "move" | "size", keep16x9 = false): Slot {
+  const r = (v: number) => Math.round(v);
+  if (mode === "move") {
+    return { ...b, x: Math.min(100 - b.w, Math.max(0, r(b.x + dx))), y: Math.min(100 - b.h, Math.max(0, r(b.y + dy))) };
+  }
+  let w = Math.min(100 - b.x, Math.max(5, r(b.w + dx)));
+  let h = keep16x9 ? w : Math.min(100 - b.y, Math.max(5, r(b.h + dy)));   // equal percents of a 16:9 picture = a 16:9 box
+  if (keep16x9 && b.y + h > 100) { h = 100 - b.y; w = h; }
+  return { ...b, w, h };
+}
+
+/** Starting points for a custom layout. */
+export const SLOT_PRESETS: { name: string; slots: Slot[] }[] = [
+  { name: "Picture in picture", slots: [{ x: 0, y: 0, w: 100, h: 100, kind: "person" }, { x: 72, y: 70, w: 25, h: 25, kind: "person" }] },
+  { name: "Screen and two", slots: [{ x: 2, y: 13, w: 66, h: 66, kind: "screen" }, { x: 70, y: 13, w: 28, h: 32, kind: "person" }, { x: 70, y: 47, w: 28, h: 32, kind: "person" }] },
+  { name: "Interview", slots: [{ x: 2, y: 12, w: 47, h: 76, kind: "person" }, { x: 51, y: 12, w: 47, h: 76, kind: "person" }] },
+  { name: "Three across", slots: [{ x: 1, y: 33, w: 32, h: 32, kind: "person" }, { x: 34, y: 33, w: 32, h: 32, kind: "person" }, { x: 67, y: 33, w: 32, h: 32, kind: "person" }] },
+];
 
 /** Only a server-signed image path from this API is ever drawn (room metadata is shared state). */
 function pic(o: { url?: unknown; visible?: unknown } | undefined): Picture {
@@ -123,6 +160,18 @@ export function computeTiles(state: StageState, all: PartLite[]): Tile[] {
   };
 
   switch (state.layout) {
+    case "custom": {
+      if (!state.custom.length) return computeTiles({ ...state, layout: "grid" }, all);
+      const sharer = ordered.find(p => p.hasScreen), people = [...ordered], sy = Hh / H;   // boxes shrink upward to make room for a banner
+      const out: Tile[] = [];
+      for (const b of state.custom) {
+        const r = { x: (b.x * W) / 100, y: ((b.y * H) / 100) * sy, w: (b.w * W) / 100, h: ((b.h * H) / 100) * sy };
+        if (b.kind === "screen") { if (sharer) out.push({ key: sharer.identity + ":screen", identity: sharer.identity, kind: "screen", fit: "contain", ...r }); continue; }
+        const p = people.shift();
+        if (p) out.push(cam(p, r));
+      }
+      return out;                                    // more people than boxes: the rest are heard, not seen (like solo)
+    }
     case "solo": { const p = ordered[0]; return [cam(p, { x: 0, y: 0, w: W, h: H })]; } // full bleed: the banner overlays it
     case "side": {
       const two = ordered.slice(0, 2);
