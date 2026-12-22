@@ -2,7 +2,7 @@
 
 Status values: `not-started` · `partial` · `done` (implemented AND covered by automated tests, plus a browser check where there is UI) · `blocked`.
 Evidence points at the tests (in `apps/api/tests/` and `apps/web/lib/*.test.ts`) and the PROJECT_STATUS.md section that records how it was checked.
-Last reviewed against the code: v1.186.0 (379 API tests, 261 editor tests, 10 desktop tests).
+Last reviewed against the code: v1.187.0 (385 API tests, 264 editor tests, 10 desktop tests).
 StreamYard parity and differentiation, with availability (functional, needs credentials, needs infrastructure): FEATURE_PARITY.md and PRODUCT_DIFFERENTIATION.md.
 
 ## Module 1: Accounts and workspaces
@@ -91,7 +91,9 @@ StreamYard parity and differentiation, with availability (functional, needs cred
 |---|---|---|---|
 | M6-01 | Transcription and captions (faster-whisper, English) | done | `test_transcripts.py`, `captions.test.ts`; multilingual postponed by the owner |
 | M6-02 | Edit by transcript, remove silences, remove fillers | done | `test_transcripts.py` |
-| M6-03 | Text to speech, voice cloning | not-started | needs a model download (ask first) |
+| M6-03 | Text to speech (AI voice, Kokoro-82M, 11 English voices); voice cloning | partial | `test_aiaudio.py` (stand-in engine), `lib/aiaudio.test.ts`; v1.187.0 browser check with a stand-in engine; **not yet run with the real model** (the setup script's test voiceover on the GPU PC is the first run); voice cloning not started (open models are non-commercial) |
+| M6-05 | AI voice clean-up (DeepFilterNet 3) into a new copy of an audio or video file | partial | `test_aiaudio.py` (stand-in engine, real FFmpeg); v1.187.0 editor check with a stand-in engine on an audio file and a video; **not yet run with the real program** |
+| M6-06 | Speech to text on an NVIDIA GPU (Whisper medium.en) | partial | `test_whisper_uses_the_gpu_only_when_pytorch_sees_one`; **not yet run on a GPU** (the setup script transcribes its test voiceover) |
 | M6-04 | Highlight finder and shorts | done | "Find highlights" in the editor's Captions panel suggests 15-60 s stretches that could stand alone (clean start and end, a hook, energy, few um/uh), each with its reasons. "Make a vertical short" / "Make a clip" opens a new project with just that part and short word-timed captions (`test_highlights.py`, v1.143.0; checked live on a 42 s spoken talk: found the 32 s tips section, exported a 1080x1920 MP4 whose captions fit). Rules, not an AI service |
 | M4-01 | AI video generation | blocked | no capable GPU on this machine; cloud GPU would cost money (ask first) |
 | M4-02 | AI pictures from a text prompt (Stable Diffusion 1.5 on a local NVIDIA GPU) | partial | `test_images.py` (5 tests, stand-in engine); `lib/images.test.ts`; v1.186.0 browser check of the whole flow with a stand-in engine; **not yet run on a GPU**: done once `scripts/setup-gpu.ps1` passes on the GPU PC |

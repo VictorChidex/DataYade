@@ -106,7 +106,12 @@ def transcription_info() -> dict:
         return {"available": False, "reason": "speech-to-text packages not installed"}
     if not (settings.transcribe_model_dir / "model.bin").exists():
         return {"available": False, "reason": f"model not found in {settings.transcribe_model_dir.name}"}
-    return {"available": True, "model": settings.transcribe_model_dir.name, "device": "cpu"}
+    try:
+        from .transcribe import pick_device
+        device = pick_device()
+    except Exception as e:  # noqa: BLE001
+        return {"available": False, "reason": str(e)[:200]}
+    return {"available": True, "model": settings.transcribe_model_dir.name, "device": device}
 
 
 def _disk_free(path) -> int | None:

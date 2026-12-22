@@ -215,6 +215,27 @@ AI pictures made from a text prompt on the server's GPU (migration 0040).
 | seconds | float | no | time to make it |
 | created_at, finished_at | timestamptz | no / yes | |
 
+### `audio_jobs`
+AI audio: voiceovers from text (kind `voice`) and voice clean-ups of library files (kind `clean`) (migration 0041).
+
+| Column | Type | Null | Key / constraint |
+|---|---|---|---|
+| id | varchar(32) | no | PK |
+| workspace_id | varchar(32) | no | index |
+| user_id | varchar(32) | no | who asked |
+| kind | varchar(16) | no | voice, clean |
+| text | varchar(3000) | no | the script (voice) or the source file name (clean) |
+| voice | varchar(20) | no | Kokoro voice id |
+| speed | float | no | 0.5 to 2 |
+| source_id | varchar(32) | no | the file being cleaned |
+| status | varchar(16) | no | queued, running, ready, failed |
+| error | varchar(300) | no | |
+| asset_id | varchar(32) | no | the result in `assets` (source "ai") |
+| engine | varchar(40) | no | |
+| seconds | float | no | time it took |
+| result_seconds | float | no | length of the result |
+| created_at, finished_at | timestamptz | no / yes | |
+
 ### `recordings`
 
 | Column | Type | Null | Key / constraint |

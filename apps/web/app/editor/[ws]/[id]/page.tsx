@@ -1,4 +1,5 @@
 "use client";
+import { canClean } from "@/lib/aiaudio";
 import NotificationBell, { openInNewTab } from "@/components/NotificationBell";
 import BookendsBox from "@/components/BookendsBox";
 import CaptionsPanel from "@/components/CaptionsPanel";
@@ -78,6 +79,21 @@ export default function Editor() {
   const videoClips = tl.tracks.filter(x => x.kind === "video").flatMap(x => x.clips).filter(c => !c.text);
   const allFill = videoClips.length > 0 && videoClips.every(c => c.fx?.fit === "cover");
   const assetMap = useMemo(() => new Map(assets.map(a => [a.id, a])), [assets]);
+  // AI voice clean-up: a new, cleaned copy appears in the media list when it's done (the original stays)
+  const [cleaning, setCleaning] = useState<string[]>([]);
+  async function cleanVoice(a: { id: string; filename: string }) {
+    setCleaning(c => [...c, a.id]);
+    try {
+      const j = await api<{ id: string }>(`/workspaces/${ws}/ai-audio/clean`, { method: "POST", body: JSON.stringify({ asset_id: a.id }) });
+      setMsg(`Cleaning up the voice in “${a.filename}”… a new copy appears in the media list when it's done`);
+      for (let i = 0; i < 1200; i++) {   // up to an hour; the bell also says when it's done
+        await new Promise(r => setTimeout(r, 3000));
+        const s = await api<{ status: string; error: string }>(`/workspaces/${ws}/ai-audio/${j.id}`);
+        if (s.status === "ready") { await loadAssets(); setMsg(`The cleaned-up copy of “${a.filename}” is in the media list`); break; }
+        if (s.status === "failed") { setMsg(`Voice clean-up failed: ${s.error}`); break; }
+      }
+    } catch (e) { setMsg((e as Error).message); } finally { setCleaning(c => c.filter(x => x !== a.id)); }
+  }
   const downloadUrl = useCallback((aid: string) => `${BASE}/workspaces/${ws}/assets/${aid}/content?t=${mtoken}`, [ws, mtoken]);
   // Preview uses the light proxy when one exists; export always uses the original.
   const mediaUrl = useCallback((aid: string) => `${BASE}/workspaces/${ws}/assets/${aid}/${assetMap.get(aid)?.meta?.proxy === "ready" ? "proxy" : "content"}?t=${mtoken}`, [ws, mtoken, assetMap]);
@@ -607,6 +623,8 @@ export default function Editor() {
                   <div className="text-[10px] text-mute">{a.media_type}{a.media_type !== "image" && a.meta?.duration ? ` · ${a.meta.duration.toFixed(1)}s` : ""}{a.source === "render" ? " · render" : ""}</div>
                   {tagEdit === a.id && <TagEditor small ws={ws} asset={a} onDone={saved => { setTagEdit(null); if (saved) loadAssets(); }} />}
                   {!!a.tags?.length && tagEdit !== a.id && <div className="mt-0.5 flex flex-wrap gap-1">{a.tags.map(t => <button key={t} className="rounded-full bg-panel px-1.5 text-[10px] text-mute hover:text-fg" title="Show files with this tag" onClick={() => setMq(tagQuery(t))}>{t}</button>)}</div>}</div>
+                {canTag && canClean(a) && <button className="rounded px-1 text-[11px] text-mute hover:text-fg disabled:opacity-40" aria-label={`Clean up the voice in ${a.filename}`}
+                  title="Clean up voice (AI): removes background noise and room echo from speech, into a new copy" disabled={cleaning.includes(a.id)} onClick={() => cleanVoice(a)}>{cleaning.includes(a.id) ? "…" : "✦"}</button>}
                 {canTag && <button className="rounded px-1 text-[11px] text-mute hover:text-fg" aria-label={`Edit tags of ${a.filename}`} title="Edit tags" onClick={() => setTagEdit(tagEdit === a.id ? null : a.id)}>#</button>}
                 <button className="rounded bg-accent/20 px-1.5 text-accent hover:bg-accent hover:text-black" title="Add at playhead" onClick={() => addAsset(a)}>+</button>
               </li>))}

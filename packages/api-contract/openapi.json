@@ -343,6 +343,21 @@
     "title": "ChatPatch",
     "type": "object"
    },
+   "CleanIn": {
+    "properties": {
+     "asset_id": {
+      "maxLength": 32,
+      "minLength": 1,
+      "title": "Asset Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "asset_id"
+    ],
+    "title": "CleanIn",
+    "type": "object"
+   },
    "ClipIn": {
     "properties": {
      "captions": {
@@ -2577,6 +2592,34 @@
      "type"
     ],
     "title": "ValidationError",
+    "type": "object"
+   },
+   "VoiceIn": {
+    "properties": {
+     "speed": {
+      "default": 1.0,
+      "maximum": 2.0,
+      "minimum": 0.5,
+      "title": "Speed",
+      "type": "number"
+     },
+     "text": {
+      "maxLength": 3000,
+      "minLength": 2,
+      "title": "Text",
+      "type": "string"
+     },
+     "voice": {
+      "default": "af_heart",
+      "maxLength": 20,
+      "title": "Voice",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "title": "VoiceIn",
     "type": "object"
    },
    "VoteIn": {
@@ -6262,6 +6305,235 @@
     "summary": "Activity",
     "tags": [
      "activity"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/ai-audio": {
+   "get": {
+    "operationId": "status_api_v1_workspaces__workspace_id__ai_audio_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Status",
+    "tags": [
+     "ai-audio"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/ai-audio/clean": {
+   "post": {
+    "operationId": "clean_api_v1_workspaces__workspace_id__ai_audio_clean_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CleanIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Clean",
+    "tags": [
+     "ai-audio"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/ai-audio/voice": {
+   "post": {
+    "operationId": "make_voice_api_v1_workspaces__workspace_id__ai_audio_voice_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/VoiceIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Make Voice",
+    "tags": [
+     "ai-audio"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/ai-audio/{job_id}": {
+   "get": {
+    "operationId": "get_job_api_v1_workspaces__workspace_id__ai_audio__job_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "job_id",
+      "required": true,
+      "schema": {
+       "title": "Job Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Job",
+    "tags": [
+     "ai-audio"
     ]
    }
   },

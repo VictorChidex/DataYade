@@ -1,0 +1,41 @@
+// AI audio: wording helpers for GET /workspaces/{id}/ai-audio (voice from text, voice clean-up).
+export type AudioJob = { id: string; kind: "voice" | "clean"; text: string; voice: string; speed: number; source_id: string;
+  status: "queued" | "running" | "ready" | "failed"; error: string; asset_id: string; seconds: number; result_seconds: number; created_at: string };
+export type AiAudioStatus = {
+  voice: { ready: boolean; reason: string; licence: string; voices: { id: string; label: string }[]; used_seconds: number; limit_minutes: number; max_text: number };
+  clean: { ready: boolean; reason: string; max_minutes: number };
+  jobs: AudioJob[];
+};
+
+/** Rough length of a script read aloud (same rate the server checks with: 15 characters a second at speed 1). */
+export const estimateSeconds = (text: string, speed: number) => text.split(/\s+/).join(" ").trim().length / 15 / (speed || 1);
+
+/** "About 1 min 20 s" / "About 12 s". */
+export function aboutText(sec: number): string {
+  const s = Math.max(1, Math.round(sec));
+  return s < 60 ? `About ${s} s` : `About ${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ""}`;
+}
+
+/** "3.5 of 10 minutes used this month". */
+export function voiceAllowance(usedSec: number, limitMin: number): string {
+  if (limitMin <= 0) return "Your plan doesn't include AI voice";
+  const used = Math.round(usedSec / 6) / 10;
+  return `${used} of ${limitMin} minute${limitMin === 1 ? "" : "s"} used this month`;
+}
+
+/** Why the Make voiceover button is off, or "". */
+export function voiceBlocked(s: AiAudioStatus | null, text: string, speed: number): string {
+  if (!s) return "Loading…";
+  if (!s.voice.ready) return s.voice.reason || "AI voice isn't set up on this computer";
+  if (text.trim().length < 2) return "Write what should be said first";
+  if (text.length > s.voice.max_text) return `Up to ${s.voice.max_text} characters at a time`;
+  if (s.voice.used_seconds + estimateSeconds(text, speed) > s.voice.limit_minutes * 60) return "Not enough AI voice minutes left this month";
+  return "";
+}
+
+/** Whether a library file can be cleaned up: it has sound and isn't too long. */
+export function canClean(a: { media_type: string; meta?: { has_audio?: boolean; duration?: number } }, maxMinutes = 120): boolean {
+  return (a.media_type === "audio" || (a.media_type === "video" && !!a.meta?.has_audio)) && (a.meta?.duration ?? 0) <= maxMinutes * 60;
+}
+
+export const audioBusy = (jobs: AudioJob[]) => jobs.some(j => j.status === "queued" || j.status === "running");

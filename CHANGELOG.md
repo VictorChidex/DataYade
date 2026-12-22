@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.187.0 — AI voice, voice clean-up and GPU speech to text
+- AI voice on the dashboard: turn a script into a voiceover (Kokoro, 11 English voices) in the media library.
+- Clean up voice in the editor: a new copy of a recording with background noise and room echo removed (DeepFilterNet).
+- Speech to text uses an NVIDIA GPU when there is one; the GPU setup script downloads the more accurate medium.en model.
+- All three are set up by `scripts/setup-gpu.ps1` on the GPU PC; not yet run with the real models.
+
 ## 1.186.0 — AI pictures (for a PC with an NVIDIA GPU)
 - New AI pictures window on the dashboard: describe a picture and it's made on the server's graphics card with Stable Diffusion 1.5, then saved to the media library.
 - `scripts/setup-gpu.ps1` and `docs/GPU_PC_SETUP.md` set it up on the GPU PC. Not yet run on a real GPU.

@@ -378,6 +378,27 @@ class ImageJob(Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class AudioJob(Base):
+    """AI audio: a voiceover made from text (kind "voice") or a cleaned-up copy of a library file (kind "clean")."""
+    __tablename__ = "audio_jobs"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    workspace_id: Mapped[str] = mapped_column(String(32), index=True)
+    user_id: Mapped[str] = mapped_column(String(32))
+    kind: Mapped[str] = mapped_column(String(16))   # voice|clean
+    text: Mapped[str] = mapped_column(String(3000), default="")   # the script (voice) or the source file name (clean)
+    voice: Mapped[str] = mapped_column(String(20), default="")
+    speed: Mapped[float] = mapped_column(Float, default=1.0)
+    source_id: Mapped[str] = mapped_column(String(32), default="")
+    status: Mapped[str] = mapped_column(String(16), default="queued")  # queued|running|ready|failed
+    error: Mapped[str] = mapped_column(String(300), default="")
+    asset_id: Mapped[str] = mapped_column(String(32), default="")
+    engine: Mapped[str] = mapped_column(String(40), default="")
+    seconds: Mapped[float] = mapped_column(Float, default=0.0)          # time it took
+    result_seconds: Mapped[float] = mapped_column(Float, default=0.0)   # length of the result
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class Recording(Base):
     """A recording of what the stream shows (the composed scene), saved into the media library when it finishes."""
     __tablename__ = "recordings"

@@ -51,6 +51,32 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## AI voice, voice clean-up and GPU speech to text (v1.187.0)
+Built for the Predator, alongside AI pictures. Like the pictures, **none has run with the real models yet**: this PC doesn't have them, so the setup script's tests on the Predator are the first real run.
+
+**What's built:**
+- **AI voice** (dashboard, editors and up):
+  - Write what should be said (up to 3,000 characters), pick one of 11 English voices (US and UK, female and male) and a speed.
+  - The voiceover lands in the media library as an AAC audio file tagged "ai-voice", and a notification follows.
+  - Model: Kokoro-82M through kokoro-onnx, on the CPU.
+  - New monthly plan allowance `ai_voice_minutes`: Free 10, Creator 60, Professional 300, Business 1200, Enterprise 10000.
+- **Clean up voice** (editor, the ✦ next to any file with sound):
+  - DeepFilterNet 3 (the `deep-filter` program) removes background noise and room echo from speech, into a new copy.
+  - A video keeps its picture unchanged with only the sound replaced. The original stays. Up to 2 hours.
+  - The editor shows progress and adds the copy to the media list when it's done.
+- **Speech to text on the GPU:** Whisper uses the NVIDIA GPU (8-bit weights, 16-bit maths, about 1 GB) when PyTorch can see it, and otherwise the CPU as before. It falls back to the CPU if the GPU model won't load. The setup script downloads `medium.en` (more accurate than `base.en`) and points `.env` at it. `DY_TRANSCRIBE_DEVICE` (auto, cpu or cuda) forces one or the other.
+- **API:** `GET /workspaces/{id}/ai-audio`, `POST .../ai-audio/voice`, `POST .../ai-audio/clean`, `GET .../ai-audio/{job}`. Table `audio_jobs` (migration 0041). One job at a time, up to 5 waiting per workspace. The storage quota and the cost guard apply.
+- **Setup:** `scripts/setup-gpu.ps1` now has five steps, each asking first: PyTorch, pictures, Whisper, voice, clean-up. It then tests each part it set up: a picture, a voiceover, a clean-up of that voiceover, and Whisper transcribing the voiceover and saying whether it used the GPU. [docs/GPU_PC_SETUP.md](docs/GPU_PC_SETUP.md) covers it all, including licences.
+
+**How it was checked:**
+- **Tests:** 7 API tests with stand-in engines and the real FFmpeg conversions: not set up, a voiceover saved, bad requests and the minute limit, a clean-up into a new copy with the original kept, other workspaces refused, the GPU choice for Whisper, and the real engines reporting what is missing. Plus 3 web tests. Totals: 385 API, 264 web.
+- **In the browser** (my feat-check account):
+  - With the normal API, the AI voice window said "Not set up on this computer. No voice model on this computer yet...", and the clean-up button said "The voice clean-up program isn't on this computer yet".
+  - With stand-in engines (a tone in place of a voice, a straight copy in place of cleaning; for this check only), a voiceover went from "Making…" to a playable 3.9 s file in the window and the minutes used went up.
+  - Clean-up of an audio file and of a video each added a "(voice cleaned)" copy to the editor's media list. The video kept its picture and length.
+  - The stand-in results were removed afterwards.
+- **Not checked:** the real Kokoro voice, DeepFilterNet's cleaning, and Whisper on a GPU, including speed and quality.
+
 ## AI pictures, ready for the GPU PC (v1.186.0)
 You chose to run DataYade on the Acer Predator (RTX 2060, 6 GB) and to use a **Stable Diffusion 1.5** model. Everything for that is built and tested, but **it has not made a real picture yet**: this PC has no NVIDIA GPU, so that happens when the setup script runs on the Predator.
 

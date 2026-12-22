@@ -12,6 +12,7 @@ import UsageHistory from "@/components/UsageHistory";
 import ActivityLog from "@/components/ActivityLog";
 import BroadcastHistory from "@/components/BroadcastHistory";
 import ImageGenerator from "@/components/ImageGenerator";
+import AiVoice from "@/components/AiVoice";
 import ContentCalendar from "@/components/ContentCalendar";
 import NotificationBell from "@/components/NotificationBell";
 import { ACTION_LABELS, needsReview, reviewActions, reviewBadge } from "@/lib/review";
@@ -56,6 +57,7 @@ export default function Dashboard() {
   const [activity, setActivity] = useState(false);
   const [casts, setCasts] = useState(false);
   const [pics, setPics] = useState(false);
+  const [voice, setVoice] = useState(false);
   const [cal, setCal] = useState(false);
   const [name, setName] = useState("");
   const [starters, setStarters] = useState<{ key: string; label: string; description: string; width: number; height: number }[]>([]);
@@ -196,6 +198,8 @@ export default function Dashboard() {
         {casts && cur && <BroadcastHistory ws={cur} onClose={() => setCasts(false)} />}
         {canEdit && <button className="block text-xs text-mute underline hover:text-ink" onClick={() => setPics(true)}>AI pictures</button>}
         {pics && cur && <ImageGenerator ws={cur} onClose={() => { setPics(false); load(cur); }} />}
+        {canEdit && <button className="block text-xs text-mute underline hover:text-ink" onClick={() => setVoice(true)}>AI voice</button>}
+        {voice && cur && <AiVoice ws={cur} onClose={() => { setVoice(false); load(cur); }} />}
         {cur && <button className="block text-xs text-mute underline hover:text-ink" onClick={() => setCal(true)}>Calendar</button>}
         {cal && cur && <ContentCalendar ws={cur} canEdit={canEdit} onClose={() => setCal(false)} />}
         {(() => { const w = ws.find(x => x.id === cur); return w && (w.role === "owner" || w.role === "admin") ? (

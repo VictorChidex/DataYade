@@ -34,11 +34,38 @@ class Engine(Protocol):
         """samples: float32 mono 16 kHz numpy array. Returns ([{start, end, text}], language)."""
 
 
+def pick_device() -> str:
+    """Where Whisper runs: "cuda" when an NVIDIA GPU is usable, else "cpu" (DY_TRANSCRIBE_DEVICE: auto|cpu|cuda).
+    The GPU path needs NVIDIA's cuBLAS and cuDNN libraries; PyTorch's CUDA build ships them, so the GPU is only used
+    when PyTorch itself can see the GPU (installed by scripts/setup-gpu.ps1). Without them a CUDA load can crash the
+    process, which is why "auto" doesn't simply try it."""
+    pref = (settings.transcribe_device or "auto").lower()
+    if pref == "cpu":
+        return "cpu"
+    try:
+        import torch
+        ok = bool(torch.cuda.is_available())
+    except Exception:  # noqa: BLE001  not installed, or a broken install
+        ok = False
+    if ok:
+        import os
+        from pathlib import Path
+        if hasattr(os, "add_dll_directory"):   # Windows: let CTranslate2 find the cuBLAS/cuDNN DLLs that come with PyTorch
+            lib = Path(torch.__file__).parent / "lib"
+            if lib.is_dir():
+                os.add_dll_directory(str(lib))
+        return "cuda"
+    if pref == "cuda":
+        raise EngineUnavailable("DY_TRANSCRIBE_DEVICE=cuda, but no NVIDIA GPU that PyTorch can use was found (run scripts/setup-gpu.ps1)")
+    return "cpu"
+
+
 class WhisperEngine:
-    """faster-whisper running on this machine. Nothing is uploaded anywhere."""
+    """faster-whisper running on this machine (CPU, or an NVIDIA GPU when there is one). Nothing is uploaded anywhere."""
     def __init__(self):
         self._model = None
         self._lock = threading.Lock()
+        self.device = ""
         self.name = f"whisper:{settings.transcribe_model_dir.name}"
 
     def _load(self):
@@ -53,7 +80,18 @@ class WhisperEngine:
                 from faster_whisper import WhisperModel
             except ImportError as e:
                 raise EngineUnavailable(f"faster-whisper is not installed ({e.name})")
-            self._model = WhisperModel(str(settings.transcribe_model_dir), device="cpu", compute_type="int8")
+            self.device = pick_device()
+            try:
+                # GPU: 8-bit weights with 16-bit maths (fits a medium model in about 1 GB of a 6 GB card); CPU: 8-bit
+                self._model = WhisperModel(str(settings.transcribe_model_dir), device=self.device,
+                                           compute_type="int8_float16" if self.device == "cuda" else "int8")
+            except Exception:  # noqa: BLE001
+                if self.device != "cuda" or (settings.transcribe_device or "auto").lower() == "cuda":
+                    raise
+                log.exception("Whisper could not start on the GPU; using the CPU")
+                self.device = "cpu"
+                self._model = WhisperModel(str(settings.transcribe_model_dir), device="cpu", compute_type="int8")
+            self.name = f"whisper:{settings.transcribe_model_dir.name}:{self.device}"
         return self._model
 
     def transcribe(self, samples, language, progress):
