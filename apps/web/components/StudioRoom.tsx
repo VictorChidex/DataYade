@@ -1,4 +1,5 @@
 "use client";
+import QrCode from "@/components/QrCode";
 import LocalRecorder from "@/components/LocalRecorder";
 import { ConnectionQuality, LocalAudioTrack, LocalVideoTrack, Participant, Room, RoomEvent, Track } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -197,7 +198,8 @@ export default function StudioRoom({ info, role, cohost = false, onRemove, onInv
             {err && <p role="alert" className="text-accent">{err}</p>}
             {inviteLink && <><div className="uppercase tracking-wide text-mute">Guest link (shown once)</div>
               <input readOnly aria-label="Guest link" value={inviteLink} className="w-full rounded border border-line bg-raised p-1.5" onFocus={e => e.currentTarget.select()} />
-              <p className="text-mute">Anyone with this link can join until it expires. Revoke it from the invites list.</p></>}
+              <p className="text-mute">Anyone with this link can join until it expires. Revoke it from the invites list.</p>
+              <details><summary className="cursor-pointer text-mute underline">QR code (join from a phone)</summary><div className="mt-2"><QrCode link={inviteLink} name="guest link" size={128} /></div></details></>}
           </aside>
         </div>
       )}

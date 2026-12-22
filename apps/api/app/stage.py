@@ -47,6 +47,16 @@ class Countdown(BaseModel):
     ends_at: datetime | None = None
 
 
+class Qr(BaseModel):
+    """A QR code in a corner of the stream, so viewers can open a link (the event page, a sign-up form) on their phone."""
+    visible: bool = False
+    link: str = Field(default="", max_length=300)
+    label: str = Field(default="", max_length=40)   # e.g. "Scan to register"
+    pos: Literal["tl", "tr", "bl", "br"] = "br"
+    size: int = Field(default=16, ge=8, le=30)      # % of stream width
+    url: str | None = Field(default=None, max_length=1000)  # server-filled, ignored on input
+
+
 class Stage(BaseModel):
     layout: Literal["grid", "speaker", "side", "solo", "screen"] = "grid"
     focus: str | None = Field(default=None, max_length=64)       # participant identity for speaker/solo/screen
@@ -59,6 +69,7 @@ class Stage(BaseModel):
     bg_image: Picture = Field(default_factory=Picture)
     overlay: Picture = Field(default_factory=Picture)
     countdown: Countdown = Field(default_factory=Countdown)
+    qr: Qr = Field(default_factory=Qr)
 
 
 def sign(asset_id: str) -> str:

@@ -1,4 +1,5 @@
 "use client";
+import { qrOk } from "@/lib/qr";
 import { Room, RoomEvent } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import SceneStage, { partsFromRoom } from "@/components/SceneStage";
@@ -191,6 +192,25 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
           <input aria-label="Brand kit name" required className={inp} placeholder="Save this look as a kit" maxLength={40} value={kitName} onChange={e => setKitName(e.target.value)} />
           <button className="rounded border border-line px-2 hover:border-accent">Save</button></form>}
         <p className="text-mute">A kit keeps the background, name tags, logo, pictures and the lower-third and banner colours, not the layout or what's showing.</p>
+      </div>
+
+      <div className={sec} data-testid="qr-controls">
+        <div className={lbl}>QR code on screen</div>
+        <input aria-label="QR code link" className={inp} placeholder="https://… (event page, sign-up form)" maxLength={300} value={state.qr.link}
+          onChange={e => change(s => ({ ...s, qr: { ...s.qr, link: e.target.value } }))} />
+        <input aria-label="QR code label" className={inp} placeholder="Label, e.g. Scan to register" maxLength={40} value={state.qr.label}
+          onChange={e => change(s => ({ ...s, qr: { ...s.qr, label: e.target.value } }))} />
+        <div className="flex gap-1">
+          <select aria-label="QR code position" className={inp} value={state.qr.pos} onChange={e => change(s => ({ ...s, qr: { ...s.qr, pos: e.target.value as StageState["qr"]["pos"] } }), true)}>
+            <option value="tl">Top left</option><option value="tr">Top right</option><option value="bl">Bottom left</option><option value="br">Bottom right</option></select>
+          <select aria-label="QR code size" className={inp} value={state.qr.size} onChange={e => change(s => ({ ...s, qr: { ...s.qr, size: Number(e.target.value) } }), true)}>
+            {[12, 16, 20, 26].map(n => <option key={n} value={n}>{n === 12 ? "Small" : n === 16 ? "Medium" : n === 20 ? "Large" : "Extra large"}</option>)}</select></div>
+        {state.qr.visible
+          ? <button className="w-full rounded border border-accent py-1 text-accent" onClick={() => change(s => ({ ...s, qr: { ...s.qr, visible: false } }), true)}>Hide QR code</button>
+          : <button className="w-full rounded border border-line py-1 hover:border-accent disabled:opacity-50" disabled={!qrOk(state.qr.link)}
+              title={qrOk(state.qr.link) ? "Show it on the stream" : "Enter a link starting with http:// or https://"}
+              onClick={() => change(s => ({ ...s, qr: { ...s.qr, link: s.qr.link.trim(), visible: true } }), true)}>Show QR code</button>}
+        <p className="text-mute">Viewers point their phone camera at the stream to open the link. Keep it Medium or larger so it scans after streaming compresses the picture.</p>
       </div>
 
       <div className={sec}>

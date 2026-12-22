@@ -57,3 +57,12 @@ export async function download(path: string, filename: string): Promise<void> {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
+
+/** An object URL for an image the API serves behind sign-in (revoke it when done). */
+export async function blobUrl(path: string): Promise<string> {
+  if (access === null) await refreshSession();
+  let r = await fetch(BASE + path, { headers: { Authorization: `Bearer ${access}` }, credentials: "include" });
+  if (r.status === 401 && (await refreshSession())) r = await fetch(BASE + path, { headers: { Authorization: `Bearer ${access}` }, credentials: "include" });
+  if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(typeof e.detail === "string" ? e.detail : `Could not load (${r.status})`); }
+  return URL.createObjectURL(await r.blob());
+}

@@ -7,6 +7,7 @@ export type StageState = {
   banner: { visible: boolean; text: string; color: string };
   bg_image: Picture; overlay: Picture;
   countdown: { visible: boolean; title: string; ends_at: string | null };
+  qr: { visible: boolean; link: string; label: string; pos: "tl" | "tr" | "bl" | "br"; size: number; url: string | null };
 };
 export type Picture = { asset_id: string | null; url: string | null; visible: boolean };
 export const DEFAULT_STAGE: StageState = {
@@ -17,9 +18,11 @@ export const DEFAULT_STAGE: StageState = {
   bg_image: { asset_id: null, url: null, visible: true },
   overlay: { asset_id: null, url: null, visible: true },
   countdown: { visible: false, title: "Starting soon", ends_at: null },
+  qr: { visible: false, link: "", label: "", pos: "br", size: 16, url: null },
 };
 
 const OVERLAY_URL = /^\/overlay\/[a-f0-9]{32}\/[a-f0-9]{32}$/;
+import { QR_STREAM_URL } from "./qr.ts";
 
 /** Parse room metadata defensively: it is shared state anyone in the room could have influenced. */
 export function parseStage(raw: string | undefined | null): StageState {
@@ -41,6 +44,9 @@ export function parseStage(raw: string | undefined | null): StageState {
       bg_image: pic(o.bg_image), overlay: pic(o.overlay),
       countdown: { visible: !!o.countdown?.visible, title: str(o.countdown?.title, 60) || D.countdown.title,
         ends_at: typeof o.countdown?.ends_at === "string" && !Number.isNaN(Date.parse(o.countdown.ends_at)) ? o.countdown.ends_at : null },
+      qr: { visible: !!o.qr?.visible, link: str(o.qr?.link, 300), label: str(o.qr?.label, 40),
+        pos: ["tl", "tr", "bl", "br"].includes(o.qr?.pos) ? o.qr.pos : D.qr.pos, size: Math.min(30, Math.max(8, Number(o.qr?.size) || D.qr.size)),
+        url: typeof o.qr?.url === "string" && QR_STREAM_URL.test(o.qr.url) ? o.qr.url : null },
     };
   } catch { return DEFAULT_STAGE; }
 }
@@ -119,6 +125,12 @@ export function computeTiles(state: StageState, all: PartLite[]): Tile[] {
 export function logoBox(pos: StageState["logo"]["pos"], sizePct: number) {
   const w = (W * sizePct) / 100, m = 28;
   return { width: w, left: pos.endsWith("l") ? m : undefined, right: pos.endsWith("r") ? m : undefined, top: pos.startsWith("t") ? m : undefined, bottom: pos.startsWith("b") ? m : undefined };
+}
+
+/** Where the on-screen QR code goes: a corner like the logo, lifted above the banner (64 px high) when one is showing. */
+export function qrBox(pos: StageState["qr"]["pos"], sizePct: number, bannerUp: boolean) {
+  const b = logoBox(pos, sizePct);
+  return bannerUp && b.bottom !== undefined ? { ...b, bottom: b.bottom + 64 } : b;
 }
 
 // ---------------- scene thumbnails ----------------

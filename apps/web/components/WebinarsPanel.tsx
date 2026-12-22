@@ -1,5 +1,6 @@
 "use client";
 // Dashboard: schedule webinars on a studio, open/close them, pick a replay, see who registered.
+import QrCode from "@/components/QrCode";
 import { copyText } from "@/lib/copyText";
 import { useCallback, useEffect, useState } from "react";
 import { api, Asset, download } from "@/lib/api";
@@ -29,6 +30,7 @@ export default function WebinarsPanel({ ws, studios, assets }: { ws: string; stu
   const [dur, setDur] = useState(60);
   const [regs, setRegs] = useState<Record<string, Reg[]>>({});
   const [copied, setCopied] = useState("");
+  const [qrFor, setQrFor] = useState("");
   const base = `/workspaces/${ws}/webinars`;
   const load = useCallback(() => api<Web[]>(base).then(setList).catch(e => setErr(e.message)), [base]);
   useEffect(() => { load(); }, [load]);
@@ -70,9 +72,11 @@ export default function WebinarsPanel({ ws, studios, assets }: { ws: string; stu
               <span className="text-xs text-mute">{new Date(w.starts_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })} · {studios.find(s => s.id === w.studio_id)?.name} · {w.registrations} registered{w.waitlisted ? ` · ${w.waitlisted} waiting` : ""}</span>
               {attendance(w) && <span className="text-xs text-mute" data-testid="attendance">{attendance(w)}</span>}
             </div>
+            {qrFor === w.id && <QrCode link={link} name={w.title} />}
             <div className="flex flex-wrap items-center gap-3 text-xs">
               <a href={w.path} target="_blank" rel="noreferrer" className="text-accent underline">Event page</a>
               <button className="underline" onClick={() => copyText(link).then(ok => { if (ok) { setCopied(w.id); setTimeout(() => setCopied(""), 1500); } })}>{copied === w.id ? "Copied" : "Copy link"}</button>
+              <button className="underline" aria-expanded={qrFor === w.id} onClick={() => setQrFor(qrFor === w.id ? "" : w.id)}>QR code</button>
               {w.status === "scheduled" && <button className="underline" title="Registered people can now watch the studio's stage" onClick={() => patch(w, { status: "live" })}>Open doors (go live)</button>}
               {w.status === "live" && <button className="underline" onClick={() => confirm("End the webinar? Viewers stop getting the live picture.") && patch(w, { status: "ended" })}>End webinar</button>}
               {w.status === "ended" && <button className="underline" onClick={() => patch(w, { status: "scheduled" })}>Reopen</button>}

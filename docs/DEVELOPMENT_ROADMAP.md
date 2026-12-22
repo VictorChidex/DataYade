@@ -25,7 +25,7 @@ Cost controls come first (owner's cloud-cost requirement: no single user may run
 1. ~~**Studio device controls**~~ (done, v1.133.0; live-room check pending): speaker choice, mic level meter, noise suppression / echo cancellation / auto gain switches, camera mirror. Browser APIs only.
 2. ~~**Waiting room and co-host role**~~ (done, v1.134.0; in-room panels not yet seen live): guests wait until admitted; a co-host can run the stage.
 3. ~~**Scene management**~~ (done, v1.135.0): duplicate, rename, reorder scenes.
-4. **Studio branding media** (background image, overlay and countdown done in v1.137.0; QR codes still to do, they need a library or an encoder): background images, full-frame overlays, countdown, QR codes (QR needs a library or a small encoder: decide when there).
+4. **Studio branding media** (background image, overlay and countdown done in v1.137.0; QR codes done in v1.170.0 with segno, scanned back from a live stream with zxing-cpp): background images, full-frame overlays, countdown, QR codes (QR needs a library or a small encoder: decide when there).
 5. ~~**Brand kits**~~ (done, v1.138.0): saved colours, logo and lower-third styles applied to a studio in one step.
 6. ~~**Local per-participant recording**~~ (done: v1.139.0 recording and chunked upload; v1.140.0 tracks lined up in one project; v1.141.0 recovery after a reload): MediaRecorder in each browser, chunks through the existing resumable upload, recovery after a reload, tracks aligned on the server.
 7. **AI production director** (rule-based first: "Follow the speaker" done in v1.142.0), then **repurposing** (highlight finder from transcripts: done in v1.143.0, rule-based).

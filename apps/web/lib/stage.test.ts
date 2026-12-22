@@ -127,3 +127,13 @@ test("countdownText", () => {
   assert.equal(S.countdownText("2030-01-01T11:00:00Z", t0), "");
   assert.equal(S.countdownText(null, t0), "");
 });
+
+test("qrBox lifts a bottom QR code above a showing banner, and parseStage keeps only signed QR images", async () => {
+  const { qrBox, parseStage } = await import("./stage.ts");
+  assert.equal(qrBox("br", 16, false).bottom, 28);
+  assert.equal(qrBox("br", 16, true).bottom, 92);
+  assert.equal(qrBox("tr", 16, true).top, 28);
+  const ok = parseStage(JSON.stringify({ qr: { visible: true, link: "https://x.test/e", label: "Scan", url: "/qr/" + "b".repeat(32) + ".png?d=https%3A%2F%2Fx.test%2Fe", size: 99 } })).qr;
+  assert.ok(ok.visible && ok.url && ok.size === 30 && ok.pos === "br");
+  assert.equal(parseStage(JSON.stringify({ qr: { visible: true, url: "https://evil.test/x.png" } })).qr.url, null);
+});

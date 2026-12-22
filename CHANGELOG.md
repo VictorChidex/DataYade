@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.170.0 — QR codes
+- Show a QR code with a label on the live stream, and get QR codes for guest links and webinar pages (PNG or SVG).
+
 ## 1.169.0 — Title and description ideas
 - The Captions panel suggests titles, a description and hashtags for a recording or a highlight, written from what was said, with copy buttons.
 

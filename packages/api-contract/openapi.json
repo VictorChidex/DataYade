@@ -1345,6 +1345,60 @@
     "title": "ProjectUpdate",
     "type": "object"
    },
+   "Qr": {
+    "description": "A QR code in a corner of the stream, so viewers can open a link (the event page, a sign-up form) on their phone.",
+    "properties": {
+     "label": {
+      "default": "",
+      "maxLength": 40,
+      "title": "Label",
+      "type": "string"
+     },
+     "link": {
+      "default": "",
+      "maxLength": 300,
+      "title": "Link",
+      "type": "string"
+     },
+     "pos": {
+      "default": "br",
+      "enum": [
+       "tl",
+       "tr",
+       "bl",
+       "br"
+      ],
+      "title": "Pos",
+      "type": "string"
+     },
+     "size": {
+      "default": 16,
+      "maximum": 30.0,
+      "minimum": 8.0,
+      "title": "Size",
+      "type": "integer"
+     },
+     "url": {
+      "anyOf": [
+       {
+        "maxLength": 1000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Url"
+     },
+     "visible": {
+      "default": false,
+      "title": "Visible",
+      "type": "boolean"
+     }
+    },
+    "title": "Qr",
+    "type": "object"
+   },
    "QuestionPatch": {
     "properties": {
      "status": {
@@ -1748,6 +1802,9 @@
      },
      "overlay": {
       "$ref": "#/components/schemas/Picture"
+     },
+     "qr": {
+      "$ref": "#/components/schemas/Qr"
      }
     },
     "title": "Stage",
@@ -5358,6 +5415,117 @@
     "summary": "Overlay Image",
     "tags": [
      "overlay"
+    ]
+   }
+  },
+  "/api/v1/qr": {
+   "get": {
+    "description": "A QR code for a link, to download or print (signed-in users). PNG or SVG.",
+    "operationId": "make_api_v1_qr_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "d",
+      "required": true,
+      "schema": {
+       "title": "D",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "format",
+      "required": false,
+      "schema": {
+       "default": "png",
+       "title": "Format",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Make",
+    "tags": [
+     "qr"
+    ]
+   }
+  },
+  "/api/v1/qr/{sig}.png": {
+   "get": {
+    "description": "Capability URL for the stream page (no login): one signed link's QR code.",
+    "operationId": "stream_image_api_v1_qr__sig__png_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sig",
+      "required": true,
+      "schema": {
+       "title": "Sig",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "d",
+      "required": true,
+      "schema": {
+       "title": "D",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Stream Image",
+    "tags": [
+     "qr"
     ]
    }
   },

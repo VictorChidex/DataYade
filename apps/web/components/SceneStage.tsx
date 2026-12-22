@@ -1,7 +1,7 @@
 "use client";
 import { Participant, Room, Track } from "livekit-client";
 import { useEffect, useRef, useState } from "react";
-import { computeTiles, countdownText, H, logoBox, onStage, PartLite, StageState, W } from "@/lib/stage";
+import { computeTiles, countdownText, H, logoBox, onStage, PartLite, qrBox, StageState, W } from "@/lib/stage";
 
 export type PartView = PartLite & { name: string; cam?: Track; screen?: Track; mic?: Track; screenAudio?: Track };
 
@@ -74,6 +74,10 @@ export default function SceneStage({ state, parts, apiBase, playAudio = false, f
         {state.overlay.visible && state.overlay.url && /* eslint-disable-next-line @next/next/no-img-element */
           <img src={apiBase + state.overlay.url} alt="" data-testid="stage-overlay" style={{ position: "absolute", inset: 0, width: W, height: H, objectFit: "cover", pointerEvents: "none" }} />}
         {lg.visible && lg.url && /* eslint-disable-next-line @next/next/no-img-element */ <img src={apiBase + lg.url} alt="" style={{ position: "absolute", ...logoBox(lg.pos, lg.size), height: "auto", objectFit: "contain" }} />}
+        {state.qr.visible && state.qr.url && <div data-testid="stage-qr" style={{ position: "absolute", ...qrBox(state.qr.pos, state.qr.size, bn.visible), transition: "bottom 300ms", background: "#fff", borderRadius: 12, padding: 10, textAlign: "center", color: "#111", boxShadow: "0 4px 18px rgba(0,0,0,.35)" }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={apiBase + state.qr.url} alt="" style={{ width: "100%", height: "auto", display: "block", imageRendering: "pixelated" }} />
+          {state.qr.label && <div style={{ marginTop: 6, fontSize: Math.max(18, (W * state.qr.size) / 100 / 9), fontWeight: 700, lineHeight: 1.15 }}>{state.qr.label}</div>}</div>}
         <div aria-hidden={!lt.visible} data-testid="lower-third" style={{ position: "absolute", left: 56, bottom: bn.visible ? 112 : 64, maxWidth: 840, display: "flex", background: "rgba(10,11,14,.88)", color: "#fff", borderRadius: 6,
           overflow: "hidden", transform: lt.visible ? "translateX(0)" : "translateX(-120%)", opacity: lt.visible ? 1 : 0, transition: "transform 500ms cubic-bezier(.2,.8,.2,1), opacity 300ms, bottom 300ms" }}>
           <div style={{ width: 10, background: lt.color }} />

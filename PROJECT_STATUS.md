@@ -51,6 +51,39 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## QR codes (v1.170.0)
+The last missing piece of studio branding media (roadmap phase 4). With the owner's go-ahead, two packages were added from PyPI:
+- `segno` 1.6.6 (76 KB, pure Python) makes the codes;
+- `zxing-cpp` 3.2.2 (1.2 MB) reads them back, in tests only, to prove they scan.
+
+What it does:
+- **On the stream:** a new "QR code on screen" section in the studio's Scenes panel takes a link, a label (for example "Scan to register"), a corner and a size (Small to Extra large). A white card with the code and its label then appears in that corner of the stream. When a banner is showing, a bottom QR code moves up above it.
+  - The stream page has no login, so it gets a server-signed image link for exactly that one link, like the logo. A changed link or a forged image address is refused.
+- **Guest links:** after "Invite guest", a "QR code (join from a phone)" section shows the guest link as a QR code.
+- **Webinars:** each webinar on the dashboard has a "QR code" button that shows the event page's code, with PNG and SVG (for print) downloads.
+- **API:**
+  - `GET /qr?d=<link>&format=png|svg` (signed in) makes a code;
+  - `GET /qr/{signature}.png?d=<link>` is the stream image;
+  - the stage has a new `qr` setting.
+  - Only http(s) links up to 300 characters are accepted.
+
+How it was checked:
+- **Tests:** 2 API tests decode the exact PNG bytes the server sends with zxing-cpp. They cover:
+  - the download endpoint, including a 290-character link;
+  - the SVG has no script;
+  - non-web links refused;
+  - signed-out refused;
+  - the stream image without login, and a forged link refused;
+  - client-supplied image addresses ignored.
+  
+  Plus 2 web tests (the helpers, and stage parsing and placement above a banner). Totals: 355 API, 236 web. Contract regenerated (152 paths).
+- **In the browser and on a real stream:** in my test studio (separate tab), I set the QR code to an event link with "Scan to register" and showed it, then went live to the local RTMP test receiver.
+  - **Decoding:** FFmpeg grabbed a frame of the actual 720p stream, and zxing-cpp decoded the link from it.
+  - **Layout bug:** the frame showed the label hidden behind a banner left on that studio. The code now moves above a banner. A second broadcast showed the label clear, and the code still decoded.
+  - **Guest link:** the QR code loaded.
+  - **Webinar:** a test webinar's QR code loaded, with both download buttons. The downloads weren't clicked, to avoid saving files to the PC; the endpoint is tested.
+  - **Cleanup:** the QR code was hidden again and the test webinar deleted.
+
 ## Real email through Gmail (setup, no version change)
 The owner set up a Gmail app password, and the local app now sends real email instead of writing it to `data/outbox`. The settings live only in the git-ignored `.env`: `DY_MAIL_BACKEND=smtp`, `DY_SMTP_HOST=smtp.gmail.com`, port 587, login, app password, and a sender matching the login.
 - **Checked:**

@@ -12,6 +12,7 @@ from ..db import get_db
 from ..deps import current_user, require_role
 from ..models import Asset, AuditLog, Studio, User, Workspace
 from ..studio_access import Actor, studio_actor
+from .. import qr as qrcodes
 from ..stage import OVERLAY_MIMES, Stage, check_sig, sign
 
 router = APIRouter(prefix="/workspaces/{workspace_id}/studios/{studio_id}", tags=["stage"])
@@ -35,6 +36,16 @@ def normalize(db: Session, studio: Studio, raw: dict | Stage, strict: bool) -> d
             raise HTTPException(422, f"{label} must be a PNG, JPEG or WebP image from this workspace's library")
         else:
             pic.asset_id, pic.visible = None, False
+    st.qr.url, st.qr.link = None, st.qr.link.strip()
+    if st.qr.link:
+        if qrcodes.valid(st.qr.link):
+            st.qr.url = qrcodes.public_url(st.qr.link)
+        elif strict:
+            raise HTTPException(422, "The QR code needs a web link starting with http:// or https://")
+        else:
+            st.qr.link, st.qr.visible = "", False
+    elif st.qr.visible and strict:
+        raise HTTPException(422, "Add the link the QR code should open")
     out = st.model_dump(mode="json")
     if len(json.dumps(out)) > 8000:
         raise HTTPException(422, "Stage settings are too large")
