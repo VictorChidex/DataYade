@@ -48,3 +48,17 @@ test("zoneAt gives this computer's offset at that date and a short label", async
   assert.equal(z.tz_offset, -new Date("2027-07-01T12:00:00Z").getTimezoneOffset());
   assert.ok(z.tz_label.length > 0 && z.tz_label.length <= 16);
 });
+
+test("eventMeta builds preview text and keeps event pages out of search", async () => {
+  const { eventMeta, utcWhen } = await import("./webinar.ts");
+  assert.equal(utcWhen("2027-07-01T16:00:00Z"), "Thu 1 Jul 2027, 16:00 UTC");
+  assert.equal(utcWhen("nope"), "");
+  const m = eventMeta({ title: "Editing tips", host: "Ada's workspace", description: "  Three tips,\n then Q&A.  ", starts_at: "2027-07-01T16:00:00Z", status: "scheduled" });
+  assert.equal(m.title, "Editing tips · Ada's workspace");
+  assert.equal(m.description, "Thu 1 Jul 2027, 16:00 UTC · Three tips, then Q&A.");
+  assert.deepEqual(m.robots, { index: false, follow: false });
+  assert.equal(m.openGraph.title, m.title);
+  assert.equal(eventMeta({ title: "T", host: "", description: "", starts_at: "2027-07-01T16:00:00Z", status: "live" }).description, "Live now");
+  const long = eventMeta({ title: "T", host: "", description: "x".repeat(300), starts_at: "", status: "ended" }).description;
+  assert.ok(long.startsWith("Replay · ") && long.endsWith("…") && long.length <= 9 + 160);
+});

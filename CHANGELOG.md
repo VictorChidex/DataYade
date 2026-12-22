@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.148.0 — Event link previews
+- Shared webinar links show the event's title, time, description and a generated picture in chats and social posts.
+- Event pages are kept out of search engines.
+
 ## 1.147.0 — Local times in webinar emails
 - Webinar confirmation and reminder emails show the start time in each person's own time zone, not UTC.
 

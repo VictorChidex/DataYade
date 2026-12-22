@@ -1,0 +1,168 @@
+"use client";
+// Public event page: no account needed. Register, then watch live (a hidden, watch-only seat in the studio's room,
+// showing the same composed picture as the stream) or the replay afterwards.
+import { Room, RoomEvent } from "livekit-client";
+import { useParams } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import SceneStage, { partsFromRoom } from "@/components/SceneStage";
+import { BASE } from "@/lib/api";
+import { DEFAULT_STAGE, parseStage } from "@/lib/stage";
+import { AudienceQuestion, EventInfo, ics, pickToken, startsIn, zoneAt } from "@/lib/webinar";
+
+type Watch = { mode: "live"; url: string; token: string; name: string } | { mode: "replay"; src: string; name: string } | { mode: "wait"; status: string; name: string };
+
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  const r = await fetch(BASE + path, { ...init, headers: init?.body ? { "Content-Type": "application/json" } : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : Array.isArray(j.detail) ? "Check your name and email." : `Request failed (${r.status})`);
+  return j as T;
+}
+
+/** Questions for the host: ask, see what others asked (first names only), upvote. Refreshes every 5 s. */
+function Questions({ slug, token }: { slug: string; token: string }) {
+  const [qs, setQs] = useState<AudienceQuestion[]>([]);
+  const [canAsk, setCanAsk] = useState(false);
+  const [text, setText] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+  const load = useCallback(() => call<{ questions: AudienceQuestion[]; can_ask: boolean }>(`/events/${slug}/questions?t=${encodeURIComponent(token)}`)
+    .then(r => { setQs(r.questions); setCanAsk(r.can_ask); }).catch(() => {}), [slug, token]);
+  useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, [load]);
+  async function ask(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true); setErr("");
+    try { await call(`/events/${slug}/questions`, { method: "POST", body: JSON.stringify({ token, text }) }); setText(""); await load(); }
+    catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
+  }
+  const vote = (q: AudienceQuestion) => call(`/events/${slug}/questions/${q.id}/vote`, { method: "POST", body: JSON.stringify({ token }) }).then(load).catch(x => setErr((x as Error).message));
+  if (!canAsk && !qs.length) return null;
+  return (
+    <section className="space-y-3 rounded-lg border border-line bg-panel p-4 text-sm" data-testid="questions">
+      <h2 className="font-medium">Questions</h2>
+      {canAsk && <form onSubmit={ask} className="flex gap-2">
+        <input required maxLength={500} value={text} onChange={e => setText(e.target.value)} placeholder="Ask the host a question" aria-label="Your question" className="flex-1 rounded-md border border-line bg-raised px-3 py-2" />
+        <button disabled={busy || !text.trim()} className="rounded-md bg-accent px-4 font-medium text-black disabled:opacity-50">Ask</button>
+      </form>}
+      {canAsk && <p className="text-xs text-mute">Everyone watching sees your question with your first name.</p>}
+      {err && <p className="text-xs text-accent" role="alert">{err}</p>}
+      <ul className="space-y-2">
+        {qs.map(q => <li key={q.id} className="flex items-start gap-3" data-testid="question">
+          <button onClick={() => vote(q)} aria-pressed={!!q.voted} title={q.voted ? "Take your upvote back" : "Upvote: you'd like this answered too"}
+            className={`min-w-10 rounded border px-2 py-1 text-xs ${q.voted ? "border-accent text-accent" : "border-line"}`}>▲ {q.votes}</button>
+          <div><div className="text-xs text-mute">{q.mine ? "You" : q.name}{q.status === "answered" ? " · answered" : ""}</div><p className="whitespace-pre-wrap">{q.text}</p></div>
+        </li>)}
+        {!qs.length && <li className="text-xs text-mute">No questions yet.</li>}
+      </ul>
+    </section>
+  );
+}
+
+export default function EventPage() {
+  const { slug } = useParams<{ slug: string }>();
+  const key = `dy.event.${slug}`;
+  const [ev, setEv] = useState<EventInfo | null>(null);
+  const [err, setErr] = useState("");
+  const [token, setToken] = useState<string | null>(null);
+  const [watch, setWatch] = useState<Watch | null>(null);
+  const [name, setName] = useState(""); const [email, setEmail] = useState(""); const [busy, setBusy] = useState(false);
+  const [now, setNow] = useState(Date.now());
+  const [joined, setJoined] = useState(false);
+  const roomRef = useRef<Room | null>(null);
+  const [, bump] = useState(0);
+  const [stage, setStage] = useState(DEFAULT_STAGE);
+
+  const load = useCallback(async () => {
+    try { setEv(await call<EventInfo>(`/events/${slug}`)); } catch (e) { setErr((e as Error).message); }
+  }, [slug]);
+
+  useEffect(() => {   // the link's secret moves into this browser and out of the address bar
+    const t = pickToken(location.search, localStorage.getItem(key));
+    if (t) { localStorage.setItem(key, t); setToken(t); }
+    if (location.search) history.replaceState(null, "", location.pathname);
+    load();
+  }, [key, load]);
+
+  const check = useCallback(async () => {
+    if (!token) return;
+    try { setWatch(await call<Watch>(`/events/${slug}/watch`, { method: "POST", body: JSON.stringify({ token }) })); }
+    catch (e) { setErr((e as Error).message); localStorage.removeItem(key); setToken(null); }
+  }, [token, slug, key]);
+  useEffect(() => { check(); }, [check]);
+
+  // until it is live (or over), look again every 10 s; the countdown ticks every second
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    const p = setInterval(() => { if (!joined) { load(); check(); } }, 10000);
+    return () => { clearInterval(t); clearInterval(p); };
+  }, [load, check, joined]);
+
+  useEffect(() => () => { roomRef.current?.disconnect(); }, []);
+
+  async function register(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true); setErr("");
+    try {
+      const r = await call<{ token: string }>(`/events/${slug}/register`, { method: "POST", body: JSON.stringify({ name, email, ...(ev ? zoneAt(ev.starts_at) : {}) }) });
+      localStorage.setItem(key, r.token); setToken(r.token);
+    } catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
+  }
+
+  async function join() {   // a click first, so the browser lets the sound play
+    if (watch?.mode !== "live") return;
+    const room = new Room({ adaptiveStream: false, dynacast: false });   // always the best layer: the stage is drawn scaled, which fools size-based picking
+    roomRef.current = room;
+    const refresh = () => bump(x => x + 1);
+    for (const e of [RoomEvent.ParticipantConnected, RoomEvent.ParticipantDisconnected, RoomEvent.TrackSubscribed, RoomEvent.TrackUnsubscribed,
+      RoomEvent.TrackMuted, RoomEvent.TrackUnmuted, RoomEvent.TrackPublished, RoomEvent.ParticipantNameChanged]) room.on(e, refresh);
+    room.on(RoomEvent.RoomMetadataChanged, md => setStage(parseStage(md)));
+    room.on(RoomEvent.Disconnected, () => { setJoined(false); roomRef.current = null; check(); load(); });
+    try { await room.connect(watch.url, watch.token); setStage(parseStage(room.metadata)); setJoined(true); refresh(); }
+    catch { setErr("Couldn't reach the live stream. Try again in a moment."); }
+  }
+
+  const leave = () => { roomRef.current?.disconnect(); };
+  const when = ev ? new Date(ev.starts_at) : null;
+  const pageUrl = typeof location !== "undefined" ? location.origin + location.pathname : "";
+  const countdown = ev && ev.status === "scheduled" ? startsIn(ev.starts_at, now) : "";
+  const addToCalendar = () => {
+    if (!ev) return;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([ics(ev, pageUrl)], { type: "text/calendar" })); a.download = "event.ics"; a.click();
+  };
+
+  if (!ev) return <main className="mx-auto max-w-xl p-8 text-sm">{err ? <p className="text-accent">{err}</p> : "Loading…"}</main>;
+  return (
+    <main className="mx-auto max-w-4xl space-y-5 p-6" data-testid="event-page">
+      <header className="space-y-1">
+        {ev.host && <div className="text-xs uppercase tracking-wide text-mute">{ev.host} presents</div>}
+        <h1 className="text-2xl font-semibold">{ev.title}</h1>
+        <div className="text-sm text-mute">{when!.toLocaleString(undefined, { dateStyle: "full", timeStyle: "short" })} · {ev.duration_minutes} min
+          {ev.status === "live" && <span className="ml-2 rounded bg-accent px-1.5 py-0.5 text-xs font-semibold text-black">LIVE NOW</span>}
+          {ev.status === "ended" && <span className="ml-2 rounded border border-line px-1.5 py-0.5 text-xs">Ended</span>}
+          {countdown && <span className="ml-2" data-testid="countdown">Starts {countdown}</span>}</div>
+        {ev.status !== "ended" && <button className="text-xs text-mute underline" onClick={addToCalendar}>Add to calendar</button>}
+      </header>
+      {ev.description && <p className="whitespace-pre-wrap text-sm">{ev.description}</p>}
+
+      {joined ? <section className="space-y-2" data-testid="live-view">
+        <div className="overflow-hidden rounded-lg border border-line bg-black"><SceneStage state={stage} parts={partsFromRoom(roomRef.current, false)} apiBase={BASE} playAudio /></div>
+        <button className="text-xs text-mute underline" onClick={leave}>Leave</button>
+      </section>
+        : watch?.mode === "replay" ? <section className="space-y-2" data-testid="replay">
+          <h2 className="text-sm font-medium">Replay</h2>
+          <video controls className="w-full rounded-lg bg-black" src={BASE.replace(/\/api\/v1$/, "") + watch.src} />
+        </section>
+        : token ? <section className="rounded-lg border border-line bg-panel p-4 text-sm" data-testid="registered">
+          <p>You&apos;re registered{watch?.name ? `, ${watch.name}` : ""}. Your personal link was emailed to you; this browser remembers it too.</p>
+          {watch?.mode === "live" ? <button className="mt-3 rounded-md bg-accent px-4 py-2 font-medium text-black" onClick={join}>Watch live now</button>
+            : <p className="mt-2 text-mute">{ev.status === "ended" ? "This event has ended. If the host shares a replay, it will appear here." : "Come back at the start time: a Watch live button appears here when the host opens the doors."}</p>}
+        </section>
+        : ev.can_register ? <form onSubmit={register} className="space-y-3 rounded-lg border border-line bg-panel p-4" data-testid="register">
+          <h2 className="text-sm font-medium">Register to watch</h2>
+          <input required maxLength={80} value={name} onChange={e => setName(e.target.value)} placeholder="Your name" aria-label="Your name" className="w-full rounded-md border border-line bg-raised px-3 py-2 text-sm" />
+          <input required type="email" maxLength={254} value={email} onChange={e => setEmail(e.target.value)} placeholder="Email" aria-label="Email" className="w-full rounded-md border border-line bg-raised px-3 py-2 text-sm" />
+          <p className="text-xs text-mute">Used to send your personal link. The host sees your name and email.</p>
+          <button disabled={busy} className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-black">Register</button>
+        </form>
+        : <p className="text-sm text-mute">{ev.registration_note || "Registration is closed."}</p>}
+      {token && <Questions slug={slug} token={token} />}
+      {err && <p className="text-sm text-accent" role="alert">{err}</p>}
+    </main>
+  );
+}

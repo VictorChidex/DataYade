@@ -51,6 +51,21 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Link previews for webinar event pages (v1.148.0)
+Pasting an event link into a chat or a social post showed only "DataYade Studio". Now the link carries the event.
+- **Previews:** the event page has a small server part that fetches the public event info and sets:
+  - the page title ("Title · Host");
+  - a description: the time in UTC, or "Live now" / "Replay", then the description cut to 160 characters;
+  - Open Graph and Twitter card tags.
+- **Picture:** a 1200x630 image is drawn on the server with Next's built-in image generator (no new package): the host, the title, and the time or "LIVE NOW".
+- **Search engines:** event pages are now marked noindex/nofollow, so unlisted events don't turn up in search results (previews don't depend on indexing).
+- **Unchanged:** the page itself is the same as before, still running in the browser; it was moved into its own component. The app has a base address for absolute links (`NEXT_PUBLIC_APP_URL`, default http://localhost:3000).
+
+How it was checked:
+- **Tests:** 1 new web test (the date format, title and description, the cut, live and replay wording, the noindex setting). Totals: 324 API (no API changes), 215 web.
+- **Fetched like a link previewer:** for a test webinar, fetching the page returned the right title, description, robots, og:* and twitter:* tags. The og:image address served a 1200x630 PNG showing the host, the title and "Thu 1 Jul 2027, 16:00 UTC".
+- **In the browser:** the tab showed the event title and registration still appeared; a missing event still said "Event not found". The test webinar was deleted afterwards.
+
 ## Webinar emails in each reader's own time (v1.147.0)
 Confirmation and reminder emails gave the start time in UTC, which most people have to convert.
 - **What changed:** when someone registers, the event page now sends their browser's offset from UTC at the event's start time (daylight saving included) and the browser's short name for the zone ("EDT", "GMT+1"). Emails show the time in it, for example "Thursday 01 July 2027, 12:00 EDT". Without it (older registrations), the time stays in UTC.

@@ -53,3 +53,24 @@ export function zoneAt(startsAt: string, locale?: string): { tz_offset: number; 
   const label = new Intl.DateTimeFormat(locale, { timeZoneName: "short" }).formatToParts(d).find(p => p.type === "timeZoneName")?.value ?? "";
   return { tz_offset: -d.getTimezoneOffset(), tz_label: label.slice(0, 16) };
 }
+
+/** "Thu 1 Jul 2027, 16:00 UTC": for previews, which are made on the server and can't know the reader's zone. */
+export function utcWhen(iso: string): string {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${p(d.getUTCHours())}:${p(d.getUTCMinutes())} UTC`;
+}
+
+/** Page title and link-preview text for an event page (shared links in chats and social posts). Event pages are
+ * unlisted: search engines are asked not to index them. */
+export function eventMeta(ev: Pick<EventInfo, "title" | "description" | "starts_at" | "host" | "status">) {
+  const title = ev.host ? `${ev.title} · ${ev.host}` : ev.title;
+  const lead = ev.status === "live" ? "Live now" : ev.status === "ended" ? "Replay" : utcWhen(ev.starts_at);
+  const desc = ev.description.replace(/\s+/g, " ").trim();
+  const description = [lead, desc.length > 160 ? desc.slice(0, 159).trimEnd() + "…" : desc].filter(Boolean).join(" · ");
+  return { title, description, robots: { index: false, follow: false },
+    openGraph: { title, description, type: "website" as const, siteName: "DataYade" },
+    twitter: { card: "summary_large_image" as const, title, description } };
+}
