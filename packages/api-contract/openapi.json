@@ -2176,6 +2176,21 @@
     "title": "TagsIn",
     "type": "object"
    },
+   "TemplateIn": {
+    "properties": {
+     "name": {
+      "maxLength": 60,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "TemplateIn",
+    "type": "object"
+   },
    "ThumbIn": {
     "properties": {
      "at": {
@@ -12703,6 +12718,265 @@
      }
     },
     "summary": "Sync",
+    "tags": [
+     "stage"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/studios/{studio_id}/templates": {
+   "get": {
+    "operationId": "list_templates_api_v1_workspaces__workspace_id__studios__studio_id__templates_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Templates",
+    "tags": [
+     "stage"
+    ]
+   },
+   "post": {
+    "description": "Save this studio's show: its saved scenes, its rundown and its custom layout (same name: updated in place).\nNever who is backstage, what is showing right now or where the rundown has got to.",
+    "operationId": "save_template_api_v1_workspaces__workspace_id__studios__studio_id__templates_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TemplateIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Save Template",
+    "tags": [
+     "stage"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/studios/{studio_id}/templates/{template_id}": {
+   "delete": {
+    "operationId": "delete_template_api_v1_workspaces__workspace_id__studios__studio_id__templates__template_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "template_id",
+      "required": true,
+      "schema": {
+       "title": "Template Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Template",
+    "tags": [
+     "stage"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/studios/{studio_id}/templates/{template_id}/load": {
+   "post": {
+    "description": "Replace this studio's saved scenes, rundown and custom layout with the template's. What is on the stream right\nnow is left alone (except a custom layout showing now takes the template's boxes). Pictures or clips deleted since\nthe template was saved are dropped quietly, as when applying an old scene.",
+    "operationId": "load_template_api_v1_workspaces__workspace_id__studios__studio_id__templates__template_id__load_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "template_id",
+      "required": true,
+      "schema": {
+       "title": "Template Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Load Template",
     "tags": [
      "stage"
     ]

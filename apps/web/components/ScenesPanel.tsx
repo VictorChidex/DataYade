@@ -24,6 +24,8 @@ function SceneThumb({ state, people }: { state: StageState; people: { identity: 
     </svg>);
 }
 
+const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
 export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws: string; studio: string; room: Room | null; tick: number; call?: <T>(path: string, init?: RequestInit) => Promise<T> }) {
   const [state, setState] = useState<StageState>(DEFAULT_STAGE);
   const [scenes, setScenes] = useState<Scene[]>([]);
@@ -33,6 +35,9 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
   const [clipPick, setClipPick] = useState("");
   const [name, setName] = useState("");
   const [kits, setKits] = useState<{ id: string; name: string }[]>([]);
+  type Tpl = { id: string; name: string; scenes: string[]; steps: number; custom_boxes: number };
+  const [tpls, setTpls] = useState<Tpl[]>([]);
+  const [tplName, setTplName] = useState("");
   const [kitName, setKitName] = useState("");
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);   // scene being renamed
   const [err, setErr] = useState(""); const [saving, setSaving] = useState(false);
@@ -47,6 +52,7 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
         const r = await call<{ state: StageState; scenes: Scene[] }>(`${base}/stage/sync`, { method: "POST" }); // also pushes the saved look into the room
         setState(r.state); setScenes(r.scenes);
         call<{ id: string; name: string }[]>(`${base}/brand-kits`).then(setKits).catch(() => {});
+        if (call === api) call<Tpl[]>(`${base}/templates`).then(setTpls).catch(() => {});
         if (call === api) {
           const all = await call<Asset[]>(`/workspaces/${ws}/assets`);
           setImages(all.filter(a => a.media_type === "image" && LOGO_MIMES.includes((a as Asset & { mime?: string }).mime ?? "image/png")));
@@ -323,6 +329,27 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
           <button className="rounded border border-line px-2 hover:border-accent">Save</button></form>}
         <p className="text-mute">A kit keeps the background, name tags, logo, pictures and the lower-third and banner colours, not the layout or what's showing.</p>
       </div>
+
+      {call === api && <div className={sec} data-testid="studio-templates">
+        <div className={lbl}>Studio templates</div>
+        {tpls.length === 0 && <p className="text-mute">Save this studio's scenes, rundown and custom layout as a template, then load them into another studio for the next episode.</p>}
+        {tpls.map(t => <div key={t.id} className="flex items-center gap-2" data-testid="studio-template">
+          <span className="min-w-0 flex-1 truncate" title={t.scenes.join(", ")}>{t.name} <span className="text-mute">· {count(t.scenes.length, "scene")} · {count(t.steps, "step")}{t.custom_boxes ? " · custom layout" : ""}</span></span>
+          <button className="rounded border border-line px-2 hover:border-accent" aria-label={`Load template ${t.name}`} onClick={async () => {
+            if (!confirm(`Load "${t.name}"? It replaces this studio's saved scenes, rundown and custom layout. What is on the stream now stays.`)) return;
+            if (timer.current) clearTimeout(timer.current); await flush();
+            try { const r = await call<{ state: StageState; scenes: Scene[]; rundown: { steps: { id: string; label: string; command: string }[]; at: number } }>(`${base}/templates/${t.id}/load`, { method: "POST" });
+              setState(r.state); setScenes(r.scenes); setRd(r.rundown); setSaid({ ok: true, text: `Loaded “${t.name}”: ${count(r.scenes.length, "scene")}, ${count(r.rundown.steps.length, "rundown step")}` }); setErr(""); }
+            catch (e) { setErr((e as Error).message); } }}>Load</button>
+          <button className="text-accent" aria-label={`Delete template ${t.name}`}
+            onClick={async () => { if (!confirm(`Delete template "${t.name}" for the whole workspace?`)) return; try { await call(`${base}/templates/${t.id}`, { method: "DELETE" }); setTpls(l => l.filter(x => x.id !== t.id)); } catch (e) { setErr((e as Error).message); } }}>✕</button>
+        </div>)}
+        <form className="flex gap-2" onSubmit={async e => { e.preventDefault(); if (timer.current) clearTimeout(timer.current); await flush();
+          try { setTpls(await call(`${base}/templates`, { method: "POST", body: JSON.stringify({ name: tplName }) })); setTplName(""); setErr(""); } catch (x) { setErr((x as Error).message); } }}>
+          <input aria-label="Template name" required className={inp} placeholder="Save this show as a template" maxLength={60} value={tplName} onChange={e => setTplName(e.target.value)} />
+          <button className="rounded border border-line px-2 hover:border-accent">Save</button></form>
+        <p className="text-mute">Same name updates it. Who is backstage, what is showing and where the rundown has got to are not saved.</p>
+      </div>}
 
       <div className={sec} data-testid="qr-controls">
         <div className={lbl}>QR code on screen</div>

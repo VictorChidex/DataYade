@@ -51,6 +51,30 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Studio templates (v1.179.0)
+A show can be reused: save one studio's scenes, rundown and custom layout as a workspace template, then load it into another studio (next week's episode, a second host's studio). Brand kits carry a look; templates carry the show.
+
+**In the studio:** the Scenes panel has "Studio templates" (workspace editors and owners).
+- **Save:** type a name and press Save. The same name updates the template.
+- **Each template shows** its scene and step count and whether it has a custom layout, for example "Weekly show · 1 scene · 3 steps · custom layout". Hover to see the scene names.
+- **Load** asks first, then replaces this studio's saved scenes, rundown and custom layout. What is on the stream now stays, and the director line says what was loaded.
+- **✕** deletes the template.
+
+**How it works:**
+- The workspace has `studio_templates` (migration 0039).
+- Saving keeps the scenes (already saved with nothing live: no banner, lower third, countdown or clip showing; nobody backstage), the rundown's names and commands (not where it had got to), and the custom layout's boxes.
+- Loading gives fresh scene and step ids, starts the rundown at the top, and checks every scene again for this studio. Pictures or clips deleted since are dropped quietly, as with an old scene.
+- Saving with nothing to save says so.
+- The routes are under the studio and need the editor role.
+
+**How it was checked:**
+- **Tests:** 1 new API test. Totals: 369 API, 252 web.
+- **In the browser** (my feat-check account):
+  - In "Clip check", I saved the scene "Opening look" (custom layout plus the banner "Template check") and saved the template "Weekly show". It listed with 1 scene, 3 steps and a custom layout.
+  - "Chat test studio" had no rundown and no custom layout. Loading the template gave it the 3 steps (back at step 1), the Custom button and the scene. The live stage stayed on "side".
+  - Applying "Opening look" there brought the custom layout and the "Template check" banner.
+  - The "1 scenes" wording was fixed to "1 scene" and checked again.
+
 ## Custom layouts (v1.178.0)
 Hosts can now draw their own arrangement of people on screen, as well as using the five built-in layouts. This was the last listed item for the live-studio phase.
 

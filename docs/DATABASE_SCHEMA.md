@@ -493,6 +493,7 @@ unique(token_hash)
 | plan_key | varchar(32) | no | FK → plans.key |
 | auto_captions | boolean | no |  |
 | brand_kits | json | no | saved looks for the workspace's studios (migration 0020) |
+| studio_templates | json | no | saved shows `[{id, name, scenes, steps, custom, saved_at}]` loaded into any studio (migration 0039) |
 | bookends | json | no | `{intro, outro}`: library file ids added to projects by "Add intro & outro" (migration 0036) |
 | recording_retention_days | integer | no | delete studio recordings this old; 0 = keep (migration 0018) |
 | created_at | datetime | no |  |

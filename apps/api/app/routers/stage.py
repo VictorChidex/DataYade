@@ -1,4 +1,5 @@
 import json
+from datetime import datetime, timezone
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -378,3 +379,89 @@ def set_rundown_at(workspace_id: str, studio_id: str, body: AtIn, a: Actor = Dep
     s.rundown = {"steps": r["steps"], "at": body.at}
     db.commit()
     return _rundown(s)
+
+
+# ---- studio templates: a show (its scenes, rundown and custom layout) saved for the workspace and loaded into any studio ----
+MAX_TEMPLATES = 10
+
+
+class TemplateIn(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+
+
+def _summary(t: dict) -> dict:
+    return {"id": t["id"], "name": t["name"], "scenes": [x["name"] for x in t.get("scenes", [])], "steps": len(t.get("steps", [])),
+            "custom_boxes": len(t.get("custom", [])), "saved_at": t.get("saved_at")}
+
+
+def _editor_studio(db: Session, user: User, workspace_id: str, studio_id: str) -> Studio:
+    require_role(db, user, workspace_id, "editor")
+    s = db.get(Studio, studio_id)
+    if not s or s.workspace_id != workspace_id:
+        raise HTTPException(404, "Studio not found")
+    return s
+
+
+@router.get("/templates")
+def list_templates(workspace_id: str, studio_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    _editor_studio(db, user, workspace_id, studio_id)
+    return [_summary(t) for t in (db.get(Workspace, workspace_id).studio_templates or [])]
+
+
+@router.post("/templates", status_code=201)
+def save_template(workspace_id: str, studio_id: str, body: TemplateIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Save this studio's show: its saved scenes, its rundown and its custom layout (same name: updated in place).
+    Never who is backstage, what is showing right now or where the rundown has got to."""
+    s = _editor_studio(db, user, workspace_id, studio_id)
+    scenes = list(s.scenes or [])
+    steps = [{"label": x.get("label", ""), "command": x["command"]} for x in (s.rundown or {}).get("steps", [])]
+    custom = normalize(db, s, s.stage or {}, strict=False)["custom"]
+    if not scenes and not steps and not custom:
+        raise HTTPException(422, "Nothing to save yet: save a scene, write a rundown or design a custom layout first")
+    ws = db.get(Workspace, workspace_id)
+    tpls = list(ws.studio_templates or [])
+    name = " ".join(body.name.split())
+    t = {"name": name, "scenes": [{"name": x["name"], "state": x["state"]} for x in scenes], "steps": steps, "custom": custom,
+         "saved_at": datetime.now(timezone.utc).isoformat()}
+    same = next((i for i, x in enumerate(tpls) if x["name"].lower() == name.lower()), None)
+    if same is None:
+        if len(tpls) >= MAX_TEMPLATES:
+            raise HTTPException(409, f"At most {MAX_TEMPLATES} studio templates; delete one first")
+        tpls.append({"id": uuid4().hex[:12], **t})
+    else:
+        tpls[same] = {"id": tpls[same]["id"], **t}
+    ws.studio_templates = tpls
+    db.add(AuditLog(actor_id=user.id, action="studio_template.saved", detail={"workspace": workspace_id, "studio": s.id, "name": name}))
+    db.commit()
+    return [_summary(x) for x in tpls]
+
+
+@router.delete("/templates/{template_id}", status_code=204)
+def delete_template(workspace_id: str, studio_id: str, template_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    _editor_studio(db, user, workspace_id, studio_id)
+    ws = db.get(Workspace, workspace_id)
+    keep = [t for t in (ws.studio_templates or []) if t["id"] != template_id]
+    if len(keep) == len(ws.studio_templates or []):
+        raise HTTPException(404, "Template not found")
+    ws.studio_templates = keep
+    db.add(AuditLog(actor_id=user.id, action="studio_template.deleted", detail={"workspace": workspace_id, "template": template_id}))
+    db.commit()
+
+
+@router.post("/templates/{template_id}/load")
+def load_template(workspace_id: str, studio_id: str, template_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Replace this studio's saved scenes, rundown and custom layout with the template's. What is on the stream right
+    now is left alone (except a custom layout showing now takes the template's boxes). Pictures or clips deleted since
+    the template was saved are dropped quietly, as when applying an old scene."""
+    s = _editor_studio(db, user, workspace_id, studio_id)
+    t = next((x for x in (db.get(Workspace, workspace_id).studio_templates or []) if x["id"] == template_id), None)
+    if not t:
+        raise HTTPException(404, "Template not found")
+    s.scenes = [{"id": uuid4().hex[:12], "name": x["name"], "state": normalize(db, s, x["state"], strict=False)} for x in t.get("scenes", [])][:MAX_SCENES]
+    s.rundown = {"steps": [{"id": uuid4().hex[:12], **x} for x in t.get("steps", [])][:MAX_STEPS], "at": -1}
+    cur = normalize(db, s, s.stage or {}, strict=False)
+    s.stage = normalize(db, s, {**cur, "custom": t.get("custom", [])}, strict=False)
+    db.add(AuditLog(actor_id=user.id, action="studio_template.loaded", detail={"workspace": workspace_id, "studio": s.id, "template": template_id}))
+    db.commit()
+    synced = push(s)
+    return {**_view(s, synced), "scenes": s.scenes, "rundown": _rundown(s)}

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.179.0 — Studio templates
+- Save a studio's scenes, rundown and custom layout as a workspace template and load them into another studio in one click.
+
 ## 1.178.0 — Custom layouts
 - Design your own studio layout: drag and size boxes for people and a shared screen (four starting points), use it on the stream, keep it in scenes, or switch to it by typing "custom layout".
 
