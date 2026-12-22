@@ -51,6 +51,17 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## MP3 cover art and artist name (v1.191.0)
+For podcasts: when MP3 is the export format, the editor shows two more controls next to Export:
+- **Cover art:** an image from the media library. It is written into the MP3 as its front cover (podcast apps and music players show it), scaled to at most 1400 px wide, as a JPEG.
+- **Artist / show:** written into the file's artist tag. The title is still the project name. The artist is remembered in this browser and also goes into MP4 and WAV exports.
+- **API:** `cover_asset_id` and `artist` on `POST .../render`. A cover is refused (422) for MP4/WAV, for something that isn't an image, or for a file outside the workspace. If the image is deleted before the export runs, the export goes without a cover.
+
+**Checked:**
+- **API test with real FFmpeg:** a 2000 px PNG cover came out as a 1400 px JPEG marked as the attached picture, with the artist's line break turned into a space, the title kept, and the full 4 s of sound. A plain MP3 still has no picture. The three wrong covers are refused.
+- **Bug found and fixed:** the first version limited the picture to one frame, which on this FFmpeg version cut the whole file to 0.02 s; the test caught it.
+- **In the editor:** an MP3 export with the library's thumbnail as cover and "Feature Check Radio" as artist had the picture embedded (extracted and viewed), the artist and title tags, and 10 s of sound. The export was removed afterwards, and this browser's artist was cleared.
+
 ## Export loudness target (v1.190.0)
 Exports can now be levelled to a loudness standard, so a show plays as loud as others on the platform:
 - A **Loudness** choice next to Export in the editor: as mixed (no change, the default), **Podcast (-16 LUFS)**, **YouTube / social (-14 LUFS)**, or **TV broadcast (-23 LUFS)**. It works for MP4, MP3 and WAV.

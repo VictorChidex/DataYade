@@ -7,7 +7,7 @@ import CaptionsPanel from "@/components/CaptionsPanel";
 import SilencePanel from "@/components/SilencePanel";
 import { uploadFile } from "@/lib/upload";
 import { addCaptionTrack, CAPTION_STYLES, HIGHLIGHTS } from "@/lib/captions";
-import { DEFAULT_PREFS, LOUDNESS_TARGETS, loadPrefs, savePrefs, SNAP_DISTANCES } from "@/lib/prefs";
+import { cleanArtist, DEFAULT_PREFS, LOUDNESS_TARGETS, loadPrefs, savePrefs, SNAP_DISTANCES } from "@/lib/prefs";
 import { SHORTCUT_GROUPS } from "@/lib/shortcuts";
 import { TagEditor } from "@/components/TagEditor";
 import ProxyBadge from "@/components/ProxyBadge";
@@ -62,6 +62,7 @@ export default function Editor() {
   const clipboard = useRef<T.ClipboardItem | T.GroupClipboard | null>(null);
   const [withChapters, setWithChapters] = useState(true);
   const [loudness, setLoudness] = useState("");   // export loudness target, remembered in this browser
+  const [artist, setArtist] = useState(""); const [cover, setCover] = useState("");   // MP3 tags: artist (remembered) and cover art (this visit)
   const [exportFmt, setExportFmt] = useState<"mp4" | "mp3" | "wav">("mp4");
   const [thumbOpen, setThumbOpen] = useState(false);
   const [thumbTitle, setThumbTitle] = useState("");
@@ -188,7 +189,7 @@ export default function Editor() {
     setMsg(""); setJob(null);
     if (dirty && !(await save())) return;
     try {
-      const j = await api<Job>(`/workspaces/${ws}/projects/${id}/render`, { method: "POST", body: JSON.stringify({ format: exportFmt, chapters: withChapters, loudness, ...(range ? { start: range[0], end: range[1] } : {}) }), headers: { "Idempotency-Key": crypto.randomUUID() } });
+      const j = await api<Job>(`/workspaces/${ws}/projects/${id}/render`, { method: "POST", body: JSON.stringify({ format: exportFmt, chapters: withChapters, loudness, artist: artist.trim(), ...(exportFmt === "mp3" && cover && assets.some(a => a.id === cover) ? { cover_asset_id: cover } : {}), ...(range ? { start: range[0], end: range[1] } : {}) }), headers: { "Idempotency-Key": crypto.randomUUID() } });
       setJob(j);
     } catch (e) { setMsg((e as Error).message); }
   }
@@ -489,8 +490,8 @@ export default function Editor() {
   const [snapPx, setSnapPx] = useState(DEFAULT_PREFS.snapPx);
   const [cutAll, setCutAll] = useState(DEFAULT_PREFS.cutAll);   // transcript/silence cuts also cut the other unlocked tracks   // how close (screen pixels) counts as near a snap point
   // Remember snap and zoom in this browser: read once after the first render (so the server and client markup match), then save on change.
-  useEffect(() => { const p = loadPrefs(Object.keys(CAPTION_STYLES)); setSnapOn(p.snap); setSnapPx(p.snapPx); setCutAll(p.cutAll); setPps(p.pps); setFollowOn(p.follow); setFollowCentre(p.follow && p.followCentre); setWithChapters(p.chapters); setLoudness(p.loudness); if (isMediaSort(p.mediaSort)) setMs(p.mediaSort); if (isMediaFilter(p.mediaFilter)) setMk(p.mediaFilter); setPrefsLoaded(true); }, []);
-  useEffect(() => { if (prefsLoaded) savePrefs({ snap: snapOn, snapPx, cutAll, pps, follow: followOn, followCentre, chapters: withChapters, loudness }, Object.keys(CAPTION_STYLES)); }, [prefsLoaded, snapOn, snapPx, cutAll, pps, followOn, followCentre, withChapters, loudness]);
+  useEffect(() => { const p = loadPrefs(Object.keys(CAPTION_STYLES)); setSnapOn(p.snap); setSnapPx(p.snapPx); setCutAll(p.cutAll); setPps(p.pps); setFollowOn(p.follow); setFollowCentre(p.follow && p.followCentre); setWithChapters(p.chapters); setLoudness(p.loudness); setArtist(p.artist); if (isMediaSort(p.mediaSort)) setMs(p.mediaSort); if (isMediaFilter(p.mediaFilter)) setMk(p.mediaFilter); setPrefsLoaded(true); }, []);
+  useEffect(() => { if (prefsLoaded) savePrefs({ snap: snapOn, snapPx, cutAll, pps, follow: followOn, followCentre, chapters: withChapters, loudness, artist: artist.trim() }, Object.keys(CAPTION_STYLES)); }, [prefsLoaded, snapOn, snapPx, cutAll, pps, followOn, followCentre, withChapters, loudness, artist]);
   const snapRef = useRef(true); snapRef.current = snapOn;
   const snapPxRef = useRef(snapPx); snapPxRef.current = snapPx;
   const [guide, setGuide] = useState<number | null>(null);
@@ -589,6 +590,14 @@ export default function Editor() {
           <option value="mp4">MP4 video</option><option value="mp3">MP3 audio</option><option value="wav">WAV audio</option>
         </select>
         {exportFmt !== "wav" && (tl.markers?.length ?? 0) > 0 && <label className="flex items-center gap-1 text-xs text-mute" title={exportFmt === "mp3" ? "Write your markers into the MP3 as chapters (podcast apps show them)" : "Write your markers into the MP4 as chapters"}><input aria-label="Include chapters" type="checkbox" checked={withChapters} onChange={e => setWithChapters(e.target.checked)} />Chapters</label>}
+        {exportFmt === "mp3" && <>
+          <select aria-label="Cover art" className={`${btn} max-w-36`} value={cover} onChange={e => setCover(e.target.value)} title="An image from the media library as the MP3's cover art (podcast apps and music players show it; made square images look best)">
+            <option value="">No cover art</option>
+            {assets.filter(a => a.media_type === "image").map(a => <option key={a.id} value={a.id}>Cover: {a.filename}</option>)}
+          </select>
+          <input aria-label="Artist or show name" className={`${btn} w-32`} placeholder="Artist / show" maxLength={120} value={artist} onChange={e => setArtist(cleanArtist(e.target.value))}
+            title="Written into the file as the artist (players show it under the title, which is the project name)" />
+        </>}
         <select aria-label="Export loudness" className={btn} value={loudness} onChange={e => setLoudness(e.target.value)}
           title="Level the whole export to a loudness standard, so it plays as loud as other shows on that platform. As mixed: leave the levels as they are.">
           {LOUDNESS_TARGETS.map(o => <option key={o.key} value={o.key}>{o.label}</option>)}

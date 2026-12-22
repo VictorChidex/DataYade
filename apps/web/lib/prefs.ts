@@ -1,5 +1,5 @@
 /** Editor preferences kept in this browser between visits (never sensitive: no tokens, no project data). */
-export type Prefs = { snap: boolean; pps: number; captionStyle: string; projectSort: string; mediaFilter: string; follow: boolean; followCentre: boolean; chapters: boolean; mediaSort: string; silenceLevel: string; silenceLeave: number; snapPx: number; cutAll: boolean; captionWords: number; captionHighlight: string; loudness: string };
+export type Prefs = { snap: boolean; pps: number; captionStyle: string; projectSort: string; mediaFilter: string; follow: boolean; followCentre: boolean; chapters: boolean; mediaSort: string; silenceLevel: string; silenceLeave: number; snapPx: number; cutAll: boolean; captionWords: number; captionHighlight: string; loudness: string; artist: string };
 /** Allowed values, kept here so every caller validates the same way (a test checks they match lib/projects.ts and lib/media.ts). */
 export const PROJECT_SORTS = ["recent", "oldest", "name", "name-desc"];
 export const MEDIA_FILTERS = ["all", "video", "audio", "image", "render"];
@@ -13,8 +13,10 @@ export const SNAP_DISTANCES = [4, 8, 16, 24];
 export const LOUDNESS_TARGETS: { key: string; label: string }[] = [
   { key: "", label: "Loudness: as mixed" }, { key: "podcast", label: "Podcast (-16 LUFS)" },
   { key: "youtube", label: "YouTube / social (-14 LUFS)" }, { key: "broadcast", label: "TV broadcast (-23 LUFS)" }];
+/** The artist / show name for an export's tags: one line, at most 120 characters (the server trims the same way). */
+export const cleanArtist = (s: string) => s.replace(/[\x00-\x1f\x7f]/g, " ").replace(/\s+/g, " ").trimStart().slice(0, 120);
 export const PREFS_KEY = "dy_editor_prefs";
-export const DEFAULT_PREFS: Prefs = { snap: true, pps: 60, captionStyle: "classic", projectSort: "recent", mediaFilter: "all", follow: true, followCentre: false, chapters: true, mediaSort: "newest", silenceLevel: "normal", silenceLeave: 0, snapPx: 8, cutAll: false, captionWords: 0, captionHighlight: "", loudness: "" };
+export const DEFAULT_PREFS: Prefs = { snap: true, pps: 60, captionStyle: "classic", projectSort: "recent", mediaFilter: "all", follow: true, followCentre: false, chapters: true, mediaSort: "newest", silenceLevel: "normal", silenceLeave: 0, snapPx: 8, cutAll: false, captionWords: 0, captionHighlight: "", loudness: "", artist: "" };
 
 /** Read saved preferences defensively: anything missing, of the wrong type, out of range or unknown falls back to the default for that field. */
 export function parsePrefs(raw: string | null | undefined, styles: string[]): Prefs {
@@ -38,10 +40,11 @@ export function parsePrefs(raw: string | null | undefined, styles: string[]): Pr
     cutAll: typeof o.cutAll === "boolean" ? o.cutAll : DEFAULT_PREFS.cutAll,
     snapPx: typeof o.snapPx === "number" && SNAP_DISTANCES.includes(o.snapPx) ? o.snapPx : DEFAULT_PREFS.snapPx,
     loudness: typeof o.loudness === "string" && LOUDNESS_TARGETS.some(t => t.key === o.loudness) ? o.loudness : DEFAULT_PREFS.loudness,
+    artist: typeof o.artist === "string" ? cleanArtist(o.artist) : DEFAULT_PREFS.artist,
   };
 }
 
-export const serializePrefs = (p: Prefs): string => JSON.stringify({ snap: p.snap, pps: p.pps, captionStyle: p.captionStyle, projectSort: p.projectSort, mediaFilter: p.mediaFilter, follow: p.follow, followCentre: p.followCentre, chapters: p.chapters, mediaSort: p.mediaSort, silenceLevel: p.silenceLevel, silenceLeave: p.silenceLeave, snapPx: p.snapPx, cutAll: p.cutAll, captionWords: p.captionWords, captionHighlight: p.captionHighlight, loudness: p.loudness });
+export const serializePrefs = (p: Prefs): string => JSON.stringify({ snap: p.snap, pps: p.pps, captionStyle: p.captionStyle, projectSort: p.projectSort, mediaFilter: p.mediaFilter, follow: p.follow, followCentre: p.followCentre, chapters: p.chapters, mediaSort: p.mediaSort, silenceLevel: p.silenceLevel, silenceLeave: p.silenceLeave, snapPx: p.snapPx, cutAll: p.cutAll, captionWords: p.captionWords, captionHighlight: p.captionHighlight, loudness: p.loudness, artist: p.artist });
 
 export function loadPrefs(styles: string[]): Prefs {
   try { return parsePrefs(typeof localStorage !== "undefined" ? localStorage.getItem(PREFS_KEY) : null, styles); } catch { return { ...DEFAULT_PREFS }; }

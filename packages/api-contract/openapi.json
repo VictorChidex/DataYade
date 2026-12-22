@@ -1657,11 +1657,31 @@
    },
    "RenderIn": {
     "properties": {
+     "artist": {
+      "default": "",
+      "description": "Artist / show name written into the file's tags",
+      "maxLength": 120,
+      "title": "Artist",
+      "type": "string"
+     },
      "chapters": {
       "default": true,
       "description": "MP4 only: write the timeline's markers into the file as chapters",
       "title": "Chapters",
       "type": "boolean"
+     },
+     "cover_asset_id": {
+      "anyOf": [
+       {
+        "maxLength": 32,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "MP3 only: an image from the library as the cover art",
+      "title": "Cover Asset Id"
      },
      "end": {
       "anyOf": [

@@ -124,6 +124,15 @@ def time_limit(total_seconds: float) -> float:
     return min(settings.render_time_ceiling_s, max(settings.render_time_floor_s, settings.render_time_factor * total_seconds))
 
 
+def _cover_path(db, job) -> str | None:
+    """The cover image chosen for an MP3 export, if it is still in the workspace's library (else the export goes without one)."""
+    cid = job.params.get("cover_asset_id")
+    a = db.get(Asset, cid) if cid else None
+    if not a or a.workspace_id != job.workspace_id or a.media_type != "image":
+        return None
+    return str(storage.path(a.storage_key))
+
+
 def _run(job_id: str) -> None:
     settings.render_dir.mkdir(parents=True, exist_ok=True)
     with SessionLocal() as db:
@@ -154,7 +163,7 @@ def _run(job_id: str) -> None:
                                        window=(job.params["start"], job.params["end"]) if job.params.get("end") is not None else None,
                                        chapters=bool(job.params.get("chapters", True)), title=job.params.get("title", ""),
                                        year=job.created_at.year if job.created_at else None,
-                                       loudness=job.params.get("loudness", ""))
+                                       loudness=job.params.get("loudness", ""), cover=_cover_path(db, job), artist=job.params.get("artist", ""))
             p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                  creationflags=_NOWIN)
             with _lock:

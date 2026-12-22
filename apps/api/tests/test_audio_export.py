@@ -155,3 +155,36 @@ def test_exports_can_be_levelled_to_a_loudness_target(c, ctx):
     assert out["podcast"][1] <= -1.0, out         # true peak stays under the ceiling (with a little margin)
     pr = c.post(f"/api/v1/workspaces/{w}/projects", json={"name": "bad"}, headers=h).json()
     assert c.post(f"/api/v1/workspaces/{w}/projects/{pr['id']}/render", json={"loudness": "loud"}, headers=h).status_code == 422
+
+
+def test_mp3_cover_art_and_artist(c, ctx):
+    h, w, ids, d = ctx
+    subprocess.run([FF, "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=orange:s=2000x2000", "-frames:v", "1", str(d / "cover.png")], check=True)
+    cov = c.post(f"/api/v1/workspaces/{w}/assets", files={"file": ("cover.png", open(d / "cover.png", "rb"))}, headers=h).json()["id"]
+    pr = c.post(f"/api/v1/workspaces/{w}/projects", json={"name": "Episode 12"}, headers=h).json()
+    c.patch(f"/api/v1/workspaces/{w}/projects/{pr['id']}", json={"document": timeline(ids).model_dump(), "base_revision": pr["revision"]}, headers=h)
+    url = f"/api/v1/workspaces/{w}/projects/{pr['id']}/render"
+    assert c.post(url, json={"format": "mp4", "cover_asset_id": cov}, headers=h).status_code == 422          # MP3 only
+    assert c.post(url, json={"format": "mp3", "cover_asset_id": ids["av"]}, headers=h).status_code == 422    # not an image
+    assert c.post(url, json={"format": "mp3", "cover_asset_id": "nope"}, headers=h).status_code == 422
+    r = c.post(url, json={"format": "mp3", "cover_asset_id": cov, "artist": "The Sunday\nShow"}, headers=h)
+    assert r.status_code == 202, r.text
+    end = time.time() + 120
+    while time.time() < end:
+        j = c.get(f"/api/v1/workspaces/{w}/jobs/{r.json()['id']}", headers=h).json()
+        if j["status"] in ("done", "failed"):
+            break
+        time.sleep(0.4)
+    assert j["status"] == "done", j
+    f = d / "cover.mp3"
+    f.write_bytes(c.get(f"/api/v1/workspaces/{w}/assets/{j['result_asset_id']}/content", headers=h).content)
+    p = json.loads(subprocess.run([FP, "-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height:stream_disposition=attached_pic",
+                                   "-show_entries", "format_tags=title,artist", "-of", "json", str(f)], capture_output=True, text=True, check=True).stdout)
+    v = next(s for s in p["streams"] if s["codec_type"] == "video")
+    assert v["codec_name"] == "mjpeg" and v["width"] == 1400 and v["height"] == 1400 and v["disposition"]["attached_pic"] == 1
+    assert p["format"]["tags"]["artist"] == "The Sunday Show" and p["format"]["tags"]["title"] == "Episode 12"
+    a, dur = streams(f)
+    assert abs(dur - 4) < 0.15 and any(s["codec_name"] == "mp3" for s in a)
+    # the plain MP3 export still has no picture
+    _, plain = export(c, ctx, timeline(ids), "mp3")
+    assert [s["codec_type"] for s in streams(plain)[0]] == ["audio"]

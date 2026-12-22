@@ -27,6 +27,8 @@ class RenderIn(BaseModel):
     chapters: bool = Field(default=True, description="MP4 only: write the timeline's markers into the file as chapters")
     loudness: Literal["", "podcast", "youtube", "broadcast"] = Field(
         default="", description="Level the whole export to a loudness target: podcast -16 LUFS, youtube -14, broadcast -23; empty = as mixed")
+    cover_asset_id: str | None = Field(default=None, max_length=32, description="MP3 only: an image from the library as the cover art")
+    artist: str = Field(default="", max_length=120, description="Artist / show name written into the file's tags")
 
 
 class JobOut(BaseModel):
@@ -88,6 +90,15 @@ def render(workspace_id: str, project_id: str, body: RenderIn, user: User = Depe
     if ids - found:
         raise HTTPException(422, f"Unknown assets in timeline: {sorted(ids - found)}")
 
+    if body.cover_asset_id:
+        if body.format != "mp3":
+            raise HTTPException(422, "Cover art is for MP3 exports")
+        cov = db.get(Asset, body.cover_asset_id)
+        if not cov or cov.workspace_id != workspace_id:
+            raise HTTPException(422, "Cover image not found")
+        if cov.media_type != "image":
+            raise HTTPException(422, "The cover must be an image")
+
     limits = db.get(Plan, db.get(Workspace, workspace_id).plan_key).limits
     # Plan limit applies to the short edge so 1080x1920 (9:16) counts as "1080p".
     if body.format == "mp4" and min(tl.width, tl.height) > limits.get("max_export_height", 1080):
@@ -104,6 +115,7 @@ def render(workspace_id: str, project_id: str, body: RenderIn, user: User = Depe
     job = Job(workspace_id=workspace_id, user_id=user.id, project_id=p.id, kind="render",
               idempotency_key=idempotency_key,
               params={"timeline": tl.model_dump(), "hardware": body.hardware, "format": body.format, "chapters": body.chapters, "loudness": body.loudness,
+                      "cover_asset_id": body.cover_asset_id, "artist": body.artist,
                       "title": p.name,
                               **({"start": body.start, "end": body.end} if body.start is not None else {})})
     db.add(job)

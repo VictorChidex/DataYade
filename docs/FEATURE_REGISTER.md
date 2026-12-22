@@ -2,7 +2,7 @@
 
 Status values: `not-started` · `partial` · `done` (implemented AND covered by automated tests, plus a browser check where there is UI) · `blocked`.
 Evidence points at the tests (in `apps/api/tests/` and `apps/web/lib/*.test.ts`) and the PROJECT_STATUS.md section that records how it was checked.
-Last reviewed against the code: v1.190.0 (389 API tests, 267 editor tests, 10 desktop tests).
+Last reviewed against the code: v1.191.0 (390 API tests, 268 editor tests, 10 desktop tests).
 StreamYard parity and differentiation, with availability (functional, needs credentials, needs infrastructure): FEATURE_PARITY.md and PRODUCT_DIFFERENTIATION.md.
 
 ## Module 1: Accounts and workspaces
@@ -39,6 +39,7 @@ StreamYard parity and differentiation, with availability (functional, needs cred
 | M3-01 | Multitrack timeline (video/audio/text), trim, split, ripple, snapping | done | `timeline.test.ts`; PROJECT_STATUS 1.17-1.35 |
 | M3-02 | Export MP4 / MP3 / WAV, presets, hardware encode, range export | done | `test_render.py`, `test_audio_export.py`, `test_range_export.py` |
 | M3-02b | Export loudness target (podcast -16, YouTube/social -14, TV -23 LUFS; remembered per browser) | done | `test_exports_can_be_levelled_to_a_loudness_target` (real FFmpeg, measured with EBU R128), `lib/prefs.test.ts`; v1.190.0 editor check: a podcast MP3 export measured -16.1 LUFS, true peak -1.8 dBFS |
+| M3-02c | MP3 cover art and artist / show name tags | done | `test_mp3_cover_art_and_artist` (real FFmpeg, checked with ffprobe), `lib/prefs.test.ts`; v1.191.0 editor check: the MP3 carried the chosen image as its cover, the artist and the project name as title |
 | M3-03 | Transitions (crossfade, fades), smooth audio joins | done | `test_render.py`, `test_join_fades.py` |
 | M3-04 | Effects: crop/rotate/flip, colour, keyframes, reverse, freeze, speed and speed ramps | done | `test_fx.py`, `timeline.test.ts` |
 | M3-05 | Fill frame, blurred-background fit | done | `test_fill_frame.py` |

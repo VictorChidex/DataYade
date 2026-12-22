@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.191.0 — MP3 cover art and artist name
+- MP3 exports can carry cover art (an image from the library) and an artist / show name.
+
 ## 1.190.0 — Export loudness target
 - Level an export to a loudness standard: Podcast (-16 LUFS), YouTube / social (-14 LUFS) or TV broadcast (-23 LUFS), next to Export in the editor.
 

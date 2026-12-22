@@ -261,7 +261,8 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                   enc_args: list[str], ffmpeg: str = "ffmpeg", font: str | None = None,
                   workdir: str | None = None, graph_flag: str | None = None, audio_only: str = "",
                   window: tuple[float, float] | None = None, chapters: bool = True, title: str = "",
-                  year: int | None = None, loudness: str = "") -> tuple[list[str], float]:
+                  year: int | None = None, loudness: str = "", cover: str | None = None,
+                  artist: str = "") -> tuple[list[str], float]:
     """audio_only: \"\" for a video file, or \"mp3\" / \"wav\" for a sound-only file (no picture is built at all).
     window: (start, end) seconds of the timeline to keep. Clips that cannot reach the window are left out; the rest is composed on the
     timeline's own clock and the output is cut to the window, so reverse, animation and ducking inside the range are exactly as in a full export. Returns the length of what is written."""
@@ -305,6 +306,10 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                 fh.write(meta)
             chapter_idx = len(inputs)
             cmd += ["-f", "ffmetadata", "-i", mp]
+    cover_idx = None
+    if cover and audio_only == "mp3":  # an image from the library as the MP3's cover art (podcast apps and players show it)
+        cover_idx = len(inputs) + (chapter_idx is not None)
+        cmd += ["-i", cover]
 
     f = [] if audio_only else [f"color=c=black:s={W}x{H}:r={FPS}:d={dur:.3f},format=yuv420p[v0]"]
     last, n = "v0", 0
@@ -462,6 +467,8 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
         target, peak, _ = LOUDNESS[loudness]
         f.append(f"{amap}loudnorm=I={target}:TP={peak}:LRA=11,aresample=48000[aloud]")
         amap = "[aloud]"
+    if cover_idx is not None:  # at most 1400 px wide, as a JPEG (what every player reads)
+        f.append(f"[{cover_idx}:v]scale='min(1400,iw)':-2,format=yuvj420p[cover]")
     graph = ";".join(f)
     if workdir and graph_flag:  # long graphs go via a file: command lines are length-limited on Windows
         gp = os.path.join(workdir, "graph.txt")
@@ -475,11 +482,15 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
         tags += ["-metadata", f"title={export_title(title)}"]
     if year:
         tags += ["-metadata", f"date={int(year)}"]
+    if export_title(artist):
+        tags += ["-metadata", f"artist={export_title(artist)[:120]}"]
     if audio_only:
         codec = ["-c:a", "libmp3lame", "-b:a", "192k", "-id3v2_version", "3"] if audio_only == "mp3" else ["-c:a", "pcm_s16le"]
         if chapter_idx is not None:
             cmd += ["-map_metadata", str(chapter_idx), "-map_chapters", str(chapter_idx)]
-        cmd += ["-map", amap, "-vn", *codec, *tags, "-t", f"{out_dur:.3f}", out_path]
+        pic = (["-map", "[cover]", "-c:v", "mjpeg", "-q:v", "3", "-disposition:v:0", "attached_pic",
+                "-metadata:s:v", "title=Album cover", "-metadata:s:v", "comment=Cover (front)"] if cover_idx is not None else ["-vn"])
+        cmd += ["-map", amap, *pic, *codec, *tags, "-t", f"{out_dur:.3f}", out_path]
         return cmd, out_dur
     if chapter_idx is not None:
         cmd += ["-map_metadata", str(chapter_idx), "-map_chapters", str(chapter_idx)]
