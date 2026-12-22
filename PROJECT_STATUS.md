@@ -51,6 +51,17 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Real email through Gmail (setup, no version change)
+The owner set up a Gmail app password, and the local app now sends real email instead of writing it to `data/outbox`. The settings live only in the git-ignored `.env`: `DY_MAIL_BACKEND=smtp`, `DY_SMTP_HOST=smtp.gmail.com`, port 587, login, app password, and a sender matching the login.
+- **Checked:**
+  - Gmail accepted the login.
+  - A test message from the account to itself was accepted with no refused recipients, and the owner confirmed it arrived.
+- **Safety:** test runs force the local outbox and blank the mail server (`tests/conftest.py`), so they can never send real email.
+- **Still to do for public use:**
+  - Links in emails point to `http://localhost:3000` until the app is hosted.
+  - Gmail allows about 500 messages a day and shows the personal address as the sender. A sending service on its own domain is better before inviting testers.
+  - Emails to made-up test addresses now bounce back to that inbox.
+
 ## Title, description and hashtag ideas (v1.169.0)
 Roadmap phase 8's last item: help with what to call a clip and what to write under it. The ideas are written from the transcript by rules (`app/postcopy.py`). No AI service is used and nothing leaves the computer.
 - **In the editor's Captions panel:**

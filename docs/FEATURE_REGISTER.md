@@ -12,7 +12,7 @@ StreamYard parity and differentiation, with availability (functional, needs cred
 | M1-02 | Personal workspace created at sign-up | done | `test_api.py` |
 | M1-03 | Team workspaces and invitations | done | `test_members.py` (invite accept, single use, expiry, escalation rules, last owner protected) |
 | M1-04 | Roles (owner/admin/editor/viewer) | done | `test_api.py::test_quota_and_viewer_role`, `test_members.py` |
-| M1-05 | Email verification, password reset, email change | done (dev mailer) | `test_auth_hardening.py`, `test_mfa_email.py`; the real SMTP backend has never been tried |
+| M1-05 | Email verification, password reset, email change | done (dev mailer) | `test_auth_hardening.py`, `test_mfa_email.py`; real sending through Gmail SMTP (app password, STARTTLS on 587) checked on 22 Dec 2026: a test message was accepted and arrived in the owner's inbox |
 | M1-06 | Social sign-in (Google/GitHub) | not-started | needs OAuth app registrations (account creation: ask first) |
 | M1-07 | Sessions: refresh rotation, logout, logout everywhere | done | `test_auth_hardening.py` (rotation, replay detection, hashed storage); native apps keep the refresh token in the OS keychain (`test_native_auth.py`, v1.123.0) |
 | M1-08 | Usage limits (storage quota, monthly exports) | done | `test_api.py::test_quota_and_viewer_role`, `test_render.py::test_failed_job_not_counted_and_validation` |
