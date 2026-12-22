@@ -184,8 +184,14 @@ def stop_everything(db: Session, user_id: str, reason: str) -> dict:
         b.status, b.ended_at, b.retry_at, b.error = "ended", t_now, None, "Stopped by an administrator"
         done["broadcasts"] += 1
     open_recs = []
-    for r in db.scalars(select(Recording).where(Recording.status.in_(("starting", "recording")))).all():
+    for r in db.scalars(select(Recording).where(Recording.status.in_(("starting", "recording", "paused")))).all():
         s = db.get(Studio, r.studio_id)
+        if r.status == "paused":  # its last piece already ended; import what was recorded
+            r.paused_s, r.paused_at = (r.paused_s or 0) + max(0.0, (t_now - (r.paused_at if r.paused_at.tzinfo else r.paused_at.replace(tzinfo=t_now.tzinfo))).total_seconds()), None
+            r.status, r.ended_at = "processing", t_now
+            open_recs.append(r.id)
+            done["recordings"] += 1
+            continue
         try:
             if r.egress_id and s:
                 livekit.stop_stream(s.room_name, r.egress_id)

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.177.0 — Pause and resume recording
+- Pause a studio recording and resume it later; the library gets one file without the paused part, and paused time isn't counted as cost.
+
 ## 1.176.0 — Rundown
 - Write the show's steps ahead in the studio (each a line of director commands, checked as you type) and run them in order with Next. The place is shared with co-hosts and survives a reload. Saved scenes no longer replay a clip.
 

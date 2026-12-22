@@ -113,14 +113,18 @@ def report(db: Session, months: int = 6, now: datetime | None = None) -> dict:
 # ---------- unit costs and per-workspace accounting ----------
 def recording_seconds(db: Session, start: datetime, end: datetime, now: datetime, workspace_id: str | None = None) -> float:
     """Time recorded in [start, end). Recording runs an Egress like a broadcast, so it is priced at the live rate."""
-    q = select(Recording.started_at, Recording.ended_at, Recording.status).where(Recording.egress_id != "")
+    q = select(Recording.started_at, Recording.ended_at, Recording.status, Recording.paused_at, Recording.paused_s).where(Recording.egress_id != "")
     if workspace_id:
         q = q.where(Recording.workspace_id == workspace_id)
     total = 0.0
-    for started, ended, status in db.execute(q).all():
-        stop = _aware(ended) if ended else (now if status in ("starting", "recording") else None)
+    for started, ended, status, paused_at, paused_s in db.execute(q).all():
+        # paused right now: nothing runs from paused_at on; earlier pauses (paused_s) ran no Egress either
+        stop = _aware(ended) if ended else (_aware(paused_at) if status == "paused" and paused_at else (now if status in ("starting", "recording") else None))
         if stop is not None:
-            total += max(0.0, (min(stop, end) - max(_aware(started), start)).total_seconds())
+            span = (min(stop, end) - max(_aware(started), start)).total_seconds()
+            whole = (stop - _aware(started)).total_seconds()
+            # pauses are spread over the recording in proportion when only part of it falls in the window (exact when it all does)
+            total += max(0.0, span - (paused_s or 0) * (span / whole if whole > 0 else 0))
     return total
 
 

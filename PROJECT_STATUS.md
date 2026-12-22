@@ -51,6 +51,32 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Pause and resume a recording (v1.177.0)
+A cloud recording can now be paused (for a break, a technical problem or an off-the-record moment) and resumed. The library still gets one file.
+
+**In the studio:** while recording, the Record panel has "❚❚ Pause" and "Stop".
+- While paused, it shows "❚❚ Paused", the clock stands still, and the buttons are "● Resume" and "Stop". Stop while paused saves what was recorded.
+- After a resume it shows "part 2", "part 3" and so on.
+
+**How it works:**
+- Egress can't pause, so Pause ends the current piece (nothing runs or is charged while paused). Resume starts a new Egress writing `{id}_1.mp4`, `{id}_2.mp4` and so on.
+- On import, the pieces are joined with FFmpeg's concat without re-encoding (the same preset each time), and the piece files are removed.
+- A piece that never appeared is skipped once the import wait has passed. A recording with no pieces at all fails, as before.
+- The recording keeps `parts`, `paused_at` and `paused_s` (migration 0038). The cost dashboard leaves paused time out.
+- The emergency stop also closes a paused recording and imports what it has.
+- A failed resume (for example, the room is empty) says so and leaves the recording paused.
+
+**How it was checked:**
+- **Tests:** 2 new API tests and 1 web test. Totals: 367 API, 246 web.
+  - The second piece is its own file, a second pause is refused, a new start is refused while paused, and listing doesn't import a paused recording.
+  - Stop while paused joins two 1 s pieces into a ~2 s file and cleans up.
+  - Recorded seconds equal the whole time minus the pause.
+  - A failed resume stays paused, and the emergency stop imports a paused recording.
+- **Through the real Egress** (my feat-check account):
+  - With the banner at "PIECE ONE": Start, then about 6 s later Pause. The clock froze at 00:13 and stayed there for 6 s.
+  - I changed the banner to "PAUSED GAP", waited 6 s, then set it to "PIECE TWO" and pressed Resume ("part 2"). About 6 s later I pressed Stop, and the recording was saved.
+  - The library file is 17.2 s long. The recording took 34.7 s from start to stop, 10.7 s of it paused. One frame per second showed 9 of "PIECE ONE" then 8 of "PIECE TWO", and "PAUSED GAP" never appears.
+
 ## Rundown (v1.176.0)
 The production director's "automation" half: write the show's steps ahead, then run them one by one during the show.
 

@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, JSON, String, UniqueConstraint, false as sa_false
+from sqlalchemy import BigInteger, Boolean, DateTime, Float, ForeignKey, Integer, JSON, String, UniqueConstraint, false as sa_false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -363,8 +363,11 @@ class Recording(Base):
     studio_id: Mapped[str] = mapped_column(ForeignKey("studios.id"), index=True)
     workspace_id: Mapped[str] = mapped_column(String(32), index=True)
     egress_id: Mapped[str] = mapped_column(String(64), default="")
-    status: Mapped[str] = mapped_column(String(16), default="starting")  # starting|recording|processing|ingesting|ready|failed
+    status: Mapped[str] = mapped_column(String(16), default="starting")  # starting|recording|paused|processing|ingesting|ready|failed
     quality: Mapped[str] = mapped_column(String(8), default="720p")
+    parts: Mapped[int] = mapped_column(Integer, default=1)               # pieces recorded (Pause ends one, Resume starts the next); joined on import
+    paused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    paused_s: Mapped[float] = mapped_column(Float, default=0.0)         # time spent paused, left out of length and cost
     asset_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
     error: Mapped[str] = mapped_column(String(300), default="")
     started_by: Mapped[str] = mapped_column(String(32))

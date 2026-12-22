@@ -210,6 +210,9 @@ unique(user_id, workspace_id)
 | started_by | varchar(32) | no |  |
 | started_at | datetime | no |  |
 | ended_at | datetime | yes |  |
+| parts | integer | no | pieces recorded between pauses, joined on import (migration 0038) |
+| paused_at | datetime | yes | set while paused |
+| paused_s | float | no | time spent paused, left out of cost |
 
 ### `refresh_tokens`
 

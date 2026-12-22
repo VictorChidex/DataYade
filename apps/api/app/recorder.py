@@ -18,15 +18,39 @@ from .models import Asset, Recording, Studio, UsageEvent
 from .storage import storage
 
 log = logging.getLogger("dy.recorder")
-OPEN = ("starting", "recording", "processing")
+OPEN = ("starting", "recording", "paused", "processing")
 
 
 def raw_path(rec_id: str):
     return settings.recordings_dir / f"{rec_id}.mp4"
 
 
-def container_path(rec_id: str) -> str:
-    return f"/out/{rec_id}.mp4"  # where infra/docker-compose.yml mounts settings.recordings_dir inside Egress
+def container_path(rec_id: str, part: int = 0) -> str:
+    # where infra/docker-compose.yml mounts settings.recordings_dir inside Egress
+    return f"/out/{rec_id}.mp4" if part == 0 else f"/out/{rec_id}_{part}.mp4"
+
+
+def part_path(rec_id: str, part: int):
+    return raw_path(rec_id) if part == 0 else settings.recordings_dir / f"{rec_id}_{part}.mp4"
+
+
+def _join(rec: Recording, parts: list):
+    """Pieces recorded between pauses -> one file. Same Egress preset each time, so the streams are copied, not re-encoded."""
+    import subprocess
+    from .mediatools import find_bin
+    out = settings.recordings_dir / f"{rec.id}_joined.mp4"
+    lst = settings.recordings_dir / f"{rec.id}_parts.txt"
+    lst.write_text("".join(f"file '{p.resolve().as_posix()}'\n" for p in parts), encoding="utf-8")
+    try:
+        r = subprocess.run([find_bin("ffmpeg"), "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy",
+                            "-movflags", "+faststart", str(out)], capture_output=True, timeout=1800)
+        if r.returncode != 0 or not out.exists():
+            raise RuntimeError(r.stderr.decode(errors="replace")[-300:])
+    finally:
+        lst.unlink(missing_ok=True)
+    for p in parts:
+        p.unlink(missing_ok=True)
+    return out
 
 
 def _fail(db: Session, rec: Recording, msg: str) -> None:
@@ -58,17 +82,21 @@ def ingest(db: Session, rec: Recording) -> None:
         db.refresh(rec)
         return
     db.refresh(rec)
-    src = raw_path(rec.id)
-    if not _settled(src):
+    paths = [part_path(rec.id, i) for i in range(rec.parts or 1)]
+    ready = [p for p in paths if _settled(p)]
+    if len(ready) < len(paths):
         ended = rec.ended_at or datetime.now(timezone.utc)
         if (datetime.now(timezone.utc) - (ended if ended.tzinfo else ended.replace(tzinfo=timezone.utc))).total_seconds() < settings.recording_import_wait_s:
-            rec.status = "processing"  # Egress says done but the file isn't visible/finished yet: try again on the next poll
+            rec.status = "processing"  # Egress says done but a file isn't visible/finished yet: try again on the next poll
             db.commit()
             return
-        return _fail(db, rec, "The recording file was not found. Is the recordings folder shared with the Egress container?")
+        if not ready:
+            return _fail(db, rec, "The recording file was not found. Is the recordings folder shared with the Egress container?")
+        log.warning("recording %s: %d of %d pieces missing; importing the rest", rec.id, len(paths) - len(ready), len(paths))
     key = f"{uuid.uuid4().hex}.mp4"
     dst = storage.path(key)
     try:
+        src = ready[0] if len(ready) == 1 else _join(rec, ready)
         shutil.move(str(src), str(dst))
         h = hashlib.sha256()
         with open(dst, "rb") as f:
@@ -105,8 +133,8 @@ def ingest(db: Session, rec: Recording) -> None:
 
 def sync(db: Session, rec: Recording, studio: Studio) -> Recording:
     """Bring our row in line with Egress. A recording can end by itself (room emptied, egress crash)."""
-    if rec.status not in OPEN or not rec.egress_id:
-        return rec
+    if rec.status not in OPEN or rec.status == "paused" or not rec.egress_id:
+        return rec  # paused: the last piece's Egress has ended on purpose; nothing to import until Stop
     try:
         items = livekit.list_egress(studio.room_name, rec.egress_id)
     except Exception:  # noqa: BLE001

@@ -170,3 +170,65 @@ def test_large_recordings_get_a_preview_copy(c, fake, monkeypatch):
     done = c.post(f"{base}/stop", headers=h).json()
     a = next(x for x in c.get(f"/api/v1/workspaces/{w}/assets", headers=h).json() if x["id"] == done["asset_id"])
     assert a["meta"]["height"] == 800 and a["meta"]["proxy"] == "pending" and made == [a["id"]]
+
+
+def test_pause_resume_joins_pieces_and_leaves_pauses_out(c, fake):
+    h, w, s, base = setup(c, "rec-pause@x.com")
+    rid = c.post(f"{base}/start", json={}, headers=h).json()["id"]
+    assert c.post(f"{base}/pause", headers=h).status_code == 200
+    with SessionLocal() as db:
+        assert db.get(Recording, rid).status == "paused"
+    assert c.post(f"{base}/pause", headers=h).status_code == 409, "already paused"
+    assert c.post(f"{base}/start", json={}, headers=h).status_code == 409, "a paused recording is still this studio's recording"
+    assert c.get(base, headers=h).json()[0]["status"] == "paused", "listing doesn't import a paused recording"
+    time.sleep(1.1)
+    fake.status = "EGRESS_ACTIVE"
+    r = c.post(f"{base}/resume", headers=h).json()
+    assert r["status"] == "starting" and r["parts"] == 2 and r["paused_at"] is None and r["paused_s"] >= 1.0
+    assert fake.calls[-1][1] == f"/out/{rid}_1.mp4", "the second piece is its own file"
+    assert c.post(f"{base}/resume", headers=h).status_code == 409, "not paused"
+    assert c.get(base, headers=h).json()[0]["status"] == "recording"
+    # a second pause, then Stop while paused: no Egress left to stop; the two pieces are joined
+    assert c.post(f"{base}/pause", headers=h).json()["status"] == "paused"
+    done = c.post(f"{base}/stop", headers=h).json()
+    assert done["status"] == "ready" and done["parts"] == 2 and done["paused_at"] is None
+    left = [p.name for p in settings.recordings_dir.glob(f"{rid}*")]
+    assert left == [], f"pieces and the join list are cleaned up: {left}"
+    if FFMPEG:
+        a = next(x for x in c.get(f"/api/v1/workspaces/{w}/assets", headers=h).json() if x["id"] == done["asset_id"])
+        assert 1.8 < a["meta"]["duration"] < 2.3, "two one-second pieces joined into one file"
+    # paused time isn't counted as recorded time
+    from datetime import datetime, timedelta, timezone
+    from app import costs
+    with SessionLocal() as db:
+        rec = db.get(Recording, rid)
+        whole = (rec.ended_at - rec.started_at).total_seconds()
+        now = datetime.now(timezone.utc)
+        got = costs.recording_seconds(db, now - timedelta(hours=1), now + timedelta(hours=1), now, workspace_id=w)
+        assert abs(got - (whole - rec.paused_s)) < 0.01 and rec.paused_s > 1.0
+
+
+def test_resume_failure_keeps_it_paused(c, fake):
+    h, w, s, base = setup(c, "rec-pause2@x.com")
+    c.post(f"{base}/start", json={}, headers=h)
+    assert c.post(f"{base}/pause", headers=h).status_code == 200
+    fake.fail = livekit.EgressError(500)
+    r = c.post(f"{base}/resume", headers=h)
+    assert r.status_code == 502 and "still paused" in r.json()["detail"]
+    assert c.get(base, headers=h).json()[0]["status"] == "paused"
+    fake.fail = None
+    # the emergency stop imports a paused recording too (its piece already ended, so there is no Egress to stop)
+    from app import guard
+    rid = c.get(base, headers=h).json()[0]["id"]
+    with SessionLocal() as db:
+        try:
+            assert guard.stop_everything(db, "", "test")["recordings"] >= 1
+        finally:
+            guard.resume(db, "")
+    for _ in range(40):
+        with SessionLocal() as db:
+            rec = db.get(Recording, rid)
+            if rec.status not in recorder.OPEN + ("ingesting",):
+                break
+        time.sleep(0.25)
+    assert rec.status == "ready" and rec.paused_at is None and rec.paused_s > 0
