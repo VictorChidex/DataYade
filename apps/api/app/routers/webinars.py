@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 import threading
 from datetime import timedelta
 
-from .. import livekit, mailer, ratelimit, secretbox
+from .. import livekit, mailer, notify, ratelimit, secretbox
 from ..storage import storage
 from ..config import settings
 from ..db import get_db
@@ -326,6 +326,9 @@ def register(slug: str, body: RegisterIn, request: Request, db: Session = Depend
         r = WebinarRegistration(webinar_id=w.id, name=body.name.strip(), email=email, token_hash=_hash(secret), token_sealed=secretbox.seal(secret),
                                 tz_offset=body.tz_offset, tz_label=body.tz_label.strip(), waitlisted=_full(db, w))
         db.add(r)
+        db.commit()
+        notify.add(db, w.created_by, w.workspace_id, "webinar.registration",
+                   f"{r.name} {'joined the waiting list for' if r.waitlisted else 'registered for'} “{w.title}”", "/dashboard")
     db.commit()
     link = f"{settings.app_url}/e/{w.slug}?t={secret}"
     when = local_time(w.starts_at, r.tz_offset, r.tz_label)

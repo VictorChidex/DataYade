@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.166.0 — Notifications
+- A bell on the dashboard tells you when exports, recordings and transcripts finish or fail, and when someone signs up for your webinar.
+
 ## 1.165.0 — Calendar
 - A month calendar on the dashboard shows webinars (linked to their pages) and broadcasts, with what's coming up next.
 

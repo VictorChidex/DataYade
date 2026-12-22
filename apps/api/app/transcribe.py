@@ -141,6 +141,13 @@ def _set(db, t: Transcript, **kw) -> None:
         setattr(t, k, v)
     t.updated_at = datetime.now(timezone.utc)
     db.commit()
+    if kw.get("status") in ("ready", "failed"):
+        from . import notify
+        a = db.get(Asset, t.asset_id)
+        if a:
+            notify.add(db, a.uploader_id, t.workspace_id, f"transcript.{kw['status']}",
+                       f"Transcript of “{a.filename}” is ready" if kw["status"] == "ready"
+                       else f"Transcript of “{a.filename}” failed: {str(kw.get('error', ''))[:160]}", "/dashboard")
 
 
 def run(transcript_id: str) -> None:

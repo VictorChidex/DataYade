@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from . import livekit
 from .config import settings
-from .models import (Webinar, WebinarChat, WebinarPoll, WebinarQuestion, WebinarRegistration, UploadSession, Asset, AuditLog, Broadcast, EmailToken, Job, Membership, Project, Recording, Transcript, RefreshToken, Studio,
+from .models import (Notification, Webinar, WebinarChat, WebinarPoll, WebinarQuestion, WebinarRegistration, UploadSession, Asset, AuditLog, Broadcast, EmailToken, Job, Membership, Project, Recording, Transcript, RefreshToken, Studio,
                      StreamDestination, StudioInvite, StudioRequest, LocalTake, LocalTrack, UsageEvent, User, Workspace, WorkspaceInvite, LoginThrottle)
 from .storage import remove_file, storage
 
@@ -142,6 +142,7 @@ def delete_workspace_data(db: Session, ws_id: str) -> dict:
     db.execute(delete(StreamDestination).where(StreamDestination.workspace_id == ws_id))
     db.execute(delete(WorkspaceInvite).where(WorkspaceInvite.workspace_id == ws_id))
     db.execute(delete(UsageEvent).where(UsageEvent.workspace_id == ws_id))
+    db.execute(delete(Notification).where(Notification.workspace_id == ws_id))
     db.execute(delete(Membership).where(Membership.workspace_id == ws_id))
     db.execute(delete(Workspace).where(Workspace.id == ws_id))
     return counts
@@ -183,6 +184,7 @@ def delete_user_data(db: Session, user: User) -> dict:
     db.execute(delete(WorkspaceInvite).where(WorkspaceInvite.email == user.email.lower()))
     _drop_uploads(db, UploadSession.user_id == user.id)
     db.execute(delete(RefreshToken).where(RefreshToken.user_id == user.id))
+    db.execute(delete(Notification).where(Notification.user_id == user.id))
     db.execute(delete(EmailToken).where(EmailToken.user_id == user.id))
     db.execute(delete(AuditLog).where(AuditLog.actor_id == user.id))
     db.execute(delete(Membership).where(Membership.user_id == user.id))

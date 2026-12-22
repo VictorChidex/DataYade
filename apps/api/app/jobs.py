@@ -105,6 +105,13 @@ def _finish(db, job: Job, status: str, error: str = "") -> None:
             job.status, job.error = status, error[:2000]
             job.finished_at = datetime.now(timezone.utc)
             db.commit()
+            if job.kind == "render" and status in ("done", "failed"):
+                from . import notify
+                name = job.params.get("title") or "your project"
+                link = f"/editor/{job.workspace_id}/{job.project_id}" if job.project_id else "/dashboard"
+                notify.add(db, job.user_id, job.workspace_id, f"export.{status}",
+                           f"Export of “{name}” is ready in the media library" if status == "done"
+                           else f"Export of “{name}” failed: {error[:160]}", link)
             return
         except Exception:
             log.exception("could not record final status for job %s (attempt %d)", job.id, attempt + 1)

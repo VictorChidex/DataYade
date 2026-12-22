@@ -12,6 +12,7 @@ import UsageHistory from "@/components/UsageHistory";
 import ActivityLog from "@/components/ActivityLog";
 import BroadcastHistory from "@/components/BroadcastHistory";
 import ContentCalendar from "@/components/ContentCalendar";
+import NotificationBell from "@/components/NotificationBell";
 import ProxyBadge from "@/components/ProxyBadge";
 import FolderChips from "@/components/FolderChips";
 import { MEDIA_DRAG, pickDropped, noMatchText, captionBadge, captionsPending, proxyWaiting, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagCounts, tagQuery } from "@/lib/media";
@@ -163,7 +164,8 @@ export default function Dashboard() {
   return (
     <div className="min-h-screen grid grid-cols-[220px_1fr]">
       <aside className="border-r border-line bg-panel p-4 space-y-4">
-        <div className="font-semibold">DataYade <span className="text-accent">Studio</span></div>
+        <div className="flex items-center justify-between"><div className="font-semibold">DataYade <span className="text-accent">Studio</span></div>
+          <NotificationBell onOpen={n => { if (n.workspace_id && n.workspace_id !== cur) setCur(n.workspace_id); if (n.link && n.link !== "/dashboard") router.push(n.link); }} /></div>
         <select value={cur} onChange={e => setCur(e.target.value)} className="w-full rounded-md bg-raised border border-line px-2 py-1.5 text-sm">
           {ws.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
         </select>

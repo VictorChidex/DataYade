@@ -32,6 +32,10 @@ def container_path(rec_id: str) -> str:
 def _fail(db: Session, rec: Recording, msg: str) -> None:
     rec.status, rec.error, rec.ended_at = "failed", msg[:300], rec.ended_at or datetime.now(timezone.utc)
     db.commit()
+    from . import notify
+    studio = db.get(Studio, rec.studio_id)
+    notify.add(db, rec.started_by, rec.workspace_id, "recording.failed",
+               f"Recording in “{studio.name if studio else 'a studio'}” failed: {msg[:160]}", "/dashboard")
 
 
 def _settled(p) -> bool:
@@ -83,7 +87,8 @@ def ingest(db: Session, rec: Recording) -> None:
         rec.ended_at = rec.ended_at or datetime.now(timezone.utc)
         db.commit()
         asset_id = asset.id
-        from . import peaks, proxies, transcribe
+        from . import notify, peaks, proxies, transcribe
+        notify.add(db, rec.started_by, rec.workspace_id, "recording.ready", f"“{name}” is ready in the media library", "/dashboard")
         proxies.request(db, asset)
         peaks.schedule(asset)  # recordings are often 720p+: give them a light preview copy too
         transcribe.auto_enqueue(asset_id)

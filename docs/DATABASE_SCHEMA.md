@@ -54,6 +54,20 @@ erDiagram
 
 unique(workspace_id, sha256)
 
+### `notifications`
+In-app notices for one person (migration 0033). Pruned after 30 days and beyond 200 per person; deleted with the account or the workspace.
+
+| Column | Type | Null | Key / constraint |
+|---|---|---|---|
+| id | varchar(32) | no | PK |
+| user_id | varchar(32) | no | index |
+| workspace_id | varchar(32) | no | index |
+| kind | varchar(32) | no | export.done, export.failed, recording.ready, recording.failed, transcript.ready, transcript.failed, webinar.registration |
+| text | varchar(300) | no | |
+| link | varchar(200) | no | app path to open |
+| read_at | datetime | yes | |
+| created_at | datetime | no | index |
+
 ### `audit_log`
 
 | Column | Type | Null | Key / constraint |

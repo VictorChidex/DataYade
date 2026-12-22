@@ -51,6 +51,34 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## In-app notifications (v1.166.0)
+Roadmap phase 1 listed notifications as one of its last open items. There is now a bell at the top of the dashboard sidebar.
+- **What sends one:**
+  - the person who started it hears when an export finishes or fails (the notice opens the project in the editor);
+  - the person who started it hears when a studio recording is saved to the library or fails;
+  - the uploader hears when a transcript is ready or fails;
+  - the webinar's creator hears about each new sign-up ("Cara registered for “Launch”" or "joined the waiting list"). A repeat sign-up sends nothing.
+- **The bell:**
+  - a count of unread notices (9+ past nine);
+  - a list with an icon per kind (failures stand out), the time and the workspace;
+  - clicking one marks it read, switches to its workspace and opens its link;
+  - "Mark all read" clears the count.
+  - It checks every 30 s while the page is visible.
+- **Privacy and limits:**
+  - Notices never include email addresses.
+  - Only current members of the workspace get them, and leaving a workspace hides its notices.
+  - They are kept for 30 days and at most 200 per person, and are deleted with the account or the workspace.
+  - Adding one can never break the export, recording or sign-up it reports.
+- **API and database:** `GET /notifications`, `POST /notifications/read`, and the new `notifications` table (migration 0033).
+
+How it was checked:
+- **Tests:** 4 API tests (sign-up notices and no repeat, reading one and all, other people can't see or mark them, signed-out refused, export done/failed/cancelled, transcript running/ready, members only, pruning, deletion with the account) and 1 web test (time wording, badge and icons). Totals: 348 API, 230 web. Contract regenerated (147 paths).
+- **In the browser:** as the local test host, I scheduled a webinar and registered "Cara" through its public event page in a second tab. "Cara registered for “Bell check”" appeared under the bell.
+  - **The first notice was already read** when I opened the bell, probably because it had been opened by hand in that tab.
+  - **So I added a second sign-up and reloaded:** the bell showed "1 unread" with both notices listed, and "Mark all read" cleared the count.
+  - **Cleanup:** the test webinar was deleted.
+- **Not triggered live:** export, recording and transcript notices. They are covered by the tests through the same code they run.
+
 ## Dashboard calendar (v1.165.0)
 Roadmap phase 9 also asks for a publishing calendar. This first step shows what's planned and what has happened in one month view. Publishing to platforms needs their accounts.
 - **Dashboard:** a **Calendar** link opens a Monday-first month grid in the browser's time zone.
