@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aboutText, audioBusy, canClean, estimateSeconds, voiceAllowance, voiceBlocked, type AiAudioStatus } from "./aiaudio.ts";
+import { aboutText, audioBusy, canClean, estimateSeconds, scriptFromClip, voiceAllowance, voiceBlocked, waitForJob, type AiAudioStatus } from "./aiaudio.ts";
 
 const S = (v: Partial<AiAudioStatus["voice"]> = {}): AiAudioStatus => ({
   voice: { ready: true, reason: "", licence: "x", voices: [], used_seconds: 0, limit_minutes: 10, max_text: 3000, ...v },
@@ -31,4 +31,19 @@ test("which files can be cleaned up", () => {
   assert.equal(canClean({ media_type: "image" }), false);
   assert.equal(canClean({ media_type: "audio", meta: { duration: 121 * 60 } }), false);
   assert.equal(audioBusy([{ status: "running" } as never]), true);
+});
+
+test("waiting for a job", async () => {
+  const seen = ["queued", "running", "ready"]; let n = 0;
+  const done = await waitForJob(async () => ({ status: seen[n++], error: "", asset_id: "a1" }), { sleep: async () => {} });
+  assert.deepEqual([done?.status, done?.asset_id, n], ["ready", "a1", 3]);
+  const failed = await waitForJob(async () => ({ status: "failed", error: "No model" }), { sleep: async () => {} });
+  assert.equal(failed?.error, "No model");
+  assert.equal(await waitForJob(async () => ({ status: "running", error: "" }), { tries: 3, sleep: async () => {} }), null);
+});
+
+test("a selected title starts the script", () => {
+  assert.equal(scriptFromClip({ text: { content: "Chapter one:\n  the  beginning" } }), "Chapter one: the beginning");
+  assert.equal(scriptFromClip({}), "");
+  assert.equal(scriptFromClip(null), "");
 });

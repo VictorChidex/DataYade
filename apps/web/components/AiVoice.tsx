@@ -4,9 +4,12 @@ import { useCallback, useEffect, useState } from "react";
 import { api, BASE } from "@/lib/api";
 import { aboutText, audioBusy, estimateSeconds, voiceAllowance, voiceBlocked, type AiAudioStatus } from "@/lib/aiaudio";
 
-export default function AiVoice({ ws, onClose }: { ws: string; onClose: () => void }) {
+/** In the editor, `placeAt` (seconds) and `onQueued` put the finished voiceover on the timeline: the window closes
+ * once the job is sent and the editor waits for it. */
+export default function AiVoice({ ws, onClose, initialText = "", placeAt, onQueued }:
+  { ws: string; onClose: () => void; initialText?: string; placeAt?: string; onQueued?: (jobId: string) => void }) {
   const [s, setS] = useState<AiAudioStatus | null>(null); const [err, setErr] = useState("");
-  const [text, setText] = useState(""); const [voice, setVoice] = useState("af_heart"); const [speed, setSpeed] = useState(1);
+  const [text, setText] = useState(initialText); const [voice, setVoice] = useState("af_heart"); const [speed, setSpeed] = useState(1);
   const [sending, setSending] = useState(false); const [token, setToken] = useState("");
   const load = useCallback(() => api<AiAudioStatus>(`/workspaces/${ws}/ai-audio`).then(setS, e => setErr((e as Error).message)), [ws]);
   useEffect(() => { load(); api<{ access_token: string }>("/auth/media-token").then(t => setToken(t.access_token), () => {}); }, [load]);
@@ -16,7 +19,11 @@ export default function AiVoice({ ws, onClose }: { ws: string; onClose: () => vo
   async function make(e: React.FormEvent) {
     e.preventDefault(); if (why || sending) return;
     setSending(true); setErr("");
-    try { await api(`/workspaces/${ws}/ai-audio/voice`, { method: "POST", body: JSON.stringify({ text, voice, speed }) }); await load(); }
+    try {
+      const j = await api<{ id: string }>(`/workspaces/${ws}/ai-audio/voice`, { method: "POST", body: JSON.stringify({ text, voice, speed }) });
+      if (onQueued) { onQueued(j.id); onClose(); return; }
+      await load();
+    }
     catch (e) { setErr((e as Error).message); } finally { setSending(false); }
   }
   const voices = s?.voice.voices ?? [];
@@ -38,7 +45,7 @@ export default function AiVoice({ ws, onClose }: { ws: string; onClose: () => vo
               <input aria-label="Speed" type="range" min={0.5} max={2} step={0.05} value={speed} onChange={e => setSpeed(Number(e.target.value))} />
               <span className="w-9 tabular-nums">{speed.toFixed(2)}×</span></label>
             <span className="text-mute">{text.trim() ? aboutText(estimateSeconds(text, speed)) : ""}</span>
-            <button className="ml-auto rounded border border-accent px-3 py-1 text-accent disabled:opacity-40" disabled={!!why || sending} title={why || undefined}>{sending ? "Sending…" : "Make voiceover"}</button>
+            <button className="ml-auto rounded border border-accent px-3 py-1 text-accent disabled:opacity-40" disabled={!!why || sending} title={why || undefined}>{sending ? "Sending…" : placeAt ? `Make and add at ${placeAt}` : "Make voiceover"}</button>
           </div>
           <p className="text-xs text-mute">{s ? voiceAllowance(s.voice.used_seconds, s.voice.limit_minutes) + ". " : ""}Made on this server with {s?.voice.licence ?? "Kokoro"}. Only English for now.</p>
         </form>
@@ -52,7 +59,8 @@ export default function AiVoice({ ws, onClose }: { ws: string; onClose: () => vo
               : <span className={j.status === "failed" ? "text-accent" : ""}>{j.status === "queued" ? "Waiting…" : j.status === "running" ? "Making…" : j.error || "Failed"}</span>}
             <button type="button" className="ml-auto underline hover:text-ink" onClick={() => { setText(j.text); setVoice(j.voice); setSpeed(j.speed); }}>Reuse</button></div>
         </li>)}</ul>}
-        <p className="mt-3 text-xs text-mute">Finished voiceovers are in the media library, tagged “ai-voice”, ready to add to a project.</p>
+        <p className="mt-3 text-xs text-mute">{placeAt ? `When it's ready it goes on an audio track at ${placeAt}, and into the media library tagged “ai-voice”. You can keep editing meanwhile.`
+          : "Finished voiceovers are in the media library, tagged “ai-voice”, ready to add to a project."}</p>
       </div>
     </div>
   );

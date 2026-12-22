@@ -74,6 +74,8 @@ Dashboard, then **AI pictures**:
 
 **AI voice** (dashboard): write what should be said (up to 3,000 characters), pick a voice and speed, and the voiceover goes into the media library as an audio file tagged "ai-voice". Counted against the plan's monthly AI voice minutes (Free 10, Creator 60).
 
+In the editor, **+ Voiceover** does the same and puts the finished voiceover on the timeline at the playhead.
+
 **Clean up voice** (editor, the ✦ next to a file with sound): makes a new copy with background noise and room echo removed. A video keeps its picture as it is, with only the sound replaced. The original is kept. Up to 2 hours at a time.
 
 **Speech to text** works as before (Transcribe in the editor's Captions panel), with the bigger model and on the GPU.

@@ -1,5 +1,6 @@
 "use client";
-import { canClean } from "@/lib/aiaudio";
+import { canClean, scriptFromClip, waitForJob } from "@/lib/aiaudio";
+import AiVoice from "@/components/AiVoice";
 import NotificationBell, { openInNewTab } from "@/components/NotificationBell";
 import BookendsBox from "@/components/BookendsBox";
 import CaptionsPanel from "@/components/CaptionsPanel";
@@ -79,6 +80,22 @@ export default function Editor() {
   const videoClips = tl.tracks.filter(x => x.kind === "video").flatMap(x => x.clips).filter(c => !c.text);
   const allFill = videoClips.length > 0 && videoClips.every(c => c.fx?.fit === "cover");
   const assetMap = useMemo(() => new Map(assets.map(a => [a.id, a])), [assets]);
+  // AI voiceover at the playhead: the time is kept when asked, and the clip lands there when the voice is ready
+  const [voiceAt, setVoiceAt] = useState<number | null>(null);   // the playhead when "+ Voiceover" was pressed
+  const [voiceWaiting, setVoiceWaiting] = useState(0);
+  const voiceQueued = async (jobId: string, at: number) => {
+    setVoiceWaiting(n => n + 1); setMsg(`Making the voiceover… it goes on the timeline at ${T.fmt(at)} when it's ready`);
+    try {
+      const s = await waitForJob(() => api(`/workspaces/${ws}/ai-audio/${jobId}`));
+      if (s?.status === "failed") { setMsg(`AI voice failed: ${s.error}`); return; }
+      if (!s?.asset_id) return;
+      const list = await api<Asset[]>(`/workspaces/${ws}/assets`); setAssets(list);
+      const a = list.find(x => x.id === s.asset_id);
+      if (!a) { setMsg("The voiceover is ready but couldn't be found in the media list"); return; }
+      const r = addAssets([a], at);
+      if (r.ids.length) setMsg(`Added the voiceover at ${T.fmt(at)}`);
+    } catch (e) { setMsg((e as Error).message); } finally { setVoiceWaiting(n => n - 1); }
+  };
   // AI voice clean-up: a new, cleaned copy appears in the media list when it's done (the original stays)
   const [cleaning, setCleaning] = useState<string[]>([]);
   async function cleanVoice(a: { id: string; filename: string }) {
@@ -86,12 +103,9 @@ export default function Editor() {
     try {
       const j = await api<{ id: string }>(`/workspaces/${ws}/ai-audio/clean`, { method: "POST", body: JSON.stringify({ asset_id: a.id }) });
       setMsg(`Cleaning up the voice in “${a.filename}”… a new copy appears in the media list when it's done`);
-      for (let i = 0; i < 1200; i++) {   // up to an hour; the bell also says when it's done
-        await new Promise(r => setTimeout(r, 3000));
-        const s = await api<{ status: string; error: string }>(`/workspaces/${ws}/ai-audio/${j.id}`);
-        if (s.status === "ready") { await loadAssets(); setMsg(`The cleaned-up copy of “${a.filename}” is in the media list`); break; }
-        if (s.status === "failed") { setMsg(`Voice clean-up failed: ${s.error}`); break; }
-      }
+      const s = await waitForJob(() => api(`/workspaces/${ws}/ai-audio/${j.id}`));   // up to an hour; the bell also says when it's done
+      if (s?.status === "ready") { await loadAssets(); setMsg(`The cleaned-up copy of “${a.filename}” is in the media list`); }
+      else if (s?.status === "failed") setMsg(`Voice clean-up failed: ${s.error}`);
     } catch (e) { setMsg((e as Error).message); } finally { setCleaning(c => c.filter(x => x !== a.id)); }
   }
   const downloadUrl = useCallback((aid: string) => `${BASE}/workspaces/${ws}/assets/${aid}/content?t=${mtoken}`, [ws, mtoken]);
@@ -529,6 +543,10 @@ export default function Editor() {
         <button className={btn} onClick={act.undo} disabled={!h.past.length} title="Ctrl+Z">Undo</button>
         <button className={btn} onClick={act.redo} disabled={!h.future.length} title="Ctrl+Shift+Z">Redo</button>
         <button className={btn} onClick={addTitle} title="Add a title at the playhead">+ Text</button>
+        {canTag && <button className={btn} onClick={() => { setPlaying(false); setVoiceAt(t); }} data-testid="voice-at-playhead"
+          title="Write a script and an AI voice reads it; the voiceover goes on an audio track at the playhead. With a title selected, its words are the starting script.">+ Voiceover{voiceWaiting ? ` (${voiceWaiting}…)` : ""}</button>}
+        {voiceAt !== null && <AiVoice ws={ws} placeAt={T.fmt(voiceAt)} initialText={scriptFromClip(selInfo?.clip)}
+          onQueued={id => voiceQueued(id, voiceAt)} onClose={() => setVoiceAt(null)} />}
         <button className={btn} onClick={act.split} title="S">Split</button>
         <button className={btn} onClick={act.dup} disabled={!sel}>Duplicate</button>
         <button className={btn} onClick={act.del} disabled={!sel} title="Delete">Delete</button>

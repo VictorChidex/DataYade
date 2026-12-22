@@ -51,6 +51,14 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## AI voiceover at the playhead (v1.189.0)
+The editor has a **+ Voiceover** button (editors and up) next to **+ Text**:
+- It opens the AI voice window with "Make and add at 0:12.33" (the playhead when you pressed it). If a title is selected, its words are the starting script.
+- Once sent, the window closes and you keep editing; the button shows how many voiceovers are on the way. When one is ready it goes on a free audio track at that time (a new track if needed), selected, and into the media library tagged "ai-voice". Undo takes it off the timeline like any clip.
+- If it fails, the editor says why ("AI voice failed: …"). The voice clean-up action now uses the same waiting code.
+
+**Checked:** 2 new web tests (waiting for a job: ready, failed, still going; the starting script from a title). In the browser with the normal API, the window says AI voice isn't set up and the button is off. With a stand-in voice (a tone, for this check only), a voiceover asked for at 0:12.33 landed on track A1 at 0:12.33, and a selected title started the script as "Title". The test clip, title and voiceover were removed afterwards. **Not checked:** the real Kokoro voice (needs the GPU PC setup).
+
 ## AI features in "This computer" (v1.188.0)
 The account page's **This computer** check now has an **AI features** list, so after running `scripts/setup-gpu.ps1` on the Predator you can see at a glance what works:
 - **Graphics card for AI:** the NVIDIA card as PyTorch sees it (name, memory, CUDA version), or why not (PyTorch not installed, or it can't use the card).

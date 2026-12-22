@@ -39,3 +39,18 @@ export function canClean(a: { media_type: string; meta?: { has_audio?: boolean; 
 }
 
 export const audioBusy = (jobs: AudioJob[]) => jobs.some(j => j.status === "queued" || j.status === "running");
+
+/** Wait for an AI audio job to finish: asks `get` every `everyMs` (up to `tries` times) and returns the finished job,
+ * or null if it is still going at the end. `sleep` is passed in so tests don't wait. */
+export async function waitForJob(get: () => Promise<{ status: string; error: string; asset_id?: string }>,
+  { everyMs = 3000, tries = 1200, sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms)) } = {}) {
+  for (let i = 0; i < tries; i++) {
+    await sleep(everyMs);
+    const j = await get();
+    if (j.status === "ready" || j.status === "failed") return j;
+  }
+  return null;
+}
+
+/** The text to start a voiceover with in the editor: the selected title's words, if a title is selected. */
+export const scriptFromClip = (c: { text?: { content?: string } } | null | undefined) => (c?.text?.content ?? "").replace(/\s+/g, " ").trim();

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.189.0 — AI voiceover at the playhead
+- "+ Voiceover" in the editor: an AI voice reads a script and the clip goes on an audio track at the playhead when it's ready; a selected title's words start the script.
+
 ## 1.188.0 — AI features in the system check
 - The account page's "This computer" check lists the AI features (graphics card, pictures, voice, clean-up, GPU speech to text) and whether each is ready, with the reason when not.
 - The captions check says whether speech to text runs on the CPU or the NVIDIA GPU.
