@@ -34,3 +34,14 @@ export function ics(ev: { title: string; description: string; starts_at: string;
     `DTSTAMP:${f(Date.now())}`, `DTSTART:${f(start)}`, `DTEND:${f(start + ev.duration_minutes * 60000)}`, `SUMMARY:${esc(ev.title)}`,
     `DESCRIPTION:${esc((ev.description ? ev.description + "\n\n" : "") + "Watch: " + url)}`, `URL:${url}`, "END:VEVENT", "END:VCALENDAR", ""].join("\r\n");
 }
+
+export type AudienceQuestion = { id: string; text: string; status: "open" | "answered" | "hidden"; votes: number; name: string; created_at: string; mine?: boolean; voted?: boolean };
+
+/** Banner text for showing a question on screen: "Ada asks: …", within the banner's 200 characters. */
+export function questionBanner(q: { name: string; text: string }): string {
+  const who = (q.name.trim().split(/\s+/)[0] || "Someone").slice(0, 40);
+  const head = `${who} asks: `;
+  const room = 200 - head.length;
+  const t = q.text.trim().replace(/\s+/g, " ");
+  return head + (t.length > room ? t.slice(0, room - 1).trimEnd() + "…" : t);
+}

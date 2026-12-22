@@ -21,6 +21,7 @@ erDiagram
     studios ||--o{ studio_requests : "studio_id"
     studios ||--o{ webinars : "studio_id"
     webinars ||--o{ webinar_registrations : "webinar_id"
+    webinars ||--o{ webinar_questions : "webinar_id"
     studios ||--o{ local_takes : "studio_id"
     local_takes ||--o{ local_tracks : "take_id"
     workspaces ||--o{ studios : "workspace_id"
@@ -262,6 +263,18 @@ People who signed up for a webinar (migration 0022): personal data of people wit
 | created_at | datetime | no |  |
 | watched_live_at | datetime | yes | first time they joined live |
 | watched_replay_at | datetime | yes | first time they opened the replay |
+
+### `webinar_questions`
+Questions a webinar's registered audience sent in (migration 0023). Deleted with the webinar or the workspace; part of a member's data export.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | string(32) | no | primary key |
+| webinar_id | string(32) | no | FK webinars.id, index |
+| registration_id | string(32) | no | who asked (index) |
+| text | string(500) | no | spaces collapsed |
+| status | string(12) | no | open, answered or hidden (hidden: only the host sees it) |
+| votes | json | no | registration ids that upvoted |
+| created_at | datetime | no |  |
 
 ### `studio_requests`
 Guests in a studio's waiting room (migration 0019). Deleted after a day by the purge, and with the studio.

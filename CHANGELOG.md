@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.145.0 — Webinar questions
+- Webinar viewers can ask questions and upvote them from the event page.
+- Hosts can mark questions answered, hide them, or show one in the stream banner.
+- The studio's Scenes panel keeps stage changes made elsewhere.
+
 ## 1.144.0 — Webinars
 - Schedule a webinar on a studio and share its public event page.
 - People register with name and email, then watch the live stage from the page.

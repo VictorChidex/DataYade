@@ -191,6 +191,18 @@ class WebinarRegistration(Base):
     watched_replay_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class WebinarQuestion(Base):
+    """A question someone registered for a webinar sent in. The host answers, hides or puts it on screen."""
+    __tablename__ = "webinar_questions"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    webinar_id: Mapped[str] = mapped_column(ForeignKey("webinars.id"), index=True)
+    registration_id: Mapped[str] = mapped_column(String(32), index=True)
+    text: Mapped[str] = mapped_column(String(500))
+    status: Mapped[str] = mapped_column(String(12), default="open")  # open|answered|hidden
+    votes: Mapped[list] = mapped_column(JSON, default=list)          # registration ids that upvoted
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class StudioRequest(Base):
     """A guest waiting to be let into a studio (waiting room). The guest polls with a secret; only its hash is kept."""
     __tablename__ = "studio_requests"

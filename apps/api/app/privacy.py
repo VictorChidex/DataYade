@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from . import livekit
 from .config import settings
-from .models import (Webinar, WebinarRegistration, UploadSession, Asset, AuditLog, Broadcast, EmailToken, Job, Membership, Project, Recording, Transcript, RefreshToken, Studio,
+from .models import (Webinar, WebinarQuestion, WebinarRegistration, UploadSession, Asset, AuditLog, Broadcast, EmailToken, Job, Membership, Project, Recording, Transcript, RefreshToken, Studio,
                      StreamDestination, StudioInvite, StudioRequest, LocalTake, LocalTrack, UsageEvent, User, Workspace, WorkspaceInvite, LoginThrottle)
 from .storage import remove_file, storage
 
@@ -107,6 +107,7 @@ def delete_workspace_data(db: Session, ws_id: str) -> dict:
     """Irreversibly remove a workspace and everything in it. Caller commits."""
     counts = {"assets": 0, "projects": 0, "studios": 0}
     for wid in db.scalars(select(Webinar.id).where(Webinar.workspace_id == ws_id)).all():   # registrants' names and emails too
+        db.execute(delete(WebinarQuestion).where(WebinarQuestion.webinar_id == wid))
         db.execute(delete(WebinarRegistration).where(WebinarRegistration.webinar_id == wid))
     db.execute(delete(Webinar).where(Webinar.workspace_id == ws_id))
     studios = db.scalars(select(Studio).where(Studio.workspace_id == ws_id)).all()
@@ -223,6 +224,8 @@ def build_export(db: Session, user: User, include_media: bool) -> Path:
         "webinars": _rows(db, Webinar, Webinar.workspace_id.in_(ws_ids)),
         "webinar_registrations": _strip(_rows(db, WebinarRegistration, WebinarRegistration.webinar_id.in_(
             select(Webinar.id).where(Webinar.workspace_id.in_(ws_ids))))),
+        "webinar_questions": _rows(db, WebinarQuestion, WebinarQuestion.webinar_id.in_(
+            select(Webinar.id).where(Webinar.workspace_id.in_(ws_ids)))),
         "stream_destinations": _strip(_rows(db, StreamDestination, StreamDestination.workspace_id.in_(ws_ids))),
         "jobs": _rows(db, Job, Job.workspace_id.in_(ws_ids)),
         "sign_in_sessions": _strip(_rows(db, RefreshToken, RefreshToken.user_id == user.id)),

@@ -16,6 +16,28 @@
     "title": "AcceptIn",
     "type": "object"
    },
+   "AskIn": {
+    "properties": {
+     "text": {
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+     },
+     "token": {
+      "maxLength": 80,
+      "minLength": 10,
+      "title": "Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "token",
+     "text"
+    ],
+    "title": "AskIn",
+    "type": "object"
+   },
    "AssetOut": {
     "properties": {
      "captions": {
@@ -1151,6 +1173,20 @@
     "title": "ProjectUpdate",
     "type": "object"
    },
+   "QuestionPatch": {
+    "properties": {
+     "status": {
+      "pattern": "^(open|answered|hidden)$",
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "status"
+    ],
+    "title": "QuestionPatch",
+    "type": "object"
+   },
    "RecIn": {
     "properties": {
      "quality": {
@@ -1903,6 +1939,21 @@
      "type"
     ],
     "title": "ValidationError",
+    "type": "object"
+   },
+   "VoteIn": {
+    "properties": {
+     "token": {
+      "maxLength": 80,
+      "minLength": 10,
+      "title": "Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "token"
+    ],
+    "title": "VoteIn",
     "type": "object"
    },
    "WaitIn": {
@@ -3875,6 +3926,164 @@
      }
     },
     "summary": "Event Page",
+    "tags": [
+     "webinars"
+    ]
+   }
+  },
+  "/api/v1/events/{slug}/questions": {
+   "get": {
+    "description": "Questions everyone registered can see (hidden ones left out), with first names only.",
+    "operationId": "public_questions_api_v1_events__slug__questions_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "slug",
+      "required": true,
+      "schema": {
+       "title": "Slug",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "t",
+      "required": true,
+      "schema": {
+       "title": "T",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Public Questions",
+    "tags": [
+     "webinars"
+    ]
+   },
+   "post": {
+    "operationId": "ask_api_v1_events__slug__questions_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "slug",
+      "required": true,
+      "schema": {
+       "title": "Slug",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AskIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Ask",
+    "tags": [
+     "webinars"
+    ]
+   }
+  },
+  "/api/v1/events/{slug}/questions/{question_id}/vote": {
+   "post": {
+    "description": "Upvote, or take the upvote back.",
+    "operationId": "vote_api_v1_events__slug__questions__question_id__vote_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "slug",
+      "required": true,
+      "schema": {
+       "title": "Slug",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "question_id",
+      "required": true,
+      "schema": {
+       "title": "Question Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/VoteIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Vote",
     "tags": [
      "webinars"
     ]
@@ -10668,6 +10877,16 @@
       }
      },
      {
+      "in": "query",
+      "name": "studio_id",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
       "in": "header",
       "name": "authorization",
       "required": false,
@@ -10878,6 +11097,144 @@
      }
     },
     "summary": "Update Webinar",
+    "tags": [
+     "webinars"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/webinars/{webinar_id}/questions": {
+   "get": {
+    "description": "Every question, hidden ones too, with full names: for the host and co-workers in the workspace.",
+    "operationId": "host_questions_api_v1_workspaces__workspace_id__webinars__webinar_id__questions_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "webinar_id",
+      "required": true,
+      "schema": {
+       "title": "Webinar Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Host Questions",
+    "tags": [
+     "webinars"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/webinars/{webinar_id}/questions/{question_id}": {
+   "patch": {
+    "operationId": "set_question_api_v1_workspaces__workspace_id__webinars__webinar_id__questions__question_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "webinar_id",
+      "required": true,
+      "schema": {
+       "title": "Webinar Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "question_id",
+      "required": true,
+      "schema": {
+       "title": "Question Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/QuestionPatch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Question",
     "tags": [
      "webinars"
     ]

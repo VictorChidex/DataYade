@@ -23,7 +23,7 @@ from ..storage import storage
 from ..config import settings
 from ..db import get_db
 from ..deps import current_user, require_role
-from ..models import Asset, AuditLog, Studio, User, Webinar, WebinarRegistration, Workspace
+from ..models import Asset, AuditLog, Studio, User, Webinar, WebinarQuestion, WebinarRegistration, Workspace
 
 log = logging.getLogger("dy.webinars")
 router = APIRouter(prefix="/workspaces/{workspace_id}/webinars", tags=["webinars"])
@@ -88,9 +88,12 @@ def _replay(db, w: Webinar) -> Asset | None:
 
 
 @router.get("")
-def list_webinars(workspace_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def list_webinars(workspace_id: str, studio_id: str = "", user: User = Depends(current_user), db: Session = Depends(get_db)):
     require_role(db, user, workspace_id, "viewer")
-    rows = db.scalars(select(Webinar).where(Webinar.workspace_id == workspace_id).order_by(Webinar.starts_at.desc())).all()
+    q = select(Webinar).where(Webinar.workspace_id == workspace_id)
+    if studio_id:
+        q = q.where(Webinar.studio_id == studio_id)
+    rows = db.scalars(q.order_by(Webinar.starts_at.desc())).all()
     return [out(db, w) for w in rows]
 
 
@@ -148,6 +151,7 @@ def _send_viewers_out(db, w: Webinar) -> int:
 @router.delete("/{webinar_id}", status_code=204)
 def delete_webinar(workspace_id: str, webinar_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
     w = _get(db, user, workspace_id, webinar_id, "editor")
+    db.execute(delete(WebinarQuestion).where(WebinarQuestion.webinar_id == w.id))
     db.execute(delete(WebinarRegistration).where(WebinarRegistration.webinar_id == w.id))
     db.delete(w)
     db.commit()
@@ -275,3 +279,105 @@ def replay(slug: str, t: str, db: Session = Depends(get_db)):
     if not a:
         raise HTTPException(404, "No replay")
     return FileResponse(storage.path(a.storage_key), media_type=a.mime, headers={"Cache-Control": "private, no-store"})
+
+
+# ---------------------------------------------------------------- audience questions
+MAX_QUESTIONS = 1000
+
+
+def _first(name: str) -> str:
+    return (name.split() or [""])[0][:40]
+
+
+def _q_out(q: WebinarQuestion, names: dict, me: str = "", host: bool = False) -> dict:
+    o = {"id": q.id, "text": q.text, "status": q.status, "votes": len(q.votes or []), "created_at": _aware(q.created_at).isoformat(),
+         "name": names.get(q.registration_id, "") if host else _first(names.get(q.registration_id, ""))}
+    if me:
+        o["mine"], o["voted"] = q.registration_id == me, me in (q.votes or [])
+    return o
+
+
+def _questions(db, w: Webinar, with_hidden: bool):
+    q = select(WebinarQuestion).where(WebinarQuestion.webinar_id == w.id)
+    if not with_hidden:
+        q = q.where(WebinarQuestion.status != "hidden")
+    rows = db.scalars(q).all()
+    names = dict(db.execute(select(WebinarRegistration.id, WebinarRegistration.name).where(WebinarRegistration.webinar_id == w.id)).all())
+    # open first, most votes first, then oldest; answered after
+    rows.sort(key=lambda r: (r.status != "open", -len(r.votes or []), _aware(r.created_at)))
+    return rows, names
+
+
+class AskIn(BaseModel):
+    token: str = Field(min_length=10, max_length=80)
+    text: str = Field(min_length=1, max_length=500)
+
+
+@public.get("/{slug}/questions")
+def public_questions(slug: str, t: str, db: Session = Depends(get_db)):
+    """Questions everyone registered can see (hidden ones left out), with first names only."""
+    w = _event(db, slug)
+    r = _registration(db, w, t)
+    rows, names = _questions(db, w, with_hidden=False)
+    return {"questions": [_q_out(q, names, r.id) for q in rows], "can_ask": w.status != "ended"}
+
+
+@public.post("/{slug}/questions", status_code=201)
+def ask(slug: str, body: AskIn, db: Session = Depends(get_db)):
+    w = _event(db, slug)
+    r = _registration(db, w, body.token)
+    if w.status == "ended":
+        raise HTTPException(409, "This event has ended.")
+    text = " ".join(body.text.split())
+    if not text:
+        raise HTTPException(422, "Write a question first")
+    ratelimit.hit(f"webinar-ask:{r.id}", 5, 600, "You've sent several questions in a row; wait a few minutes")
+    n = db.scalar(select(func.count()).select_from(WebinarQuestion).where(WebinarQuestion.webinar_id == w.id)) or 0
+    if n >= MAX_QUESTIONS:
+        raise HTTPException(409, "This event isn't taking more questions.")
+    q = WebinarQuestion(webinar_id=w.id, registration_id=r.id, text=text[:500], votes=[])
+    db.add(q)
+    db.commit()
+    return _q_out(q, {r.id: r.name}, r.id)
+
+
+class VoteIn(BaseModel):
+    token: str = Field(min_length=10, max_length=80)
+
+
+@public.post("/{slug}/questions/{question_id}/vote")
+def vote(slug: str, question_id: str, body: VoteIn, db: Session = Depends(get_db)):
+    """Upvote, or take the upvote back."""
+    w = _event(db, slug)
+    r = _registration(db, w, body.token)
+    q = db.get(WebinarQuestion, question_id)
+    if not q or q.webinar_id != w.id or q.status == "hidden":
+        raise HTTPException(404, "Question not found")
+    v = list(q.votes or [])
+    q.votes = [x for x in v if x != r.id] if r.id in v else v + [r.id]
+    db.commit()
+    return {"votes": len(q.votes), "voted": r.id in q.votes}
+
+
+@router.get("/{webinar_id}/questions")
+def host_questions(workspace_id: str, webinar_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Every question, hidden ones too, with full names: for the host and co-workers in the workspace."""
+    w = _get(db, user, workspace_id, webinar_id, "editor")
+    rows, names = _questions(db, w, with_hidden=True)
+    return {"questions": [_q_out(q, names, host=True) for q in rows]}
+
+
+class QuestionPatch(BaseModel):
+    status: str = Field(pattern="^(open|answered|hidden)$")
+
+
+@router.patch("/{webinar_id}/questions/{question_id}")
+def set_question(workspace_id: str, webinar_id: str, question_id: str, body: QuestionPatch, user: User = Depends(current_user),
+                 db: Session = Depends(get_db)):
+    w = _get(db, user, workspace_id, webinar_id, "editor")
+    q = db.get(WebinarQuestion, question_id)
+    if not q or q.webinar_id != w.id:
+        raise HTTPException(404, "Question not found")
+    q.status = body.status
+    db.commit()
+    return {"id": q.id, "status": q.status}

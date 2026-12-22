@@ -132,3 +132,57 @@ def test_permissions_and_privacy(c, monkeypatch):  # noqa: F811
     assert c.delete(url2, headers=other).status_code == 204
     with SessionLocal() as db:
         assert not db.scalars(select(WebinarRegistration).where(WebinarRegistration.email == "q@example.com")).all()
+
+
+def test_audience_questions(c, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(mailer, "send", lambda *a: None)
+    h, w, s, _ = setup(c, "web5@x.com")
+    ev, url = make(c, h, w, s)
+    pub = f"/api/v1/events/{ev['slug']}"
+    a = c.post(pub + "/register", json={"name": "Ada Lovelace", "email": "ada5@example.com"}).json()["token"]
+    b = c.post(pub + "/register", json={"name": "Bob Stone", "email": "bob5@example.com"}).json()["token"]
+
+    q1 = c.post(pub + "/questions", json={"token": a, "text": "  How do you   cut on the action? "})
+    assert q1.status_code == 201 and q1.json()["text"] == "How do you cut on the action?" and q1.json()["mine"] and q1.json()["name"] == "Ada"
+    q2 = c.post(pub + "/questions", json={"token": b, "text": "Which camera do you use?"}).json()
+    assert c.post(pub + "/questions", json={"token": "z" * 20, "text": "spam"}).status_code == 403
+    assert c.post(pub + "/questions", json={"token": a, "text": "   "}).status_code == 422
+    assert c.post(pub + "/questions", json={"token": a, "text": "x" * 501}).status_code == 422
+
+    # votes toggle; most votes first; viewers see first names only
+    assert c.post(pub + f"/questions/{q2['id']}/vote", json={"token": a}).json() == {"votes": 1, "voted": True}
+    lst = c.get(pub + f"/questions?t={a}").json()
+    assert [q["id"] for q in lst["questions"]] == [q2["id"], q1.json()["id"]] and lst["can_ask"]
+    assert lst["questions"][0]["voted"] and not lst["questions"][0]["mine"] and lst["questions"][0]["name"] == "Bob"
+    assert "Stone" not in str(lst) and "@" not in str(lst)
+    assert c.post(pub + f"/questions/{q2['id']}/vote", json={"token": a}).json() == {"votes": 0, "voted": False}
+    assert c.get(pub + "/questions?t=" + "z" * 20).status_code == 403
+
+    # host: full names, hide and answer; hidden ones disappear for viewers and can't be voted on
+    hq = c.get(url + "/questions", headers=h).json()["questions"]
+    assert {q["name"] for q in hq} == {"Ada Lovelace", "Bob Stone"}
+    assert c.patch(url + f"/questions/{q2['id']}", headers=h, json={"status": "hidden"}).json()["status"] == "hidden"
+    assert c.patch(url + f"/questions/{q1.json()['id']}", headers=h, json={"status": "answered"}).status_code == 200
+    seen = c.get(pub + f"/questions?t={b}").json()["questions"]
+    assert [(q["id"], q["status"]) for q in seen] == [(q1.json()["id"], "answered")]
+    assert c.post(pub + f"/questions/{q2['id']}/vote", json={"token": b}).status_code == 404
+    assert len(c.get(url + "/questions", headers=h).json()["questions"]) == 2
+    other, *_ = setup(c, "web6@x.com")
+    assert c.get(url + "/questions", headers=other).status_code in (403, 404)
+    assert c.patch(url + f"/questions/{q2['id']}", headers=other, json={"status": "open"}).status_code in (403, 404)
+    assert c.patch(url + f"/questions/{q2['id']}", headers=h, json={"status": "pinned"}).status_code == 422
+
+    # a burst is slowed down (5 per 10 minutes each); after the event, no new questions
+    for k in range(4):
+        assert c.post(pub + "/questions", json={"token": a, "text": f"more {k}"}).status_code == 201
+    assert c.post(pub + "/questions", json={"token": a, "text": "one too many"}).status_code == 429
+    c.patch(url, headers=h, json={"status": "ended"})
+    assert c.post(pub + "/questions", json={"token": b, "text": "late"}).status_code == 409
+    assert c.get(pub + f"/questions?t={b}").json()["can_ask"] is False
+    # the studio's webinars can be looked up by studio; deleting the event deletes its questions
+    assert [x["id"] for x in c.get(f"/api/v1/workspaces/{w}/webinars?studio_id={s['id']}", headers=h).json()] == [ev["id"]]
+    assert c.get(f"/api/v1/workspaces/{w}/webinars?studio_id=nope", headers=h).json() == []
+    assert c.delete(url, headers=h).status_code == 204
+    with SessionLocal() as db:
+        from app.models import WebinarQuestion
+        assert not db.scalars(select(WebinarQuestion).where(WebinarQuestion.webinar_id == ev["id"])).all()

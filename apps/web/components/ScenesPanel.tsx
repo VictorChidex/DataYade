@@ -1,10 +1,10 @@
 "use client";
-import { Room } from "livekit-client";
+import { Room, RoomEvent } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import SceneStage, { partsFromRoom } from "@/components/SceneStage";
 import { api, Asset, BASE } from "@/lib/api";
 import { START, step, type Director } from "@/lib/director";
-import { DEFAULT_STAGE, H, Layout, moved, onStage, sceneForKey, sceneThumb, StageState, W } from "@/lib/stage";
+import { DEFAULT_STAGE, H, Layout, moved, onStage, parseStage, sceneForKey, sceneThumb, StageState, W } from "@/lib/stage";
 
 type Scene = { id: string; name: string; state: StageState };
 const LAYOUTS: [Layout, string][] = [["grid", "Grid"], ["speaker", "Speaker"], ["side", "Side by side"], ["solo", "Solo"], ["screen", "Screen"]];
@@ -67,6 +67,14 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
       return next;
     });
   }, [flush]);
+
+  // follow stage changes made elsewhere (a co-host, the audience questions panel) unless an edit of ours is on its way
+  useEffect(() => {
+    if (!room) return;
+    const on = (md: string | undefined) => { const q = queue.current; if (!q.next && !q.busy && md) setState(parseStage(md)); };
+    room.on(RoomEvent.RoomMetadataChanged, on);
+    return () => { room.off(RoomEvent.RoomMetadataChanged, on); };
+  }, [room]);
 
   const parts = partsFromRoom(room).filter(p => !p.identity.startsWith("EG_"));
   const live = onStage(state, parts);

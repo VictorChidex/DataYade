@@ -32,3 +32,12 @@ test("ics has the event, an end time and escaped text", () => {
   assert.match(s, /DESCRIPTION:Line 1\\nLine 2\\n\\nWatch: http:\/\/x\/e\/abc\r\n/);
   assert.ok(s.startsWith("BEGIN:VCALENDAR\r\n") && s.endsWith("END:VCALENDAR\r\n"));
 });
+
+test("questionBanner uses the first name and fits the banner", async () => {
+  const { questionBanner } = await import("./webinar.ts");
+  assert.equal(questionBanner({ name: "Ada Lovelace", text: " How do you  cut? " }), "Ada asks: How do you cut?");
+  assert.equal(questionBanner({ name: "  ", text: "Hi" }), "Someone asks: Hi");
+  const long = questionBanner({ name: "Bob", text: "word ".repeat(80) });
+  assert.equal(long.length <= 200, true);
+  assert.ok(long.startsWith("Bob asks: word") && long.endsWith("…"));
+});

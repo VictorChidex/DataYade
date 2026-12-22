@@ -29,7 +29,7 @@ Cost controls come first (owner's cloud-cost requirement: no single user may run
 5. ~~**Brand kits**~~ (done, v1.138.0): saved colours, logo and lower-third styles applied to a studio in one step.
 6. ~~**Local per-participant recording**~~ (done: v1.139.0 recording and chunked upload; v1.140.0 tracks lined up in one project; v1.141.0 recovery after a reload): MediaRecorder in each browser, chunks through the existing resumable upload, recovery after a reload, tracks aligned on the server.
 7. **AI production director** (rule-based first: "Follow the speaker" done in v1.142.0), then **repurposing** (highlight finder from transcripts: done in v1.143.0, rule-based).
-8. ~~**Webinars**~~ (done, v1.144.0: registration, event page, live watch, replay; not yet: reminder emails, viewer chat/Q&A, attendee analytics beyond who watched).
+8. ~~**Webinars**~~ (done, v1.144.0: registration, event page, live watch, replay; audience questions added in v1.145.0; not yet: reminder emails, viewer chat, attendee analytics beyond who watched).
 
 ## Waiting on the owner
 - Desktop app: Rust, Tauri and the MSVC build tools are installed (v1.130.0 shell); code-signing certificate (Windows) and Apple Developer Program + a Mac (macOS) for signed releases (DESKTOP_INSTALLATION.md).

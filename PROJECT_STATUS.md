@@ -51,6 +51,21 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Webinar audience questions (v1.145.0)
+Viewers couldn't take part in a webinar; now they can send questions to the host.
+- **Event page:** a registered person sees a **Questions** box before and during the event. They can ask (500 characters), see everyone's questions with first names only (their own marked "You"), and upvote or take the upvote back. Open questions with the most votes come first, answered ones after, and hidden ones disappear. It refreshes every 5 s.
+- **Studio (host side):** an **Audience questions** panel for the studio's live (or next scheduled) webinar shows full names, votes and status. Each question can be marked **Answered**, **Reopened** or **Hidden**, or shown on screen with **Show on screen**: the stage banner then reads "Ada asks: …", in the stream, on stage and in every viewer's live view. **Off screen** puts back the banner as it was.
+- **Scenes panel:** it now follows stage changes made elsewhere (by this panel or a co-host) instead of overwriting them on its next edit.
+- **Limits:** 5 questions per person per 10 minutes and 1000 per event. Nothing new can be asked after the event ends. Questions are deleted with the webinar or the workspace and are in the data export.
+
+How it was checked:
+- **Tests:** 1 new API test (asking, the whitespace clean-up, refusing bad links and empty or long text, vote toggling and order, first names only for viewers, hiding and answering, permissions, the burst limit, no questions after the end, looking up a studio's webinars, deletion with the webinar) and 1 web test (banner text). Totals: 322 API, 213 web.
+- **In the browser,** with a test webinar set live and two made-up attendees:
+  - The viewer's page showed the other person's question under their first name. Asking and upvoting worked and the order followed the votes.
+  - In the viewer's live view, "Show on screen" (run as the host through the API, the same call the panel makes) showed "Second asks: Will the replay be shared afterwards?" in the banner within 2 s.
+  - Marking it answered moved it down with an "answered" label, and taking it off screen restored the earlier banner.
+- **Not seen:** the host's panel itself. The browser had lost its sign-in and I didn't type the account password, so the panel's display is covered by the type check only. The test webinar was deleted afterwards.
+
 ## Webinars: event page, registration, live watch, replay (v1.144.0)
 Roadmap item 8. A studio can now host a public event that people sign up for, watch live and replay later.
 - **Hosts (dashboard, "Webinars"):** schedule a webinar on a studio (title, start, length, description). Each one has:

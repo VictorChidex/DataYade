@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import SceneStage, { partsFromRoom } from "@/components/SceneStage";
 import { BASE } from "@/lib/api";
 import { DEFAULT_STAGE, parseStage } from "@/lib/stage";
-import { EventInfo, ics, pickToken, startsIn } from "@/lib/webinar";
+import { AudienceQuestion, EventInfo, ics, pickToken, startsIn } from "@/lib/webinar";
 
 type Watch = { mode: "live"; url: string; token: string; name: string } | { mode: "replay"; src: string; name: string } | { mode: "wait"; status: string; name: string };
 
@@ -16,6 +16,42 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : Array.isArray(j.detail) ? "Check your name and email." : `Request failed (${r.status})`);
   return j as T;
+}
+
+/** Questions for the host: ask, see what others asked (first names only), upvote. Refreshes every 5 s. */
+function Questions({ slug, token }: { slug: string; token: string }) {
+  const [qs, setQs] = useState<AudienceQuestion[]>([]);
+  const [canAsk, setCanAsk] = useState(false);
+  const [text, setText] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+  const load = useCallback(() => call<{ questions: AudienceQuestion[]; can_ask: boolean }>(`/events/${slug}/questions?t=${encodeURIComponent(token)}`)
+    .then(r => { setQs(r.questions); setCanAsk(r.can_ask); }).catch(() => {}), [slug, token]);
+  useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, [load]);
+  async function ask(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true); setErr("");
+    try { await call(`/events/${slug}/questions`, { method: "POST", body: JSON.stringify({ token, text }) }); setText(""); await load(); }
+    catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
+  }
+  const vote = (q: AudienceQuestion) => call(`/events/${slug}/questions/${q.id}/vote`, { method: "POST", body: JSON.stringify({ token }) }).then(load).catch(x => setErr((x as Error).message));
+  if (!canAsk && !qs.length) return null;
+  return (
+    <section className="space-y-3 rounded-lg border border-line bg-panel p-4 text-sm" data-testid="questions">
+      <h2 className="font-medium">Questions</h2>
+      {canAsk && <form onSubmit={ask} className="flex gap-2">
+        <input required maxLength={500} value={text} onChange={e => setText(e.target.value)} placeholder="Ask the host a question" aria-label="Your question" className="flex-1 rounded-md border border-line bg-raised px-3 py-2" />
+        <button disabled={busy || !text.trim()} className="rounded-md bg-accent px-4 font-medium text-black disabled:opacity-50">Ask</button>
+      </form>}
+      {canAsk && <p className="text-xs text-mute">Everyone watching sees your question with your first name.</p>}
+      {err && <p className="text-xs text-accent" role="alert">{err}</p>}
+      <ul className="space-y-2">
+        {qs.map(q => <li key={q.id} className="flex items-start gap-3" data-testid="question">
+          <button onClick={() => vote(q)} aria-pressed={!!q.voted} title={q.voted ? "Take your upvote back" : "Upvote: you'd like this answered too"}
+            className={`min-w-10 rounded border px-2 py-1 text-xs ${q.voted ? "border-accent text-accent" : "border-line"}`}>▲ {q.votes}</button>
+          <div><div className="text-xs text-mute">{q.mine ? "You" : q.name}{q.status === "answered" ? " · answered" : ""}</div><p className="whitespace-pre-wrap">{q.text}</p></div>
+        </li>)}
+        {!qs.length && <li className="text-xs text-mute">No questions yet.</li>}
+      </ul>
+    </section>
+  );
 }
 
 export default function EventPage() {
@@ -125,6 +161,7 @@ export default function EventPage() {
           <button disabled={busy} className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-black">Register</button>
         </form>
         : <p className="text-sm text-mute">{ev.registration_note || "Registration is closed."}</p>}
+      {token && <Questions slug={slug} token={token} />}
       {err && <p className="text-sm text-accent" role="alert">{err}</p>}
     </main>
   );
