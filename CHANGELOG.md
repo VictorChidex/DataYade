@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.159.0 — Cancellation emails
+- Cancelling a webinar registration (or waiting-list place) now sends a confirmation email with a link to register again.
+
 ## 1.158.0 — Banner fix
 - A poll on screen no longer overwrites an audience question the host puts in the banner after it.
 

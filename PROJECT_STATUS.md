@@ -51,6 +51,16 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Cancellation emails for webinars (v1.159.0)
+Cancelling a webinar registration used to happen silently. Now an email confirms it.
+- **Subject:** "Cancelled: <title>".
+- **Body:** greets the person by first name and gives the event's time in their own zone. It says whether a registration or a waiting-list place was cancelled, that the personal link no longer works, and that their details, questions and votes were deleted.
+- **Register again:** the email links to the event page so they can register again, unless the event has already ended. It never contains the old personal link. It also says what to do if someone else cancelled using their link.
+
+How it was checked:
+- **Tests:** 1 new API test (waiting-list and seated cancellations, no link in the email, no "register again" after the event ends). The waiting-list test was updated, since the promotion email now comes before the cancellation email. 335 API tests pass.
+- **In the browser:** signed in as the local test host, I scheduled a webinar from the dashboard, registered on its page, then used "Cancel my registration". The page went back to the sign-up form, and the outbox held the email: "Hi Cara", "Wednesday 23 December 2026, 11:00 EST", and the event-page link. That check led to one small change: a blank line now separates the last two paragraphs. The test webinar was deleted.
+
 ## Host screens checked, banner fix (v1.158.0)
 With a throwaway local account (approved by you, password generated and kept inside the browser), the host screens of the recent webinar features were finally checked in the browser. Two test viewers (scripted, no sign-in) registered, watched, asked, chatted and voted.
 - **Dashboard:** the webinar line with its switches (registration open, reminder emails, replay email, replay choice) showed; "Open doors (go live)" worked; the attendance line read "2 watching now · 2 came live (avg 1 min)", and the registrations list showed "live 1 min" for each.

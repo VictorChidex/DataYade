@@ -420,9 +420,18 @@ def cancel(slug: str, body: WatchIn, db: Session = Depends(get_db)):
         if r.id in (p.votes or {}):
             p.votes = {k: v for k, v in p.votes.items() if k != r.id}
     db.execute(delete(WebinarChat).where(WebinarChat.webinar_id == w.id, WebinarChat.registration_id == r.id))
+    email, name, when = r.email, _first(r.name), local_time(w.starts_at, r.tz_offset, r.tz_label)
+    was_waiting = bool(r.waitlisted)
     db.delete(r)
     db.commit()
     _promote(db, w)
+    again = (f"Changed your mind? Register again (if there's still room): {settings.app_url}/e/{w.slug}\n\n"
+             if w.status != "ended" else "")
+    mailer.send(email, f"Cancelled: {w.title}",
+                f"Hi {name},\n\nYou've cancelled your {'place on the waiting list' if was_waiting else 'registration'} for \"{w.title}\" "
+                f"({when}).\n\nYour personal link no longer works, and your name, email, questions and votes for this "
+                f"event have been deleted.\n\n{again}"
+                "If you didn't do this, someone with your link did; you can register again from the event page.\n")
     return Response(status_code=204)
 
 

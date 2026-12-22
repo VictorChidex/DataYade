@@ -459,7 +459,9 @@ def test_waiting_list(c, monkeypatch):  # noqa: F811
         assert [t for t, *_ in sent if t == "bo13@example.com"] == []
     sent.clear()
     assert c.post(pub + "/cancel", json={"token": a["token"]}).status_code == 204   # Ann's seat goes to Bo
-    assert sent[-1][0] == "bo13@example.com" and sent[-1][1].startswith("You're in") and b["token"] in sent[-1][2]
+    assert [m[:2] for m in sent][-1] == ("ann13@example.com", "Cancelled: Editing tips live")
+    bo = next(m for m in sent if m[0] == "bo13@example.com")
+    assert bo[1].startswith("You're in") and b["token"] in bo[2]
     assert c.post(pub + "/watch", json={"token": b["token"]}).json()["mode"] == "wait"
     assert c.get(url + "/registrations", headers=h).json()["registrations"][0]["waitlisted"] is False
 
@@ -534,3 +536,29 @@ def test_confirmation_email_has_a_calendar_link_without_the_secret(c, monkeypatc
     q = parse_qs(urlparse(link).query)
     assert q["dates"] == ["20270701T160000Z/20270701T164500Z"] and q["text"] == ["Editing tips live"]
     assert q["location"][0].endswith(f"/e/{ev['slug']}") and tok not in link
+
+
+def test_cancelling_sends_a_confirmation_without_the_link(c, monkeypatch):  # noqa: F811
+    sent = []
+    monkeypatch.setattr(mailer, "send", lambda to, subject, body: sent.append((to, subject, body)))
+    h, w, s, _ = setup(c, "web17@x.com")
+    ev, url = make(c, h, w, s, max_attendees=1)
+    pub = f"/api/v1/events/{ev['slug']}"
+    a = c.post(pub + "/register", json={"name": "Ann Lee", "email": "ann17@example.com"}).json()["token"]
+    b = c.post(pub + "/register", json={"name": "Bo", "email": "bo17@example.com"}).json()["token"]   # waiting
+    sent.clear()
+    assert c.post(pub + "/cancel", json={"token": b}).status_code == 204
+    to, subject, body = sent[-1]
+    assert to == "bo17@example.com" and subject == "Cancelled: Editing tips live"
+    assert "place on the waiting list" in body and "Hi Bo" in body and b not in body
+    assert f"/e/{ev['slug']}" in body and "Register again" in body
+    sent.clear()
+    assert c.post(pub + "/cancel", json={"token": a}).status_code == 204
+    assert [m[:2] for m in sent] == [("ann17@example.com", "Cancelled: Editing tips live")]
+    assert "your registration for" in sent[0][2] and a not in sent[0][2]
+    # once it has ended there's nothing to register for again
+    c2 = c.post(pub + "/register", json={"name": "Cy", "email": "cy17@example.com"}).json()["token"]
+    c.patch(url, headers=h, json={"status": "ended"})
+    sent.clear()
+    c.post(pub + "/cancel", json={"token": c2})
+    assert "Register again" not in sent[-1][2]
