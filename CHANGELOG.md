@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.173.0 — Typed production director
+- Run the studio stage with typed commands ("focus on Alice; lower third Alice Smith, Host"), chained, with undo. Rule-based, no AI cost.
+
 ## 1.172.0 — QR code for two-step sign-in
 - The two-step sign-in setup shows a QR code for authenticator apps; the typed key is still there.
 

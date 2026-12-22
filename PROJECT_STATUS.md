@@ -51,6 +51,38 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Typed production director (v1.173.0)
+The first piece of roadmap phase 7 (production director) at $0: the studio's Scenes panel has a "Tell the director" box at the top. It runs on fixed rules, with no AI model, so it's free, instant and predictable.
+
+**What you can type:**
+- **Layouts:** "grid", "switch to speaker view", "side by side", "screen share".
+- **People:** "focus on Alice", "solo Bob", "take Carol off stage", "bring Carol back", "everyone back".
+  - Names match a full name, or a unique first-name or word prefix.
+  - Two possible matches gives "could be Carol King or Carla Diaz"; nobody matching lists who is here.
+- **Graphics:**
+  - "lower third Jane Doe, CEO" (also with " - " or "|" between name and title)
+  - "banner Q&A starts now", "hide banner"
+  - "show qr https://… Scan to register"
+  - "names off", "show logo"
+  - "clean screen" hides the lower third, banner, QR code and countdown.
+- **Countdown:** "5 minute countdown", or "countdown 90 seconds Back soon" (up to 180 minutes).
+- **Scenes:** "scene Intro" applies a saved scene by name.
+- **Several at once:** join commands with ";" or "then", up to 6. It's all or nothing: if any part isn't understood, nothing changes and the reply names that part.
+
+**How it behaves:**
+- **Undo** steps back up to 20 commands.
+- **Auto-director:** featuring someone by command turns off "follow the speaker", like picking them in the menu does.
+- **Saving:** commands go through the same stage save as the buttons, so the server still checks everything (QR links, lengths).
+- **Help:** "What can I say?" lists examples you can click.
+
+**How it was checked:**
+- **Tests:** 4 new web tests in `lib/commands.test.ts`, covering every command type, unclear and unknown names, all-or-nothing chains, scenes by name, and polite or punctuated commands ("Please take Carol King off stage."). Totals: 361 API (no API change), 240 web.
+- **In a live studio** (my test studio, own tab):
+  - "solo host then lower third Host Check, Your host; banner Welcome to the show!" gave the solo layout, the lower third and the banner.
+  - "grid; make it sparkle" changed nothing and named the unknown part.
+  - "2 minute countdown Back soon" showed the countdown, and "clean screen" hid everything.
+  - Three undos put the studio back exactly as it was (side-by-side layout, its poll banner).
+
 ## QR code for two-step sign-in setup (v1.172.0)
 Setting up two-step sign-in used to mean typing a 32-character key into an authenticator app. Now the account page shows a QR code to scan, with the key and setup link still below it for anyone who can't scan.
 - **How it's made:** the code is made on the server (segno) from the authenticator link and returned inside the signed-in setup reply, as a PNG data image. The secret never goes into a URL, a log or a cache, and the public `/qr` maker still refuses non-web links like this one.

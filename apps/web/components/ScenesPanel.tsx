@@ -1,5 +1,6 @@
 "use client";
 import { qrOk } from "@/lib/qr";
+import { EXAMPLES, runCommands } from "@/lib/commands";
 import { Room, RoomEvent } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import SceneStage, { partsFromRoom } from "@/components/SceneStage";
@@ -125,6 +126,24 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // Typed commands ("focus on Alice; lower third Alice Smith, Host"): rules, applied through the same save as the buttons
+  const [cmd, setCmd] = useState("");
+  const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
+  const [undo, setUndo] = useState<StageState[]>([]);
+  function runCmd(e: React.FormEvent) {
+    e.preventDefault();
+    const r = runCommands(cmd, state, parts.map(p => ({ identity: p.identity, name: p.name })), scenes);
+    if (!r.ok) { setSaid({ ok: false, text: r.error }); return; }
+    setUndo(u => [...u.slice(-19), state]);
+    if ("scene" in r) { const sc = scenes.find(x => x.id === r.scene.id); if (sc) applyScene(sc); }
+    else { if (auto && r.state.focus !== state.focus) setDirector(false); change(() => r.state, true); }
+    setSaid({ ok: true, text: r.said.join(" · ") }); setCmd("");
+  }
+  function undoLast() {
+    const prev = undo[undo.length - 1]; if (!prev) return;
+    setUndo(u => u.slice(0, -1)); change(() => prev, true); setSaid({ ok: true, text: "Undone" });
+  }
+
   function showLowerThird(seconds?: number) {
     if (hideTimer.current) clearTimeout(hideTimer.current);
     change(s => ({ ...s, lower_third: { ...s.lower_third, visible: true } }), true);
@@ -135,6 +154,18 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
     <section aria-label="Scenes" className="space-y-2" data-testid="scenes" data-layout={state.layout}>
       <div className="flex items-center"><div className="uppercase tracking-wide text-mute">Stream preview</div><span className="ml-auto text-mute">{saving ? "saving…" : ""}</span></div>
       <div className="overflow-hidden rounded border border-line"><SceneStage state={state} parts={parts} apiBase={BASE} /></div>
+
+      <form className={sec} onSubmit={runCmd} data-testid="director">
+        <div className={lbl}>Tell the director</div>
+        <div className="flex gap-1">
+          <input aria-label="Director command" className={inp} maxLength={400} placeholder="e.g. focus on Alice; lower third Alice Smith, Host" value={cmd} onChange={e => setCmd(e.target.value)} />
+          <button className="rounded border border-line px-2 hover:border-accent" disabled={!cmd.trim()}>Go</button>
+          <button type="button" className="rounded border border-line px-2 hover:border-accent disabled:opacity-40" disabled={!undo.length} onClick={undoLast} title="Put the stage back as it was before the last command">Undo</button></div>
+        {said && <p role={said.ok ? "status" : "alert"} data-testid="director-said" className={said.ok ? "text-ink" : "text-accent"}>{said.text}</p>}
+        <details><summary className="cursor-pointer text-mute">What can I say?</summary>
+          <ul className="mt-1 space-y-0.5 text-mute">{EXAMPLES.map(x => <li key={x}><button type="button" className="underline" onClick={() => setCmd(x)}>{x}</button></li>)}</ul>
+          <p className="mt-1 text-mute">Join several with “;” or “then”. Fixed rules, no AI: it does exactly what it says, and nothing if any part isn't understood.</p></details>
+      </form>
 
       <div className={sec}>
         <div className={lbl}>Layout</div>
