@@ -462,3 +462,38 @@ def test_waiting_list(c, monkeypatch):  # noqa: F811
     assert sent[-1][0] == "bo13@example.com" and sent[-1][1].startswith("You're in") and b["token"] in sent[-1][2]
     assert c.post(pub + "/watch", json={"token": b["token"]}).json()["mode"] == "wait"
     assert c.get(url + "/registrations", headers=h).json()["registrations"][0]["waitlisted"] is False
+
+
+def test_chat(c, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(mailer, "send", lambda *a: None)
+    h, w, s, _ = setup(c, "web14@x.com")
+    ev, url = make(c, h, w, s)
+    pub = f"/api/v1/events/{ev['slug']}"
+    a, b = (c.post(pub + "/register", json={"name": n, "email": f"{n.split()[0].lower()}14@example.com"}).json()["token"] for n in ("Ann Lee", "Bo Wu"))
+    say = lambda t, text: c.post(pub + "/chat", json={"token": t, "text": text})  # noqa: E731
+    assert say(a, "hi").status_code == 409                       # not live yet
+    assert c.get(pub + f"/chat?t={a}").json() == {"messages": [], "removed": [], "open": False}
+    c.patch(url, headers=h, json={"status": "live"})
+    m1 = say(a, "  Hello   from Ann ").json()
+    assert m1["name"] == "Ann" and m1["text"] == "Hello from Ann" and m1["mine"] and not m1["host"]
+    m2 = c.post(url + "/chat", headers=h, json={"text": "Welcome everyone"}).json()
+    assert m2["host"] is True and m2["id"] > m1["id"]
+    seen = c.get(pub + f"/chat?t={b}").json()
+    assert seen["open"] and [m["text"] for m in seen["messages"]] == ["Hello from Ann", "Welcome everyone"] and not seen["messages"][0]["mine"]
+    assert "email" not in json.dumps(seen) and "Lee" not in json.dumps(seen)
+    assert [m["text"] for m in c.get(pub + f"/chat?t={b}&after={m1['id']}").json()["messages"]] == ["Welcome everyone"]
+    m3 = say(b, "spam").json()
+    assert c.patch(f"{url}/chat/{m3['id']}", headers=h, json={"hidden": True}).json()["hidden"] is True
+    after = c.get(pub + f"/chat?t={a}").json()
+    assert "spam" not in [m["text"] for m in after["messages"]] and m3["id"] in after["removed"]
+    assert [m["hidden"] for m in c.get(url + "/chat", headers=h).json()["messages"]] == [False, False, True]   # the host still sees it
+    assert say(a, "   ").status_code == 422 and say("x" * 20, "hi").status_code == 403
+    for i in range(8):
+        r = say(b, f"m{i}")
+    assert r.status_code == 429
+    assert c.post(pub + "/cancel", json={"token": a}).status_code == 204   # cancelling takes their messages too
+    assert all(m["name"] != "Ann" for m in c.get(url + "/chat", headers=h).json()["messages"])
+    other = setup(c, "web14b@x.com")[0]
+    assert c.get(url + "/chat", headers=other).status_code in (403, 404)
+    c.patch(url, headers=h, json={"status": "ended"})
+    assert say(b, "late").status_code == 409

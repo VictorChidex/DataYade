@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from . import livekit
 from .config import settings
-from .models import (Webinar, WebinarPoll, WebinarQuestion, WebinarRegistration, UploadSession, Asset, AuditLog, Broadcast, EmailToken, Job, Membership, Project, Recording, Transcript, RefreshToken, Studio,
+from .models import (Webinar, WebinarChat, WebinarPoll, WebinarQuestion, WebinarRegistration, UploadSession, Asset, AuditLog, Broadcast, EmailToken, Job, Membership, Project, Recording, Transcript, RefreshToken, Studio,
                      StreamDestination, StudioInvite, StudioRequest, LocalTake, LocalTrack, UsageEvent, User, Workspace, WorkspaceInvite, LoginThrottle)
 from .storage import remove_file, storage
 
@@ -109,6 +109,7 @@ def delete_workspace_data(db: Session, ws_id: str) -> dict:
     for wid in db.scalars(select(Webinar.id).where(Webinar.workspace_id == ws_id)).all():   # registrants' names and emails too
         db.execute(delete(WebinarQuestion).where(WebinarQuestion.webinar_id == wid))
         db.execute(delete(WebinarPoll).where(WebinarPoll.webinar_id == wid))
+        db.execute(delete(WebinarChat).where(WebinarChat.webinar_id == wid))
         db.execute(delete(WebinarRegistration).where(WebinarRegistration.webinar_id == wid))
     db.execute(delete(Webinar).where(Webinar.workspace_id == ws_id))
     studios = db.scalars(select(Studio).where(Studio.workspace_id == ws_id)).all()
@@ -226,6 +227,8 @@ def build_export(db: Session, user: User, include_media: bool) -> Path:
         "webinar_registrations": _strip(_rows(db, WebinarRegistration, WebinarRegistration.webinar_id.in_(
             select(Webinar.id).where(Webinar.workspace_id.in_(ws_ids))))),
         "webinar_questions": _rows(db, WebinarQuestion, WebinarQuestion.webinar_id.in_(
+            select(Webinar.id).where(Webinar.workspace_id.in_(ws_ids)))),
+        "webinar_chat": _rows(db, WebinarChat, WebinarChat.webinar_id.in_(
             select(Webinar.id).where(Webinar.workspace_id.in_(ws_ids)))),
         "webinar_polls": _rows(db, WebinarPoll, WebinarPoll.webinar_id.in_(
             select(Webinar.id).where(Webinar.workspace_id.in_(ws_ids)))),

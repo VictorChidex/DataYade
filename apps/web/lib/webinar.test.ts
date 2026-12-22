@@ -71,3 +71,12 @@ test("poll percentages add up to 100 and the banner reads well", async () => {
   assert.equal(percents([7, 3, 5, 1]).reduce((a, b) => a + b, 0), 100);
   assert.equal(pollBanner({ question: "Which tip next?", options: ["Cuts", "Colour", "Audio"], counts: [3, 2, 1] }), "Poll: Which tip next? · Cuts 50% · Colour 33% · Audio 17%");
 });
+
+test("mergeChat adds new messages once, in order, and drops removed ones", async () => {
+  const { mergeChat } = await import("./webinar.ts");
+  const m = (id: number) => ({ id, name: "A", text: `t${id}`, host: false, created_at: "" });
+  const list = mergeChat([m(1), m(2)], [m(2), m(4), m(3)]);
+  assert.deepEqual(list.map(x => x.id), [1, 2, 3, 4]);
+  assert.deepEqual(mergeChat(list, [], [2, 9]).map(x => x.id), [1, 3, 4]);
+  assert.deepEqual(mergeChat(list, [m(5)], [], 2).map(x => x.id), [4, 5]);
+});

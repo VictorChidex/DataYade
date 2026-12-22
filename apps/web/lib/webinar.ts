@@ -94,3 +94,13 @@ export function pollBanner(p: Pick<Poll, "question" | "options" | "counts">): st
   const pc = percents(p.counts ?? p.options.map(() => 0));
   return [`Poll: ${p.question}`, ...p.options.map((o, i) => `${o} ${pc[i]}%`)].join(" · ").slice(0, 200);
 }
+
+export type ChatMessage = { id: number; name: string; text: string; host: boolean; created_at: string; mine?: boolean; hidden?: boolean };
+
+/** Adds newly fetched messages to the list (no doubles, in order), drops removed ones, keeps the newest `keep`. */
+export function mergeChat(list: ChatMessage[], incoming: ChatMessage[], removed: number[] = [], keep = 300): ChatMessage[] {
+  const gone = new Set(removed);
+  const byId = new Map(list.map(m => [m.id, m]));
+  for (const m of incoming) byId.set(m.id, m);
+  return [...byId.values()].filter(m => !gone.has(m.id)).sort((a, b) => a.id - b.id).slice(-keep);
+}

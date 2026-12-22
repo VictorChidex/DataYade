@@ -27,7 +27,7 @@ from ..storage import storage
 from ..config import settings
 from ..db import get_db
 from ..deps import current_user, require_role
-from ..models import Asset, AuditLog, Studio, User, Webinar, WebinarPoll, WebinarQuestion, WebinarRegistration, Workspace
+from ..models import Asset, AuditLog, Studio, User, Webinar, WebinarChat, WebinarPoll, WebinarQuestion, WebinarRegistration, Workspace
 
 log = logging.getLogger("dy.webinars")
 router = APIRouter(prefix="/workspaces/{workspace_id}/webinars", tags=["webinars"])
@@ -227,6 +227,7 @@ def delete_webinar(workspace_id: str, webinar_id: str, user: User = Depends(curr
     w = _get(db, user, workspace_id, webinar_id, "editor")
     db.execute(delete(WebinarQuestion).where(WebinarQuestion.webinar_id == w.id))
     db.execute(delete(WebinarPoll).where(WebinarPoll.webinar_id == w.id))
+    db.execute(delete(WebinarChat).where(WebinarChat.webinar_id == w.id))
     db.execute(delete(WebinarRegistration).where(WebinarRegistration.webinar_id == w.id))
     db.delete(w)
     db.commit()
@@ -406,6 +407,7 @@ def cancel(slug: str, body: WatchIn, db: Session = Depends(get_db)):
     for p in db.scalars(select(WebinarPoll).where(WebinarPoll.webinar_id == w.id)):
         if r.id in (p.votes or {}):
             p.votes = {k: v for k, v in p.votes.items() if k != r.id}
+    db.execute(delete(WebinarChat).where(WebinarChat.webinar_id == w.id, WebinarChat.registration_id == r.id))
     db.delete(r)
     db.commit()
     _promote(db, w)
@@ -640,6 +642,102 @@ def poll_vote(slug: str, poll_id: str, body: PollVoteIn, db: Session = Depends(g
     p.votes = {**(p.votes or {}), r.id: body.option}
     db.commit()
     return _p_out(p, r.id)
+
+
+# ---------------------------------------------------------------- chat
+MAX_CHAT = 5000      # messages per webinar
+CHAT_PAGE = 100      # newest messages sent to a page that just opened; later it asks for what came after
+
+
+def _c_out(m: WebinarChat, me: str = "", host: bool = False) -> dict:
+    o = {"id": m.id, "name": m.name, "text": m.text, "host": bool(m.user_id), "created_at": _aware(m.created_at).isoformat()}
+    if host:
+        o["hidden"] = m.hidden
+    elif me:
+        o["mine"] = m.registration_id == me
+    return o
+
+
+def _chat(db, w: Webinar, after: int, with_hidden: bool) -> list[WebinarChat]:
+    q = select(WebinarChat).where(WebinarChat.webinar_id == w.id, WebinarChat.id > after)
+    if not with_hidden:
+        q = q.where(WebinarChat.hidden.is_(False))
+    return list(reversed(db.scalars(q.order_by(WebinarChat.id.desc()).limit(CHAT_PAGE)).all()))
+
+
+def _post(db, w: Webinar, name: str, text: str, registration_id: str = "", user_id: str = "") -> WebinarChat:
+    text = " ".join(text.split())[:300]
+    if not text:
+        raise HTTPException(422, "Write a message first")
+    if (db.scalar(select(func.count()).select_from(WebinarChat).where(WebinarChat.webinar_id == w.id)) or 0) >= MAX_CHAT:
+        raise HTTPException(409, "The chat is full for this event")
+    m = WebinarChat(webinar_id=w.id, registration_id=registration_id, user_id=user_id, name=name[:80], text=text)
+    db.add(m)
+    db.commit()
+    return m
+
+
+class ChatIn(BaseModel):
+    token: str = Field(min_length=10, max_length=80)
+    text: str = Field(min_length=1, max_length=300)
+
+
+@public.get("/{slug}/chat")
+def public_chat(slug: str, t: str, after: int = 0, db: Session = Depends(get_db)):
+    """Messages after `after` (the newest 100 when 0), first names only; open while the event is live."""
+    w = _event(db, slug)
+    r = _registration(db, w, t)
+    removed = db.scalars(select(WebinarChat.id).where(WebinarChat.webinar_id == w.id, WebinarChat.hidden.is_(True))
+                         .order_by(WebinarChat.id.desc()).limit(200)).all()
+    return {"messages": [_c_out(m, r.id) for m in _chat(db, w, after, False)], "removed": list(removed),
+            "open": w.status == "live" and not r.waitlisted}
+
+
+@public.post("/{slug}/chat", status_code=201)
+def send_chat(slug: str, body: ChatIn, db: Session = Depends(get_db)):
+    w = _event(db, slug)
+    r = _registration(db, w, body.token)
+    if w.status != "live":
+        raise HTTPException(409, "The chat is open while the event is live")
+    if r.waitlisted:
+        raise HTTPException(403, "You're on the waiting list")
+    ratelimit.hit(f"webinar-chat:{r.id}", 8, 30, "You're sending messages quickly; wait a moment")
+    return _c_out(_post(db, w, _first(r.name), body.text, registration_id=r.id), r.id)
+
+
+@router.get("/{webinar_id}/chat")
+def host_chat(workspace_id: str, webinar_id: str, after: int = 0, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    w = _get(db, user, workspace_id, webinar_id, "editor")
+    return {"messages": [_c_out(m, host=True) for m in _chat(db, w, after, True)]}
+
+
+class HostChatIn(BaseModel):
+    text: str = Field(min_length=1, max_length=300)
+
+
+@router.post("/{webinar_id}/chat", status_code=201)
+def host_send_chat(workspace_id: str, webinar_id: str, body: HostChatIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    w = _get(db, user, workspace_id, webinar_id, "editor")
+    ratelimit.hit(f"webinar-chat-host:{user.id}", 20, 30)
+    return _c_out(_post(db, w, (user.name or "Host").strip() or "Host", body.text, user_id=user.id), host=True)
+
+
+class ChatPatch(BaseModel):
+    hidden: bool
+
+
+@router.patch("/{webinar_id}/chat/{message_id}")
+def moderate_chat(workspace_id: str, webinar_id: str, message_id: int, body: ChatPatch, user: User = Depends(current_user),
+                  db: Session = Depends(get_db)):
+    """Hide a message from viewers (or bring it back). Open pages drop it at their next refresh (the public list
+    carries the ids of removed messages); one brought back reappears when a page reloads."""
+    w = _get(db, user, workspace_id, webinar_id, "editor")
+    m = db.get(WebinarChat, message_id)
+    if not m or m.webinar_id != w.id:
+        raise HTTPException(404, "Message not found")
+    m.hidden = body.hidden
+    db.commit()
+    return _c_out(m, host=True)
 
 
 # ---------------------------------------------------------------- reminder emails

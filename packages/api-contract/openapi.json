@@ -252,6 +252,41 @@
     "title": "ChangeIn",
     "type": "object"
    },
+   "ChatIn": {
+    "properties": {
+     "text": {
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+     },
+     "token": {
+      "maxLength": 80,
+      "minLength": 10,
+      "title": "Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "token",
+     "text"
+    ],
+    "title": "ChatIn",
+    "type": "object"
+   },
+   "ChatPatch": {
+    "properties": {
+     "hidden": {
+      "title": "Hidden",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "hidden"
+    ],
+    "title": "ChatPatch",
+    "type": "object"
+   },
    "ClipIn": {
     "properties": {
      "captions": {
@@ -676,6 +711,21 @@
      }
     },
     "title": "HTTPValidationError",
+    "type": "object"
+   },
+   "HostChatIn": {
+    "properties": {
+     "text": {
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "title": "HostChatIn",
     "type": "object"
    },
    "InitIn": {
@@ -4101,6 +4151,114 @@
      }
     },
     "summary": "Cancel",
+    "tags": [
+     "webinars"
+    ]
+   }
+  },
+  "/api/v1/events/{slug}/chat": {
+   "get": {
+    "description": "Messages after `after` (the newest 100 when 0), first names only; open while the event is live.",
+    "operationId": "public_chat_api_v1_events__slug__chat_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "slug",
+      "required": true,
+      "schema": {
+       "title": "Slug",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "t",
+      "required": true,
+      "schema": {
+       "title": "T",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "after",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "title": "After",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Public Chat",
+    "tags": [
+     "webinars"
+    ]
+   },
+   "post": {
+    "operationId": "send_chat_api_v1_events__slug__chat_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "slug",
+      "required": true,
+      "schema": {
+       "title": "Slug",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChatIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Send Chat",
     "tags": [
      "webinars"
     ]
@@ -11428,6 +11586,221 @@
      }
     },
     "summary": "Update Webinar",
+    "tags": [
+     "webinars"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/webinars/{webinar_id}/chat": {
+   "get": {
+    "operationId": "host_chat_api_v1_workspaces__workspace_id__webinars__webinar_id__chat_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "webinar_id",
+      "required": true,
+      "schema": {
+       "title": "Webinar Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "after",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "title": "After",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Host Chat",
+    "tags": [
+     "webinars"
+    ]
+   },
+   "post": {
+    "operationId": "host_send_chat_api_v1_workspaces__workspace_id__webinars__webinar_id__chat_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "webinar_id",
+      "required": true,
+      "schema": {
+       "title": "Webinar Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HostChatIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Host Send Chat",
+    "tags": [
+     "webinars"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/webinars/{webinar_id}/chat/{message_id}": {
+   "patch": {
+    "description": "Hide a message from viewers (or bring it back). Open pages drop it at their next refresh (the public list\ncarries the ids of removed messages); one brought back reappears when a page reloads.",
+    "operationId": "moderate_chat_api_v1_workspaces__workspace_id__webinars__webinar_id__chat__message_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "webinar_id",
+      "required": true,
+      "schema": {
+       "title": "Webinar Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "message_id",
+      "required": true,
+      "schema": {
+       "title": "Message Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChatPatch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Moderate Chat",
     "tags": [
      "webinars"
     ]

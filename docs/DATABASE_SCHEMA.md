@@ -23,6 +23,7 @@ erDiagram
     webinars ||--o{ webinar_registrations : "webinar_id"
     webinars ||--o{ webinar_questions : "webinar_id"
     webinars ||--o{ webinar_polls : "webinar_id"
+    webinars ||--o{ webinar_chat : "webinar_id"
     studios ||--o{ local_takes : "studio_id"
     local_takes ||--o{ local_tracks : "take_id"
     workspaces ||--o{ studios : "workspace_id"
@@ -299,6 +300,19 @@ Multiple-choice polls the host puts to a webinar's audience (migration 0027). De
 | options | json | no | 2 to 6 different answers, up to 80 characters each |
 | status | string(8) | no | draft (only the host sees it), open (viewers vote) or closed (results for everyone) |
 | votes | json | no | registration id -> answer index (one vote each, changeable while open) |
+| created_at | datetime | no |  |
+
+### `webinar_chat`
+Chat messages during a live webinar (migration 0030). Deleted with the webinar or workspace, and a viewer's own messages when they cancel; part of a member's data export.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | int | no | primary key, increasing (pages ask for messages after an id) |
+| webinar_id | string(32) | no | FK webinars.id, index |
+| registration_id | string(32) | no | the viewer who wrote it (index), empty for the host's side |
+| user_id | string(32) | no | the host-side member who wrote it, empty for viewers |
+| name | string(80) | no | as shown: a viewer's first name, a member's name |
+| text | string(300) | no | spaces collapsed |
+| hidden | bool | no | removed by the host (viewers stop seeing it) |
 | created_at | datetime | no |  |
 
 ### `studio_requests`

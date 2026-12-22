@@ -51,6 +51,17 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Webinar audience chat (v1.154.0)
+Viewers could ask the host questions but couldn't talk to each other. Now there's a live chat.
+- **Viewers (event page):** while the webinar is live, registered viewers (not people on the waiting list) see a Chat box. Messages show first names only, their own as "You", and the host's highlighted with "(host)". The box refreshes every 3 s, stays scrolled to the newest message unless the viewer has scrolled up, and stays readable (closed) after the end. Up to 300 characters, at most 8 messages per person per 30 s.
+- **Host (studio, "Audience chat" panel):** while the studio's webinar is live, read along, reply as yourself, and hide a message (or show it again). Hidden messages disappear from viewers' open pages at their next refresh.
+- **Data:** messages are deleted with the webinar or workspace, and a viewer's own messages when they cancel their registration. They're included in the data export. Up to 5,000 per webinar.
+
+How it was checked:
+- **Tests:** 1 new API test (closed before live and after the end; first names only, no emails; "after" paging; host messages; hiding and the removed list; empty text, wrong link and rate limit refused; cancelling takes a viewer's messages; another workspace refused) and 1 web test (merging and removing messages). Totals: 330 API, 216 → 217 web.
+- **In the browser:** on a live test webinar, I registered and sent a message, which showed as "You". A second viewer and the host then posted through the API; both appeared within a refresh, the host's marked and highlighted. Hiding the second viewer's spam made it disappear from the open page about 2 s later. The test webinar was deleted.
+- **Not seen:** the studio panel (the browser is signed out).
+
 ## Webinar waiting list (v1.153.0)
 A full webinar used to turn new sign-ups away.
 - **Joining:** when every seat is taken, the event page offers "Join the waiting list". It holds as many people as there are seats; beyond that, sign-up is refused. People on it get a "You're on the waiting list" email with their link. Their page shows their place in line ("number 1 in line"); they get no live seat and no reminder emails while waiting.

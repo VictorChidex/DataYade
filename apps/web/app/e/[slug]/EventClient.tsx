@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import SceneStage, { partsFromRoom } from "@/components/SceneStage";
 import { BASE } from "@/lib/api";
 import { DEFAULT_STAGE, parseStage } from "@/lib/stage";
-import { AudienceQuestion, EventInfo, ics, percents, pickToken, Poll, startsIn, zoneAt } from "@/lib/webinar";
+import { AudienceQuestion, ChatMessage, EventInfo, ics, mergeChat, percents, pickToken, Poll, startsIn, zoneAt } from "@/lib/webinar";
 
 type Watch = { mode: "live"; url: string; token: string; name: string } | { mode: "replay"; src: string; name: string } | { mode: "wait"; status: string; name: string } | { mode: "waitlist"; status: string; name: string; position: number };
 
@@ -50,6 +50,44 @@ function Questions({ slug, token }: { slug: string; token: string }) {
         </li>)}
         {!qs.length && <li className="text-xs text-mute">No questions yet.</li>}
       </ul>
+    </section>
+  );
+}
+
+/** Live chat among registered viewers and the host: first names only, refreshed every 3 s while it's open. */
+function Chat({ slug, token }: { slug: string; token: string }) {
+  const [msgs, setMsgs] = useState<ChatMessage[]>([]);
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
+  const last = useRef(0);
+  const box = useRef<HTMLUListElement>(null);
+  const load = useCallback(() => call<{ messages: ChatMessage[]; removed: number[]; open: boolean }>(`/events/${slug}/chat?t=${encodeURIComponent(token)}&after=${last.current}`)
+    .then(r => { setOpen(r.open); setMsgs(l => { const n = mergeChat(l, r.messages, r.removed); last.current = n.length ? n[n.length - 1].id : last.current; return n; }); })
+    .catch(() => {}), [slug, token]);
+  useEffect(() => { load(); const t = setInterval(load, 3000); return () => clearInterval(t); }, [load]);
+  useEffect(() => {   // stay at the bottom unless they scrolled up to read
+    const el = box.current;
+    if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 80) el.scrollTop = el.scrollHeight;
+  }, [msgs]);
+  async function send(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true); setErr("");
+    try { const m = await call<ChatMessage>(`/events/${slug}/chat`, { method: "POST", body: JSON.stringify({ token, text }) }); setText(""); setMsgs(l => mergeChat(l, [m])); }
+    catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
+  }
+  if (!open && !msgs.length) return null;
+  return (
+    <section className="space-y-2 rounded-lg border border-line bg-panel p-4 text-sm" data-testid="chat">
+      <h2 className="font-medium">Chat</h2>
+      <ul ref={box} className="max-h-64 space-y-1 overflow-y-auto">
+        {msgs.map(m => <li key={m.id} data-testid="chat-message"><span className={`mr-1 font-medium ${m.host ? "text-accent" : ""}`}>{m.mine ? "You" : m.name}{m.host ? " (host)" : ""}</span>{m.text}</li>)}
+        {!msgs.length && <li className="text-xs text-mute">Say hello.</li>}
+      </ul>
+      {open ? <form onSubmit={send} className="flex gap-2">
+        <input required maxLength={300} value={text} onChange={e => setText(e.target.value)} placeholder="Message everyone" aria-label="Chat message" className="flex-1 rounded-md border border-line bg-raised px-3 py-2" />
+        <button disabled={busy || !text.trim()} className="rounded-md bg-accent px-4 font-medium text-black disabled:opacity-50">Send</button>
+      </form> : <p className="text-xs text-mute">The chat is closed.</p>}
+      {open && <p className="text-xs text-mute">Everyone watching sees your messages with your first name.</p>}
+      {err && <p className="text-xs text-accent" role="alert">{err}</p>}
     </section>
   );
 }
@@ -217,6 +255,7 @@ export default function EventPage() {
           <button disabled={busy} className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-black">{ev.waitlist ? "Join the waiting list" : "Register"}</button>
         </form>
         : <p className="text-sm text-mute">{ev.registration_note || "Registration is closed."}</p>}
+      {token && <Chat slug={slug} token={token} />}
       {token && <Polls slug={slug} token={token} />}
       {token && <Questions slug={slug} token={token} />}
       {err && <p className="text-sm text-accent" role="alert">{err}</p>}

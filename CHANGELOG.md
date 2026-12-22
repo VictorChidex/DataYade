@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.154.0 — Webinar chat
+- Registered viewers can chat during a live webinar; the host can reply and hide messages from the studio.
+
 ## 1.153.0 — Waiting list
 - Full webinars take sign-ups onto a waiting list; people move up automatically, with an email, when a seat frees.
 

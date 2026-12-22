@@ -1,0 +1,50 @@
+"use client";
+// Studio (host side): the audience chat of the webinar on this studio. Read along, reply as yourself, hide messages.
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api } from "@/lib/api";
+import { ChatMessage, mergeChat } from "@/lib/webinar";
+
+type Web = { id: string; title: string; status: "scheduled" | "live" | "ended"; starts_at: string };
+
+export default function WebinarChatPanel({ ws, studio }: { ws: string; studio: string }) {
+  const [web, setWeb] = useState<Web | null>(null);
+  const [msgs, setMsgs] = useState<ChatMessage[]>([]);
+  const [text, setText] = useState(""); const [err, setErr] = useState("");
+  const last = useRef(0);
+
+  useEffect(() => {   // the live webinar on this studio (chat is only open while live)
+    const pick = () => api<Web[]>(`/workspaces/${ws}/webinars?studio_id=${studio}`).then(list => setWeb(list.find(w => w.status === "live") ?? null)).catch(() => {});
+    pick(); const t = setInterval(pick, 30000); return () => clearInterval(t);
+  }, [ws, studio]);
+  const base = web ? `/workspaces/${ws}/webinars/${web.id}/chat` : "";
+  useEffect(() => { last.current = 0; setMsgs([]); }, [base]);
+  const load = useCallback(() => { if (base) api<{ messages: ChatMessage[] }>(`${base}?after=${last.current}`).then(r => setMsgs(l => {
+    const n = mergeChat(l, r.messages); last.current = n.length ? n[n.length - 1].id : last.current; return n; })).catch(e => setErr(e.message)); }, [base]);
+  useEffect(() => { load(); const t = setInterval(load, 3000); return () => clearInterval(t); }, [load]);
+
+  if (!web) return null;
+  async function send(e: React.FormEvent) {
+    e.preventDefault();
+    try { const m = await api<ChatMessage>(base, { method: "POST", body: JSON.stringify({ text }) }); setText(""); setMsgs(l => mergeChat(l, [m])); setErr(""); }
+    catch (x) { setErr((x as Error).message); }
+  }
+  const hide = (m: ChatMessage, hidden: boolean) => api<ChatMessage>(`${base}/${m.id}`, { method: "PATCH", body: JSON.stringify({ hidden }) })
+    .then(n => setMsgs(l => l.map(x => x.id === n.id ? n : x))).catch(e => setErr(e.message));
+  return (
+    <section className="space-y-2 border-t border-line pt-3 text-sm" data-testid="webinar-chat">
+      <div className="flex items-center gap-2"><h3 className="font-medium">Audience chat</h3><span className="text-xs text-mute">{web.title} · live</span></div>
+      <ul className="max-h-60 space-y-1 overflow-y-auto">
+        {msgs.map(m => <li key={m.id} className={`flex gap-2 ${m.hidden ? "opacity-50 line-through" : ""}`}>
+          <span className="flex-1"><span className={`mr-1 font-medium ${m.host ? "text-accent" : ""}`}>{m.name}</span>{m.text}</span>
+          {!m.host && <button className="text-xs text-mute underline" onClick={() => hide(m, !m.hidden)}>{m.hidden ? "Show" : "Hide"}</button>}
+        </li>)}
+        {!msgs.length && <li className="text-xs text-mute">No messages yet.</li>}
+      </ul>
+      <form onSubmit={send} className="flex gap-2">
+        <input required maxLength={300} value={text} onChange={e => setText(e.target.value)} placeholder="Reply to everyone" aria-label="Host chat message" className="flex-1 rounded border border-line bg-raised px-2 py-1" />
+        <button disabled={!text.trim()} className="rounded bg-accent px-3 text-xs font-medium text-black disabled:opacity-50">Send</button>
+      </form>
+      {err && <p className="text-xs text-accent">{err}</p>}
+    </section>
+  );
+}

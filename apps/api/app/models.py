@@ -230,6 +230,20 @@ class WebinarPoll(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class WebinarChat(Base):
+    """A chat message during a live webinar: from a registered viewer (registration_id) or the host's side (user_id).
+    Numbered in order so pages can ask for "everything after N"."""
+    __tablename__ = "webinar_chat"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    webinar_id: Mapped[str] = mapped_column(ForeignKey("webinars.id"), index=True)
+    registration_id: Mapped[str] = mapped_column(String(32), default="", index=True)
+    user_id: Mapped[str] = mapped_column(String(32), default="")
+    name: Mapped[str] = mapped_column(String(80))   # as shown (viewers: first name; host: their name)
+    text: Mapped[str] = mapped_column(String(300))
+    hidden: Mapped[bool] = mapped_column(default=False)   # removed by the host
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class StudioRequest(Base):
     """A guest waiting to be let into a studio (waiting room). The guest polls with a secret; only its hash is kept."""
     __tablename__ = "studio_requests"
