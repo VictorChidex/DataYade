@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.165.0 — Calendar
+- A month calendar on the dashboard shows webinars (linked to their pages) and broadcasts, with what's coming up next.
+
 ## 1.164.0 — Broadcast history
 - The dashboard lists a workspace's broadcasts: when, how long, where to and how each ended, with this month's time on air.
 

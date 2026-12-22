@@ -1,0 +1,38 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+const at = (y: number, m: number, d: number, h = 10) => new Date(y, m, d, h).toISOString();
+const ev = (id: string, start: string, status = "scheduled") => ({ id, kind: "webinar" as const, title: id, start, minutes: 60, status });
+
+test("monthGrid: Monday-first weeks covering the month, events on their local day in order", async () => {
+  const { monthGrid } = await import("./calendar.ts");
+  const g = monthGrid(2027, 6, [ev("late", at(2027, 6, 1, 18)), ev("early", at(2027, 6, 1, 9)), ev("next", at(2027, 7, 2))], new Date(2027, 6, 15));
+  assert.equal(g[0][0].key, "2027-06-28");            // 1 July 2027 is a Thursday
+  assert.equal(g[0][3].key, "2027-07-01");
+  assert.deepEqual(g[0][3].events.map(e => e.id), ["early", "late"]);
+  assert.equal(g[0][0].inMonth, false);
+  const last = g[g.length - 1];
+  assert.equal(last[6].key, "2027-08-01") ;            // the grid stops after the week holding 31 July
+  assert.ok(g.flat().some(d => d.today && d.key === "2027-07-15"));
+  assert.ok(!g.flat().some(d => d.events.some(e => e.id === "next")), "2 August is outside this grid");
+});
+
+test("monthGrid: a month starting on a Monday has no leading days", async () => {
+  const { monthGrid } = await import("./calendar.ts");
+  const g = monthGrid(2027, 1, []);                      // February 2027 starts on a Monday, 28 days
+  assert.equal(g[0][0].key, "2027-02-01");
+  assert.equal(g.length, 4);
+});
+
+test("toEvents and upcoming", async () => {
+  const { toEvents, upcoming } = await import("./calendar.ts");
+  const now = new Date(2027, 6, 1, 12);
+  const evs = toEvents(
+    [{ id: "1", title: "Launch", starts_at: at(2027, 6, 3), duration_minutes: 45, status: "scheduled", path: "/e/abc" },
+     { id: "2", title: "Old", starts_at: at(2027, 5, 1), duration_minutes: 30, status: "ended", path: "/e/old" },
+     { id: "3", title: "Soon", starts_at: at(2027, 6, 2), duration_minutes: 30, status: "scheduled", path: "/e/s" }],
+    [{ id: "9", studio: "Main", started_at: at(2027, 5, 20), minutes: 12, status: "ended" }]);
+  assert.equal(evs.length, 4);
+  assert.deepEqual(evs.find(e => e.id === "b9"), { id: "b9", kind: "broadcast", title: "Broadcast · Main", start: at(2027, 5, 20), minutes: 12, status: "ended" });
+  assert.deepEqual(upcoming(evs, now).map(e => e.title), ["Soon", "Launch"]);
+});

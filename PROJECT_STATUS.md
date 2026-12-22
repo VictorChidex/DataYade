@@ -51,6 +51,19 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Dashboard calendar (v1.165.0)
+Roadmap phase 9 also asks for a publishing calendar. This first step shows what's planned and what has happened in one month view. Publishing to platforms needs their accounts.
+- **Dashboard:** a **Calendar** link opens a Monday-first month grid in the browser's time zone.
+  - **On the grid:** webinars are shown as planned, live or past, and link to their event page. Broadcasts are shown for editors and up.
+  - **Navigation:** previous/next month and Today buttons, with today highlighted.
+  - **Coming up:** a list underneath shows the next five scheduled webinars.
+- **Built on existing data:** it uses the webinar list and the v1.164.0 broadcast history, so the API didn't change.
+
+How it was checked:
+- **Tests:** 3 web tests (grid boundaries for a month starting mid-week and one starting on a Monday, events placed on their local day in time order, today, event conversion, the "coming up" order). 229 web tests pass. API unchanged at 344 tests.
+- **In the browser:** I scheduled a webinar for tomorrow from the dashboard. The calendar put it on 23 December at 12:00 PM, listed it under "Coming up" and showed today's two test broadcasts on the 22nd. January 2027 correctly began its grid on Monday 28 December, and Today came back to December. The test webinar was deleted.
+  - **Note:** one of those two broadcasts (12:03) wasn't started by the check. It came from a signed-in session in the same browser tab a few minutes after the v1.164.0 test.
+
 ## Broadcast history (v1.164.0)
 Roadmap phase 9 asked for per-broadcast analytics. The first part that needs no platform accounts is a history of the workspace's broadcasts.
 - **Dashboard:** a **Broadcasts** link (editors and up) lists the 50 most recent. Each row shows when it started and who started it, the studio and quality, the length, where it went, and how it went ("Ended", "Live now", "Stopped on an error: …", "reconnected 2 times"). A line above gives this month's count and time on air.

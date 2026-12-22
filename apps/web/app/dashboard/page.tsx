@@ -11,6 +11,7 @@ import { resetText, usageMeters } from "@/lib/usage";
 import UsageHistory from "@/components/UsageHistory";
 import ActivityLog from "@/components/ActivityLog";
 import BroadcastHistory from "@/components/BroadcastHistory";
+import ContentCalendar from "@/components/ContentCalendar";
 import ProxyBadge from "@/components/ProxyBadge";
 import FolderChips from "@/components/FolderChips";
 import { MEDIA_DRAG, pickDropped, noMatchText, captionBadge, captionsPending, proxyWaiting, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagCounts, tagQuery } from "@/lib/media";
@@ -48,6 +49,7 @@ export default function Dashboard() {
   const [history, setHistory] = useState(false);
   const [activity, setActivity] = useState(false);
   const [casts, setCasts] = useState(false);
+  const [cal, setCal] = useState(false);
   const [name, setName] = useState("");
   const [starters, setStarters] = useState<{ key: string; label: string; description: string; width: number; height: number }[]>([]);
   const [starter, setStarter] = useState("");
@@ -180,6 +182,8 @@ export default function Dashboard() {
         {activity && cur && <ActivityLog ws={cur} onClose={() => setActivity(false)} />}
         {canEdit && <button className="block text-xs text-mute underline hover:text-ink" onClick={() => setCasts(true)}>Broadcasts</button>}
         {casts && cur && <BroadcastHistory ws={cur} onClose={() => setCasts(false)} />}
+        {cur && <button className="block text-xs text-mute underline hover:text-ink" onClick={() => setCal(true)}>Calendar</button>}
+        {cal && cur && <ContentCalendar ws={cur} canEdit={canEdit} onClose={() => setCal(false)} />}
         {(() => { const w = ws.find(x => x.id === cur); return w && (w.role === "owner" || w.role === "admin") ? (
           <label className="flex items-start gap-2 text-xs text-mute" title="Runs speech-to-text on this computer for every new video/audio upload and recording">
             <input type="checkbox" aria-label="Auto-transcribe new uploads" className="mt-0.5" checked={!!w.auto_captions}
