@@ -497,3 +497,27 @@ def test_chat(c, monkeypatch):  # noqa: F811
     assert c.get(url + "/chat", headers=other).status_code in (403, 404)
     c.patch(url, headers=h, json={"status": "ended"})
     assert say(b, "late").status_code == 409
+
+
+def test_reactions(c, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(mailer, "send", lambda *a: None)
+    h, w, s, _ = setup(c, "web15@x.com")
+    ev, url = make(c, h, w, s)
+    pub = f"/api/v1/events/{ev['slug']}"
+    a, b = (c.post(pub + "/register", json={"name": n, "email": f"{n}15@example.com"}).json()["token"] for n in ("ann", "bo"))
+    tap = lambda t, e: c.post(pub + "/react", json={"token": t, "emoji": e})  # noqa: E731
+    assert tap(a, "👏").status_code == 409                     # not live yet
+    c.patch(url, headers=h, json={"status": "live"})
+    start = c.get(pub + f"/reactions?t={b}").json()
+    assert start["counts"] == {} and start["open"] and "🎉" in start["choices"]
+    for e in ("👏", "👏", "🎉"):
+        assert tap(a, e).status_code == 204
+    assert tap(a, "💩").status_code == 422 and tap("x" * 20, "👏").status_code == 403
+    now = c.get(pub + f"/reactions?t={b}&after={start['seq']}").json()
+    assert now["counts"] == {"👏": 2, "🎉": 1} and now["seq"] == start["seq"] + 3
+    assert c.get(pub + f"/reactions?t={b}&after={now['seq']}").json()["counts"] == {}
+    for _ in range(11):   # 10 per 10 s
+        r = tap(b, "❤️")
+    assert r.status_code == 429
+    c.patch(url, headers=h, json={"status": "ended"})
+    assert tap(a, "👏").status_code == 409

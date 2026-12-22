@@ -1324,6 +1324,27 @@
     "title": "QuestionPatch",
     "type": "object"
    },
+   "ReactIn": {
+    "properties": {
+     "emoji": {
+      "maxLength": 8,
+      "title": "Emoji",
+      "type": "string"
+     },
+     "token": {
+      "maxLength": 80,
+      "minLength": 10,
+      "title": "Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "token",
+     "emoji"
+    ],
+    "title": "ReactIn",
+    "type": "object"
+   },
    "RecIn": {
     "properties": {
      "quality": {
@@ -4573,6 +4594,111 @@
      }
     },
     "summary": "Vote",
+    "tags": [
+     "webinars"
+    ]
+   }
+  },
+  "/api/v1/events/{slug}/react": {
+   "post": {
+    "operationId": "react_api_v1_events__slug__react_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "slug",
+      "required": true,
+      "schema": {
+       "title": "Slug",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReactIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "React",
+    "tags": [
+     "webinars"
+    ]
+   }
+  },
+  "/api/v1/events/{slug}/reactions": {
+   "get": {
+    "description": "Counts of each reaction since `after` (a page that just opened sends -1 and gets none, only where to start).",
+    "operationId": "reactions_api_v1_events__slug__reactions_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "slug",
+      "required": true,
+      "schema": {
+       "title": "Slug",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "t",
+      "required": true,
+      "schema": {
+       "title": "T",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "after",
+      "required": false,
+      "schema": {
+       "default": -1,
+       "title": "After",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reactions",
     "tags": [
      "webinars"
     ]

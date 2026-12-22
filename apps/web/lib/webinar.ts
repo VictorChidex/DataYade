@@ -104,3 +104,16 @@ export function mergeChat(list: ChatMessage[], incoming: ChatMessage[], removed:
   for (const m of incoming) byId.set(m.id, m);
   return [...byId.values()].filter(m => !gone.has(m.id)).sort((a, b) => a.id - b.id).slice(-keep);
 }
+
+/** How many floating emoji to draw for counts that just arrived: own taps (already drawn when tapped) are taken off,
+ * and each kind is capped so a burst stays readable. `mine` is updated in place. */
+export function toFloat(counts: Record<string, number>, mine: Record<string, number>, cap = 8): [string, number][] {
+  const out: [string, number][] = [];
+  for (const [e, n] of Object.entries(counts)) {
+    const own = Math.min(mine[e] ?? 0, n);
+    mine[e] = (mine[e] ?? 0) - own;
+    const k = Math.min(n - own, cap);
+    if (k > 0) out.push([e, k]);
+  }
+  return out;
+}

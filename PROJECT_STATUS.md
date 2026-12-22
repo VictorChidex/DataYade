@@ -51,6 +51,15 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Webinar reactions (v1.155.0)
+Viewers can now cheer without typing.
+- **Viewers:** under the live picture on the event page there's a row of six reactions (👏 ❤️ 😂 🎉 🔥 👍). A tap floats that emoji up over the picture right away. Everyone else's reactions float up too: the page asks every 2 s what's new since it last looked. Your own taps aren't drawn a second time when they come back, and a big burst is capped at 8 of each kind per refresh so it stays readable.
+- **Server:** reactions are kept briefly in the API process's memory (the last 500 per webinar), since they only matter for a few seconds. They're accepted only while live and not from the waiting list, at most 10 per person per 10 s.
+
+How it was checked:
+- **Tests:** 1 new API test (closed before live and after the end; counts after a point; unknown emoji and wrong link refused; rate limit) and 1 web test (own taps left out, bursts capped). Totals: 331 API, 218 web.
+- **In the browser:** I joined a live test webinar and tapped 👏 twice; both floated up over the picture. Another viewer then sent 4 🎉 and 2 🔥 through the API. Counting every emoji that floated on the page gave exactly 👏 2, 🎉 4, 🔥 2, so none were missing or doubled. The test webinar was deleted.
+
 ## Webinar audience chat (v1.154.0)
 Viewers could ask the host questions but couldn't talk to each other. Now there's a live chat.
 - **Viewers (event page):** while the webinar is live, registered viewers (not people on the waiting list) see a Chat box. Messages show first names only, their own as "You", and the host's highlighted with "(host)". The box refreshes every 3 s, stays scrolled to the newest message unless the viewer has scrolled up, and stays readable (closed) after the end. Up to 300 characters, at most 8 messages per person per 30 s.
@@ -58,7 +67,7 @@ Viewers could ask the host questions but couldn't talk to each other. Now there'
 - **Data:** messages are deleted with the webinar or workspace, and a viewer's own messages when they cancel their registration. They're included in the data export. Up to 5,000 per webinar.
 
 How it was checked:
-- **Tests:** 1 new API test (closed before live and after the end; first names only, no emails; "after" paging; host messages; hiding and the removed list; empty text, wrong link and rate limit refused; cancelling takes a viewer's messages; another workspace refused) and 1 web test (merging and removing messages). Totals: 330 API, 216 → 217 web.
+- **Tests:** 1 new API test (closed before live and after the end; first names only, no emails; "after" paging; host messages; hiding and the removed list; empty text, wrong link and rate limit refused; cancelling takes a viewer's messages; another workspace refused) and 1 web test (merging and removing messages). Totals: 330 API, 217 web.
 - **In the browser:** on a live test webinar, I registered and sent a message, which showed as "You". A second viewer and the host then posted through the API; both appeared within a refresh, the host's marked and highlighted. Hiding the second viewer's spam made it disappear from the open page about 2 s later. The test webinar was deleted.
 - **Not seen:** the studio panel (the browser is signed out).
 

@@ -80,3 +80,14 @@ test("mergeChat adds new messages once, in order, and drops removed ones", async
   assert.deepEqual(mergeChat(list, [], [2, 9]).map(x => x.id), [1, 3, 4]);
   assert.deepEqual(mergeChat(list, [m(5)], [], 2).map(x => x.id), [4, 5]);
 });
+
+test("toFloat leaves out your own taps and caps bursts", async () => {
+  const { toFloat } = await import("./webinar.ts");
+  const mine: Record<string, number> = { "👏": 3 };
+  assert.deepEqual(toFloat({ "👏": 5, "🎉": 20 }, mine), [["👏", 2], ["🎉", 8]]);
+  assert.equal(mine["👏"], 0);
+  assert.deepEqual(toFloat({ "👏": 1 }, mine), [["👏", 1]]);
+  const m2: Record<string, number> = { "❤️": 4 };
+  assert.deepEqual(toFloat({ "❤️": 2 }, m2), []);
+  assert.equal(m2["❤️"], 2);   // the rest of your taps arrive next time
+});

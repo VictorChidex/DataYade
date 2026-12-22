@@ -740,6 +740,54 @@ def moderate_chat(workspace_id: str, webinar_id: str, message_id: int, body: Cha
     return _c_out(m, host=True)
 
 
+# ---------------------------------------------------------------- reactions
+# Kept in this process's memory (like the rate limiter): they only matter for the next few seconds. Each webinar keeps
+# the last REACT_KEEP taps as (sequence number, emoji); pages ask for what came after the number they last saw.
+REACTIONS = ("👏", "❤️", "😂", "🎉", "🔥", "👍")
+REACT_KEEP = 500
+_reactions: dict[str, list[tuple[int, str]]] = {}
+_react_seq = [0]
+_react_lock = threading.Lock()
+
+
+class ReactIn(BaseModel):
+    token: str = Field(min_length=10, max_length=80)
+    emoji: str = Field(max_length=8)
+
+
+@public.post("/{slug}/react", status_code=204)
+def react(slug: str, body: ReactIn, db: Session = Depends(get_db)):
+    w = _event(db, slug)
+    r = _registration(db, w, body.token)
+    if w.status != "live" or r.waitlisted:
+        raise HTTPException(409, "Reactions are open while the event is live")
+    if body.emoji not in REACTIONS:
+        raise HTTPException(422, "Pick one of the reactions")
+    ratelimit.hit(f"webinar-react:{r.id}", 10, 10, "That's a lot of reactions; give it a second")
+    with _react_lock:
+        _react_seq[0] += 1
+        lst = _reactions.setdefault(w.id, [])
+        lst.append((_react_seq[0], body.emoji))
+        del lst[:-REACT_KEEP]
+    return Response(status_code=204)
+
+
+@public.get("/{slug}/reactions")
+def reactions(slug: str, t: str, after: int = -1, db: Session = Depends(get_db)):
+    """Counts of each reaction since `after` (a page that just opened sends -1 and gets none, only where to start)."""
+    w = _event(db, slug)
+    _registration(db, w, t)
+    with _react_lock:
+        lst = list(_reactions.get(w.id, []))
+        seq = _react_seq[0]
+    counts: dict[str, int] = {}
+    if after >= 0:
+        for n, e in lst:
+            if n > after:
+                counts[e] = counts.get(e, 0) + 1
+    return {"counts": counts, "seq": seq, "choices": list(REACTIONS), "open": w.status == "live"}
+
+
 # ---------------------------------------------------------------- reminder emails
 DAY_BEFORE = timedelta(hours=24)     # the "tomorrow" reminder goes out once less than this is left...
 DAY_MIN_LEFT = timedelta(hours=2)    # ...but not this close to the start (the "soon" one covers that)

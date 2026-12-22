@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.155.0 — Reactions
+- Live webinar viewers can send emoji reactions that float up over the picture for everyone watching.
+
 ## 1.154.0 — Webinar chat
 - Registered viewers can chat during a live webinar; the host can reply and hide messages from the studio.
 

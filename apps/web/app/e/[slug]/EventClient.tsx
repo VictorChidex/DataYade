@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import SceneStage, { partsFromRoom } from "@/components/SceneStage";
 import { BASE } from "@/lib/api";
 import { DEFAULT_STAGE, parseStage } from "@/lib/stage";
-import { AudienceQuestion, ChatMessage, EventInfo, ics, mergeChat, percents, pickToken, Poll, startsIn, zoneAt } from "@/lib/webinar";
+import { AudienceQuestion, ChatMessage, EventInfo, ics, mergeChat, percents, toFloat, pickToken, Poll, startsIn, zoneAt } from "@/lib/webinar";
 
 type Watch = { mode: "live"; url: string; token: string; name: string } | { mode: "replay"; src: string; name: string } | { mode: "wait"; status: string; name: string } | { mode: "waitlist"; status: string; name: string; position: number };
 
@@ -52,6 +52,41 @@ function Questions({ slug, token }: { slug: string; token: string }) {
       </ul>
     </section>
   );
+}
+
+/** Emoji reactions over the live picture: tap to send, everyone's float up from the bottom (checked every 2 s). */
+function Reactions({ slug, token }: { slug: string; token: string }) {
+  const [choices, setChoices] = useState<string[]>([]);
+  const [err, setErr] = useState("");
+  const seq = useRef(-1);
+  const mine = useRef<Record<string, number>>({});
+  const layer = useRef<HTMLDivElement>(null);
+  const float = useCallback((emoji: string) => {
+    const host = layer.current;
+    if (!host) return;
+    const el = document.createElement("span");
+    el.textContent = emoji;
+    el.setAttribute("data-testid", "floating-reaction");
+    el.style.cssText = `position:absolute;bottom:8px;left:${10 + Math.random() * 80}%;font-size:28px;pointer-events:none`;
+    host.appendChild(el);
+    const a = el.animate([{ transform: "translateY(0)", opacity: 1 }, { transform: `translateY(-${160 + Math.random() * 80}px)`, opacity: 0 }],
+      { duration: 2200 + Math.random() * 800, delay: Math.random() * 600, easing: "ease-out", fill: "forwards" });
+    a.onfinish = () => el.remove();
+  }, []);
+  useEffect(() => {
+    const load = () => call<{ counts: Record<string, number>; seq: number; choices: string[] }>(`/events/${slug}/reactions?t=${encodeURIComponent(token)}&after=${seq.current}`)
+      .then(r => { setChoices(r.choices); seq.current = r.seq; for (const [e, n] of toFloat(r.counts, mine.current)) for (let i = 0; i < n; i++) float(e); }).catch(() => {});
+    load(); const t = setInterval(load, 2000); return () => clearInterval(t);
+  }, [slug, token, float]);
+  const send = (e: string) => call(`/events/${slug}/react`, { method: "POST", body: JSON.stringify({ token, emoji: e }) })
+    .then(() => { setErr(""); mine.current[e] = (mine.current[e] ?? 0) + 1; float(e); }).catch(x => setErr((x as Error).message));
+  return <>
+    <div ref={layer} aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden" />
+    <div className="flex flex-wrap items-center gap-1" data-testid="reaction-bar">
+      {choices.map(e => <button key={e} onClick={() => send(e)} aria-label={`React ${e}`} className="rounded-full border border-line px-2 py-1 text-lg hover:bg-raised">{e}</button>)}
+      {err && <span className="text-xs text-accent">{err}</span>}
+    </div>
+  </>;
 }
 
 /** Live chat among registered viewers and the host: first names only, refreshed every 3 s while it's open. */
@@ -231,7 +266,10 @@ export default function EventPage() {
       {ev.description && <p className="whitespace-pre-wrap text-sm">{ev.description}</p>}
 
       {joined ? <section className="space-y-2" data-testid="live-view">
-        <div className="overflow-hidden rounded-lg border border-line bg-black"><SceneStage state={stage} parts={partsFromRoom(roomRef.current, false)} apiBase={BASE} playAudio /></div>
+        <div className="relative space-y-2">
+          <div className="overflow-hidden rounded-lg border border-line bg-black"><SceneStage state={stage} parts={partsFromRoom(roomRef.current, false)} apiBase={BASE} playAudio /></div>
+          {token && <Reactions slug={slug} token={token} />}
+        </div>
         <button className="text-xs text-mute underline" onClick={leave}>Leave</button>
       </section>
         : watch?.mode === "replay" ? <section className="space-y-2" data-testid="replay">
