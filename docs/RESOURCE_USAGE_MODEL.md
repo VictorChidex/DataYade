@@ -12,7 +12,7 @@ How DataYade counts what each workspace uses, the limits that stop any one user 
 | Transcription | audio seconds per month | built | `transcription_minutes`; also `transcribe_max_minutes` per file and at most 10 auto-queued per workspace |
 | Broadcast | seconds on air per month | built | `broadcast_minutes`, checked while live (v1.59.0–v1.60.0) |
 | Recording | minutes recorded | partial (counted inside broadcast time when broadcasting) | to build: own limit |
-| AI generations | count per month | limit defined, nothing to meter yet | `ai_generations` |
+| AI generations | count per month | AI pictures: one per finished picture (`image.generate` usage events); queued and running pictures count against the allowance, failed ones don't | `ai_generations` |
 | Render CPU time | seconds per job | built (platform total on the cost dashboard) | to build: per-job maximum |
 
 Per-user accounting: every ledger row carries `workspace_id` and `user_id`; the usage history shows who used what (v1.61.0).

@@ -9,8 +9,9 @@ from .db import Base, SessionLocal, engine
 from .models import Plan
 from .plans import DEFAULT_PLANS
 from .routers import qr as qr_router
+from .routers import images as images_router
 from .routers import activity, notifications, admin, account, uploads, mfa as mfa_router, transcripts, recordings, auth, broadcast, media, members, stage, projects, render, studio, workspaces, system, local_rec, webinars
-from . import jobs, privacy, proxies, recorder, starters, transcribe
+from . import imagegen, jobs, privacy, proxies, recorder, starters, transcribe
 
 
 def migrate(bind=None):
@@ -45,6 +46,7 @@ def init_db():
     jobs.recover_stale()
     recorder.recover()
     transcribe.recover()
+    imagegen.recover()
     proxies.recover()
 
 
@@ -82,7 +84,7 @@ async def security_headers(request, call_next):
         resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     return resp
 
-for r in (qr_router.router, notifications.router, activity.router, admin.router, account.router, mfa_router.router, transcripts.router, recordings.router, auth.router, workspaces.router, projects.router, media.router, uploads.router, render.router, studio.router, studio.public, starters.router, broadcast.router, members.router, members.public, stage.router, stage.public, local_rec.router, webinars.router, webinars.public, system.router):
+for r in (images_router.router, qr_router.router, notifications.router, activity.router, admin.router, account.router, mfa_router.router, transcripts.router, recordings.router, auth.router, workspaces.router, projects.router, media.router, uploads.router, render.router, studio.router, studio.public, starters.router, broadcast.router, members.router, members.public, stage.router, stage.public, local_rec.router, webinars.router, webinars.public, system.router):
     app.include_router(r, prefix="/api/v1")
 
 

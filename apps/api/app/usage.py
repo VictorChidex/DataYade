@@ -77,7 +77,7 @@ def broadcast_left(db: Session, workspace_id: str) -> int:
     return max(0, limits(db, workspace_id).get("broadcast_minutes", 0) * 60 - broadcast_seconds(db, workspace_id))
 
 
-UPLOAD_KINDS = ("storage.upload", "storage.recording", "storage.thumbnail")
+UPLOAD_KINDS = ("storage.upload", "storage.recording", "storage.thumbnail", "storage.ai")
 
 
 def months(n: int, now: datetime | None = None) -> list[tuple[datetime, datetime]]:

@@ -86,7 +86,8 @@ Plans and limits come from the same `plans` table. Selling a digital subscriptio
 | Screen sharing | LiveKit supports it | not started (iOS needs an extension) |
 | Studio chat, polls, Q&A, moderation | yes (data channel protocols in `apps/web/lib`) | not started |
 | Brand assets, overlays, templates, media library | yes (partly: see FEATURE_PARITY) | not started |
-| AI video and image generation | not built (blocked) | — |
+| AI image generation | built for a local NVIDIA GPU (desktop server only) | — |
+| AI video generation | not built (blocked) | — |
 | AI voice | not built | — |
 | Transcription and captions | yes | not started |
 | Editing (trim, split, captions), export | yes (timeline API, server render) | not started |

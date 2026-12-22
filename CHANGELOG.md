@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.186.0 — AI pictures (for a PC with an NVIDIA GPU)
+- New AI pictures window on the dashboard: describe a picture and it's made on the server's graphics card with Stable Diffusion 1.5, then saved to the media library.
+- `scripts/setup-gpu.ps1` and `docs/GPU_PC_SETUP.md` set it up on the GPU PC. Not yet run on a real GPU.
+
 ## 1.185.0 — Broadcast notifications, and the bell everywhere
 - You get a notification when a broadcast stops on its own (it failed, or the month's minutes ran out).
 - The notification bell is now in the editor and the studio too; there, notifications open in a new tab.

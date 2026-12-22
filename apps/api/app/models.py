@@ -357,6 +357,27 @@ class Transcript(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
 
 
+class ImageJob(Base):
+    """A picture made from a text prompt on this machine's GPU; the result goes into the media library."""
+    __tablename__ = "image_jobs"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    workspace_id: Mapped[str] = mapped_column(String(32), index=True)
+    user_id: Mapped[str] = mapped_column(String(32))
+    prompt: Mapped[str] = mapped_column(String(500))
+    negative: Mapped[str] = mapped_column(String(300), default="")
+    width: Mapped[int] = mapped_column(Integer, default=512)
+    height: Mapped[int] = mapped_column(Integer, default=512)
+    steps: Mapped[int] = mapped_column(Integer, default=25)
+    seed: Mapped[int] = mapped_column(BigInteger, default=0)
+    status: Mapped[str] = mapped_column(String(16), default="queued")  # queued|running|ready|failed
+    error: Mapped[str] = mapped_column(String(300), default="")
+    asset_id: Mapped[str] = mapped_column(String(32), default="")
+    engine: Mapped[str] = mapped_column(String(80), default="")
+    seconds: Mapped[float] = mapped_column(Float, default=0.0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class Recording(Base):
     """A recording of what the stream shows (the composed scene), saved into the media library when it finishes."""
     __tablename__ = "recordings"

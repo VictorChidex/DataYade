@@ -770,6 +770,52 @@
     "title": "HostChatIn",
     "type": "object"
    },
+   "ImageIn": {
+    "properties": {
+     "negative": {
+      "default": "",
+      "maxLength": 300,
+      "title": "Negative",
+      "type": "string"
+     },
+     "prompt": {
+      "maxLength": 500,
+      "minLength": 3,
+      "title": "Prompt",
+      "type": "string"
+     },
+     "seed": {
+      "anyOf": [
+       {
+        "maximum": 2147483647.0,
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seed"
+     },
+     "size": {
+      "default": "square",
+      "title": "Size",
+      "type": "string"
+     },
+     "steps": {
+      "default": 25,
+      "maximum": 40.0,
+      "minimum": 10.0,
+      "title": "Steps",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "prompt"
+    ],
+    "title": "ImageIn",
+    "type": "object"
+   },
    "InitIn": {
     "properties": {
      "filename": {
@@ -8159,6 +8205,174 @@
     "summary": "Delete Destination",
     "tags": [
      "broadcast"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/images": {
+   "get": {
+    "description": "Whether this server can make pictures (and why not), this month's count and the latest jobs.",
+    "operationId": "status_api_v1_workspaces__workspace_id__images_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Status",
+    "tags": [
+     "images"
+    ]
+   },
+   "post": {
+    "operationId": "create_api_v1_workspaces__workspace_id__images_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ImageIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create",
+    "tags": [
+     "images"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/images/{job_id}": {
+   "get": {
+    "operationId": "get_job_api_v1_workspaces__workspace_id__images__job_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "job_id",
+      "required": true,
+      "schema": {
+       "title": "Job Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Job",
+    "tags": [
+     "images"
     ]
    }
   },

@@ -1,0 +1,7 @@
+# Optional: AI pictures (Stable Diffusion 1.5) on an NVIDIA GPU. Installed by scripts/setup-gpu.ps1, which first installs
+# PyTorch with CUDA from https://download.pytorch.org/whl/cu126 (about 2.5 GB). Needs Python 3.12 or 3.13 for PyTorch wheels.
+diffusers>=0.31
+transformers>=4.44
+accelerate>=0.33
+safetensors
+huggingface_hub

@@ -21,7 +21,7 @@ from .config import settings
 from .models import Asset, AuditLog, PlatformState
 
 log = logging.getLogger("dataYade.guard")
-KINDS = {"export": "exports", "transcription": "transcription", "broadcast": "live broadcasts", "recording": "recordings"}
+KINDS = {"export": "exports", "transcription": "transcription", "broadcast": "live broadcasts", "recording": "recordings", "image": "AI pictures"}
 _projection: dict = {}
 PROJECTION_TTL = 60  # seconds: checking the budget on every request must stay cheap
 

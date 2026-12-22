@@ -62,6 +62,9 @@ class Settings(BaseSettings):
     transcribe_model_dir: Path = ROOT / "data" / "models" / "base.en"
     transcribe_language: str = "en"
     transcribe_max_minutes: int = 90
+    # image generation (local GPU; see docs/GPU_PC_SETUP.md). Off until the model folder exists and torch sees a GPU.
+    image_model_dir: Path = ROOT / "data" / "models" / "sd15"
+    image_allow_cpu: bool = False   # for trying it out without a GPU: minutes per picture
     # Retention (days). Operational records are purged on a schedule; user content is kept until its owner deletes it.
     retention_audit_days: int = 365
     retention_usage_days: int = 365

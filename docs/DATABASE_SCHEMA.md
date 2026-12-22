@@ -195,6 +195,26 @@ unique(user_id, workspace_id)
 | deleted_at | datetime | yes |  |
 | trash_warned_at | datetime | yes | when owners/admins were emailed that it's about to be removed for good (cleared on delete and restore; migration 0031) |
 
+### `image_jobs`
+AI pictures made from a text prompt on the server's GPU (migration 0040).
+
+| Column | Type | Null | Key / constraint |
+|---|---|---|---|
+| id | varchar(32) | no | PK |
+| workspace_id | varchar(32) | no | index |
+| user_id | varchar(32) | no | who asked |
+| prompt | varchar(500) | no | |
+| negative | varchar(300) | no | what to leave out |
+| width, height | int | no | 512×512, 768×512 or 512×768 |
+| steps | int | no | 10 to 40 |
+| seed | bigint | no | the same seed and prompt give the same picture |
+| status | varchar(16) | no | queued, running, ready, failed |
+| error | varchar(300) | no | |
+| asset_id | varchar(32) | no | the picture in `assets` (source "ai", tag "ai") |
+| engine | varchar(80) | no | |
+| seconds | float | no | time to make it |
+| created_at, finished_at | timestamptz | no / yes | |
+
 ### `recordings`
 
 | Column | Type | Null | Key / constraint |

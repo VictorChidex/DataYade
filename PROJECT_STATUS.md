@@ -51,6 +51,34 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## AI pictures, ready for the GPU PC (v1.186.0)
+You chose to run DataYade on the Acer Predator (RTX 2060, 6 GB) and to use a **Stable Diffusion 1.5** model. Everything for that is built and tested, but **it has not made a real picture yet**: this PC has no NVIDIA GPU, so that happens when the setup script runs on the Predator.
+
+**What's built:**
+- **AI pictures** on the dashboard (editors and up):
+  - Describe the picture, plus optionally what to leave out.
+  - Size: square, landscape or portrait (512 to 768 px). Steps from 10 to 40. A seed (blank for random).
+  - Pictures made appear in the window as they finish. "Reuse" puts a picture's settings back in the form.
+- **Results** go into the media library as PNGs, tagged "ai", with the prompt, seed and model kept. A notification follows when each is done or fails.
+- **Limits:** the plan's monthly `ai_generations` (Free 5, Creator 30, ...). Pictures still being made count, failed ones don't. Up to 5 waiting per workspace. The storage quota applies. The cost guard can pause new pictures like other heavy work.
+- **Engine:** `app/imagegen.py`, using diffusers with SD 1.5 in half precision and attention slicing to fit 6 GB.
+  - One picture at a time. The model stays loaded between pictures.
+  - The model's own safety checker stays on: a flagged picture fails with a message.
+  - The server never downloads anything itself.
+  - Without the model or a usable GPU, the window says why and the button is off.
+- **API:** `GET/POST /workspaces/{id}/images`, `GET /workspaces/{id}/images/{job}`. Table `image_jobs` (migration 0040).
+- **Setup on the Predator:** `scripts/setup-gpu.ps1` and [docs/GPU_PC_SETUP.md](docs/GPU_PC_SETUP.md), covering installing DataYade there, moving `.env` and `data`, then the GPU software.
+  - The script checks the driver and Python version, and asks before each download: PyTorch with CUDA (about 2.5 GB), then the model (about 2.5 GB).
+  - It ends by making two test pictures and printing how long each took.
+
+**How it was checked:**
+- **Tests:** 5 API tests with a stand-in engine (not set up, made and saved, bad requests, the monthly limit, safety-filter and crash failures, other workspaces refused, the real engine reporting what is missing) and 3 web tests. Totals: 379 API, 261 web.
+- **In the browser** (my feat-check account):
+  - With the real engine on this PC, the window said "Not set up on this computer. No image model on this computer yet..." and the button was off.
+  - With the API started using a stand-in engine (colour gradients, for this check only), a landscape picture went from "Waiting…" to showing in the list, and the count went to 1 of 30.
+  - The stand-in picture and its records were removed afterwards.
+- **Not checked:** a real picture on a GPU, the speed, and memory use on 6 GB. The setup script's test on the Predator is that check.
+
 ## Broadcast notifications, and the bell in the editor and studio (v1.185.0)
 - **When a broadcast stops on its own**, whoever started it gets a notification with the reason and a link back to the studio. That covers a stream that failed for good after its reconnect attempts, or one stopped because the month's broadcast minutes ran out. Reconnects themselves don't notify, and a stream refused right as it starts shows the error in the studio as before.
 - **The bell is now in the editor's and the studio's top bars** (host only in the studio), not just the dashboard. There a notification opens in a new tab, so an edit or a live show is never navigated away from.
