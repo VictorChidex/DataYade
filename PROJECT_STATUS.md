@@ -51,6 +51,31 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Title, description and hashtag ideas (v1.169.0)
+Roadmap phase 8's last item: help with what to call a clip and what to write under it. The ideas are written from the transcript by rules (`app/postcopy.py`). No AI service is used and nothing leaves the computer.
+- **In the editor's Captions panel:**
+  - **For the whole recording:** "Write a title & description".
+  - **For each highlight:** "Title & description ideas".
+- **What each shows:**
+  - **Titles:** up to 3 title ideas, best first, each with a Copy button. They are a "3 Quick Editing Tips"-style promise when the speaker makes one, the strongest question, and the opening hook sentence. Each is cleaned up (um/uh and "so," removed) and cut on a whole word to 70 characters.
+  - **Description:** the first sentences with content, about 250 characters.
+  - **Hashtags:** the topic words said most often, with plural and singular counted together and everyday words skipped. Vertical shorts add #shorts.
+  - **Copy all:** puts the chosen title, the description and the hashtags in one block, ready to paste into an upload form.
+- **API:**
+  - each highlight from `GET .../transcript/highlights` now carries `copy` (titles, description, hashtags);
+  - `GET .../transcript/copy?start=&end=` gives the same for the whole recording or a stretch.
+- **Copying:** a shared `copyText` helper falls back to the classic select-and-copy method when the browser refuses the Clipboard API. The webinar "Copy link" button uses it too.
+- **Tests stay local:** `.env` can now hold a real mail server, so the test setup blanks it out. Test runs can never send real email.
+
+How it was checked:
+- **Tests:** 3 new API tests (title ideas from a list promise and a question, fillers cleaned, length limits, description, hashtags merging plurals and skipping everyday words, long and empty input) and the highlights endpoint test extended (each highlight's ideas, the `/copy` endpoint for the whole recording, a range and an empty range, other workspaces refused). 1 web test (the copy block and #shorts). Totals: 353 API, 234 web. Contract regenerated (150 paths).
+- **In the browser:** I made a 33 s spoken talk with Windows' built-in voice, uploaded it as the local test host, transcribed it locally and opened it in the editor in a separate tab.
+  - **Titles:** "3 Quick Editing Tips", "Have you ever lost a whole edit because you forgot to save?", and the opening sentence. The description started "Today I want to talk about editing podcasts."
+  - **Hashtags, first try:** "#editing #save #second #captions", which wasn't good enough. So ordinals and everyday words are now skipped, and plurals are merged.
+  - **Hashtags, after the fix:** "#editing #podcast #captions" for the recording, and the highlight's ideas added #shorts.
+  - **Copying:** "Copy all" first failed in the browser pane (Clipboard API refused). After the fallback it reported "copied".
+  - **Cleanup:** the test project, file and transcript were deleted.
+
 ## Approval stage (v1.168.0)
 Roadmap phase 8 asks for an approval stage before clips go out. A project can now be sent for review and approved, all from the dashboard.
 - **Steps:**

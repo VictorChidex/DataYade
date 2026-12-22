@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import captionfmt, guard, highlights, transcribe, usage
+from .. import captionfmt, guard, highlights, postcopy, transcribe, usage
 from ..config import settings
 from ..db import get_db
 from ..deps import current_user, require_role
@@ -139,7 +139,23 @@ def find_highlights(workspace_id: str, asset_id: str, count: int = 5, user: User
     t = _get(db, a)
     if not t or t.status != "ready":
         raise HTTPException(404, "No finished transcript")
-    return {"highlights": highlights.find(t.segments or [], count=max(1, min(count, 10)), words=t.words or None)}
+    found = highlights.find(t.segments or [], count=max(1, min(count, 10)), words=t.words or None)
+    for h in found:
+        h["copy"] = postcopy.suggest(h["text"])
+    return {"highlights": found}
+
+
+@router.get("/copy")
+def copy_ideas(workspace_id: str, asset_id: str, start: float = 0, end: float | None = None,
+               user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Title, description and hashtag ideas for the whole recording or a stretch of it (start/end in seconds into the
+    source), written from the transcript as corrected. Rules, no AI service: drafts to edit before posting."""
+    a = _asset(db, user, workspace_id, asset_id, "viewer")
+    t = _get(db, a)
+    if not t or t.status != "ready":
+        raise HTTPException(404, "No finished transcript")
+    segs = [s for s in (t.segments or []) if s.get("end", 0) > start and (end is None or s.get("start", 0) < end)]
+    return postcopy.suggest(" ".join(str(s.get("text", "")).strip() for s in segs))
 
 
 class ClipIn(BaseModel):

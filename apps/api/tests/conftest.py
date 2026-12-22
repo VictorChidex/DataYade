@@ -19,5 +19,6 @@ os.environ.setdefault("DY_OUTBOX_DIR", f"{_root}/outbox")
 # Tests must not depend on the developer's real .env (environment variables beat the .env file).
 os.environ["DY_EGRESS_LAYOUT_URL"] = ""
 os.environ["DY_MAIL_BACKEND"] = "console"
+os.environ["DY_SMTP_HOST"] = ""   # a real mail server in .env must never receive test emails
 os.environ["DY_APP_URL"] = "http://localhost:3000"
 os.environ["DY_ENV"] = "dev"

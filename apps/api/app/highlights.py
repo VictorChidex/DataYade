@@ -19,6 +19,7 @@ STRONG = {"love", "hate", "amazing", "incredible", "crazy", "insane", "huge", "t
           "favorite", "brilliant", "shocking", "honestly", "literally", "absolutely", "definitely"}
 WEAK_START = {"and", "but", "so", "because", "or", "then", "also", "which", "that", "um", "uh", "like"}
 from .transcribe import FILLERS as FILLER  # noqa: E402  (same list the filler remover uses)
+NUMBER_WORDS = ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
 NUMBER = re.compile(r"\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b\s+(things|ways|reasons|steps|tips|mistakes|lessons|ideas|rules)\b", re.I)
 WORD = re.compile(r"[a-zA-Z']+")
 

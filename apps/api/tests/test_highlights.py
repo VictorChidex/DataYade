@@ -83,6 +83,12 @@ def test_highlights_endpoint_and_project(c):  # noqa: F811
     r = c.get(url + "/highlights", headers=h)
     assert r.status_code == 200 and r.json()["highlights"][0]["start"] == 24
     hl = r.json()["highlights"][0]
+    assert set(hl["copy"]) == {"titles", "description", "hashtags"} and hl["copy"]["titles"], "each highlight carries title ideas"
+    whole = c.get(url + "/copy", headers=h).json()
+    assert whole["titles"] and whole["description"] and isinstance(whole["hashtags"], list)
+    part = c.get(url + "/copy", headers=h, params={"start": hl["start"], "end": hl["end"]}).json()
+    assert part["description"] != whole["description"] or len(TALK) == 1
+    assert c.get(url + "/copy", headers=h, params={"start": 9999}).json() == {"titles": [], "description": "", "hashtags": []}
     p = c.post(url + "/highlights/project", headers=h, json={"start": hl["start"], "end": hl["end"]})
     assert p.status_code == 201, p.text
     doc = c.get(f"/api/v1/workspaces/{w}/projects/{p.json()['id']}", headers=h).json()["document"]
@@ -100,3 +106,5 @@ def test_highlights_endpoint_and_project(c):  # noqa: F811
     other, _, aid2, url2 = setup(c, "hl2@x.com")
     assert c.get(url + "/highlights", headers=other).status_code in (403, 404)
     assert c.get(url2 + "/highlights", headers=other).status_code == 404
+    assert c.get(url + "/copy", headers=other).status_code in (403, 404)
+    assert c.get(url2 + "/copy", headers=other).status_code == 404

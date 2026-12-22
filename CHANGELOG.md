@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.169.0 — Title and description ideas
+- The Captions panel suggests titles, a description and hashtags for a recording or a highlight, written from what was said, with copy buttons.
+
 ## 1.168.0 — Approval stage
 - Projects can be sent for review: editors ask, owners and admins approve or ask for changes, and both sides get a notification. The dashboard shows where each project stands.
 

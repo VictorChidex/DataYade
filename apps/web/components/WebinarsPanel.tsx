@@ -1,5 +1,6 @@
 "use client";
 // Dashboard: schedule webinars on a studio, open/close them, pick a replay, see who registered.
+import { copyText } from "@/lib/copyText";
 import { useCallback, useEffect, useState } from "react";
 import { api, Asset, download } from "@/lib/api";
 import { toLocalInput } from "@/lib/webinar";
@@ -71,7 +72,7 @@ export default function WebinarsPanel({ ws, studios, assets }: { ws: string; stu
             </div>
             <div className="flex flex-wrap items-center gap-3 text-xs">
               <a href={w.path} target="_blank" rel="noreferrer" className="text-accent underline">Event page</a>
-              <button className="underline" onClick={() => navigator.clipboard.writeText(link).then(() => { setCopied(w.id); setTimeout(() => setCopied(""), 1500); })}>{copied === w.id ? "Copied" : "Copy link"}</button>
+              <button className="underline" onClick={() => copyText(link).then(ok => { if (ok) { setCopied(w.id); setTimeout(() => setCopied(""), 1500); } })}>{copied === w.id ? "Copied" : "Copy link"}</button>
               {w.status === "scheduled" && <button className="underline" title="Registered people can now watch the studio's stage" onClick={() => patch(w, { status: "live" })}>Open doors (go live)</button>}
               {w.status === "live" && <button className="underline" onClick={() => confirm("End the webinar? Viewers stop getting the live picture.") && patch(w, { status: "ended" })}>End webinar</button>}
               {w.status === "ended" && <button className="underline" onClick={() => patch(w, { status: "scheduled" })}>Reopen</button>}

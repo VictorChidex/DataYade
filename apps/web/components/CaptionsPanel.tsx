@@ -5,8 +5,10 @@ import { api, Asset, download } from "@/lib/api";
 import { captionsForClip, CAPTION_STYLES, HIGHLIGHTS, CaptionClip, Seg, Word, wordCaptions, lineCaptions, alignWords, wordCutRanges, wordsInClip, wordOnTimeline, wordAt, findWords } from "@/lib/captions";
 import { loadPrefs, savePrefs } from "@/lib/prefs";
 import type { Clip, TextSpec } from "@/lib/timeline";
+import type { CopyIdeas } from "@/lib/copyideas";
+import CopyIdeasBox from "@/components/CopyIdeasBox";
 
-type Hl = { start: number; end: number; score: number; reasons: string[]; text: string };
+type Hl = { start: number; end: number; score: number; reasons: string[]; text: string; copy?: CopyIdeas };
 const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 type Tr = { status: "queued" | "running" | "ready" | "failed"; progress: number; segments: (Seg & { id: number })[]; error: string; edited: boolean; language: string };
 
@@ -18,6 +20,8 @@ export default function CaptionsPanel({ ws, asset, clip, pieces, btn, onAdd, onC
   const [tr, setTr] = useState<Tr | null>(null);
   const router = useRouter();
   const [hls, setHls] = useState<Hl[] | null>(null);   // highlight suggestions (loaded on demand)
+  const [ideasFor, setIdeasFor] = useState<number | null>(null);   // which highlight shows its title ideas
+  const [whole, setWhole] = useState<CopyIdeas | null>(null);   // title ideas for the whole recording
   const [draft, setDraft] = useState<Seg[] | null>(null);
   const [pick, setPick] = useState<Set<number>>(new Set());
   const [msg, setMsg] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false); const [open, setOpen] = useState(false);
@@ -113,8 +117,13 @@ export default function CaptionsPanel({ ws, asset, clip, pieces, btn, onAdd, onC
               <div className="mt-1 flex gap-2">
                 <button className={btn + " flex-1"} disabled={busy} title="New 1080×1920 project with this part, picture cropped to fill, captions added" onClick={() => make("vertical")}>Make a vertical short</button>
                 <button className={btn + " flex-1"} disabled={busy} title="New project with this part in the original shape, captions added" onClick={() => make("original")}>Make a clip</button></div>
+              {h.copy && <button className="mt-1 text-mute underline" onClick={() => setIdeasFor(ideasFor === i ? null : i)}>{ideasFor === i ? "Hide title ideas" : "Title & description ideas"}</button>}
+              {h.copy && ideasFor === i && <div className="mt-1"><CopyIdeasBox ideas={h.copy} vertical /></div>}
             </li>; })}
         </ol>}
+        <button className={btn + " w-full"} disabled={busy} title="Title, description and hashtag ideas for the whole recording, written from what was said. Rules, not an AI service: drafts to edit."
+          onClick={() => whole ? setWhole(null) : run(async () => setWhole(await api<CopyIdeas>(`${url}/copy`)))}>{whole ? "Hide title ideas" : "Write a title & description"}</button>
+        {whole && <CopyIdeasBox ideas={whole} />}
         <div className="flex gap-2">
           <button className={btn + " flex-1"} onClick={() => run(() => download(`${url}/srt`, `${asset.filename.replace(/\.[^.]+$/, "")}.srt`))}>SRT</button>
           <button className={btn + " flex-1"} onClick={() => run(() => download(`${url}/vtt`, `${asset.filename.replace(/\.[^.]+$/, "")}.vtt`))}>VTT</button>

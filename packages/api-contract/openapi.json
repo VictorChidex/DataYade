@@ -6703,6 +6703,92 @@
     ]
    }
   },
+  "/api/v1/workspaces/{workspace_id}/assets/{asset_id}/transcript/copy": {
+   "get": {
+    "description": "Title, description and hashtag ideas for the whole recording or a stretch of it (start/end in seconds into the\nsource), written from the transcript as corrected. Rules, no AI service: drafts to edit before posting.",
+    "operationId": "copy_ideas_api_v1_workspaces__workspace_id__assets__asset_id__transcript_copy_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "asset_id",
+      "required": true,
+      "schema": {
+       "title": "Asset Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "start",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "title": "Start",
+       "type": "number"
+      }
+     },
+     {
+      "in": "query",
+      "name": "end",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "End"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Copy Ideas",
+    "tags": [
+     "transcripts"
+    ]
+   }
+  },
   "/api/v1/workspaces/{workspace_id}/assets/{asset_id}/transcript/fillers": {
    "get": {
     "description": "Hesitation sounds (\"um\", \"uh\", ...) with their time ranges in the source, for one-click removal in the editor.",
