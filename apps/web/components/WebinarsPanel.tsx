@@ -5,8 +5,18 @@ import { api, Asset, download } from "@/lib/api";
 import { toLocalInput } from "@/lib/webinar";
 
 type Web = { id: string; studio_id: string; slug: string; title: string; description: string; starts_at: string; duration_minutes: number;
-  status: "scheduled" | "live" | "ended"; registration_open: boolean; reminders: boolean; max_attendees: number; replay_asset_id: string | null; registrations: number; path: string };
-type Reg = { name: string; email: string; registered_at: string; watched_live: boolean; watched_replay: boolean };
+  status: "scheduled" | "live" | "ended"; registration_open: boolean; reminders: boolean; max_attendees: number; replay_asset_id: string | null; registrations: number; path: string;
+  stats: { attended_live: number; avg_live_minutes: number; watched_replay: number; avg_replay_minutes: number; watching_now: number } };
+type Reg = { name: string; email: string; registered_at: string; watched_live: boolean; watched_replay: boolean; live_minutes: number; replay_minutes: number };
+const mins = (m: number) => m < 1 ? "<1 min" : `${Math.round(m)} min`;
+/** "12 watching now · 30 came live (avg 24 min) · 8 watched the replay" */
+function attendance(w: Web): string {
+  const s = w.stats;
+  if (!s) return "";
+  return [w.status === "live" && `${s.watching_now} watching now`,
+    s.attended_live > 0 && `${s.attended_live} came live (avg ${mins(s.avg_live_minutes)})`,
+    s.watched_replay > 0 && `${s.watched_replay} watched the replay (avg ${mins(s.avg_replay_minutes)})`].filter(Boolean).join(" · ");
+}
 
 const field = "rounded-md bg-raised border border-line px-3 py-2 text-sm";
 
@@ -21,6 +31,8 @@ export default function WebinarsPanel({ ws, studios, assets }: { ws: string; stu
   const base = `/workspaces/${ws}/webinars`;
   const load = useCallback(() => api<Web[]>(base).then(setList).catch(e => setErr(e.message)), [base]);
   useEffect(() => { load(); }, [load]);
+  const anyLive = list.some(w => w.status === "live");
+  useEffect(() => { if (!anyLive) return; const t = setInterval(load, 30000); return () => clearInterval(t); }, [anyLive, load]);   // keep "watching now" fresh
   const media = assets.filter(a => a.media_type === "video" || a.media_type === "audio");
 
   const run = async (f: () => Promise<unknown>) => { setErr(""); try { await f(); await load(); } catch (e) { setErr((e as Error).message); } };
@@ -55,6 +67,7 @@ export default function WebinarsPanel({ ws, studios, assets }: { ws: string; stu
               <span className="font-medium">{w.title}</span>
               <span className={`rounded px-1.5 py-0.5 text-xs ${w.status === "live" ? "bg-accent font-semibold text-black" : "border border-line"}`}>{w.status === "live" ? "LIVE" : w.status === "ended" ? "Ended" : "Scheduled"}</span>
               <span className="text-xs text-mute">{new Date(w.starts_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })} · {studios.find(s => s.id === w.studio_id)?.name} · {w.registrations} registered</span>
+              {attendance(w) && <span className="text-xs text-mute" data-testid="attendance">{attendance(w)}</span>}
             </div>
             <div className="flex flex-wrap items-center gap-3 text-xs">
               <a href={w.path} target="_blank" rel="noreferrer" className="text-accent underline">Event page</a>
@@ -74,7 +87,7 @@ export default function WebinarsPanel({ ws, studios, assets }: { ws: string; stu
             </div>
             {regs[w.id] && <table className="w-full text-xs" data-testid="registrations"><tbody>
               {regs[w.id].map(r => <tr key={r.email} className="border-t border-line"><td className="py-1">{r.name}</td><td>{r.email}</td><td className="text-mute">{new Date(r.registered_at).toLocaleString()}</td>
-                <td className="text-mute">{[r.watched_live && "watched live", r.watched_replay && "watched replay"].filter(Boolean).join(", ")}</td></tr>)}
+                <td className="text-mute">{[r.watched_live && `live ${mins(r.live_minutes)}`, r.watched_replay && `replay ${mins(r.replay_minutes)}`].filter(Boolean).join(", ")}</td></tr>)}
               {!regs[w.id].length && <tr><td className="text-mute">No one yet.</td></tr>}</tbody></table>}
           </li>;
         })}

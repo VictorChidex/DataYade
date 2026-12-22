@@ -88,7 +88,8 @@ def test_event_lifecycle_register_watch_replay(c, monkeypatch):  # noqa: F811
     assert part.status_code == 206 and len(part.content) == 10
 
     regs = c.get(url + "/registrations", headers=h).json()["registrations"]
-    assert regs == [{"name": "Ada L", "email": "ada@example.com", "registered_at": regs[0]["registered_at"], "watched_live": True, "watched_replay": True}]
+    assert regs == [{"name": "Ada L", "email": "ada@example.com", "registered_at": regs[0]["registered_at"], "watched_live": True, "watched_replay": True,
+                     "live_minutes": 0.0, "replay_minutes": 0.0}]
     assert c.patch(url, headers=h, json={"replay_asset_id": ""}).json()["replay_asset_id"] is None
 
 
@@ -101,7 +102,7 @@ def test_capacity_closed_registration_and_csv(c, monkeypatch):  # noqa: F811
     full = c.post(pub + "/register", json={"name": "Two", "email": "two@example.com"})
     assert full.status_code == 409 and "full" in full.json()["detail"]
     csv_text = c.get(url + "/registrations?format=csv", headers=h).text
-    assert csv_text.splitlines()[0] == "name,email,registered_at,watched_live,watched_replay" and "'=HYPERLINK(1)" in csv_text
+    assert csv_text.splitlines()[0] == "name,email,registered_at,watched_live,watched_replay,live_minutes,replay_minutes" and "'=HYPERLINK(1)" in csv_text
     c.patch(url, headers=h, json={"max_attendees": 10, "registration_open": False})
     assert "closed" in c.post(pub + "/register", json={"name": "Two", "email": "two@example.com"}).json()["detail"]
     assert c.get(f"/api/v1/workspaces/{w}/webinars", headers=h).json()[0]["registrations"] == 1
@@ -267,3 +268,61 @@ def test_email_times_in_the_readers_time_zone(c, monkeypatch):  # noqa: F811
         sent.clear()
         assert wmod.send_reminders(db, t - timedelta(hours=20)) == 2
     assert any("Wednesday 10 March, 10:00 EST" in b for b in sent) and any("15:00 UTC" in b for b in sent)
+
+
+def test_watch_time_and_attendance_stats(c, monkeypatch):  # noqa: F811
+    from app.routers import webinars as wmod
+    monkeypatch.setattr(mailer, "send", lambda to, subject, body: None)
+    clock = [datetime(2027, 5, 1, 12, 0, tzinfo=timezone.utc)]
+    monkeypatch.setattr(wmod, "_now", lambda: clock[0])
+    from app import ratelimit
+    real_hit = ratelimit.hit
+    monkeypatch.setattr(ratelimit, "hit", lambda *a, **k: None)   # the test's clock runs faster than the real one
+    h, w, s, _ = setup(c, "web9@x.com")
+    ev, url = make(c, h, w, s)
+    pub = f"/api/v1/events/{ev['slug']}"
+    toks = [c.post(pub + "/register", json={"name": n, "email": f"{n}9@example.com"}).json()["token"] for n in ("ann", "ben", "cat")]
+    info = lambda: next(x for x in c.get(f"/api/v1/workspaces/{w}/webinars", headers=h).json() if x["id"] == ev["id"])  # noqa: E731
+    beat = lambda t, mode="live": c.post(pub + "/heartbeat", json={"token": t, "mode": mode})  # noqa: E731
+    assert beat(toks[0]).status_code == 204   # before it's live: ignored
+    assert info()["stats"] == {"attended_live": 0, "avg_live_minutes": 0, "watched_replay": 0, "avg_replay_minutes": 0, "watching_now": 0}
+    c.patch(url, headers=h, json={"status": "live"})
+    for t in toks[:2]:
+        assert c.post(pub + "/watch", json={"token": t}).json()["mode"] == "live"
+    for step in range(8):          # ann watches 4 minutes (beats every 30 s), ben 1 minute
+        beat(toks[0])
+        if step < 3:
+            beat(toks[1])
+        clock[0] += timedelta(seconds=30)
+    beat(toks[0])
+    clock[0] += timedelta(minutes=30)   # a laptop asleep for half an hour (or someone coming back later) adds nothing
+    beat(toks[0])
+    st = info()["stats"]
+    assert st["attended_live"] == 2 and st["watching_now"] == 1   # ben's last beat is too old
+    clock[0] += timedelta(seconds=20)
+    assert c.post(pub + "/heartbeat", json={"token": toks[0], "mode": "live", "left": True}).status_code == 204
+    assert info()["stats"]["watching_now"] == 0   # ann left: her last 20 s count, and she's gone at once
+    regs = {r["name"]: r for r in c.get(url + "/registrations", headers=h).json()["registrations"]}
+    assert regs["ann"]["live_minutes"] == round((240 + 20) / 60, 1) and regs["ben"]["live_minutes"] == 1.0 and regs["cat"]["live_minutes"] == 0
+    assert st["avg_live_minutes"] == round((240 + 60) / 2 / 60, 1)   # read before ann left
+    assert beat(toks[1], "replay").status_code == 204   # not a replay yet: ignored
+    assert c.get(url + "/registrations", headers=h).json()["registrations"][1]["replay_minutes"] == 0
+    assert "live_minutes,replay_minutes" in c.get(url + "/registrations?format=csv", headers=h).text
+    assert beat("x" * 20).status_code == 403
+    c.patch(url, headers=h, json={"status": "ended"})
+    assert info()["stats"]["watching_now"] == 0
+    assert beat(toks[0]).status_code == 204   # live beats after the end don't count
+    assert {r["name"]: r for r in c.get(url + "/registrations", headers=h).json()["registrations"]}["ann"]["live_minutes"] == 4.3
+    aud = upload(c, h, w, "talk9.wav", WAV, "audio/wav")
+    c.patch(url, headers=h, json={"replay_asset_id": aud})
+    for _ in range(3):   # the replay plays for a minute
+        assert beat(toks[2], "replay").status_code == 204
+        clock[0] += timedelta(seconds=30)
+    beat(toks[2], "replay")
+    c.post(pub + "/watch", json={"token": toks[2]})
+    st = info()["stats"]
+    assert st["watched_replay"] == 1 and st["avg_replay_minutes"] == 1.5 and st["attended_live"] == 2
+    monkeypatch.setattr(ratelimit, "hit", real_hit)
+    for _ in range(8):   # flooding is refused
+        r = beat(toks[2])
+    assert r.status_code == 429

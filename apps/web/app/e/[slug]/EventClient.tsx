@@ -95,6 +95,17 @@ export default function EventPage() {
 
   useEffect(() => () => { roomRef.current?.disconnect(); }, []);
 
+  // attendance: "still watching" every 30 s while the live view is open, or while the replay plays
+  const [replayPlaying, setReplayPlaying] = useState(false);
+  const beatMode = joined ? "live" : watch?.mode === "replay" && replayPlaying ? "replay" : null;
+  useEffect(() => {
+    if (!beatMode || !token) return;
+    const beat = (left = false) => { call(`/events/${slug}/heartbeat`, { method: "POST", body: JSON.stringify({ token, mode: beatMode, left }) }).catch(() => {}); };
+    beat();
+    const t = setInterval(beat, 30000);
+    return () => { clearInterval(t); beat(true); };
+  }, [beatMode, token, slug]);
+
   async function register(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr("");
     try {
@@ -146,7 +157,8 @@ export default function EventPage() {
       </section>
         : watch?.mode === "replay" ? <section className="space-y-2" data-testid="replay">
           <h2 className="text-sm font-medium">Replay</h2>
-          <video controls className="w-full rounded-lg bg-black" src={BASE.replace(/\/api\/v1$/, "") + watch.src} />
+          <video controls className="w-full rounded-lg bg-black" src={BASE.replace(/\/api\/v1$/, "") + watch.src}
+            onPlay={() => setReplayPlaying(true)} onPause={() => setReplayPlaying(false)} onEnded={() => setReplayPlaying(false)} />
         </section>
         : token ? <section className="rounded-lg border border-line bg-panel p-4 text-sm" data-testid="registered">
           <p>You&apos;re registered{watch?.name ? `, ${watch.name}` : ""}. Your personal link was emailed to you; this browser remembers it too.</p>

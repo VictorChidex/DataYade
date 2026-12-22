@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.149.0 — Webinar attendance
+- Hosts see how many people came live and for how long on average, replay views and minutes, and how many are watching now.
+- The registrations list and CSV show minutes watched per person.
+
 ## 1.148.0 — Event link previews
 - Shared webinar links show the event's title, time, description and a generated picture in chats and social posts.
 - Event pages are kept out of search engines.

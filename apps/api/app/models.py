@@ -195,6 +195,10 @@ class WebinarRegistration(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     watched_live_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     watched_replay_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    live_seconds: Mapped[int] = mapped_column(default=0)     # time spent watching live (from the page's heartbeats)
+    replay_seconds: Mapped[int] = mapped_column(default=0)   # time the replay was playing
+    seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # last heartbeat
+    seen_mode: Mapped[str] = mapped_column(String(8), default="")  # live | replay: what that heartbeat was for
 
 
 class WebinarQuestion(Base):

@@ -140,6 +140,32 @@
     "title": "Banner",
     "type": "object"
    },
+   "BeatIn": {
+    "properties": {
+     "left": {
+      "default": false,
+      "title": "Left",
+      "type": "boolean"
+     },
+     "mode": {
+      "pattern": "^(live|replay)$",
+      "title": "Mode",
+      "type": "string"
+     },
+     "token": {
+      "maxLength": 80,
+      "minLength": 10,
+      "title": "Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "token",
+     "mode"
+    ],
+    "title": "BeatIn",
+    "type": "object"
+   },
    "Body_upload_api_v1_workspaces__workspace_id__assets_post": {
     "properties": {
      "file": {
@@ -3957,6 +3983,52 @@
      }
     },
     "summary": "Event Page",
+    "tags": [
+     "webinars"
+    ]
+   }
+  },
+  "/api/v1/events/{slug}/heartbeat": {
+   "post": {
+    "description": "The event page says \"still watching\" every 30 s. Counts toward attendance time; a beat for something that isn't\non (live after the end, a replay before there is one) is ignored.",
+    "operationId": "heartbeat_api_v1_events__slug__heartbeat_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "slug",
+      "required": true,
+      "schema": {
+       "title": "Slug",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BeatIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Heartbeat",
     "tags": [
      "webinars"
     ]

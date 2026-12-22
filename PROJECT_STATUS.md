@@ -51,6 +51,18 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Webinar attendance stats (v1.149.0)
+Hosts could see who registered and whether they watched, but not for how long, or how many people are watching now.
+- **Watch time:** while someone watches live (or the replay is playing), the event page sends a small "still watching" report every 30 s, and a last one when they stop. The server adds the time since that person's previous report. A gap of more than 45 s (laptop asleep, came back later) adds nothing, and reports for something that isn't on (live after the end, a replay that doesn't exist) are ignored. Reports are limited to 6 a minute per person.
+- **Host stats:** each webinar in the list now carries how many came live and their average minutes, how many watched the replay and their average, and, while live, how many are watching now (a live report in the last 75 s). The dashboard shows it as one line under the webinar and refreshes every 30 s while one is live; the registrations list and CSV gain live and replay minutes per person.
+- **Database:** four new columns on registrations (migration 0026).
+
+How it was checked:
+- **Tests:** 1 new API test with a controlled clock: two viewers for 4 and 1 minutes, the long gap, leaving, the end, a replay played for 1.5 minutes, a wrong link, the rate limit. Two older tests were updated for the new fields. Totals: 325 API, 215 web.
+- **Live, from the event page:** registered on a test webinar put live and watched for about a minute. The server had counted 1.0 minute and showed 1 watching now; clicking Leave dropped that to 0 at once.
+- **Found and fixed:** the same check showed that returning after a break was credited up to 45 s of time away, so long gaps now count nothing.
+- **Not seen:** the dashboard line itself (the browser is signed out); its numbers were read through the API. The test webinar was deleted.
+
 ## Link previews for webinar event pages (v1.148.0)
 Pasting an event link into a chat or a social post showed only "DataYade Studio". Now the link carries the event.
 - **Previews:** the event page has a small server part that fetches the public event info and sets:

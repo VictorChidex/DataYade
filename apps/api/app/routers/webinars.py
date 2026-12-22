@@ -87,8 +87,29 @@ def _count(db, w: Webinar) -> int:
     return db.scalar(select(func.count()).select_from(WebinarRegistration).where(WebinarRegistration.webinar_id == w.id)) or 0
 
 
+BEAT_S = 30            # the event page reports every 30 s while someone watches
+BEAT_MAX = 45         # a beat adds the time since the last one; a longer gap (asleep, away, came back later) adds nothing
+WATCHING_S = 75       # "watching now": a live heartbeat this recent
+
+
+def stats(db, w: Webinar) -> dict:
+    """Attendance: who came live, who watched the replay, how long on average, and how many are watching right now."""
+    R = WebinarRegistration
+    live_n, live_s, replay_n, replay_s = db.execute(select(
+        func.count(R.watched_live_at), func.coalesce(func.sum(R.live_seconds), 0),
+        func.count(R.watched_replay_at), func.coalesce(func.sum(R.replay_seconds), 0)).where(R.webinar_id == w.id)).one()
+    now = 0
+    if w.status == "live":   # compared here: SQLite keeps these times as text, with or without a zone
+        cut = _now() - timedelta(seconds=WATCHING_S)
+        now = sum(1 for t in db.scalars(select(R.seen_at).where(R.webinar_id == w.id, R.seen_mode == "live", R.seen_at.is_not(None)))
+                  if _aware(t) >= cut)
+    return {"attended_live": live_n, "avg_live_minutes": round(live_s / live_n / 60, 1) if live_n else 0,
+            "watched_replay": replay_n, "avg_replay_minutes": round(replay_s / replay_n / 60, 1) if replay_n else 0,
+            "watching_now": now}
+
+
 def out(db, w: Webinar) -> dict:
-    return {"id": w.id, "studio_id": w.studio_id, "slug": w.slug, "title": w.title, "description": w.description,
+    return {"stats": stats(db, w), "id": w.id, "studio_id": w.studio_id, "slug": w.slug, "title": w.title, "description": w.description,
             "starts_at": _aware(w.starts_at).isoformat(), "duration_minutes": w.duration_minutes, "status": w.status,
             "registration_open": w.registration_open, "reminders": w.reminders, "max_attendees": w.max_attendees, "replay_asset_id": w.replay_asset_id,
             "registrations": _count(db, w), "path": f"/e/{w.slug}"}
@@ -187,11 +208,12 @@ def registrations(workspace_id: str, webinar_id: str, format: str = "json", user
     w = _get(db, user, workspace_id, webinar_id, "editor")
     rows = db.scalars(select(WebinarRegistration).where(WebinarRegistration.webinar_id == w.id).order_by(WebinarRegistration.created_at)).all()
     items = [{"name": r.name, "email": r.email, "registered_at": _aware(r.created_at).isoformat(),
-              "watched_live": r.watched_live_at is not None, "watched_replay": r.watched_replay_at is not None} for r in rows]
+              "watched_live": r.watched_live_at is not None, "watched_replay": r.watched_replay_at is not None,
+              "live_minutes": round(r.live_seconds / 60, 1), "replay_minutes": round(r.replay_seconds / 60, 1)} for r in rows]
     if format == "csv":
         buf = io.StringIO()
         wr = csv.writer(buf)
-        wr.writerow(["name", "email", "registered_at", "watched_live", "watched_replay"])
+        wr.writerow(["name", "email", "registered_at", "watched_live", "watched_replay", "live_minutes", "replay_minutes"])
         for i in items:  # a leading = + - @ would run as a formula in a spreadsheet
             wr.writerow([("'" + str(v)) if str(v)[:1] in "=+-@" else v for v in i.values()])
         return Response(buf.getvalue(), media_type="text/csv",
@@ -297,6 +319,34 @@ def watch(slug: str, body: WatchIn, request: Request, db: Session = Depends(get_
         db.commit()
         return {"mode": "replay", "src": f"/api/v1/events/{w.slug}/replay?t={body.token}", "name": r.name}
     return {"mode": "wait", "status": w.status, "name": r.name}
+
+
+class BeatIn(WatchIn):
+    mode: str = Field(pattern="^(live|replay)$")
+    left: bool = False   # the last beat, sent when they stop watching: counts the time, then they're no longer "watching now"
+
+
+@public.post("/{slug}/heartbeat", status_code=204)
+def heartbeat(slug: str, body: BeatIn, db: Session = Depends(get_db)):
+    """The event page says "still watching" every 30 s. Counts toward attendance time; a beat for something that isn't
+    on (live after the end, a replay before there is one) is ignored."""
+    w = _event(db, slug)
+    r = _registration(db, w, body.token)
+    ratelimit.hit(f"webinar-beat:{r.id}", 6, 60)
+    if (body.mode == "live") != (w.status == "live") or (body.mode == "replay" and not _replay(db, w)):
+        return Response(status_code=204)
+    now = _now()
+    if r.seen_at is not None and r.seen_mode == body.mode:
+        gap = (now - _aware(r.seen_at)).total_seconds()
+        if 0 < gap <= BEAT_MAX:
+            add = int(gap)
+            if body.mode == "live":
+                r.live_seconds += add
+            else:
+                r.replay_seconds += add
+    r.seen_at, r.seen_mode = now, ("" if body.left else body.mode)
+    db.commit()
+    return Response(status_code=204)
 
 
 @public.get("/{slug}/replay")
