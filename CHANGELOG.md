@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.194.0 — Webinar reaction totals that last
+- Webinar reaction totals are kept in the database (they survive restarts) and show in the dashboard's attendance line.
+
 ## 1.193.0 — Longer reversed clips
 - Reverse clips with up to 10 minutes of source (was 10 seconds).
 - Fixed: the editor no longer crashes on a project whose clips were saved without a speed.

@@ -4,11 +4,11 @@ import QrCode from "@/components/QrCode";
 import { copyText } from "@/lib/copyText";
 import { useCallback, useEffect, useState } from "react";
 import { api, Asset, download } from "@/lib/api";
-import { toLocalInput } from "@/lib/webinar";
+import { reactionsText, toLocalInput } from "@/lib/webinar";
 
 type Web = { id: string; studio_id: string; slug: string; title: string; description: string; starts_at: string; duration_minutes: number;
   status: "scheduled" | "live" | "ended"; registration_open: boolean; reminders: boolean; replay_email: boolean; max_attendees: number; replay_asset_id: string | null; registrations: number; waitlisted: number; path: string;
-  stats: { attended_live: number; avg_live_minutes: number; watched_replay: number; avg_replay_minutes: number; watching_now: number } };
+  stats: { attended_live: number; avg_live_minutes: number; watched_replay: number; avg_replay_minutes: number; watching_now: number; reactions?: Record<string, number> } };
 type Reg = { name: string; email: string; registered_at: string; waitlisted: boolean; watched_live: boolean; watched_replay: boolean; live_minutes: number; replay_minutes: number };
 const mins = (m: number) => m < 1 ? "<1 min" : `${Math.round(m)} min`;
 /** "12 watching now · 30 came live (avg 24 min) · 8 watched the replay" */
@@ -17,7 +17,8 @@ function attendance(w: Web): string {
   if (!s) return "";
   return [w.status === "live" && `${s.watching_now} watching now`,
     s.attended_live > 0 && `${s.attended_live} came live (avg ${mins(s.avg_live_minutes)})`,
-    s.watched_replay > 0 && `${s.watched_replay} watched the replay (avg ${mins(s.avg_replay_minutes)})`].filter(Boolean).join(" · ");
+    s.watched_replay > 0 && `${s.watched_replay} watched the replay (avg ${mins(s.avg_replay_minutes)})`,
+    reactionsText(s.reactions)].filter(Boolean).join(" · ");
 }
 
 const field = "rounded-md bg-raised border border-line px-3 py-2 text-sm";

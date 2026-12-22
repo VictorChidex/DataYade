@@ -16,7 +16,8 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 import threading
@@ -27,7 +28,7 @@ from ..storage import storage
 from ..config import settings
 from ..db import get_db
 from ..deps import current_user, require_role
-from ..models import Asset, AuditLog, Studio, User, Webinar, WebinarChat, WebinarPoll, WebinarQuestion, WebinarRegistration, Workspace
+from ..models import Asset, AuditLog, Studio, User, Webinar, WebinarChat, WebinarPoll, WebinarQuestion, WebinarReaction, WebinarRegistration, Workspace
 
 log = logging.getLogger("dy.webinars")
 router = APIRouter(prefix="/workspaces/{workspace_id}/webinars", tags=["webinars"])
@@ -138,7 +139,7 @@ def stats(db, w: Webinar) -> dict:
                   if _aware(t) >= cut)
     return {"attended_live": live_n, "avg_live_minutes": round(live_s / live_n / 60, 1) if live_n else 0,
             "watched_replay": replay_n, "avg_replay_minutes": round(replay_s / replay_n / 60, 1) if replay_n else 0,
-            "watching_now": now}
+            "watching_now": now, "reactions": reaction_totals(db, w.id)}
 
 
 def out(db, w: Webinar) -> dict:
@@ -242,9 +243,10 @@ def delete_webinar(workspace_id: str, webinar_id: str, user: User = Depends(curr
     db.execute(delete(WebinarRegistration).where(WebinarRegistration.webinar_id == w.id))
     db.delete(w)
     db.commit()
+    db.execute(delete(WebinarReaction).where(WebinarReaction.webinar_id == w.id))
+    db.commit()
     with _react_lock:
         _reactions.pop(w.id, None)
-        _react_totals.pop(w.id, None)
 
 
 @router.get("/{webinar_id}/registrations")
@@ -768,12 +770,12 @@ def moderate_chat(workspace_id: str, webinar_id: str, message_id: int, body: Cha
 
 
 # ---------------------------------------------------------------- reactions
-# Kept in this process's memory (like the rate limiter): they only matter for the next few seconds. Each webinar keeps
-# the last REACT_KEEP taps as (sequence number, emoji); pages ask for what came after the number they last saw.
+# The last few seconds' taps are kept in this process's memory (like the rate limiter): each webinar keeps the last
+# REACT_KEEP taps as (sequence number, emoji); pages ask for what came after the number they last saw. The totals are in
+# the database (webinar_reactions), so they survive a restart and appear in the attendance stats.
 REACTIONS = ("👏", "❤️", "😂", "🎉", "🔥", "👍")
 REACT_KEEP = 500
 _reactions: dict[str, list[tuple[int, str]]] = {}
-_react_totals: dict[str, dict[str, int]] = {}   # every tap since the API started, per webinar (for the host)
 _react_seq = [0]
 _react_lock = threading.Lock()
 
@@ -797,9 +799,20 @@ def react(slug: str, body: ReactIn, db: Session = Depends(get_db)):
         lst = _reactions.setdefault(w.id, [])
         lst.append((_react_seq[0], body.emoji))
         del lst[:-REACT_KEEP]
-        tot = _react_totals.setdefault(w.id, {})
-        tot[body.emoji] = tot.get(body.emoji, 0) + 1
+    R = WebinarReaction   # one atomic +1 in the database
+    if not db.execute(update(R).where(R.webinar_id == w.id, R.emoji == body.emoji).values(count=R.count + 1)).rowcount:
+        try:
+            db.add(R(webinar_id=w.id, emoji=body.emoji, count=1)); db.commit()
+        except IntegrityError:   # someone else's first tap of this emoji got there first
+            db.rollback()
+            db.execute(update(R).where(R.webinar_id == w.id, R.emoji == body.emoji).values(count=R.count + 1))
+    db.commit()
     return Response(status_code=204)
+
+
+def reaction_totals(db, webinar_id: str) -> dict[str, int]:
+    rows = db.execute(select(WebinarReaction.emoji, WebinarReaction.count).where(WebinarReaction.webinar_id == webinar_id)).all()
+    return {e: n for e, n in sorted(rows, key=lambda r: REACTIONS.index(r[0]) if r[0] in REACTIONS else 99) if n}
 
 
 @public.get("/{slug}/reactions")
@@ -818,11 +831,11 @@ def reactions(slug: str, t: str, after: int = -1, db: Session = Depends(get_db))
     return {"counts": counts, "seq": seq, "choices": list(REACTIONS), "open": w.status == "live"}
 
 
-def _since(w_id: str, after: int) -> tuple[dict[str, int], dict[str, int], int]:
+def _since(db, w_id: str, after: int) -> tuple[dict[str, int], dict[str, int], int]:
     with _react_lock:
         lst = list(_reactions.get(w_id, []))
-        totals = dict(_react_totals.get(w_id, {}))
         seq = _react_seq[0]
+    totals = reaction_totals(db, w_id)
     counts: dict[str, int] = {}
     if after >= 0:
         for n, e in lst:
@@ -833,10 +846,9 @@ def _since(w_id: str, after: int) -> tuple[dict[str, int], dict[str, int], int]:
 
 @router.get("/{webinar_id}/reactions")
 def host_reactions(workspace_id: str, webinar_id: str, after: int = -1, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """For the studio: how the audience is reacting. `counts` are the taps since `after`, `totals` every tap so far
-    (kept in the API's memory: a restart starts them again)."""
+    """For the studio: how the audience is reacting. `counts` are the taps since `after`, `totals` every tap so far."""
     w = _get(db, user, workspace_id, webinar_id, "editor")
-    counts, totals, seq = _since(w.id, after)
+    counts, totals, seq = _since(db, w.id, after)
     return {"counts": counts, "totals": totals, "seq": seq, "choices": list(REACTIONS)}
 
 

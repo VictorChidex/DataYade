@@ -242,6 +242,14 @@ class WebinarPoll(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class WebinarReaction(Base):
+    """How many times each reaction was tapped during a webinar (totals only: who tapped is not kept)."""
+    __tablename__ = "webinar_reactions"
+    webinar_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    emoji: Mapped[str] = mapped_column(String(8), primary_key=True)
+    count: Mapped[int] = mapped_column(Integer, default=0)
+
+
 class WebinarChat(Base):
     """A chat message during a live webinar: from a registered viewer (registration_id) or the host's side (user_id).
     Numbered in order so pages can ask for "everything after N"."""

@@ -382,6 +382,15 @@ Multiple-choice polls the host puts to a webinar's audience (migration 0027). De
 | votes | json | no | registration id -> answer index (one vote each, changeable while open) |
 | created_at | datetime | no |  |
 
+### `webinar_reactions`
+Reaction totals per webinar (migration 0042). Who tapped is not kept.
+
+| Column | Type | Null | Key / constraint |
+|---|---|---|---|
+| webinar_id | varchar(32) | no | PK (with emoji) |
+| emoji | varchar(8) | no | PK |
+| count | integer | no | default 0, raised with one atomic UPDATE per tap |
+
 ### `webinar_chat`
 Chat messages during a live webinar (migration 0030). Deleted with the webinar or workspace, and a viewer's own messages when they cancel; part of a member's data export.
 | Column | Type | Null | Notes |

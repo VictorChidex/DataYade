@@ -294,7 +294,7 @@ def test_watch_time_and_attendance_stats(c, monkeypatch):  # noqa: F811
     info = lambda: next(x for x in c.get(f"/api/v1/workspaces/{w}/webinars", headers=h).json() if x["id"] == ev["id"])  # noqa: E731
     beat = lambda t, mode="live": c.post(pub + "/heartbeat", json={"token": t, "mode": mode})  # noqa: E731
     assert beat(toks[0]).status_code == 204   # before it's live: ignored
-    assert info()["stats"] == {"attended_live": 0, "avg_live_minutes": 0, "watched_replay": 0, "avg_replay_minutes": 0, "watching_now": 0}
+    assert info()["stats"] == {"attended_live": 0, "avg_live_minutes": 0, "watched_replay": 0, "avg_replay_minutes": 0, "watching_now": 0, "reactions": {}}
     c.patch(url, headers=h, json={"status": "live"})
     for t in toks[:2]:
         assert c.post(pub + "/watch", json={"token": t}).json()["mode"] == "live"
@@ -580,6 +580,15 @@ def test_host_sees_reaction_totals(c, monkeypatch):  # noqa: F811
     again = c.get(url + f"/reactions?after={r['seq']}", headers=h).json()
     assert again["counts"] == {} and again["totals"] == {"👏": 2, "🔥": 1}
     assert c.get(url + "/reactions").status_code == 401            # hosts only
-    c.delete(url, headers=h)
     from app.routers import webinars as wmod
-    assert ev["id"] not in wmod._react_totals and ev["id"] not in wmod._reactions
+    with wmod._react_lock:                                          # an API restart forgets the recent taps...
+        wmod._reactions.clear()
+    after = c.get(url + "/reactions", headers=h).json()
+    assert after["totals"] == {"👏": 2, "🔥": 1}                    # ...but not the totals
+    ev2 = next(x for x in c.get(url.rsplit("/", 1)[0], headers=h).json() if x["id"] == ev["id"])
+    assert ev2["stats"]["reactions"] == {"👏": 2, "🔥": 1}           # and they are in the attendance stats
+    c.delete(url, headers=h)
+    assert ev["id"] not in wmod._reactions
+    from app.models import WebinarReaction
+    with SessionLocal() as db:
+        assert db.query(WebinarReaction).filter_by(webinar_id=ev["id"]).count() == 0

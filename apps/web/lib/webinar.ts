@@ -145,3 +145,10 @@ export function toFloat(counts: Record<string, number>, mine: Record<string, num
   }
   return out;
 }
+
+/** "42 reactions (👏 30, 🔥 12)": the webinar's reaction totals for the attendance line, or "" when there are none. */
+export function reactionsText(totals: Record<string, number> | undefined): string {
+  const parts = Object.entries(totals ?? {}).filter(([, n]) => n > 0);
+  const sum = parts.reduce((s, [, n]) => s + n, 0);
+  return sum ? `${sum} reaction${sum === 1 ? "" : "s"} (${parts.map(([e, n]) => `${e} ${n}`).join(", ")})` : "";
+}

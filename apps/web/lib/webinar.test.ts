@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ics, pickToken, startsIn, toLocalInput } from "./webinar.ts";
+import { ics, pickToken, reactionsText, startsIn, toLocalInput } from "./webinar.ts";
 
 test("startsIn counts down and goes quiet once started", () => {
   const now = Date.parse("2027-01-01T10:00:00Z");
@@ -122,4 +122,12 @@ test("reactionStrip keeps the button order, skips untapped ones and marks recent
   assert.deepEqual(reactionStrip(["👏", "❤️", "🔥"], { "🔥": 3, "👏": 1 }, { "🔥": 2 }),
     [{ emoji: "👏", total: 1, recent: 0 }, { emoji: "🔥", total: 3, recent: 2 }]);
   assert.deepEqual(reactionStrip(["👏"], {}, {}), []);
+});
+
+test("reaction totals for the attendance line", () => {
+  assert.equal(reactionsText({ "👏": 30, "🔥": 12 }), "42 reactions (👏 30, 🔥 12)");
+  assert.equal(reactionsText({ "❤️": 1 }), "1 reaction (❤️ 1)");
+  assert.equal(reactionsText({}), "");
+  assert.equal(reactionsText(undefined), "");
+  assert.equal(reactionsText({ "👏": 0 }), "");
 });

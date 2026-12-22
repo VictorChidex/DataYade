@@ -14998,7 +14998,7 @@
   },
   "/api/v1/workspaces/{workspace_id}/webinars/{webinar_id}/reactions": {
    "get": {
-    "description": "For the studio: how the audience is reacting. `counts` are the taps since `after`, `totals` every tap so far\n(kept in the API's memory: a restart starts them again).",
+    "description": "For the studio: how the audience is reacting. `counts` are the taps since `after`, `totals` every tap so far.",
     "operationId": "host_reactions_api_v1_workspaces__workspace_id__webinars__webinar_id__reactions_get",
     "parameters": [
      {

@@ -51,6 +51,16 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Webinar reaction totals that last (v1.194.0)
+Webinar reactions used to be kept only in the API's memory, so a restart lost the totals. Now:
+- Each tap adds 1 to the webinar's total for that emoji in the database (one atomic update; who tapped is not kept). The totals survive restarts, and the studio's reaction strip shows them as before.
+- The dashboard's attendance line for a webinar now ends with the reactions, e.g. "1 came live (avg <1 min) · 5 reactions (👏 3, 🎉 1, 🔥 1)". `stats.reactions` in the webinar list has them.
+- Deleting a webinar deletes its totals. The floating reactions on viewers' pages still use the last few seconds kept in memory.
+
+**Checked:**
+- **API test:** taps counted, the in-memory taps cleared (as a restart would), the totals still there, the totals in the stats, and the totals removed with the webinar.
+- **Browser check:** I made a webinar on my test account, put it live, registered a viewer, pressed Watch live now on the real event page and tapped 👏 three times, 🔥 and 🎉. After restarting the API, the dashboard showed "5 reactions (👏 3, 🎉 1, 🔥 1)". The webinar, its registration and its totals were deleted afterwards.
+
 ## Longer reversed clips (v1.193.0)
 **Reverse** now works on clips with up to **10 minutes** of source (it was 10 seconds).
 - **How:** up to 10 s is still reversed inside the export. Anything longer is first played backwards into a file on disk, 5 s at a time, so memory stays small whatever the length. Those pieces are joined last-first, and the export uses that file forwards. Picture and sound both go backwards, in step.
