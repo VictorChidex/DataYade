@@ -111,6 +111,12 @@ export function pollBanner(p: Pick<Poll, "question" | "options" | "counts">): st
   return [`Poll: ${p.question}`, ...p.options.map((o, i) => `${o} ${pc[i]}%`)].join(" · ").slice(0, 200);
 }
 
+/** Whether the stream banner still shows what a panel put there. Polls and audience questions share the one banner;
+ * when the other (or the host's own banner box) takes it or switches it off, the panel stops claiming it. */
+export function bannerStillMine(banner: { visible: boolean; text: string }, written: string | null): boolean {
+  return written !== null && banner.visible && banner.text === written;
+}
+
 export type ChatMessage = { id: number; name: string; text: string; host: boolean; created_at: string; mine?: boolean; hidden?: boolean };
 
 /** Adds newly fetched messages to the list (no doubles, in order), drops removed ones, keeps the newest `keep`. */

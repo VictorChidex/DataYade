@@ -51,6 +51,15 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Host screens checked, banner fix (v1.158.0)
+With a throwaway local account (approved by you, password generated and kept inside the browser), the host screens of the recent webinar features were finally checked in the browser. Two test viewers (scripted, no sign-in) registered, watched, asked, chatted and voted.
+- **Dashboard:** the webinar line with its switches (registration open, reminder emails, replay email, replay choice) showed; "Open doors (go live)" worked; the attendance line read "2 watching now · 2 came live (avg 1 min)", and the registrations list showed "live 1 min" for each.
+- **Studio:** Audience chat (viewer message shown, host reply posted, Hide → Show), Polls (draft → open, votes counted live 1 · 50% / 1 · 50%, Show on screen filled the banner) and Audience questions (Show on screen, Answered, Hide) all worked.
+- **Bug found and fixed:** polls and audience questions both put text in the stream's one banner, and the poll panel refreshes its numbers every 5 s. A question shown while a poll was on screen was overwritten within 5 s, and both panels said "on screen". Now each panel remembers what it wrote and lets go once the banner shows something else (or is switched off); taking an item off screen only restores the earlier banner if that item still holds it. Re-checked: the question stayed up 11 s later, the poll let go, and "Off screen" brought the previous banner back.
+- **Still not seen:** the dashboard's "waiting" count (needs a full event). The camera is blocked in the browser pane, so the picture itself wasn't checked.
+
+How it was checked: 1 new web test (`bannerStillMine`); 220 web tests and the type check pass; no API change (334 API tests from the previous run). The test webinar was deleted; the test account stays for later host checks and will be deleted when the loop ends.
+
 ## Calendar links for webinars (v1.157.0)
 "Add to calendar" used to download an .ics file only, which many people on web calendars don't know what to do with.
 - **Event page:** "Add to calendar" now offers Google, Outlook.com, Microsoft 365, and "Other (.ics)" for Apple Calendar or desktop Outlook. The links open in a new tab with the title, start and end time, description and the event page filled in.

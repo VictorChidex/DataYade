@@ -5,7 +5,7 @@ import { Room } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { parseStage } from "@/lib/stage";
-import { percents, Poll, pollBanner } from "@/lib/webinar";
+import { bannerStillMine, percents, Poll, pollBanner } from "@/lib/webinar";
 
 type Web = { id: string; title: string; status: "scheduled" | "live" | "ended"; starts_at: string };
 
@@ -16,6 +16,7 @@ export default function WebinarPolls({ ws, studio, room }: { ws: string; studio:
   const [err, setErr] = useState("");
   const [onScreen, setOnScreen] = useState("");
   const before = useRef<{ visible: boolean; text: string } | null>(null);
+  const written = useRef<string | null>(null);   // the banner text this panel last put up
 
   useEffect(() => {   // the live webinar on this studio, else the next scheduled one
     const pick = () => api<Web[]>(`/workspaces/${ws}/webinars?studio_id=${studio}`).then(list =>
@@ -27,10 +28,15 @@ export default function WebinarPolls({ ws, studio, room }: { ws: string; studio:
   const load = useCallback(() => { if (base) api<{ polls: Poll[] }>(base).then(r => { setPolls(r.polls); setErr(""); }).catch(e => setErr(e.message)); }, [base]);
   useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, [load]);
 
-  // the banner follows the poll's numbers while it's on screen
+  // the banner follows the poll's numbers while it's on screen, unless something else has taken the banner since
   useEffect(() => {
     const p = polls.find(x => x.id === onScreen);
-    if (p) banner(p, true);
+    if (!p) return;
+    if (!bannerStillMine(parseStage(room?.metadata).banner, written.current)) {
+      setOnScreen(""); before.current = null; written.current = null;
+      return;
+    }
+    banner(p, true);
   }, [polls]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!web) return null;
@@ -47,8 +53,11 @@ export default function WebinarPolls({ ws, studio, room }: { ws: string; studio:
       const prev = before.current ?? { visible: false, text: "" };
       const text = p ? pollBanner(p) : "";
       if (refresh && st.banner.text === text) return;
+      // taking it off screen only puts the old banner back if this poll still holds it
+      if (!p && !bannerStillMine(st.banner, written.current)) { before.current = null; written.current = null; setOnScreen(""); return; }
       const b = p ? { ...st.banner, visible: true, text } : { ...st.banner, ...prev };
       await api(`/workspaces/${ws}/studios/${studio}/stage`, { method: "PUT", body: JSON.stringify({ ...st, banner: b }) });
+      written.current = p ? text : null;
       if (!p) before.current = null;
       setOnScreen(p ? p.id : "");
     } catch (x) { setErr((x as Error).message); }

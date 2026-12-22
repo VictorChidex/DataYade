@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.158.0 — Banner fix
+- A poll on screen no longer overwrites an audience question the host puts in the banner after it.
+
 ## 1.157.0 — Calendar links
 - Webinar pages and confirmation emails offer one-click Google, Outlook.com and Microsoft 365 calendar links.
 

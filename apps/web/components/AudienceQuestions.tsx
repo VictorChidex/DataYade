@@ -4,7 +4,7 @@ import { Room } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { parseStage } from "@/lib/stage";
-import { AudienceQuestion, questionBanner } from "@/lib/webinar";
+import { AudienceQuestion, bannerStillMine, questionBanner } from "@/lib/webinar";
 
 type Web = { id: string; title: string; status: "scheduled" | "live" | "ended"; starts_at: string };
 
@@ -15,6 +15,7 @@ export default function AudienceQuestions({ ws, studio, room }: { ws: string; st
   const [err, setErr] = useState("");
   const [onScreen, setOnScreen] = useState("");
   const before = useRef<{ visible: boolean; text: string } | null>(null);   // the banner as it was before a question took it
+  const written = useRef<string | null>(null);   // the banner text this panel put up
 
   // the live webinar on this studio, else the next scheduled one
   useEffect(() => {
@@ -26,6 +27,9 @@ export default function AudienceQuestions({ ws, studio, room }: { ws: string; st
   const base = web ? `/workspaces/${ws}/webinars/${web.id}/questions` : "";
   const load = useCallback(() => { if (base) api<{ questions: AudienceQuestion[] }>(base).then(r => { setQs(r.questions); setErr(""); }).catch(e => setErr(e.message)); }, [base]);
   useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, [load]);
+  useEffect(() => {   // a poll or the banner box took the banner: this question is no longer on screen
+    if (onScreen && !bannerStillMine(parseStage(room?.metadata).banner, written.current)) { setOnScreen(""); before.current = null; written.current = null; }
+  }, [qs]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!web) return null;
   const setStatus = (q: AudienceQuestion, status: AudienceQuestion["status"]) =>
@@ -35,8 +39,10 @@ export default function AudienceQuestions({ ws, studio, room }: { ws: string; st
       const st = parseStage(room?.metadata);
       if (q && !onScreen) before.current = { visible: st.banner.visible, text: st.banner.text };
       const prev = before.current ?? { visible: false, text: "" };
+      if (!q && !bannerStillMine(st.banner, written.current)) { before.current = null; written.current = null; setOnScreen(""); return; }
       const b = q ? { ...st.banner, visible: true, text: questionBanner(q) } : { ...st.banner, ...prev };
       await api(`/workspaces/${ws}/studios/${studio}/stage`, { method: "PUT", body: JSON.stringify({ ...st, banner: b }) });
+      written.current = q ? b.text : null;
       if (!q) before.current = null;
       setOnScreen(q ? q.id : "");
     } catch (e) { setErr((e as Error).message); }

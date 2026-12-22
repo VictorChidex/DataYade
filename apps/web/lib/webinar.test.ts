@@ -108,3 +108,11 @@ test("calendarLinks fills Google and Outlook with the public page, not a persona
   assert.equal(new URL(l.office).hostname, "outlook.office.com");
   assert.ok(!l.google.includes("t%3D") && !l.google.includes("?t="));
 });
+
+test("bannerStillMine: a panel lets go once the banner shows something else or is switched off", async () => {
+  const { bannerStillMine } = await import("./webinar.ts");
+  assert.equal(bannerStillMine({ visible: true, text: "Poll: X · A 50%" }, "Poll: X · A 50%"), true);
+  assert.equal(bannerStillMine({ visible: true, text: "Ada asks: why?" }, "Poll: X · A 50%"), false);
+  assert.equal(bannerStillMine({ visible: false, text: "Poll: X · A 50%" }, "Poll: X · A 50%"), false);
+  assert.equal(bannerStillMine({ visible: true, text: "" }, null), false);
+});
