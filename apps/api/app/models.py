@@ -173,6 +173,7 @@ class Webinar(Base):
     registration_open: Mapped[bool] = mapped_column(default=True)
     max_attendees: Mapped[int] = mapped_column(default=500)
     replay_asset_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    reminders: Mapped[bool] = mapped_column(default=True)   # email registrants a day before and just before the start
     created_by: Mapped[str] = mapped_column(String(32))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
@@ -186,6 +187,9 @@ class WebinarRegistration(Base):
     name: Mapped[str] = mapped_column(String(80))
     email: Mapped[str] = mapped_column(String(254))
     token_hash: Mapped[str] = mapped_column(String(64), index=True)
+    token_sealed: Mapped[str] = mapped_column(String(400), default="")  # the link secret, encrypted (secretbox), for reminder emails
+    reminded_day_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    reminded_soon_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     watched_live_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     watched_replay_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

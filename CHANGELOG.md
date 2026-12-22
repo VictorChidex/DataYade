@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.146.0 — Webinar reminders
+- Registrants get reminder emails a day before and about 15 minutes before, with their personal link.
+- Hosts can turn reminders off for a webinar.
+
 ## 1.145.0 — Webinar questions
 - Webinar viewers can ask questions and upvote them from the event page.
 - Hosts can mark questions answered, hide them, or show one in the stream banner.

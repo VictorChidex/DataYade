@@ -248,6 +248,7 @@ A scheduled event broadcast from a studio, with a public page (migration 0022). 
 | registration_open | bool | no |  |
 | max_attendees | int | no | default 500 |
 | replay_asset_id | string(32) | yes | library video or audio shown after the event |
+| reminders | bool | no | email registrants a day before and ~15 min before (migration 0024, default on) |
 | created_by | string(32) | no |  |
 | created_at | datetime | no |  |
 
@@ -260,6 +261,9 @@ People who signed up for a webinar (migration 0022): personal data of people wit
 | name | string(80) | no |  |
 | email | string(254) | no | lower-cased |
 | token_hash | string(64) | no | SHA-256 of the personal watch link's secret, index |
+| token_sealed | string(400) | no | the same secret encrypted with the server key (secretbox), so reminders can carry the link; empty for older rows; left out of exports (migration 0024) |
+| reminded_day_at | datetime | yes | when the day-before reminder went out (cleared when the start moves) |
+| reminded_soon_at | datetime | yes | when the starting-soon reminder went out |
 | created_at | datetime | no |  |
 | watched_live_at | datetime | yes | first time they joined live |
 | watched_replay_at | datetime | yes | first time they opened the replay |

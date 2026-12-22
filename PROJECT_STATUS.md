@@ -51,6 +51,24 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Webinar reminder emails (v1.146.0)
+People forget webinars they signed up for; now they're reminded.
+- **Two reminders:** a background job (every minute, in the API process) emails each registrant once a day before ("Tomorrow: …", or "Later today: …" when less than 12 h is left) and once about 15 minutes before ("Starting soon: …", or "starts now" if the doors opened late).
+  - Each email has the person's own watch link.
+  - Someone who signed up in the last hour doesn't get the day-before email. Once the "soon" one went out, a "tomorrow" one never follows.
+- **Personal links:** to send them, the link's secret is now also kept encrypted with the server key (lookups still use the hash). It is left out of data exports.
+- **Moving the start** sends the reminders again for the new time. Ended webinars and ones with the dashboard's new "Reminder emails" switch off get none.
+- **No double sends:** each send is marked in the database before the email goes out, so a crash can't send the same person a reminder twice.
+
+How it was checked:
+- **Tests:** 1 new API test, run against a simulated clock:
+  - too early: nothing; the day before: one each, with the person's link; not again;
+  - between the two: nothing; 10 minutes before: "Starting soon";
+  - moving the start: again, "Later today", "starts now"; a late sign-up gets only the soon one, with the plain page link;
+  - switched off or ended: nothing.
+  - Totals: 323 API, 213 web.
+- **Live:** with the API running, a webinar starting 12 minutes later got one registrant. About a minute later the "Starting soon" email was in the dev outbox; a minute after that there was still only one. Opening its link in the browser showed the event page already signed up, with the countdown. The test webinar was deleted afterwards.
+
 ## Webinar audience questions (v1.145.0)
 Viewers couldn't take part in a webinar; now they can send questions to the host.
 - **Event page:** a registered person sees a **Questions** box before and during the event. They can ask (500 characters), see everyone's questions with first names only (their own marked "You"), and upvote or take the upvote back. Open questions with the most votes come first, answered ones after, and hidden ones disappear. It refreshes every 5 s.

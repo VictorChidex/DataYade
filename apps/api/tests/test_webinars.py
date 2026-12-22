@@ -186,3 +186,56 @@ def test_audience_questions(c, monkeypatch):  # noqa: F811
     with SessionLocal() as db:
         from app.models import WebinarQuestion
         assert not db.scalars(select(WebinarQuestion).where(WebinarQuestion.webinar_id == ev["id"])).all()
+
+
+def test_reminder_emails(c, monkeypatch):  # noqa: F811
+    from app.routers import webinars as wmod
+    sent = []
+    monkeypatch.setattr(mailer, "send", lambda to, subject, body: sent.append((to, subject, body)))
+    h, w, s, _ = setup(c, "web7@x.com")
+    start = datetime(2027, 3, 10, 15, 0, tzinfo=timezone.utc)
+    ev, url = make(c, h, w, s, starts_at=start.isoformat())
+    pub = f"/api/v1/events/{ev['slug']}"
+    tok = c.post(pub + "/register", json={"name": "Ada", "email": "ada7@example.com"}).json()["token"]
+    c.post(pub + "/register", json={"name": "Bob", "email": "bob7@example.com"})
+    with SessionLocal() as db:   # pretend they signed up days ago
+        for r in db.scalars(select(WebinarRegistration).where(WebinarRegistration.webinar_id == ev["id"])):
+            r.created_at = start - timedelta(days=5)
+            assert r.token_sealed and tok not in r.token_sealed   # stored encrypted, not in the clear
+        db.commit()
+    sent.clear()
+
+    def run(at):
+        with SessionLocal() as db:
+            return wmod.send_reminders(db, at)
+
+    assert run(start - timedelta(hours=30)) == 0                       # too early
+    assert run(start - timedelta(hours=20)) == 2                       # the day before
+    mine = next(m for m in sent if m[0] == "ada7@example.com")
+    assert mine[1] == "Tomorrow: Editing tips live" and f"/e/{ev['slug']}?t={tok}" in mine[2]
+    assert run(start - timedelta(hours=10)) == 0                       # once only
+    assert run(start - timedelta(minutes=60)) == 0                     # between the two
+    assert run(start - timedelta(minutes=10)) == 2                     # starting soon
+    assert sent[-1][1] == "Starting soon: Editing tips live" and "in a few minutes" in sent[-1][2]
+    assert run(start - timedelta(minutes=5)) == 0 and run(start + timedelta(minutes=20)) == 0
+
+    # moving the start sends them again for the new time; someone who signs up late gets only the "soon" one
+    new = start + timedelta(days=2)
+    c.patch(url, headers=h, json={"starts_at": new.isoformat()})
+    sent.clear()
+    with SessionLocal() as db:
+        db.add(WebinarRegistration(webinar_id=ev["id"], name="Late", email="late7@example.com", token_hash="x" * 64,
+                                   created_at=new - timedelta(minutes=30)))
+        db.commit()
+    assert run(new - timedelta(hours=6)) == 2 and {m[0] for m in sent} == {"ada7@example.com", "bob7@example.com"}
+    assert sent[0][1] == "Later today: Editing tips live"
+    assert run(new + timedelta(minutes=2)) == 3 and "starts now" in sent[-1][2]
+    assert next(m for m in sent if m[0] == "late7@example.com")[2].strip().endswith(f"/e/{ev['slug']}")   # no secret kept: plain page
+
+    # switched off, or ended: nothing
+    third = new + timedelta(days=2)
+    c.patch(url, headers=h, json={"starts_at": third.isoformat(), "reminders": False})
+    assert run(third - timedelta(hours=20)) == 0
+    c.patch(url, headers=h, json={"reminders": True, "status": "ended"})
+    assert run(third - timedelta(minutes=10)) == 0
+    assert c.get(f"/api/v1/workspaces/{w}/webinars", headers=h).json()[0]["reminders"] is True

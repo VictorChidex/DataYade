@@ -18,7 +18,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from .. import livekit, mailer, ratelimit
+import threading
+from datetime import timedelta
+
+from .. import livekit, mailer, ratelimit, secretbox
 from ..storage import storage
 from ..config import settings
 from ..db import get_db
@@ -60,6 +63,7 @@ class WebinarPatch(BaseModel):
     max_attendees: int | None = Field(default=None, ge=1, le=5000)
     status: str | None = Field(default=None, pattern="^(scheduled|live|ended)$")
     registration_open: bool | None = None
+    reminders: bool | None = None
     replay_asset_id: str | None = Field(default=None, max_length=32, description="Library video or audio to replay; empty = none")
 
 
@@ -70,7 +74,7 @@ def _count(db, w: Webinar) -> int:
 def out(db, w: Webinar) -> dict:
     return {"id": w.id, "studio_id": w.studio_id, "slug": w.slug, "title": w.title, "description": w.description,
             "starts_at": _aware(w.starts_at).isoformat(), "duration_minutes": w.duration_minutes, "status": w.status,
-            "registration_open": w.registration_open, "max_attendees": w.max_attendees, "replay_asset_id": w.replay_asset_id,
+            "registration_open": w.registration_open, "reminders": w.reminders, "max_attendees": w.max_attendees, "replay_asset_id": w.replay_asset_id,
             "registrations": _count(db, w), "path": f"/e/{w.slug}"}
 
 
@@ -124,10 +128,14 @@ def update_webinar(workspace_id: str, webinar_id: str, body: WebinarPatch, user:
                 raise HTTPException(422, "Pick a video or audio file from this workspace's library for the replay")
         w.replay_asset_id = rid
     was_live = w.status == "live"
+    moved = data.get("starts_at") is not None and _aware(data["starts_at"]) != _aware(w.starts_at)
     for k, v in data.items():
         if v is None:
             continue
         setattr(w, k, _aware(v) if k == "starts_at" else v.strip() if isinstance(v, str) and k != "status" else v)
+    if moved:   # a new time: reminders go out again for it
+        for r in db.scalars(select(WebinarRegistration).where(WebinarRegistration.webinar_id == w.id)):
+            r.reminded_day_at = r.reminded_soon_at = None
     db.commit()
     if was_live and w.status != "live":
         _send_viewers_out(db, w)
@@ -220,12 +228,12 @@ def register(slug: str, body: RegisterIn, request: Request, db: Session = Depend
     if r:   # signing up again sends a fresh link (the old one stops working); the answer is the same as for a new sign-up
         if w.status == "ended" and not _replay(db, w):
             raise HTTPException(409, "This event has ended.")
-        r.name, r.token_hash = body.name.strip(), _hash(secret)
+        r.name, r.token_hash, r.token_sealed = body.name.strip(), _hash(secret), secretbox.seal(secret)
     else:
         why = _can_register(db, w)
         if why:
             raise HTTPException(409, why)
-        r = WebinarRegistration(webinar_id=w.id, name=body.name.strip(), email=email, token_hash=_hash(secret))
+        r = WebinarRegistration(webinar_id=w.id, name=body.name.strip(), email=email, token_hash=_hash(secret), token_sealed=secretbox.seal(secret))
         db.add(r)
     db.commit()
     link = f"{settings.app_url}/e/{w.slug}?t={secret}"
@@ -381,3 +389,76 @@ def set_question(workspace_id: str, webinar_id: str, question_id: str, body: Que
     q.status = body.status
     db.commit()
     return {"id": q.id, "status": q.status}
+
+
+# ---------------------------------------------------------------- reminder emails
+DAY_BEFORE = timedelta(hours=24)     # the "tomorrow" reminder goes out once less than this is left...
+DAY_MIN_LEFT = timedelta(hours=2)    # ...but not this close to the start (the "soon" one covers that)
+SOON = timedelta(minutes=15)         # the "starting soon" reminder
+SOON_LATE = timedelta(minutes=10)    # still worth sending this long after the start time (doors often open late)
+FRESH = timedelta(hours=1)           # people who signed up within this window don't get the day-before reminder
+MAX_PER_RUN = 300
+
+
+def _link(w: Webinar, r: WebinarRegistration) -> str:
+    try:
+        secret = secretbox.unseal(r.token_sealed) if r.token_sealed else ""
+    except ValueError:   # the server's secret key changed: send the plain page (signing up again gives a new link)
+        secret = ""
+    return f"{settings.app_url}/e/{w.slug}" + (f"?t={secret}" if secret else "")
+
+
+def send_reminders(db, now: datetime | None = None) -> int:
+    """Email registrants a day before and ~15 minutes before each webinar that has reminders on. Each reminder goes
+    to each person once per start time (moving the start sends them again). Returns how many went out."""
+    now = now or _now()
+    sent = 0
+    rows = db.scalars(select(Webinar).where(Webinar.status != "ended", Webinar.reminders.is_(True),
+                                            Webinar.starts_at > now - SOON_LATE, Webinar.starts_at <= now + DAY_BEFORE)).all()
+    for w in rows:
+        start = _aware(w.starts_at)
+        left = start - now
+        soon = left <= SOON
+        if not soon and left <= DAY_MIN_LEFT:
+            continue
+        col = WebinarRegistration.reminded_soon_at if soon else WebinarRegistration.reminded_day_at
+        regs = db.scalars(select(WebinarRegistration).where(WebinarRegistration.webinar_id == w.id, col.is_(None))).all()
+        when = start.strftime("%A %d %B, %H:%M UTC")
+        for r in regs:
+            if sent >= MAX_PER_RUN:
+                db.commit()
+                return sent
+            if soon:
+                r.reminded_soon_at = now
+                r.reminded_day_at = r.reminded_day_at or now   # never a "tomorrow" email after the "soon" one
+                subject = f"Starting soon: {w.title}"
+                body = (f"Hi {r.name},\n\n\"{w.title}\" starts {'now' if left <= timedelta(0) else 'in a few minutes'} ({when}).\n\n"
+                        f"Watch here (your personal link):\n{_link(w, r)}\n")
+            else:
+                if _aware(r.created_at) > now - FRESH:
+                    continue   # they only just signed up
+                r.reminded_day_at = now
+                subject = f"Tomorrow: {w.title}" if left > timedelta(hours=12) else f"Later today: {w.title}"
+                body = (f"Hi {r.name},\n\nA reminder that \"{w.title}\" is on {when}.\n\n"
+                        f"Your personal link:\n{_link(w, r)}\n\nYou'll get another email just before it starts.\n")
+            db.commit()   # marked first: a crash mid-send never emails the same person twice
+            mailer.send(r.email, subject, body)
+            sent += 1
+    return sent
+
+
+def start_watch(every: int = 60) -> threading.Event:
+    from ..db import SessionLocal
+    stop = threading.Event()
+
+    def run():
+        while not stop.wait(every):
+            try:
+                with SessionLocal() as db:
+                    n = send_reminders(db)
+                    if n:
+                        log.info("sent %d webinar reminders", n)
+            except Exception:  # noqa: BLE001
+                log.exception("webinar reminder run failed")
+    threading.Thread(target=run, name="webinar-reminders", daemon=True).start()
+    return stop

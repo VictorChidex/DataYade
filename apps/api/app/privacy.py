@@ -202,7 +202,7 @@ def _rows(db, model, where):
     return out
 
 
-SECRET_COLS = {"password_hash", "token_hash", "key_encrypted", "stage", "totp_secret", "recovery_hashes", "totp_last_step"}
+SECRET_COLS = {"password_hash", "token_hash", "token_sealed", "key_encrypted", "stage", "totp_secret", "recovery_hashes", "totp_last_step"}
 
 
 def _strip(rows: list[dict], drop=SECRET_COLS) -> list[dict]:

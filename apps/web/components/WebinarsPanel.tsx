@@ -5,7 +5,7 @@ import { api, Asset, download } from "@/lib/api";
 import { toLocalInput } from "@/lib/webinar";
 
 type Web = { id: string; studio_id: string; slug: string; title: string; description: string; starts_at: string; duration_minutes: number;
-  status: "scheduled" | "live" | "ended"; registration_open: boolean; max_attendees: number; replay_asset_id: string | null; registrations: number; path: string };
+  status: "scheduled" | "live" | "ended"; registration_open: boolean; reminders: boolean; max_attendees: number; replay_asset_id: string | null; registrations: number; path: string };
 type Reg = { name: string; email: string; registered_at: string; watched_live: boolean; watched_replay: boolean };
 
 const field = "rounded-md bg-raised border border-line px-3 py-2 text-sm";
@@ -63,6 +63,7 @@ export default function WebinarsPanel({ ws, studios, assets }: { ws: string; stu
               {w.status === "live" && <button className="underline" onClick={() => confirm("End the webinar? Viewers stop getting the live picture.") && patch(w, { status: "ended" })}>End webinar</button>}
               {w.status === "ended" && <button className="underline" onClick={() => patch(w, { status: "scheduled" })}>Reopen</button>}
               {w.status !== "ended" && <label className="flex items-center gap-1"><input type="checkbox" checked={w.registration_open} onChange={e => patch(w, { registration_open: e.target.checked })} /> Registration open</label>}
+              {w.status !== "ended" && <label className="flex items-center gap-1" title="Emails everyone registered a day before and about 15 minutes before the start, with their personal link"><input type="checkbox" checked={w.reminders} onChange={e => patch(w, { reminders: e.target.checked })} /> Reminder emails</label>}
               <label className="flex items-center gap-1">Replay
                 <select value={w.replay_asset_id ?? ""} onChange={e => patch(w, { replay_asset_id: e.target.value })} aria-label="Replay" className="max-w-52 rounded border border-line bg-raised px-1 py-0.5">
                   <option value="">None</option>{media.map(a => <option key={a.id} value={a.id}>{a.filename}</option>)}</select></label>
