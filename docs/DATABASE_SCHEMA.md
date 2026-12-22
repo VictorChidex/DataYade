@@ -22,6 +22,7 @@ erDiagram
     studios ||--o{ webinars : "studio_id"
     webinars ||--o{ webinar_registrations : "webinar_id"
     webinars ||--o{ webinar_questions : "webinar_id"
+    webinars ||--o{ webinar_polls : "webinar_id"
     studios ||--o{ local_takes : "studio_id"
     local_takes ||--o{ local_tracks : "take_id"
     workspaces ||--o{ studios : "workspace_id"
@@ -282,6 +283,18 @@ Questions a webinar's registered audience sent in (migration 0023). Deleted with
 | text | string(500) | no | spaces collapsed |
 | status | string(12) | no | open, answered or hidden (hidden: only the host sees it) |
 | votes | json | no | registration ids that upvoted |
+| created_at | datetime | no |  |
+
+### `webinar_polls`
+Multiple-choice polls the host puts to a webinar's audience (migration 0027). Deleted with the webinar or the workspace; part of a member's data export.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | string(32) | no | primary key |
+| webinar_id | string(32) | no | FK webinars.id, index |
+| question | string(200) | no | spaces collapsed |
+| options | json | no | 2 to 6 different answers, up to 80 characters each |
+| status | string(8) | no | draft (only the host sees it), open (viewers vote) or closed (results for everyone) |
+| votes | json | no | registration id -> answer index (one vote each, changeable while open) |
 | created_at | datetime | no |  |
 
 ### `studio_requests`

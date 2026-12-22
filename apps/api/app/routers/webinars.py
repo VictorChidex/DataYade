@@ -27,7 +27,7 @@ from ..storage import storage
 from ..config import settings
 from ..db import get_db
 from ..deps import current_user, require_role
-from ..models import Asset, AuditLog, Studio, User, Webinar, WebinarQuestion, WebinarRegistration, Workspace
+from ..models import Asset, AuditLog, Studio, User, Webinar, WebinarPoll, WebinarQuestion, WebinarRegistration, Workspace
 
 log = logging.getLogger("dy.webinars")
 router = APIRouter(prefix="/workspaces/{workspace_id}/webinars", tags=["webinars"])
@@ -197,6 +197,7 @@ def _send_viewers_out(db, w: Webinar) -> int:
 def delete_webinar(workspace_id: str, webinar_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
     w = _get(db, user, workspace_id, webinar_id, "editor")
     db.execute(delete(WebinarQuestion).where(WebinarQuestion.webinar_id == w.id))
+    db.execute(delete(WebinarPoll).where(WebinarPoll.webinar_id == w.id))
     db.execute(delete(WebinarRegistration).where(WebinarRegistration.webinar_id == w.id))
     db.delete(w)
     db.commit()
@@ -459,6 +460,124 @@ def set_question(workspace_id: str, webinar_id: str, question_id: str, body: Que
     q.status = body.status
     db.commit()
     return {"id": q.id, "status": q.status}
+
+
+# ---------------------------------------------------------------- polls
+MAX_POLLS = 50
+
+
+def _tally(p: WebinarPoll) -> list[int]:
+    n = [0] * len(p.options)
+    for i in (p.votes or {}).values():
+        if isinstance(i, int) and 0 <= i < len(n):
+            n[i] += 1
+    return n
+
+
+def _p_out(p: WebinarPoll, me: str | None = None) -> dict:
+    """me None: the host's view (always the counts). A viewer sees the counts once they've voted or the poll is closed."""
+    o = {"id": p.id, "question": p.question, "options": list(p.options), "status": p.status, "total": len(p.votes or {}),
+         "created_at": _aware(p.created_at).isoformat()}
+    mine = (p.votes or {}).get(me) if me else None
+    if me is not None:
+        o["my_vote"] = mine
+    if me is None or mine is not None or p.status == "closed":
+        o["counts"] = _tally(p)
+    return o
+
+
+def _polls(db, w: Webinar, drafts: bool) -> list[WebinarPoll]:
+    q = select(WebinarPoll).where(WebinarPoll.webinar_id == w.id)
+    if not drafts:
+        q = q.where(WebinarPoll.status != "draft")
+    rows = db.scalars(q).all()
+    order = {"open": 0, "draft": 1, "closed": 2}
+    return sorted(rows, key=lambda p: (order.get(p.status, 3), -_aware(p.created_at).timestamp()))
+
+
+class PollIn(BaseModel):
+    question: str = Field(min_length=1, max_length=200)
+    options: list[str] = Field(min_length=2, max_length=6)
+
+
+class PollPatch(BaseModel):
+    status: str = Field(pattern="^(draft|open|closed)$")
+
+
+@router.get("/{webinar_id}/polls")
+def host_polls(workspace_id: str, webinar_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    w = _get(db, user, workspace_id, webinar_id, "editor")
+    return {"polls": [_p_out(p) for p in _polls(db, w, drafts=True)]}
+
+
+@router.post("/{webinar_id}/polls", status_code=201)
+def create_poll(workspace_id: str, webinar_id: str, body: PollIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    w = _get(db, user, workspace_id, webinar_id, "editor")
+    opts = [" ".join(o.split())[:80] for o in body.options]
+    opts = [o for o in opts if o]
+    question = " ".join(body.question.split())
+    if not question or len(opts) < 2 or len({o.lower() for o in opts}) != len(opts):
+        raise HTTPException(422, "A poll needs a question and at least two different answers")
+    if (db.scalar(select(func.count()).select_from(WebinarPoll).where(WebinarPoll.webinar_id == w.id)) or 0) >= MAX_POLLS:
+        raise HTTPException(409, f"A webinar can have up to {MAX_POLLS} polls")
+    p = WebinarPoll(webinar_id=w.id, question=question, options=opts, votes={})
+    db.add(p)
+    db.commit()
+    return _p_out(p)
+
+
+@router.patch("/{webinar_id}/polls/{poll_id}")
+def set_poll(workspace_id: str, webinar_id: str, poll_id: str, body: PollPatch, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Open it (viewers can vote), close it (everyone sees the results), or take it back to a draft (hidden again)."""
+    w = _get(db, user, workspace_id, webinar_id, "editor")
+    p = db.get(WebinarPoll, poll_id)
+    if not p or p.webinar_id != w.id:
+        raise HTTPException(404, "Poll not found")
+    p.status = body.status
+    db.commit()
+    return _p_out(p)
+
+
+@router.delete("/{webinar_id}/polls/{poll_id}", status_code=204)
+def delete_poll(workspace_id: str, webinar_id: str, poll_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    w = _get(db, user, workspace_id, webinar_id, "editor")
+    p = db.get(WebinarPoll, poll_id)
+    if not p or p.webinar_id != w.id:
+        raise HTTPException(404, "Poll not found")
+    db.delete(p)
+    db.commit()
+    return Response(status_code=204)
+
+
+@public.get("/{slug}/polls")
+def public_polls(slug: str, t: str, db: Session = Depends(get_db)):
+    """Open and closed polls (not drafts) for someone registered."""
+    w = _event(db, slug)
+    r = _registration(db, w, t)
+    return {"polls": [_p_out(p, r.id) for p in _polls(db, w, drafts=False)]}
+
+
+class PollVoteIn(BaseModel):
+    token: str = Field(min_length=10, max_length=80)
+    option: int = Field(ge=0, le=5)
+
+
+@public.post("/{slug}/polls/{poll_id}/vote")
+def poll_vote(slug: str, poll_id: str, body: PollVoteIn, db: Session = Depends(get_db)):
+    """One vote per person; voting again changes it. Only while the poll is open."""
+    w = _event(db, slug)
+    r = _registration(db, w, body.token)
+    ratelimit.hit(f"webinar-poll:{r.id}", 20, 60)
+    p = db.get(WebinarPoll, poll_id)
+    if not p or p.webinar_id != w.id or p.status == "draft":
+        raise HTTPException(404, "Poll not found")
+    if p.status != "open":
+        raise HTTPException(409, "This poll is closed")
+    if body.option >= len(p.options):
+        raise HTTPException(422, "No such answer")
+    p.votes = {**(p.votes or {}), r.id: body.option}
+    db.commit()
+    return _p_out(p, r.id)
 
 
 # ---------------------------------------------------------------- reminder emails

@@ -326,3 +326,36 @@ def test_watch_time_and_attendance_stats(c, monkeypatch):  # noqa: F811
     for _ in range(8):   # flooding is refused
         r = beat(toks[2])
     assert r.status_code == 429
+
+
+def test_polls(c, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(mailer, "send", lambda to, subject, body: None)
+    h, w, s, _ = setup(c, "web10@x.com")
+    ev, url = make(c, h, w, s)
+    pub = f"/api/v1/events/{ev['slug']}"
+    a, b = (c.post(pub + "/register", json={"name": n, "email": f"{n}10@example.com"}).json()["token"] for n in ("amy", "bo"))
+    assert c.post(url + "/polls", headers=h, json={"question": "Which tip?", "options": ["Cuts"]}).status_code == 422
+    assert c.post(url + "/polls", headers=h, json={"question": "Q", "options": ["Same", " same "]}).status_code == 422
+    p = c.post(url + "/polls", headers=h, json={"question": "  Which   tip next? ", "options": ["Cuts", "Colour", "Audio"]}).json()
+    assert p["question"] == "Which tip next?" and p["status"] == "draft" and p["counts"] == [0, 0, 0]
+    purl = f"{url}/polls/{p['id']}"
+    assert c.get(pub + f"/polls?t={a}").json()["polls"] == []            # drafts are hidden
+    vote = lambda t, i: c.post(pub + f"/polls/{p['id']}/vote", json={"token": t, "option": i})  # noqa: E731
+    assert vote(a, 0).status_code == 404
+    c.patch(purl, headers=h, json={"status": "open"})
+    seen = c.get(pub + f"/polls?t={a}").json()["polls"][0]
+    assert seen["status"] == "open" and seen["my_vote"] is None and "counts" not in seen   # no results before voting
+    assert vote(a, 7).status_code == 422 and vote(a, 5).status_code == 422   # out of range; only 3 answers
+    assert vote(a, 2).json()["counts"] == [0, 0, 1]
+    assert vote(b, 0).json()["counts"] == [1, 0, 1]
+    r = vote(a, 0).json()                                                 # changing a vote moves it
+    assert r["counts"] == [2, 0, 0] and r["my_vote"] == 0 and r["total"] == 2
+    assert vote("x" * 20, 0).status_code == 403
+    assert c.get(url + "/polls", headers=h).json()["polls"][0]["counts"] == [2, 0, 0]
+    c.patch(purl, headers=h, json={"status": "closed"})
+    assert vote(b, 1).status_code == 409
+    c2 = c.post(pub + "/register", json={"name": "cy", "email": "cy10@example.com"}).json()["token"]
+    assert c.get(pub + f"/polls?t={c2}").json()["polls"][0]["counts"] == [2, 0, 0]   # closed: everyone sees the results
+    other = setup(c, "web10b@x.com")[0]
+    assert c.get(url + "/polls", headers=other).status_code in (403, 404)
+    assert c.delete(purl, headers=h).status_code == 204 and c.get(url + "/polls", headers=h).json()["polls"] == []

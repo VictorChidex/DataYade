@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import SceneStage, { partsFromRoom } from "@/components/SceneStage";
 import { BASE } from "@/lib/api";
 import { DEFAULT_STAGE, parseStage } from "@/lib/stage";
-import { AudienceQuestion, EventInfo, ics, pickToken, startsIn, zoneAt } from "@/lib/webinar";
+import { AudienceQuestion, EventInfo, ics, percents, pickToken, Poll, startsIn, zoneAt } from "@/lib/webinar";
 
 type Watch = { mode: "live"; url: string; token: string; name: string } | { mode: "replay"; src: string; name: string } | { mode: "wait"; status: string; name: string };
 
@@ -50,6 +50,40 @@ function Questions({ slug, token }: { slug: string; token: string }) {
         </li>)}
         {!qs.length && <li className="text-xs text-mute">No questions yet.</li>}
       </ul>
+    </section>
+  );
+}
+
+/** The host's polls: vote while open (changeable), see the results after voting or once it's closed. Refreshes every 5 s. */
+function Polls({ slug, token }: { slug: string; token: string }) {
+  const [polls, setPolls] = useState<Poll[]>([]);
+  const [err, setErr] = useState("");
+  const load = useCallback(() => call<{ polls: Poll[] }>(`/events/${slug}/polls?t=${encodeURIComponent(token)}`).then(r => setPolls(r.polls)).catch(() => {}), [slug, token]);
+  useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, [load]);
+  const vote = (p: Poll, i: number) => call<Poll>(`/events/${slug}/polls/${p.id}/vote`, { method: "POST", body: JSON.stringify({ token, option: i }) })
+    .then(n => { setErr(""); setPolls(ps => ps.map(x => x.id === n.id ? n : x)); }).catch(x => setErr((x as Error).message));
+  if (!polls.length) return null;
+  return (
+    <section className="space-y-4 rounded-lg border border-line bg-panel p-4 text-sm" data-testid="polls">
+      <h2 className="font-medium">Polls</h2>
+      {err && <p className="text-xs text-accent" role="alert">{err}</p>}
+      {polls.map(p => {
+        const pc = p.counts ? percents(p.counts) : null;
+        return <div key={p.id} className="space-y-2" data-testid="poll">
+          <div className="flex items-baseline gap-2"><p className="font-medium">{p.question}</p>
+            <span className="text-xs text-mute">{p.status === "closed" ? "Closed" : "Open"}{pc ? ` · ${p.total} vote${p.total === 1 ? "" : "s"}` : ""}</span></div>
+          <ul className="space-y-1">
+            {p.options.map((o, i) => <li key={i}>
+              <button disabled={p.status !== "open"} onClick={() => vote(p, i)} aria-pressed={p.my_vote === i}
+                className={`relative w-full overflow-hidden rounded border px-3 py-2 text-left disabled:cursor-default ${p.my_vote === i ? "border-accent" : "border-line"}`}>
+                {pc && <span aria-hidden className="absolute inset-y-0 left-0 bg-accent/20" style={{ width: `${pc[i]}%` }} />}
+                <span className="relative flex justify-between gap-3"><span>{o}{p.my_vote === i ? " ✓" : ""}</span>{pc && <span className="text-mute">{pc[i]}%</span>}</span>
+              </button>
+            </li>)}
+          </ul>
+          {p.status === "open" && p.my_vote == null && <p className="text-xs text-mute">Vote to see the results. You can change your answer while the poll is open.</p>}
+        </div>;
+      })}
     </section>
   );
 }
@@ -173,6 +207,7 @@ export default function EventPage() {
           <button disabled={busy} className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-black">Register</button>
         </form>
         : <p className="text-sm text-mute">{ev.registration_note || "Registration is closed."}</p>}
+      {token && <Polls slug={slug} token={token} />}
       {token && <Questions slug={slug} token={token} />}
       {err && <p className="text-sm text-accent" role="alert">{err}</p>}
     </main>

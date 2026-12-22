@@ -7,6 +7,7 @@ import LocalTakesPanel from "@/components/LocalTakesPanel";
 import RecordPanel from "@/components/RecordPanel";
 import ScenesPanel from "@/components/ScenesPanel";
 import AudienceQuestions from "@/components/AudienceQuestions";
+import WebinarPolls from "@/components/WebinarPolls";
 import StudioRoom, { RoomInfo } from "@/components/StudioRoom";
 import { api, ensureSession } from "@/lib/api";
 
@@ -27,5 +28,5 @@ export default function HostStudio() {
     onRemove={async identity => { await api(`/workspaces/${ws}/studios/${id}/participants/${identity}/remove`, { method: "POST" }); }}
     inviteLink={link} panel={({ room, tick }) => <><LobbyPanel base={`/workspaces/${ws}/studios/${id}`} call={api}
       onCohostLink={async () => { const r = await api<{ path: string }>(`/workspaces/${ws}/studios/${id}/invites`, { method: "POST", body: JSON.stringify({ label: "Co-host", expires_minutes: 240, max_uses: 2, cohost: true, allow_screen: true }) }); return `${location.origin}${r.path}`; }} /><GoLive ws={ws} studio={id} /><RecordPanel ws={ws} studio={id} /><LocalTakesPanel base={`/workspaces/${ws}/studios/${id}`} call={api}
-      onEdit={async take => { const p = await api<{ id: string }>(`/workspaces/${ws}/studios/${id}/local-takes/${take}/project`, { method: "POST" }); router.push(`/editor/${ws}/${p.id}`); }} /><ScenesPanel ws={ws} studio={id} room={room} tick={tick} /><AudienceQuestions ws={ws} studio={id} room={room} /></>} onLeave={() => router.push("/dashboard")} />;
+      onEdit={async take => { const p = await api<{ id: string }>(`/workspaces/${ws}/studios/${id}/local-takes/${take}/project`, { method: "POST" }); router.push(`/editor/${ws}/${p.id}`); }} /><ScenesPanel ws={ws} studio={id} room={room} tick={tick} /><WebinarPolls ws={ws} studio={id} room={room} /><AudienceQuestions ws={ws} studio={id} room={room} /></>} onLeave={() => router.push("/dashboard")} />;
 }

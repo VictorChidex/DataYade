@@ -1063,6 +1063,67 @@
     "title": "PlanEdit",
     "type": "object"
    },
+   "PollIn": {
+    "properties": {
+     "options": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 6,
+      "minItems": 2,
+      "title": "Options",
+      "type": "array"
+     },
+     "question": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Question",
+      "type": "string"
+     }
+    },
+    "required": [
+     "question",
+     "options"
+    ],
+    "title": "PollIn",
+    "type": "object"
+   },
+   "PollPatch": {
+    "properties": {
+     "status": {
+      "pattern": "^(draft|open|closed)$",
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "status"
+    ],
+    "title": "PollPatch",
+    "type": "object"
+   },
+   "PollVoteIn": {
+    "properties": {
+     "option": {
+      "maximum": 5.0,
+      "minimum": 0.0,
+      "title": "Option",
+      "type": "integer"
+     },
+     "token": {
+      "maxLength": 80,
+      "minLength": 10,
+      "title": "Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "token",
+     "option"
+    ],
+    "title": "PollVoteIn",
+    "type": "object"
+   },
    "ProfileIn": {
     "properties": {
      "name": {
@@ -4029,6 +4090,116 @@
      }
     },
     "summary": "Heartbeat",
+    "tags": [
+     "webinars"
+    ]
+   }
+  },
+  "/api/v1/events/{slug}/polls": {
+   "get": {
+    "description": "Open and closed polls (not drafts) for someone registered.",
+    "operationId": "public_polls_api_v1_events__slug__polls_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "slug",
+      "required": true,
+      "schema": {
+       "title": "Slug",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "t",
+      "required": true,
+      "schema": {
+       "title": "T",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Public Polls",
+    "tags": [
+     "webinars"
+    ]
+   }
+  },
+  "/api/v1/events/{slug}/polls/{poll_id}/vote": {
+   "post": {
+    "description": "One vote per person; voting again changes it. Only while the poll is open.",
+    "operationId": "poll_vote_api_v1_events__slug__polls__poll_id__vote_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "slug",
+      "required": true,
+      "schema": {
+       "title": "Slug",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "poll_id",
+      "required": true,
+      "schema": {
+       "title": "Poll Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PollVoteIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Poll Vote",
     "tags": [
      "webinars"
     ]
@@ -11200,6 +11371,272 @@
      }
     },
     "summary": "Update Webinar",
+    "tags": [
+     "webinars"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/webinars/{webinar_id}/polls": {
+   "get": {
+    "operationId": "host_polls_api_v1_workspaces__workspace_id__webinars__webinar_id__polls_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "webinar_id",
+      "required": true,
+      "schema": {
+       "title": "Webinar Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Host Polls",
+    "tags": [
+     "webinars"
+    ]
+   },
+   "post": {
+    "operationId": "create_poll_api_v1_workspaces__workspace_id__webinars__webinar_id__polls_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "webinar_id",
+      "required": true,
+      "schema": {
+       "title": "Webinar Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PollIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Poll",
+    "tags": [
+     "webinars"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/webinars/{webinar_id}/polls/{poll_id}": {
+   "delete": {
+    "operationId": "delete_poll_api_v1_workspaces__workspace_id__webinars__webinar_id__polls__poll_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "webinar_id",
+      "required": true,
+      "schema": {
+       "title": "Webinar Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "poll_id",
+      "required": true,
+      "schema": {
+       "title": "Poll Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Poll",
+    "tags": [
+     "webinars"
+    ]
+   },
+   "patch": {
+    "description": "Open it (viewers can vote), close it (everyone sees the results), or take it back to a draft (hidden again).",
+    "operationId": "set_poll_api_v1_workspaces__workspace_id__webinars__webinar_id__polls__poll_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "webinar_id",
+      "required": true,
+      "schema": {
+       "title": "Webinar Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "poll_id",
+      "required": true,
+      "schema": {
+       "title": "Poll Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PollPatch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Poll",
     "tags": [
      "webinars"
     ]

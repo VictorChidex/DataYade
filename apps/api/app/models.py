@@ -213,6 +213,19 @@ class WebinarQuestion(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class WebinarPoll(Base):
+    """A multiple-choice question the host puts to a webinar's audience. Draft until opened; viewers vote while it's
+    open (one vote each, changeable) and see the results once they've voted or it's closed."""
+    __tablename__ = "webinar_polls"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    webinar_id: Mapped[str] = mapped_column(ForeignKey("webinars.id"), index=True)
+    question: Mapped[str] = mapped_column(String(200))
+    options: Mapped[list] = mapped_column(JSON, default=list)   # 2 to 6 answers
+    status: Mapped[str] = mapped_column(String(8), default="draft")  # draft|open|closed
+    votes: Mapped[dict] = mapped_column(JSON, default=dict)     # registration id -> answer index
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class StudioRequest(Base):
     """A guest waiting to be let into a studio (waiting room). The guest polls with a secret; only its hash is kept."""
     __tablename__ = "studio_requests"

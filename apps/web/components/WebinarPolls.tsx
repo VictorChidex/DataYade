@@ -1,0 +1,90 @@
+"use client";
+// Studio (host side): polls for the webinar on this studio. Write one ahead (a draft), open it, watch the votes come in,
+// close it to show everyone the results, or put the results in the stream's banner.
+import { Room } from "livekit-client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api } from "@/lib/api";
+import { parseStage } from "@/lib/stage";
+import { percents, Poll, pollBanner } from "@/lib/webinar";
+
+type Web = { id: string; title: string; status: "scheduled" | "live" | "ended"; starts_at: string };
+
+export default function WebinarPolls({ ws, studio, room }: { ws: string; studio: string; room: Room | null }) {
+  const [web, setWeb] = useState<Web | null>(null);
+  const [polls, setPolls] = useState<Poll[]>([]);
+  const [q, setQ] = useState(""); const [opts, setOpts] = useState(["", ""]);
+  const [err, setErr] = useState("");
+  const [onScreen, setOnScreen] = useState("");
+  const before = useRef<{ visible: boolean; text: string } | null>(null);
+
+  useEffect(() => {   // the live webinar on this studio, else the next scheduled one
+    const pick = () => api<Web[]>(`/workspaces/${ws}/webinars?studio_id=${studio}`).then(list =>
+      setWeb(list.find(w => w.status === "live") ?? [...list].filter(w => w.status === "scheduled").sort((a, b) => a.starts_at.localeCompare(b.starts_at))[0] ?? null)).catch(() => {});
+    pick(); const t = setInterval(pick, 30000); return () => clearInterval(t);
+  }, [ws, studio]);
+
+  const base = web ? `/workspaces/${ws}/webinars/${web.id}/polls` : "";
+  const load = useCallback(() => { if (base) api<{ polls: Poll[] }>(base).then(r => { setPolls(r.polls); setErr(""); }).catch(e => setErr(e.message)); }, [base]);
+  useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, [load]);
+
+  // the banner follows the poll's numbers while it's on screen
+  useEffect(() => {
+    const p = polls.find(x => x.id === onScreen);
+    if (p) banner(p, true);
+  }, [polls]);  // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!web) return null;
+  const run = (f: () => Promise<unknown>) => f().then(load).catch(e => setErr((e as Error).message));
+  async function create(e: React.FormEvent) {
+    e.preventDefault();
+    await run(() => api(base, { method: "POST", body: JSON.stringify({ question: q, options: opts.filter(o => o.trim()) }) }));
+    setQ(""); setOpts(["", ""]);
+  }
+  async function banner(p: Poll | null, refresh = false) {
+    try {
+      const st = parseStage(room?.metadata);
+      if (p && !onScreen) before.current = { visible: st.banner.visible, text: st.banner.text };
+      const prev = before.current ?? { visible: false, text: "" };
+      const text = p ? pollBanner(p) : "";
+      if (refresh && st.banner.text === text) return;
+      const b = p ? { ...st.banner, visible: true, text } : { ...st.banner, ...prev };
+      await api(`/workspaces/${ws}/studios/${studio}/stage`, { method: "PUT", body: JSON.stringify({ ...st, banner: b }) });
+      if (!p) before.current = null;
+      setOnScreen(p ? p.id : "");
+    } catch (x) { setErr((x as Error).message); }
+  }
+  const setStatus = (p: Poll, status: Poll["status"]) => run(() => api(`${base}/${p.id}`, { method: "PATCH", body: JSON.stringify({ status }) }));
+
+  return (
+    <section className="space-y-2 border-t border-line pt-3 text-sm" data-testid="webinar-polls">
+      <div className="flex items-center gap-2"><h3 className="font-medium">Polls</h3><span className="text-xs text-mute">{web.title}</span></div>
+      <ul className="max-h-72 space-y-2 overflow-y-auto">
+        {polls.map(p => {
+          const pc = percents(p.counts ?? []);
+          return <li key={p.id} className={`rounded border border-line p-2 ${p.status === "closed" ? "opacity-70" : ""}`} data-testid="host-poll">
+            <div className="text-xs text-mute">{p.status} · {p.total} vote{p.total === 1 ? "" : "s"}</div>
+            <p className="my-1 font-medium">{p.question}</p>
+            <ul className="text-xs">{p.options.map((o, i) => <li key={i} className="flex justify-between"><span>{o}</span><span>{p.counts?.[i] ?? 0} · {pc[i] ?? 0}%</span></li>)}</ul>
+            <div className="mt-1 flex flex-wrap gap-3 text-xs">
+              {p.status !== "open" && <button className="underline" onClick={() => setStatus(p, "open")}>{p.status === "draft" ? "Open to viewers" : "Reopen"}</button>}
+              {p.status === "open" && <button className="underline" onClick={() => setStatus(p, "closed")}>Close and show results</button>}
+              {onScreen === p.id ? <button className="text-accent underline" onClick={() => banner(null)}>Off screen</button>
+                : p.status !== "draft" && <button className="underline" title="Puts the question and percentages in the stream's banner" onClick={() => banner(p)}>Show on screen</button>}
+              <button className="text-mute underline" onClick={() => { if (onScreen === p.id) banner(null); run(() => api(`${base}/${p.id}`, { method: "DELETE" })); }}>Delete</button>
+            </div>
+          </li>;
+        })}
+      </ul>
+      <form onSubmit={create} className="space-y-1">
+        <input required maxLength={200} value={q} onChange={e => setQ(e.target.value)} placeholder="New poll question" aria-label="Poll question" className="w-full rounded border border-line bg-raised px-2 py-1" />
+        {opts.map((o, i) => <input key={i} maxLength={80} value={o} onChange={e => setOpts(x => x.map((y, j) => j === i ? e.target.value : y))}
+          placeholder={`Answer ${i + 1}`} aria-label={`Answer ${i + 1}`} className="w-full rounded border border-line bg-raised px-2 py-1" />)}
+        <div className="flex gap-3 text-xs">
+          {opts.length < 6 && <button type="button" className="underline" onClick={() => setOpts(x => [...x, ""])}>Add an answer</button>}
+          <button disabled={!q.trim() || opts.filter(o => o.trim()).length < 2} className="rounded bg-accent px-3 py-1 font-medium text-black disabled:opacity-50">Save as draft</button>
+        </div>
+      </form>
+      {err && <p className="text-xs text-accent">{err}</p>}
+    </section>
+  );
+}

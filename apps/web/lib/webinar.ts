@@ -74,3 +74,23 @@ export function eventMeta(ev: Pick<EventInfo, "title" | "description" | "starts_
     openGraph: { title, description, type: "website" as const, siteName: "DataYade" },
     twitter: { card: "summary_large_image" as const, title, description } };
 }
+
+export type Poll = { id: string; question: string; options: string[]; status: "draft" | "open" | "closed"; total: number;
+  created_at: string; counts?: number[]; my_vote?: number | null };
+
+/** Whole-number percentages for each answer that add up to 100 (largest remainders), or all 0 with no votes. */
+export function percents(counts: number[]): number[] {
+  const total = counts.reduce((a, b) => a + b, 0);
+  if (!total) return counts.map(() => 0);
+  const raw = counts.map(c => (c * 100) / total);
+  const out = raw.map(Math.floor);
+  let left = 100 - out.reduce((a, b) => a + b, 0);
+  raw.map((r, i) => [r - Math.floor(r), i] as const).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0) { out[i]++; left--; } });
+  return out;
+}
+
+/** "Poll: Which tip next? · Cuts 50% · Colour 33% · Audio 17%" for the stream's banner. */
+export function pollBanner(p: Pick<Poll, "question" | "options" | "counts">): string {
+  const pc = percents(p.counts ?? p.options.map(() => 0));
+  return [`Poll: ${p.question}`, ...p.options.map((o, i) => `${o} ${pc[i]}%`)].join(" · ").slice(0, 200);
+}

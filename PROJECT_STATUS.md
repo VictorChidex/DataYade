@@ -51,6 +51,21 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Webinar polls (v1.150.0)
+Hosts can now ask their webinar audience multiple-choice questions.
+- **Host (studio panel, next to Audience questions):** write a question with 2–6 answers; it's saved as a draft that viewers can't see, so polls can be prepared ahead. Then:
+  - "Open to viewers", then "Close and show results" (or reopen);
+  - "Show on screen", which puts "Poll: question · answer 50% · …" in the stream's banner and keeps the numbers up to date while shown, restoring the previous banner after;
+  - Delete.
+  The panel shows the votes for each answer as they come in.
+- **Viewers (event page, registered):** open and closed polls appear above Questions. Viewers pick an answer while it's open and can change it. The results (bars and percentages that add up to 100) appear once they've voted, or for everyone once it's closed; then the answers lock.
+- **Limits:** up to 50 polls per webinar; votes are limited to 20 a minute per person. Polls are deleted with the webinar or workspace and included in the data export.
+
+How it was checked:
+- **Tests:** 1 new API test (bad polls refused, drafts hidden, no results before voting, changing a vote, wrong link, closed polls refuse votes but show results, another workspace refused, delete) and 1 web test (percentages, banner text). Totals: 326 API, 216 web.
+- **In the browser** (viewer side): on a test event with an open poll that another registrant had voted on, the poll showed three answers and no results. Voting "Audio" showed 2 votes at 50/50 with Audio ticked; switching to "Cuts" moved the vote. Closing the poll through the API turned it to "Closed" with the answers locked within one refresh.
+- **Not seen:** the host panel (the browser is signed out). The test webinar was deleted.
+
 ## Webinar attendance stats (v1.149.0)
 Hosts could see who registered and whether they watched, but not for how long, or how many people are watching now.
 - **Watch time:** while someone watches live (or the replay is playing), the event page sends a small "still watching" report every 30 s, and a last one when they stop. The server adds the time since that person's previous report. A gap of more than 45 s (laptop asleep, came back later) adds nothing, and reports for something that isn't on (live after the end, a replay that doesn't exist) are ignored. Reports are limited to 6 a minute per person.

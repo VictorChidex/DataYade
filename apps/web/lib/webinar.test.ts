@@ -62,3 +62,12 @@ test("eventMeta builds preview text and keeps event pages out of search", async 
   const long = eventMeta({ title: "T", host: "", description: "x".repeat(300), starts_at: "", status: "ended" }).description;
   assert.ok(long.startsWith("Replay · ") && long.endsWith("…") && long.length <= 9 + 160);
 });
+
+test("poll percentages add up to 100 and the banner reads well", async () => {
+  const { percents, pollBanner } = await import("./webinar.ts");
+  assert.deepEqual(percents([1, 1, 1]), [34, 33, 33]);
+  assert.deepEqual(percents([2, 0, 1]), [67, 0, 33]);
+  assert.deepEqual(percents([0, 0]), [0, 0]);
+  assert.equal(percents([7, 3, 5, 1]).reduce((a, b) => a + b, 0), 100);
+  assert.equal(pollBanner({ question: "Which tip next?", options: ["Cuts", "Colour", "Audio"], counts: [3, 2, 1] }), "Poll: Which tip next? · Cuts 50% · Colour 33% · Audio 17%");
+});
