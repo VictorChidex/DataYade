@@ -328,5 +328,6 @@ def delete_asset(workspace_id: str, asset_id: str, user: User = Depends(current_
         raise HTTPException(404, "Asset not found")
     privacy.delete_asset_files(a)
     db.execute(delete(Transcript).where(Transcript.asset_id == a.id))
+    db.add(AuditLog(actor_id=user.id, action="asset.deleted", detail={"workspace": workspace_id, "name": a.filename}))
     db.delete(a)
     db.commit()

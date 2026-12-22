@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.163.0 — Activity history
+- Owners and admins can see a workspace's activity (projects, files, members, studios, broadcasts, recordings) from the dashboard.
+
 ## 1.162.0 — Confirm admin changes
 - Admin changes (plans, workspace plans, spending guard) now ask for the password and 2FA code again, good for 10 minutes.
 

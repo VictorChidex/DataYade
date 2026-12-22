@@ -113,6 +113,7 @@ class AuditLog(Base):
     __tablename__ = "audit_log"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
     actor_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    workspace_id: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)  # filled in on save (app/audit.py)
     action: Mapped[str] = mapped_column(String(64))
     detail: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
@@ -444,3 +445,7 @@ class WorkspaceInvite(Base):
     accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     revoked: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+from . import audit as _audit  # noqa: E402
+_audit.register()  # tags audit entries with their workspace as they're saved

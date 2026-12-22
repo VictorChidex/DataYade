@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from ..db import get_db
 from ..deps import current_user, require_role
-from ..models import Project, User
+from ..models import AuditLog, Project, User
 from ..timeline import Timeline
 from ..schemas import ProjectIn, ProjectOut, ProjectUpdate, clean_folder
 from ..starters import STARTERS
@@ -38,6 +38,8 @@ def empty_trash(workspace_id: str, user: User = Depends(current_user), db: Sessi
     """Removes every project in the trash for good. Cannot be undone."""
     require_role(db, user, workspace_id, "admin")
     n = db.execute(delete(Project).where(Project.workspace_id == workspace_id, Project.deleted_at.is_not(None))).rowcount or 0
+    if n:
+        db.add(AuditLog(actor_id=user.id, action="project.trash_emptied", detail={"workspace": workspace_id, "count": n}))
     db.commit()
     return {"deleted": n}
 
@@ -66,6 +68,7 @@ def create_project(workspace_id: str, body: ProjectIn, user: User = Depends(curr
     doc = copy.deepcopy(STARTERS[body.starter]["document"]) if body.starter else {}
     p = Project(workspace_id=workspace_id, name=body.name, kind=body.kind, folder=clean_folder(body.folder), document=doc)
     db.add(p)
+    db.add(AuditLog(actor_id=user.id, action="project.created", detail={"workspace": workspace_id, "name": p.name}))
     db.commit()
     return p
 
@@ -173,6 +176,7 @@ def delete_project(workspace_id: str, project_id: str, user: User = Depends(curr
     p = _get(db, user, workspace_id, project_id, "admin")
     p.deleted_at = datetime.now(timezone.utc)
     p.trash_warned_at = None
+    db.add(AuditLog(actor_id=user.id, action="project.trashed", detail={"workspace": workspace_id, "name": p.name}))
     db.commit()
 
 
@@ -181,6 +185,7 @@ def restore_project(workspace_id: str, project_id: str, user: User = Depends(cur
     p = _get(db, user, workspace_id, project_id, "admin", trashed=True)
     p.deleted_at = None
     p.trash_warned_at = None
+    db.add(AuditLog(actor_id=user.id, action="project.restored", detail={"workspace": workspace_id, "name": p.name}))
     db.commit()
     return p
 
@@ -189,5 +194,6 @@ def restore_project(workspace_id: str, project_id: str, user: User = Depends(cur
 def delete_project_for_good(workspace_id: str, project_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Removes a project that is already in the trash. Cannot be undone."""
     p = _get(db, user, workspace_id, project_id, "admin", trashed=True)
+    db.add(AuditLog(actor_id=user.id, action="project.deleted", detail={"workspace": workspace_id, "name": p.name}))
     db.delete(p)
     db.commit()

@@ -9,6 +9,7 @@ import { loadPrefs, savePrefs } from "@/lib/prefs";
 import { TagEditor, TagManager } from "@/components/TagEditor";
 import { resetText, usageMeters } from "@/lib/usage";
 import UsageHistory from "@/components/UsageHistory";
+import ActivityLog from "@/components/ActivityLog";
 import ProxyBadge from "@/components/ProxyBadge";
 import FolderChips from "@/components/FolderChips";
 import { MEDIA_DRAG, pickDropped, noMatchText, captionBadge, captionsPending, proxyWaiting, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagCounts, tagQuery } from "@/lib/media";
@@ -44,6 +45,7 @@ export default function Dashboard() {
   const [assets, setAssets] = useState<Asset[]>([]);
   const [usage, setUsage] = useState<Usage | null>(null);
   const [history, setHistory] = useState(false);
+  const [activity, setActivity] = useState(false);
   const [name, setName] = useState("");
   const [starters, setStarters] = useState<{ key: string; label: string; description: string; width: number; height: number }[]>([]);
   const [starter, setStarter] = useState("");
@@ -171,6 +173,9 @@ export default function Dashboard() {
           <button className="underline hover:text-ink" onClick={() => setHistory(true)}>Usage history</button>
         </div>}
         {history && cur && <UsageHistory ws={cur} onClose={() => setHistory(false)} />}
+        {(() => { const w = ws.find(x => x.id === cur); return w && (w.role === "owner" || w.role === "admin") ?
+          <button className="block text-xs text-mute underline hover:text-ink" onClick={() => setActivity(true)}>Activity</button> : null; })()}
+        {activity && cur && <ActivityLog ws={cur} onClose={() => setActivity(false)} />}
         {(() => { const w = ws.find(x => x.id === cur); return w && (w.role === "owner" || w.role === "admin") ? (
           <label className="flex items-start gap-2 text-xs text-mute" title="Runs speech-to-text on this computer for every new video/audio upload and recording">
             <input type="checkbox" aria-label="Auto-transcribe new uploads" className="mt-0.5" checked={!!w.auto_captions}

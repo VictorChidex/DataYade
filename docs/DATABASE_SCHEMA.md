@@ -60,6 +60,7 @@ unique(workspace_id, sha256)
 |---|---|---|---|
 | id | varchar(32) | no | PK |
 | actor_id | varchar(32) | yes |  |
+| workspace_id | varchar(32) | yes | index; filled in on save from detail (workspace, studio, file, destination or invite); empty for account and platform events (migration 0032) |
 | action | varchar(64) | no |  |
 | detail | json | no |  |
 | created_at | datetime | no |  |

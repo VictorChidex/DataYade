@@ -1,0 +1,90 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from app.db import SessionLocal
+from app.main import app
+from app.models import AuditLog
+
+PW = "correct-horse-1"
+
+
+@pytest.fixture(scope="module")
+def c():
+    with TestClient(app) as client:
+        yield client
+
+
+def reg(c, email, name=None):
+    r = c.post("/api/v1/auth/register", json={"email": email, "password": PW, **({"name": name} if name else {})})
+    h = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    return h, c.get("/api/v1/workspaces", headers=h).json()[0]["id"]
+
+
+def test_workspace_activity_lists_what_happened_newest_first(c):
+    h, w = reg(c, "act1@x.com", "Ada Owner")
+    base = f"/api/v1/workspaces/{w}"
+    p = c.post(base + "/projects", json={"name": "Launch video"}, headers=h).json()
+    c.delete(f"{base}/projects/{p['id']}", headers=h)
+    c.post(f"{base}/projects/{p['id']}/restore", headers=h)
+    s = c.post(base + "/studios", json={"name": "Main stage"}, headers=h).json()
+    c.post(f"{base}/studios/{s['id']}/invites", json={}, headers=h)   # a studio action: tagged through the studio
+    items = c.get(base + "/activity", headers=h).json()["items"]
+    acts = [i["action"] for i in items]
+    assert acts.index("project.restored") < acts.index("project.trashed") < acts.index("project.created"), "newest first"
+    created = next(i for i in items if i["action"] == "project.created")
+    assert created["detail"] == {"name": "Launch video"} and created["actor"] == {"name": "Ada Owner", "email": "act1@x.com"}
+    inv = next(i for i in items if i["action"] == "studio.invite_created")
+    assert inv["detail"] == {"studio": "Main stage", "cohost": False}, "names, not ids"
+
+
+def test_activity_is_private_to_the_workspace_and_its_admins(c):
+    h, w = reg(c, "act2@x.com")
+    h2, w2 = reg(c, "act3@x.com")
+    c.post(f"/api/v1/workspaces/{w}/projects", json={"name": "Secret plan"}, headers=h)
+    assert c.get(f"/api/v1/workspaces/{w}/activity", headers=h2).status_code == 404, "another workspace's history"
+    assert all(i["detail"].get("name") != "Secret plan" for i in c.get(f"/api/v1/workspaces/{w2}/activity", headers=h2).json()["items"])
+    # an editor of the workspace can't read it
+    from app.models import Membership, User
+    from sqlalchemy import select
+    with SessionLocal() as db:
+        u = db.scalar(select(User).where(User.email == "act3@x.com"))
+        db.add(Membership(user_id=u.id, workspace_id=w, role="editor"))
+        db.commit()
+    assert c.get(f"/api/v1/workspaces/{w}/activity", headers=h2).status_code == 403
+    # sign-ins and other account events are not workspace activity
+    assert not any(i["action"].startswith("auth.") for i in c.get(f"/api/v1/workspaces/{w}/activity", headers=h).json()["items"])
+
+
+def test_activity_pages_and_member_changes_name_the_member(c):
+    h, w = reg(c, "act4@x.com", "Boss")
+    base = f"/api/v1/workspaces/{w}"
+    for n in range(7):
+        c.post(base + "/projects", json={"name": f"P{n}"}, headers=h)
+    first = c.get(base + "/activity?limit=5", headers=h).json()
+    assert len(first["items"]) == 5 and first["more"] is True
+    rest = c.get(base + "/activity", params={"limit": 5, "before": first["items"][-1]["at"]}, headers=h).json()
+    names = [i["detail"]["name"] for i in first["items"] + rest["items"] if i["action"] == "project.created"]
+    assert names == [f"P{n}" for n in range(6, -1, -1)], "no gaps or repeats across pages"
+    # role change: the member is named, their id isn't shown
+    with SessionLocal() as db:
+        from app.models import Membership, User
+        from sqlalchemy import select
+        hm, _ = reg(c, "act5@x.com", "Mia Member")
+        m = db.scalar(select(User).where(User.email == "act5@x.com"))
+        db.add(Membership(user_id=m.id, workspace_id=w, role="viewer"))
+        db.commit()
+        mid = m.id
+    assert c.patch(f"{base}/members/{mid}", json={"role": "editor"}, headers=h).status_code == 200
+    e = next(i for i in c.get(base + "/activity", headers=h).json()["items"] if i["action"] == "workspace.role_changed")
+    assert e["detail"] == {"from": "viewer", "to": "editor", "member": {"name": "Mia Member", "email": "act5@x.com"}}
+
+
+def test_entries_find_their_workspace_from_a_studio_or_file(c):
+    h, w = reg(c, "act6@x.com")
+    s = c.post(f"/api/v1/workspaces/{w}/studios", json={"name": "S"}, headers=h).json()
+    with SessionLocal() as db:
+        e = AuditLog(actor_id=None, action="studio.settings", detail={"studio": s["id"]})
+        f = AuditLog(actor_id=None, action="auth.login", detail={"ip": "1.2.3.4"})
+        db.add_all([e, f])
+        db.commit()
+        assert e.workspace_id == w and f.workspace_id is None

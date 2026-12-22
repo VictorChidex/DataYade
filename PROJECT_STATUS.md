@@ -51,6 +51,19 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Workspace activity history (v1.163.0)
+Roadmap phase 1 listed a user-facing activity history as missing. Owners and admins can now see who did what in their workspace, and when.
+- **Dashboard:** an **Activity** link (owners/admins) opens a list, newest first, 50 at a time with "Show older". It reads in plain words, for example "Host Check moved project “Launch” to the trash", "changed Mia's role from viewer to editor" or "made a co-host link in studio “Main”".
+- **What's listed:** projects, files, members, studios, broadcasts, recordings, brand kits and webinars. Sign-ins and account changes stay out of it.
+- **How:** audit entries now carry their workspace (`audit_log.workspace_id`, migration 0032). It's filled in automatically as each entry is saved, from the studio, file, destination or invite the entry already names, so the existing call sites didn't change.
+- **New entries:** created, trashed, restored and permanently deleted projects, an emptied trash, and deleted files are now recorded too.
+- **Privacy:** the API (`GET /workspaces/{w}/activity`) returns names (people, studios, projects) but not IDs, IP addresses or guest identities. Other workspaces and editors get 404/403.
+
+How it was checked:
+- **Tests:** 4 API tests (order and wording data, actor and member names, studio names instead of IDs, privacy between workspaces and roles, no sign-ins, paging without gaps, tagging from a studio) and 2 web tests (wording, who). Totals: 343 API, 224 web. The API contract was regenerated (144 paths).
+- **First run:** the paging test failed because the "+" in the time offset turned into a space in the test's own URL. The test now encodes it, and the page encodes it with `encodeURIComponent`.
+- **In the browser:** as the local test host, I created a project, trashed it and restored it from the dashboard. Activity showed those three lines, newest first, with the right name. After opening the studio, "Host Check opened studio “Host check studio”" appeared at the top. The test project was deleted.
+
 ## Admin changes need the password again (v1.162.0)
 Until now, anyone holding an admin's session (a stolen token, or a laptop left unlocked) could change plans or press the emergency stop.
 - **Rule:** admin *changes* now need a fresh confirmation. That covers editing a plan's limits, moving a workspace to another plan, the spending limit, "Check now" for alerts, and the emergency stop. Looking at the admin pages doesn't need it.
