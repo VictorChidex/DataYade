@@ -7891,7 +7891,7 @@
   },
   "/api/v1/workspaces/{workspace_id}/broadcasts": {
    "get": {
-    "description": "Past and current broadcasts of this workspace's studios, newest first: when, how long, where to, by whom and\nhow each ended (errors are shown as stored: they never contain stream keys). Editors and up.",
+    "description": "Past and current broadcasts of this workspace's studios, newest first: when, how long, where to, by whom and\nhow each ended (errors are shown as stored: they never contain stream keys). Editors and up.\nPaging: `before` is the id of the last broadcast already shown; `more` says whether older ones exist.\nFilters: one studio (`studio`), or only the broadcasts that failed (`failed`).",
     "operationId": "history_api_v1_workspaces__workspace_id__broadcasts_get",
     "parameters": [
      {
@@ -7911,6 +7911,48 @@
        "default": 50,
        "title": "Limit",
        "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "before",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Before"
+      }
+     },
+     {
+      "in": "query",
+      "name": "studio",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Studio"
+      }
+     },
+     {
+      "in": "query",
+      "name": "failed",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Failed",
+       "type": "boolean"
       }
      },
      {

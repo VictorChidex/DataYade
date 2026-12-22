@@ -7,7 +7,7 @@ from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select, update
+from sqlalchemy import and_, or_, select, update
 from sqlalchemy.orm import Session
 
 from .. import guard, livekit, secretbox, usage
@@ -401,13 +401,28 @@ def start_watch() -> threading.Event | None:
 
 # ---------------------------------------------------------------- history
 @router.get("/broadcasts")
-def history(workspace_id: str, limit: int = 50, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def history(workspace_id: str, limit: int = 50, before: str | None = None, studio: str | None = None, failed: bool = False,
+            user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Past and current broadcasts of this workspace's studios, newest first: when, how long, where to, by whom and
-    how each ended (errors are shown as stored: they never contain stream keys). Editors and up."""
+    how each ended (errors are shown as stored: they never contain stream keys). Editors and up.
+    Paging: `before` is the id of the last broadcast already shown; `more` says whether older ones exist.
+    Filters: one studio (`studio`), or only the broadcasts that failed (`failed`)."""
     require_role(db, user, workspace_id, "editor")
     limit = max(1, min(limit, 200))
     studios = dict(db.execute(select(Studio.id, Studio.name).where(Studio.workspace_id == workspace_id)).all())
-    rows = db.scalars(select(Broadcast).where(Broadcast.studio_id.in_(studios)).order_by(Broadcast.started_at.desc()).limit(limit)).all() if studios else []
+    if studio and studio not in studios:
+        raise HTTPException(404, "Studio not found")
+    q = select(Broadcast).where(Broadcast.studio_id.in_([studio] if studio else list(studios)))
+    if failed:
+        q = q.where(Broadcast.status == "failed")
+    if before:
+        last = db.get(Broadcast, before)
+        if not last or last.studio_id not in studios:
+            raise HTTPException(422, "Unknown place in the list")
+        q = q.where(or_(Broadcast.started_at < last.started_at, and_(Broadcast.started_at == last.started_at, Broadcast.id < last.id)))
+    rows = db.scalars(q.order_by(Broadcast.started_at.desc(), Broadcast.id.desc()).limit(limit + 1)).all() if studios else []
+    more = len(rows) > limit
+    rows = rows[:limit]
     dests = {d.id: d for d in db.scalars(select(StreamDestination).where(StreamDestination.workspace_id == workspace_id))}
     people = {u.id: u for u in db.scalars(select(User).where(User.id.in_({b.started_by for b in rows})))}
     now = datetime.now(timezone.utc)
@@ -436,5 +451,6 @@ def history(workspace_id: str, limit: int = 50, user: User = Depends(current_use
     this_month = db.scalars(select(Broadcast).where(Broadcast.studio_id.in_(studios),
                                                     Broadcast.started_at >= month - timedelta(days=1))).all() if studios else []
     total = sum(mins(b, month) for b in this_month)
-    return {"items": items, "this_month": {"count": sum(1 for b in this_month if (b.started_at if b.started_at.tzinfo else b.started_at.replace(tzinfo=timezone.utc)) >= month),
+    return {"items": items, "more": more, "studios": [{"id": k, "name": v} for k, v in sorted(studios.items(), key=lambda kv: kv[1].lower())],
+            "this_month": {"count": sum(1 for b in this_month if (b.started_at if b.started_at.tzinfo else b.started_at.replace(tzinfo=timezone.utc)) >= month),
                                            "minutes": round(total, 1)}}

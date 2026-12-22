@@ -51,6 +51,18 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Broadcast history: older broadcasts and filters (v1.184.0)
+The dashboard's Broadcasts window used to stop at the 50 most recent. Now:
+- **Show older** loads the next 50, until there are none left.
+- A **studio** filter (when the workspace has more than one studio) and **Only the ones that failed**.
+- A count of how many are shown. This month's total still covers every studio.
+
+**API:** `GET /workspaces/{id}/broadcasts` takes `before` (the id of the last broadcast already shown), `studio` and `failed`. It returns `more` and the workspace's `studios`. Paging is ordered by start time, then id, so two broadcasts that started at the same moment are neither skipped nor repeated. A studio or broadcast from another workspace is refused.
+
+**How it was checked:**
+- **Tests:** 1 new API test (paging 2 at a time returns all 6 broadcasts exactly once, newest first, including two with the same start; studio and failed filters; refusals). The existing history test was updated. Totals: 374 API, 257 web.
+- **In the dashboard** (my feat-check account, with 55 marked test broadcasts added to the 12 real ones): it showed 50, then "Show older" showed all 67, no repeats, and the button went away. "Clip check" showed its 4 broadcasts and "failed only" showed 9. The 55 test broadcasts were removed afterwards.
+
 ## Rundown steps that move on by themselves (v1.183.0)
 A rundown step with a planned length can now be set to **move on by itself**: when its minutes are up, the next step runs without anyone pressing Next. This helps a solo host keep timed segments (a 30-second intro, a 5-minute sponsor slot) on time.
 

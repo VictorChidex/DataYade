@@ -476,7 +476,9 @@ def test_broadcast_history(c, fake):
     h, w, s = setup(c, "b-hist@x.com")
     d = dest(c, h, w, name="My channel").json()
     base = f"/api/v1/workspaces/{w}/studios/{s['id']}/broadcast"
-    assert c.get(f"/api/v1/workspaces/{w}/broadcasts", headers=h).json() == {"items": [], "this_month": {"count": 0, "minutes": 0}}
+    empty = c.get(f"/api/v1/workspaces/{w}/broadcasts", headers=h).json()
+    assert empty["items"] == [] and empty["more"] is False and empty["this_month"] == {"count": 0, "minutes": 0}
+    assert empty["studios"] == [{"id": s["id"], "name": "S"}]
     c.post(base + "/start", json={"destination_ids": [d["id"]]}, headers=h)
     c.post(base + "/stop", headers=h)
     with SessionLocal() as db:   # make the finished one 12 minutes long
@@ -495,3 +497,39 @@ def test_broadcast_history(c, fake):
     other, w2, _ = setup(c, "b-hist2@x.com")
     assert c.get(f"/api/v1/workspaces/{w}/broadcasts", headers=other).status_code == 404
     c.post(base + "/stop", headers=h)
+
+
+def test_broadcast_history_pages_and_filters(c, fake):
+    from datetime import datetime, timedelta, timezone
+    from app.models import Broadcast
+    h, w, s = setup(c, "b-hist3@x.com")
+    s2 = c.post(f"/api/v1/workspaces/{w}/studios", json={"name": "Another"}, headers=h).json()
+    t0 = datetime(2026, 3, 1, 12, tzinfo=timezone.utc)
+    with SessionLocal() as db:   # 5 past broadcasts in S (the 2nd failed) and 1 in Another; two share a start time
+        starts = [t0, t0 + timedelta(hours=1), t0 + timedelta(hours=2), t0 + timedelta(hours=2), t0 + timedelta(hours=3)]
+        for i, st in enumerate(starts):
+            db.add(Broadcast(studio_id=s["id"], started_by="", status="failed" if i == 1 else "ended", started_at=st,
+                             ended_at=st + timedelta(minutes=5), destination_ids=[]))
+        db.add(Broadcast(studio_id=s2["id"], started_by="", status="ended", started_at=t0 + timedelta(hours=4),
+                         ended_at=t0 + timedelta(hours=5), destination_ids=[]))
+        db.commit()
+    url = f"/api/v1/workspaces/{w}/broadcasts"
+    seen, before = [], None
+    while True:   # 2 at a time: every broadcast exactly once, newest first, even with equal start times
+        r = c.get(url, params={"limit": 2, **({"before": before} if before else {})}, headers=h).json()
+        seen += r["items"]
+        if not r["more"]:
+            break
+        before = r["items"][-1]["id"]
+    assert len(seen) == 6 and len({x["id"] for x in seen}) == 6
+    assert [x["started_at"] for x in seen] == sorted([x["started_at"] for x in seen], reverse=True)
+    only_s = c.get(url, params={"studio": s["id"]}, headers=h).json()
+    assert len(only_s["items"]) == 5 and {x["studio"] for x in only_s["items"]} == {"S"} and only_s["more"] is False
+    bad = c.get(url, params={"failed": True}, headers=h).json()["items"]
+    assert [x["status"] for x in bad] == ["failed"]
+    assert [x["name"] for x in only_s["studios"]] == ["Another", "S"]
+    assert c.get(url, params={"studio": "nope"}, headers=h).status_code == 404
+    assert c.get(url, params={"before": "nope"}, headers=h).status_code == 422
+    other, w2, s3 = setup(c, "b-hist4@x.com")   # another workspace's broadcast can't be used as a place in the list
+    assert c.get(url, params={"before": seen[0]["id"]}, headers=other).status_code == 404
+    assert c.get(f"/api/v1/workspaces/{w2}/broadcasts", params={"before": seen[0]["id"]}, headers=other).status_code == 422

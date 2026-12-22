@@ -1,14 +1,29 @@
 "use client";
 // Editors and up: the workspace's broadcasts, newest first, with this month's total time on air.
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { BroadcastItem, destinationsText, durationText, outcomeText } from "@/lib/broadcasts";
 
-type Hist = { items: BroadcastItem[]; this_month: { count: number; minutes: number } };
+type Hist = { items: BroadcastItem[]; more: boolean; studios: { id: string; name: string }[]; this_month: { count: number; minutes: number } };
+const PAGE = 50;
 
 export default function BroadcastHistory({ ws, onClose }: { ws: string; onClose: () => void }) {
   const [h, setH] = useState<Hist | null>(null); const [err, setErr] = useState("");
-  useEffect(() => { api<Hist>(`/workspaces/${ws}/broadcasts`).then(setH, e => setErr((e as Error).message)); }, [ws]);
+  const [studio, setStudio] = useState(""); const [failed, setFailed] = useState(false); const [busy, setBusy] = useState(false);
+  const url = useCallback((before?: string) => {
+    const q = new URLSearchParams({ limit: String(PAGE) });
+    if (studio) q.set("studio", studio);
+    if (failed) q.set("failed", "true");
+    if (before) q.set("before", before);
+    return `/workspaces/${ws}/broadcasts?${q}`;
+  }, [ws, studio, failed]);
+  useEffect(() => { setErr(""); api<Hist>(url()).then(setH, e => setErr((e as Error).message)); }, [url]);
+  async function older() {
+    if (!h?.items.length) return;
+    setBusy(true);
+    try { const r = await api<Hist>(url(h.items[h.items.length - 1].id)); setH({ ...r, items: [...h.items, ...r.items] }); }
+    catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  }
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={onClose}>
@@ -19,6 +34,11 @@ export default function BroadcastHistory({ ws, onClose }: { ws: string; onClose:
         {!h && !err && <p className="text-mute">Loading…</p>}
         {h && <>
           <p className="mb-2 text-xs text-mute" data-testid="broadcast-month">This month: {h.this_month.count} broadcast{h.this_month.count === 1 ? "" : "s"}, {durationText(h.this_month.minutes)} on air.</p>
+          <div className="mb-2 flex flex-wrap items-center gap-3 text-xs">
+            {h.studios.length > 1 && <select aria-label="Studio" className="rounded border border-line bg-raised px-1.5 py-1" value={studio} onChange={e => setStudio(e.target.value)}>
+              <option value="">All studios</option>{h.studios.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select>}
+            <label className="flex items-center gap-1"><input type="checkbox" checked={failed} onChange={e => setFailed(e.target.checked)} /> Only the ones that failed</label>
+            <span className="ml-auto text-mute" data-testid="broadcast-count">{h.items.length} shown</span></div>
           {h.items.length ? <table className="w-full">
             <thead><tr className="text-left text-xs text-mute"><th className="py-1 pr-2 font-normal">Started</th><th className="pr-2 font-normal">Studio</th><th className="pr-2 font-normal">Length</th><th className="pr-2 font-normal">To</th><th className="font-normal">How it went</th></tr></thead>
             <tbody>{h.items.map(b => <tr key={b.id} className="border-t border-line align-top">
@@ -28,8 +48,9 @@ export default function BroadcastHistory({ ws, onClose }: { ws: string; onClose:
               <td className="pr-2 text-xs">{destinationsText(b)}</td>
               <td className={`text-xs ${b.status === "failed" ? "text-accent" : b.status === "ended" ? "text-mute" : "text-ok"}`}>{outcomeText(b)}</td>
             </tr>)}</tbody>
-          </table> : <p className="text-mute">No broadcasts yet.</p>}
-          <p className="mt-3 text-xs text-mute">The 50 most recent. Time on air counts from going live to stopping; viewer numbers come from each platform and aren&apos;t shown here.</p>
+          </table> : <p className="text-mute">{studio || failed ? "No broadcasts match." : "No broadcasts yet."}</p>}
+          {h.more && <button className="mt-2 w-full rounded border border-line py-1 text-xs hover:border-accent disabled:opacity-50" disabled={busy} onClick={older}>{busy ? "Loading…" : "Show older"}</button>}
+          <p className="mt-3 text-xs text-mute">Newest first. This month&apos;s total covers every studio, whatever the filters. Time on air counts from going live to stopping; viewer numbers come from each platform and aren&apos;t shown here.</p>
         </>}
       </div>
     </div>

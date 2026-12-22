@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.184.0 — Older broadcasts and filters
+- The Broadcasts window can show older broadcasts (50 at a time) and filter by studio or to the ones that failed.
+
 ## 1.183.0 — Rundown steps that move on by themselves
 - A rundown step with a planned length can move on to the next step by itself when its time is up; only one screen makes the move.
 
