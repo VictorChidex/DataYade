@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.157.0 — Calendar links
+- Webinar pages and confirmation emails offer one-click Google, Outlook.com and Microsoft 365 calendar links.
+
 ## 1.156.0 — Waveform fix
 - Fixed waveforms occasionally failing to save on Windows when the editor was reading them at the same moment.
 

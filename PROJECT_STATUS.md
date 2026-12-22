@@ -51,6 +51,16 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Calendar links for webinars (v1.157.0)
+"Add to calendar" used to download an .ics file only, which many people on web calendars don't know what to do with.
+- **Event page:** "Add to calendar" now offers Google, Outlook.com, Microsoft 365, and "Other (.ics)" for Apple Calendar or desktop Outlook. The links open in a new tab with the title, start and end time, description and the event page filled in.
+- **Email:** the registration confirmation includes a Google Calendar link.
+- **Privacy:** every calendar link uses the public event page, never the personal link, because calendar entries get synced and shared.
+
+How it was checked:
+- **Tests:** 1 web test (Google and Outlook parameters, end time from the duration, no personal link) and 1 API test (the email's Google link has the right times and page and no secret). Totals: 334 API, 219 web.
+- **In the browser:** on a test event page for 1 July 2027 at 16:00 UTC, 45 minutes long, the three links had 16:00–16:45 UTC, pointed at the event page and opened in a new tab. The calendar sites themselves weren't opened. The test webinar was deleted.
+
 ## Waveform cache fix on Windows (v1.156.0)
 A full test run once failed with "Permission denied" on a waveform file.
 - **Cause:** the background job writes a finished waveform to a temporary file and swaps it in. On Windows a file can't be replaced while someone has it open, and the waveform endpoint (which the editor asks repeatedly) could be reading the old file at that moment. The same could happen to a real user, leaving a waveform unbuilt until the next try.

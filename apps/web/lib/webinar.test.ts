@@ -91,3 +91,20 @@ test("toFloat leaves out your own taps and caps bursts", async () => {
   assert.deepEqual(toFloat({ "❤️": 2 }, m2), []);
   assert.equal(m2["❤️"], 2);   // the rest of your taps arrive next time
 });
+
+test("calendarLinks fills Google and Outlook with the public page, not a personal link", async () => {
+  const { calendarLinks } = await import("./webinar.ts");
+  const l = calendarLinks({ title: "Tips & tricks", description: "Q&A after", starts_at: "2027-07-01T16:00:00Z", duration_minutes: 90 }, "https://x.test/e/abc");
+  const g = new URL(l.google);
+  assert.equal(g.hostname, "calendar.google.com");
+  assert.equal(g.searchParams.get("text"), "Tips & tricks");
+  assert.equal(g.searchParams.get("dates"), "20270701T160000Z/20270701T173000Z");
+  assert.equal(g.searchParams.get("location"), "https://x.test/e/abc");
+  assert.ok(g.searchParams.get("details")!.endsWith("Watch: https://x.test/e/abc"));
+  const o = new URL(l.outlook);
+  assert.equal(o.hostname, "outlook.live.com");
+  assert.equal(o.searchParams.get("startdt"), "2027-07-01T16:00:00.000Z");
+  assert.equal(o.searchParams.get("enddt"), "2027-07-01T17:30:00.000Z");
+  assert.equal(new URL(l.office).hostname, "outlook.office.com");
+  assert.ok(!l.google.includes("t%3D") && !l.google.includes("?t="));
+});

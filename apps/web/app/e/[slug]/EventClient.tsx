@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import SceneStage, { partsFromRoom } from "@/components/SceneStage";
 import { BASE } from "@/lib/api";
 import { DEFAULT_STAGE, parseStage } from "@/lib/stage";
-import { AudienceQuestion, ChatMessage, EventInfo, ics, mergeChat, percents, toFloat, pickToken, Poll, startsIn, zoneAt } from "@/lib/webinar";
+import { AudienceQuestion, calendarLinks, ChatMessage, EventInfo, ics, mergeChat, percents, toFloat, pickToken, Poll, startsIn, zoneAt } from "@/lib/webinar";
 
 type Watch = { mode: "live"; url: string; token: string; name: string } | { mode: "replay"; src: string; name: string } | { mode: "wait"; status: string; name: string } | { mode: "waitlist"; status: string; name: string; position: number };
 
@@ -261,7 +261,13 @@ export default function EventPage() {
           {ev.status === "live" && <span className="ml-2 rounded bg-accent px-1.5 py-0.5 text-xs font-semibold text-black">LIVE NOW</span>}
           {ev.status === "ended" && <span className="ml-2 rounded border border-line px-1.5 py-0.5 text-xs">Ended</span>}
           {countdown && <span className="ml-2" data-testid="countdown">Starts {countdown}</span>}</div>
-        {ev.status !== "ended" && <button className="text-xs text-mute underline" onClick={addToCalendar}>Add to calendar</button>}
+        {ev.status !== "ended" && (() => { const cal = calendarLinks(ev, pageUrl); return <div className="flex flex-wrap gap-3 text-xs text-mute" data-testid="calendar-links">
+          <span>Add to calendar:</span>
+          <a className="underline" href={cal.google} target="_blank" rel="noopener noreferrer">Google</a>
+          <a className="underline" href={cal.outlook} target="_blank" rel="noopener noreferrer">Outlook.com</a>
+          <a className="underline" href={cal.office} target="_blank" rel="noopener noreferrer">Microsoft 365</a>
+          <button className="underline" onClick={addToCalendar} title="An .ics file for Apple Calendar, Outlook on the desktop and others">Other (.ics)</button>
+        </div>; })()}
       </header>
       {ev.description && <p className="whitespace-pre-wrap text-sm">{ev.description}</p>}
 

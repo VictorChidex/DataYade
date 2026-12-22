@@ -35,6 +35,22 @@ export function ics(ev: { title: string; description: string; starts_at: string;
     `DESCRIPTION:${esc((ev.description ? ev.description + "\n\n" : "") + "Watch: " + url)}`, `URL:${url}`, "END:VEVENT", "END:VCALENDAR", ""].join("\r\n");
 }
 
+/** "Add to calendar" links for web calendars. They carry the public event page (never the personal link: calendar
+ * entries get shared and synced). */
+export function calendarLinks(ev: { title: string; description: string; starts_at: string; duration_minutes: number }, url: string) {
+  const start = new Date(ev.starts_at), end = new Date(start.getTime() + ev.duration_minutes * 60000);
+  const g = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const details = (ev.description ? ev.description.slice(0, 800) + "\n\n" : "") + "Watch: " + url;
+  const q = (o: Record<string, string>) => new URLSearchParams(o).toString();
+  const outlook = (host: string) => `https://${host}/calendar/0/action/compose?` + q({ path: "/calendar/action/compose", rru: "addevent",
+    subject: ev.title, startdt: start.toISOString(), enddt: end.toISOString(), body: details, location: url });
+  return {
+    google: "https://calendar.google.com/calendar/render?" + q({ action: "TEMPLATE", text: ev.title, dates: `${g(start)}/${g(end)}`, details, location: url }),
+    outlook: outlook("outlook.live.com"),
+    office: outlook("outlook.office.com"),
+  };
+}
+
 export type AudienceQuestion = { id: string; text: string; status: "open" | "answered" | "hidden"; votes: number; name: string; created_at: string; mine?: boolean; voted?: boolean };
 
 /** Banner text for showing a question on screen: "Ada asks: …", within the banner's 200 characters. */

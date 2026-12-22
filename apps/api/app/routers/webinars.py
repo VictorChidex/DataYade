@@ -50,6 +50,17 @@ def local_time(dt: datetime, offset: int | None, label: str = "", year: bool = T
     return t.strftime("%A %d %B %Y, %H:%M " if year else "%A %d %B, %H:%M ") + name
 
 
+def _google_calendar(w: Webinar) -> str:
+    """A Google Calendar "add event" link with the public event page (not the personal link)."""
+    from urllib.parse import urlencode
+    start = _aware(w.starts_at)
+    end = start + timedelta(minutes=w.duration_minutes)
+    f = lambda d: d.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")  # noqa: E731
+    page = f"{settings.app_url}/e/{w.slug}"
+    return "https://calendar.google.com/calendar/render?" + urlencode(
+        {"action": "TEMPLATE", "text": w.title, "dates": f"{f(start)}/{f(end)}", "details": f"Watch: {page}", "location": page})
+
+
 def _hash(secret: str) -> str:
     return hashlib.sha256(secret.encode()).hexdigest()
 
@@ -323,6 +334,7 @@ def register(slug: str, body: RegisterIn, request: Request, db: Session = Depend
     mailer.send(email, f"You're registered: {w.title}",
                 f"Hi {r.name},\n\nYou're registered for \"{w.title}\" on {when}.\n\nYour personal link (keep it to yourself):\n{link}\n\n"
                 "Open it at the start time to watch live, or later for the replay if the host shares one.\n"
+                f"Add it to Google Calendar: {_google_calendar(w)}\n\n"
                 "Can't make it? Open the link and choose \"Cancel my registration\".\n")
     return {"token": secret, "name": r.name, "waitlisted": False}
 

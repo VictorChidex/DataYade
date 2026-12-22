@@ -521,3 +521,16 @@ def test_reactions(c, monkeypatch):  # noqa: F811
     assert r.status_code == 429
     c.patch(url, headers=h, json={"status": "ended"})
     assert tap(a, "👏").status_code == 409
+
+
+def test_confirmation_email_has_a_calendar_link_without_the_secret(c, monkeypatch):  # noqa: F811
+    from urllib.parse import parse_qs, urlparse
+    sent = []
+    monkeypatch.setattr(mailer, "send", lambda to, subject, body: sent.append(body))
+    h, w, s, _ = setup(c, "web16@x.com")
+    ev, _ = make(c, h, w, s, starts_at="2027-07-01T16:00:00+00:00", duration_minutes=45)
+    tok = c.post(f"/api/v1/events/{ev['slug']}/register", json={"name": "Cal", "email": "cal16@example.com"}).json()["token"]
+    link = next(l for l in sent[-1].split() if l.startswith("https://calendar.google.com/"))
+    q = parse_qs(urlparse(link).query)
+    assert q["dates"] == ["20270701T160000Z/20270701T164500Z"] and q["text"] == ["Editing tips live"]
+    assert q["location"][0].endswith(f"/e/{ev['slug']}") and tok not in link
