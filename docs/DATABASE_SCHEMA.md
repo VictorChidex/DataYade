@@ -262,6 +262,8 @@ People who signed up for a webinar (migration 0022): personal data of people wit
 | email | string(254) | no | lower-cased |
 | token_hash | string(64) | no | SHA-256 of the personal watch link's secret, index |
 | token_sealed | string(400) | no | the same secret encrypted with the server key (secretbox), so reminders can carry the link; empty for older rows; left out of exports (migration 0024) |
+| tz_offset | int | yes | minutes east of UTC at the event's start, from the registrant's browser (migration 0025); emails use it |
+| tz_label | string(16) | no | the browser's short name for that zone ("EST", "GMT+1"); replaced by UTC±hh:mm if it looks odd |
 | reminded_day_at | datetime | yes | when the day-before reminder went out (cleared when the start moves) |
 | reminded_soon_at | datetime | yes | when the starting-soon reminder went out |
 | created_at | datetime | no |  |

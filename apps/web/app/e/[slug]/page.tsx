@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import SceneStage, { partsFromRoom } from "@/components/SceneStage";
 import { BASE } from "@/lib/api";
 import { DEFAULT_STAGE, parseStage } from "@/lib/stage";
-import { AudienceQuestion, EventInfo, ics, pickToken, startsIn } from "@/lib/webinar";
+import { AudienceQuestion, EventInfo, ics, pickToken, startsIn, zoneAt } from "@/lib/webinar";
 
 type Watch = { mode: "live"; url: string; token: string; name: string } | { mode: "replay"; src: string; name: string } | { mode: "wait"; status: string; name: string };
 
@@ -98,7 +98,7 @@ export default function EventPage() {
   async function register(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr("");
     try {
-      const r = await call<{ token: string }>(`/events/${slug}/register`, { method: "POST", body: JSON.stringify({ name, email }) });
+      const r = await call<{ token: string }>(`/events/${slug}/register`, { method: "POST", body: JSON.stringify({ name, email, ...(ev ? zoneAt(ev.starts_at) : {}) }) });
       localStorage.setItem(key, r.token); setToken(r.token);
     } catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
   }

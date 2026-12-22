@@ -9,6 +9,7 @@ import csv
 import hashlib
 import io
 import logging
+import re
 import secrets
 from datetime import datetime, timezone
 
@@ -32,6 +33,21 @@ log = logging.getLogger("dy.webinars")
 router = APIRouter(prefix="/workspaces/{workspace_id}/webinars", tags=["webinars"])
 public = APIRouter(prefix="/events", tags=["webinars"])
 STATUSES = ("scheduled", "live", "ended")
+
+
+TZ_LABEL = re.compile(r"^[A-Za-z][A-Za-z0-9+:\- ]{0,15}$")
+
+
+def local_time(dt: datetime, offset: int | None, label: str = "", year: bool = True) -> str:
+    """dt in the reader's own time: offset is minutes east of UTC (from their browser), label its short name
+    ("EST", "GMT+1"). Without an offset, UTC."""
+    dt = _aware(dt)
+    if offset is None:
+        return dt.strftime("%A %d %B %Y, %H:%M UTC" if year else "%A %d %B, %H:%M UTC")
+    t = dt + timedelta(minutes=offset)
+    sign, m = ("+" if offset >= 0 else "-"), abs(offset)
+    name = label if label and TZ_LABEL.match(label) else f"UTC{sign}{m // 60:02d}:{m % 60:02d}"
+    return t.strftime("%A %d %B %Y, %H:%M " if year else "%A %d %B, %H:%M ") + name
 
 
 def _hash(secret: str) -> str:
@@ -214,6 +230,8 @@ def event_page(slug: str, db: Session = Depends(get_db)):
 
 class RegisterIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
+    tz_offset: int | None = Field(default=None, ge=-840, le=840, description="Minutes east of UTC at the event's start (the browser knows; for email times)")
+    tz_label: str = Field(default="", max_length=16)
     email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$", max_length=254)
 
 
@@ -229,15 +247,17 @@ def register(slug: str, body: RegisterIn, request: Request, db: Session = Depend
         if w.status == "ended" and not _replay(db, w):
             raise HTTPException(409, "This event has ended.")
         r.name, r.token_hash, r.token_sealed = body.name.strip(), _hash(secret), secretbox.seal(secret)
+        r.tz_offset, r.tz_label = body.tz_offset, body.tz_label.strip()
     else:
         why = _can_register(db, w)
         if why:
             raise HTTPException(409, why)
-        r = WebinarRegistration(webinar_id=w.id, name=body.name.strip(), email=email, token_hash=_hash(secret), token_sealed=secretbox.seal(secret))
+        r = WebinarRegistration(webinar_id=w.id, name=body.name.strip(), email=email, token_hash=_hash(secret), token_sealed=secretbox.seal(secret),
+                                tz_offset=body.tz_offset, tz_label=body.tz_label.strip())
         db.add(r)
     db.commit()
     link = f"{settings.app_url}/e/{w.slug}?t={secret}"
-    when = _aware(w.starts_at).strftime("%A %d %B %Y, %H:%M UTC")
+    when = local_time(w.starts_at, r.tz_offset, r.tz_label)
     mailer.send(email, f"You're registered: {w.title}",
                 f"Hi {r.name},\n\nYou're registered for \"{w.title}\" on {when}.\n\nYour personal link (keep it to yourself):\n{link}\n\n"
                 "Open it at the start time to watch live, or later for the replay if the host shares one.\n")
@@ -423,8 +443,8 @@ def send_reminders(db, now: datetime | None = None) -> int:
             continue
         col = WebinarRegistration.reminded_soon_at if soon else WebinarRegistration.reminded_day_at
         regs = db.scalars(select(WebinarRegistration).where(WebinarRegistration.webinar_id == w.id, col.is_(None))).all()
-        when = start.strftime("%A %d %B, %H:%M UTC")
         for r in regs:
+            when = local_time(start, r.tz_offset, r.tz_label, year=False)
             if sent >= MAX_PER_RUN:
                 db.commit()
                 return sent

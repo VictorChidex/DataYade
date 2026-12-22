@@ -41,3 +41,10 @@ test("questionBanner uses the first name and fits the banner", async () => {
   assert.equal(long.length <= 200, true);
   assert.ok(long.startsWith("Bob asks: word") && long.endsWith("…"));
 });
+
+test("zoneAt gives this computer's offset at that date and a short label", async () => {
+  const { zoneAt } = await import("./webinar.ts");
+  const z = zoneAt("2027-07-01T12:00:00Z", "en-US");
+  assert.equal(z.tz_offset, -new Date("2027-07-01T12:00:00Z").getTimezoneOffset());
+  assert.ok(z.tz_label.length > 0 && z.tz_label.length <= 16);
+});

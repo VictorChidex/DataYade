@@ -2301,6 +2301,26 @@
       "minLength": 1,
       "title": "Name",
       "type": "string"
+     },
+     "tz_label": {
+      "default": "",
+      "maxLength": 16,
+      "title": "Tz Label",
+      "type": "string"
+     },
+     "tz_offset": {
+      "anyOf": [
+       {
+        "maximum": 840.0,
+        "minimum": -840.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Minutes east of UTC at the event's start (the browser knows; for email times)",
+      "title": "Tz Offset"
      }
     },
     "required": [

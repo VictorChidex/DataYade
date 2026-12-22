@@ -51,6 +51,16 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Webinar emails in each reader's own time (v1.147.0)
+Confirmation and reminder emails gave the start time in UTC, which most people have to convert.
+- **What changed:** when someone registers, the event page now sends their browser's offset from UTC at the event's start time (daylight saving included) and the browser's short name for the zone ("EDT", "GMT+1"). Emails show the time in it, for example "Thursday 01 July 2027, 12:00 EDT". Without it (older registrations), the time stays in UTC.
+- **Odd labels:** a zone name that doesn't look like one is replaced by "UTC±hh:mm", and offsets are limited to ±14 h.
+- **No new download:** Windows' Python has no time-zone data without the `tzdata` package. Instead, the browser (which knows the rules) supplies the offset for that date.
+
+How it was checked:
+- **Tests:** 1 new API test (formatting with and without a zone, half-hour zones, a date that moves past midnight, an untrusted label, the confirmation and reminder emails, a bad offset refused) and 1 web test. Totals: 324 API, 214 web.
+- **In the browser** (its zone is America/Toronto): the event page for a July event at 16:00 UTC showed "12:00 PM". Registering there sent a confirmation email reading "Thursday 01 July 2027, 12:00 EDT", so summer time was applied. The test webinar was deleted afterwards.
+
 ## Webinar reminder emails (v1.146.0)
 People forget webinars they signed up for; now they're reminded.
 - **Two reminders:** a background job (every minute, in the API process) emails each registrant once a day before ("Tomorrow: …", or "Later today: …" when less than 12 h is left) and once about 15 minutes before ("Starting soon: …", or "starts now" if the doors opened late).

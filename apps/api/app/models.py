@@ -188,6 +188,8 @@ class WebinarRegistration(Base):
     email: Mapped[str] = mapped_column(String(254))
     token_hash: Mapped[str] = mapped_column(String(64), index=True)
     token_sealed: Mapped[str] = mapped_column(String(400), default="")  # the link secret, encrypted (secretbox), for reminder emails
+    tz_offset: Mapped[int | None] = mapped_column(nullable=True)   # minutes east of UTC at the event's start, from their browser
+    tz_label: Mapped[str] = mapped_column(String(16), default="")  # e.g. "EST", "GMT+1": shown next to times in emails
     reminded_day_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     reminded_soon_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

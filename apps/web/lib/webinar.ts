@@ -45,3 +45,11 @@ export function questionBanner(q: { name: string; text: string }): string {
   const t = q.text.trim().replace(/\s+/g, " ");
   return head + (t.length > room ? t.slice(0, room - 1).trimEnd() + "…" : t);
 }
+
+/** The reader's time zone at the event's start (daylight saving included), for email times: minutes east of UTC and
+ * the browser's short name for it ("EST", "GMT+1"). */
+export function zoneAt(startsAt: string, locale?: string): { tz_offset: number; tz_label: string } {
+  const d = new Date(startsAt);
+  const label = new Intl.DateTimeFormat(locale, { timeZoneName: "short" }).formatToParts(d).find(p => p.type === "timeZoneName")?.value ?? "";
+  return { tz_offset: -d.getTimezoneOffset(), tz_label: label.slice(0, 16) };
+}

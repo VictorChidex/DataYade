@@ -239,3 +239,31 @@ def test_reminder_emails(c, monkeypatch):  # noqa: F811
     c.patch(url, headers=h, json={"reminders": True, "status": "ended"})
     assert run(third - timedelta(minutes=10)) == 0
     assert c.get(f"/api/v1/workspaces/{w}/webinars", headers=h).json()[0]["reminders"] is True
+
+
+def test_email_times_in_the_readers_time_zone(c, monkeypatch):  # noqa: F811
+    from app.routers.webinars import local_time
+    t = datetime(2027, 3, 10, 15, 0, tzinfo=timezone.utc)
+    assert local_time(t, None) == "Wednesday 10 March 2027, 15:00 UTC"
+    assert local_time(t, -300, "EST") == "Wednesday 10 March 2027, 10:00 EST"
+    assert local_time(t, 330, "") == "Wednesday 10 March 2027, 20:30 UTC+05:30"
+    assert local_time(t, -570, "<b>x") == "Wednesday 10 March 2027, 05:30 UTC-09:30"   # odd labels aren't trusted
+    assert local_time(t, 600, "GMT+10", year=False) == "Thursday 11 March, 01:00 GMT+10"   # the date moves too
+    sent = []
+    monkeypatch.setattr(mailer, "send", lambda to, subject, body: sent.append(body))
+    h, w, s, _ = setup(c, "web8@x.com")
+    ev, _ = make(c, h, w, s, starts_at=t.isoformat())
+    pub = f"/api/v1/events/{ev['slug']}"
+    assert c.post(pub + "/register", json={"name": "Ada", "email": "ada8@example.com", "tz_offset": -300, "tz_label": "EST"}).status_code == 201
+    assert "Wednesday 10 March 2027, 10:00 EST" in sent[-1]
+    assert c.post(pub + "/register", json={"name": "Bob", "email": "bob8@example.com"}).status_code == 201
+    assert "15:00 UTC" in sent[-1]
+    assert c.post(pub + "/register", json={"name": "Zed", "email": "zed8@example.com", "tz_offset": 5000}).status_code == 422
+    from app.routers import webinars as wmod
+    with SessionLocal() as db:
+        for r in db.scalars(select(WebinarRegistration).where(WebinarRegistration.webinar_id == ev["id"])):
+            r.created_at = t - timedelta(days=3)
+        db.commit()
+        sent.clear()
+        assert wmod.send_reminders(db, t - timedelta(hours=20)) == 2
+    assert any("Wednesday 10 March, 10:00 EST" in b for b in sent) and any("15:00 UTC" in b for b in sent)

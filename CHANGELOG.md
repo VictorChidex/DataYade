@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.147.0 — Local times in webinar emails
+- Webinar confirmation and reminder emails show the start time in each person's own time zone, not UTC.
+
 ## 1.146.0 — Webinar reminders
 - Registrants get reminder emails a day before and about 15 minutes before, with their personal link.
 - Hosts can turn reminders off for a webinar.
