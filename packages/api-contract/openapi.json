@@ -181,6 +181,34 @@
     "title": "Body_upload_api_v1_workspaces__workspace_id__assets_post",
     "type": "object"
    },
+   "BookendsIn": {
+    "properties": {
+     "intro": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Intro"
+     },
+     "outro": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Outro"
+     }
+    },
+    "title": "BookendsIn",
+    "type": "object"
+   },
    "BroadcastOut": {
     "properties": {
      "error": {
@@ -7399,6 +7427,115 @@
     "summary": "Waveform",
     "tags": [
      "media"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/bookends": {
+   "get": {
+    "operationId": "get_bookends_api_v1_workspaces__workspace_id__bookends_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Bookends",
+    "tags": [
+     "workspaces"
+    ]
+   },
+   "put": {
+    "description": "Choose the intro and outro (a video or audio file from this workspace's library, up to a minute); null clears.",
+    "operationId": "set_bookends_api_v1_workspaces__workspace_id__bookends_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BookendsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Bookends",
+    "tags": [
+     "workspaces"
     ]
    }
   },

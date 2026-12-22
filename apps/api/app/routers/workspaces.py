@@ -91,3 +91,51 @@ def update_settings(workspace_id: str, body: SettingsIn, user: User = Depends(cu
     db.commit()
     return WorkspaceOut(id=ws.id, name=ws.name, kind=ws.kind, plan_key=ws.plan_key, role=m.role, auto_captions=ws.auto_captions,
                         recording_retention_days=ws.recording_retention_days)
+
+
+# ---- intro and outro clips: the workspace's standard start and end, added to a project's timeline in one click ----
+BOOKEND_MAX_SECONDS = 60
+
+
+def _bookend(db: Session, workspace_id: str, asset_id: str | None) -> dict | None:
+    a = db.get(Asset, asset_id) if asset_id else None
+    if not a or a.workspace_id != workspace_id or a.media_type not in ("video", "audio"):
+        return None   # deleted since, or never valid: shown as "none"
+    m = a.meta or {}
+    return {"id": a.id, "filename": a.filename, "media_type": a.media_type, "duration": float(m.get("duration") or 0),
+            "has_audio": bool(m.get("has_audio", a.media_type == "audio"))}
+
+
+@router.get("/{workspace_id}/bookends")
+def get_bookends(workspace_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require_role(db, user, workspace_id, "viewer")
+    b = db.get(Workspace, workspace_id).bookends or {}
+    return {"intro": _bookend(db, workspace_id, b.get("intro")), "outro": _bookend(db, workspace_id, b.get("outro")),
+            "max_seconds": BOOKEND_MAX_SECONDS}
+
+
+class BookendsIn(BaseModel):
+    intro: str | None = None
+    outro: str | None = None
+
+
+@router.put("/{workspace_id}/bookends")
+def set_bookends(workspace_id: str, body: BookendsIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Choose the intro and outro (a video or audio file from this workspace's library, up to a minute); null clears."""
+    require_role(db, user, workspace_id, "editor")
+    out = {}
+    for k in ("intro", "outro"):
+        aid = getattr(body, k)
+        if not aid:
+            continue
+        info = _bookend(db, workspace_id, aid)
+        if not info:
+            raise HTTPException(422, f"The {k} must be a video or audio file from this workspace's library")
+        if not 0 < info["duration"] <= BOOKEND_MAX_SECONDS:
+            raise HTTPException(422, f"The {k} must be at most {BOOKEND_MAX_SECONDS} seconds long (this one is {info['duration']:.0f} s)")
+        out[k] = aid
+    ws = db.get(Workspace, workspace_id)
+    ws.bookends = out
+    db.add(AuditLog(actor_id=user.id, workspace_id=workspace_id, action="workspace.bookends", detail=out))
+    db.commit()
+    return get_bookends(workspace_id, user, db)

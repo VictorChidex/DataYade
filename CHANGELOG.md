@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.174.0 — Intro and outro clips
+- Pick a workspace intro and outro (up to 60 s each) and add both to any project in one click; everything else moves later, and one Undo takes them back.
+
 ## 1.173.0 — Typed production director
 - Run the studio stage with typed commands ("focus on Alice; lower third Alice Smith, Host"), chained, with undo. Rule-based, no AI cost.
 

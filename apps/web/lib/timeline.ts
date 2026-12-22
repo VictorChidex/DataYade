@@ -1137,3 +1137,42 @@ export function thumbSize(key: string, projectW: number, projectH: number): { w:
   const k = Math.min(1, 720 / Math.min(projectW, projectH));
   return { w: Math.round(projectW * k / 2) * 2, h: Math.round(projectH * k / 2) * 2 };
 }
+
+// ---- intro and outro: the workspace's standard start and end, put on the timeline in one change ----
+export type Bookend = { id: string; media_type: string; duration: number; filename?: string };
+
+/** Everything moved later by `d` seconds: clips, markers and the in/out marks. */
+export function shiftAll(tl: Timeline, d: number): Timeline {
+  const mv = (v: number | null | undefined) => (v === null || v === undefined ? v : v + d);
+  return { ...tl, tracks: tl.tracks.map(t => ({ ...t, clips: t.clips.map(c => ({ ...c, start: c.start + d })) })),
+    markers: tl.markers?.map(m => ({ ...m, t: m.t + d })), mark_in: mv(tl.mark_in), mark_out: mv(tl.mark_out) };
+}
+
+/** Put the intro before everything (all else moves later by its length) and the outro after the end. One already in
+ * place (the same file at 0:00, or ending the timeline) is not added twice. Returns what was done, or why not. */
+export function addBookends(tl: Timeline, intro: Bookend | null, outro: Bookend | null): { tl: Timeline; added: string[] } | { error: string } {
+  if (!intro && !outro) return { error: "Choose an intro or outro for this workspace first." };
+  if (tl.tracks.some(t => t.locked && t.clips.length)) return { error: "Unlock all tracks first: adding an intro moves every clip later." };
+  let cur = tl; const added: string[] = [];
+  const ok = (b: Bookend) => b.duration > 0 && (b.media_type === "video" || b.media_type === "audio");
+  const all = () => cur.tracks.flatMap(t => t.clips);
+  if (intro && ok(intro) && !all().some(c => c.asset_id === intro.id && c.start < EPS)) {
+    const track = dropTrack(cur, intro.media_type, null);
+    if (!track) return { error: `No track for the ${intro.media_type} intro.` };
+    if (totalDuration(cur) + intro.duration > MAX_SECONDS) return { error: "The project would pass the 1 hour limit." };
+    cur = shiftAll(cur, intro.duration);
+    cur = { ...cur, tracks: cur.tracks.map(t => t.id === track ? { ...t, clips: [{ id: newId(), asset_id: intro.id, start: 0, duration: intro.duration, in_point: 0, speed: 1, volume: 1, muted: false }, ...t.clips] } : t) };
+    added.push("intro");
+  }
+  if (outro && ok(outro)) {
+    const end = totalDuration(cur);
+    if (!all().some(c => c.asset_id === outro.id && Math.abs(c.start + c.duration - end) < 0.05)) {
+      const track = dropTrack(cur, outro.media_type, null);
+      if (!track) return { error: `No track for the ${outro.media_type} outro.` };
+      if (end + outro.duration > MAX_SECONDS) return { error: "The project would pass the 1 hour limit." };
+      cur = addClip(cur, track, { asset_id: outro.id, start: end, duration: outro.duration, in_point: 0, speed: 1, volume: 1, muted: false });
+      added.push("outro");
+    }
+  }
+  return added.length ? { tl: cur, added } : { error: "The intro and outro are already in place." };
+}

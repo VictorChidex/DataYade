@@ -51,6 +51,29 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Intro and outro clips (v1.174.0)
+Roadmap phase 4 (branding) gets intro and outro clips. A workspace picks one intro and one outro: any video or audio file up to 60 s from its library. Every project can then add both in one click.
+
+**In the editor:**
+- The media column has an "Intro & outro" box. Editors choose the two files there.
+- "Add intro & outro to this project" puts the intro at 0:00 and moves everything else later, including the audio, markers and in/out marks. The outro goes after the end.
+- It is one change, so a single Undo takes both back.
+- Clicking again says they're already in place. Locked tracks and the 1-hour project limit are respected.
+- Audio files go on the audio track (for podcasts).
+
+**Server:**
+- `GET`/`PUT /workspaces/{id}/bookends`: anyone in the workspace can read the choice; editors set it.
+- The server checks that each file is this workspace's own video or audio and at most 60 s long. A file deleted later shows as "none".
+- New `bookends` column on workspaces (migration 0036); the change is recorded in the activity history.
+
+**How it was checked:**
+- **Tests:** 1 new API test (choosing; the 60 s limit; an image, another workspace's file and a stranger refused; deleted shows none; clearing) and 2 web tests for the timeline change. Totals: 362 API, 242 web.
+- **In the browser**, on my own test account (feat-check, not yours):
+  - Set up a project with a 3 s red clip, plus a 1.5 s blue intro and a 1.5 s green outro, chosen in the editor's box.
+  - "Add intro & outro" made the project 6.0 s, and a second click said they're already in place.
+  - Exported the MP4 with the editor's button. The file is 6.00 s with sound, and is blue at 0.7 s, red at 3.0 s and green at 5.2 s.
+  - The browser was signed back in to host-check afterwards.
+
 ## Typed production director (v1.173.0)
 The first piece of roadmap phase 7 (production director) at $0: the studio's Scenes panel has a "Tell the director" box at the top. It runs on fixed rules, with no AI model, so it's free, instant and predictable.
 

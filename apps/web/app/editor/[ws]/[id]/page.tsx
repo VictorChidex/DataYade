@@ -1,4 +1,5 @@
 "use client";
+import BookendsBox from "@/components/BookendsBox";
 import CaptionsPanel from "@/components/CaptionsPanel";
 import SilencePanel from "@/components/SilencePanel";
 import { uploadFile } from "@/lib/upload";
@@ -610,6 +611,11 @@ export default function Editor() {
             {!assets.length && <li className="text-xs text-mute">Upload media to begin.</li>}
             {!!assets.length && !filterAssets(inFolder(assets, validFolder(assets, mf)), mq, mk).length && <li className="text-xs text-mute" data-testid="no-media-match">{validFolder(assets, mf) === ALL_FOLDERS ? noMatchText(mq, mk) : "Nothing here in this folder."} <button className="text-accent hover:underline" onClick={() => { setMq(""); setMk("all"); savePrefs({ mediaFilter: "all" }, Object.keys(CAPTION_STYLES)); chooseMf(ALL_FOLDERS); }}>Show all media ({assets.length})</button></li>}
           </ul>
+          <BookendsBox ws={ws} assets={assets} canEdit={canTag} onAdd={(intro, outro) => {
+            const r = T.addBookends(presentRef.current, intro, outro);
+            if ("error" in r) { setMsg(r.error); return; }
+            presentRef.current = r.tl; commit(r.tl); setMsg(`Added the ${r.added.join(" and ")}`);
+          }} />
         </aside>
 
         <section className="flex min-w-0 flex-1 flex-col items-center justify-center bg-black p-3">
