@@ -17,6 +17,7 @@ from tests.signup import register
 
 pytestmark = pytest.mark.skipif(not mediatools.available(), reason="FFmpeg not installed")
 FF = mediatools.find_bin("ffmpeg")
+FP = mediatools.find_bin("ffprobe")
 ENC = ["-c:v", "libx264", "-pix_fmt", "yuv420p"]
 
 
@@ -190,7 +191,7 @@ def test_validation(c, media):
     ws.render([clip(a, keys=[{"t": 0}, {"t": 5}])], expect=422)            # beyond clip
     ws.render([clip(a, fx={"crop_x": 0.6, "crop_w": 0.6})], expect=422)    # crop exceeds frame
     ws.render([clip(a, fx={"blur": 999})], expect=422)
-    ws.render([clip(a, duration=12, reverse=True)], expect=422)            # reverse too long
+    ws.render([clip(a, duration=601, reverse=True)], expect=422)           # reverse too long (over 10 min of source)
     ws.render([clip(a, reverse=True, freeze=True)], expect=422)
     ws.render([clip(a, keys=[{"t": 0, "scale": 99}])], expect=422)
 
@@ -206,3 +207,47 @@ def test_command_line_stays_short_for_huge_timelines(tmp_path):
                            workdir=str(tmp_path), graph_flag="-/filter_complex")
     assert len(" ".join(cmd)) < 20000
     assert len((tmp_path / "graph.txt").read_text()) > 50000, "graph really was large"
+
+
+def test_long_reverse_goes_through_pieces_on_disk(c, media, tmp_path):
+    """14 s of source (over the 10 s that is reversed inside the export) in 7 colours of 2 s each, with a rising tone:
+    played backwards the colours come in the opposite order and the tone falls; picture and sound stay in step."""
+    from app import renderer
+    cols = ["red", "green", "blue", "yellow", "white", "magenta", "cyan"]
+    ins = [f"color=c={x}:s=320x180:r=25:d=2" for x in cols]
+    src = tmp_path / "rainbow.mp4"
+    args = [FF, "-v", "error", "-y"]
+    for i in ins:
+        args += ["-f", "lavfi", "-i", i]
+    args += ["-f", "lavfi", "-i", "aevalsrc='0.4*sin(2*PI*(200*t+20*t*t))':s=48000:d=14"]
+    args += ["-filter_complex", "".join(f"[{k}:v]" for k in range(7)) + "concat=n=7:v=1:a=0[v]", "-map", "[v]", "-map", "7:a",
+             *ENC, "-c:a", "aac", str(src)]
+    subprocess.run(args, check=True)
+    ws = Ws(c, {"rainbow": str(src)}, 9)
+    calls = []
+    real = renderer.prepare_reversed
+    import app.jobs as jobs_mod
+    jobs_mod.prepare_reversed = lambda *a, **k: calls.append(1) or real(*a, **k)
+    try:
+        out = ws.render([clip(ws.ids["rainbow"], duration=13, in_point=0.5, reverse=True)], size=(320, 180))
+    finally:
+        jobs_mod.prepare_reversed = real
+    assert calls
+    # source 0.5..13.5 backwards: cyan first, then magenta, white, ... red last
+    # (output time u shows source time 13.5 - u: the middle of each 2 s colour)
+    want = {0.75: (0, 255, 255), 2.5: (255, 0, 255), 4.5: (255, 255, 255), 6.5: (255, 255, 0), 8.5: (0, 0, 255),
+            10.5: (0, 128, 0), 12.5: (255, 0, 0)}
+    for t, rgb in want.items():
+        got = px(out, t, 160, 90)
+        assert all(abs(g - w) < 70 for g, w in zip(got, rgb)), (t, got, rgb)
+    r = subprocess.run([FF, "-v", "error", "-i", out, "-ac", "1", "-ar", "8000", "-f", "s16le", "-"], capture_output=True, check=True)
+    import numpy as np
+    x = np.frombuffer(r.stdout, dtype="<i2").astype(float)
+    def pitch(t):   # strongest frequency in a short window
+        seg = x[int(t * 8000):int(t * 8000) + 2048]
+        return np.argmax(np.abs(np.fft.rfft(seg * np.hanning(len(seg))))) * 8000 / len(seg)
+    # forward, the tone is 200 + 40*t Hz; backwards at output time u the source time is 13.5 - u
+    for u in (1.0, 6.0, 11.0):
+        assert abs(pitch(u) - (200 + 40 * (13.5 - u))) < 25, (u, pitch(u))
+    r = subprocess.run([FP, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out], capture_output=True, text=True, check=True)
+    assert abs(float(r.stdout) - 13) < 0.15

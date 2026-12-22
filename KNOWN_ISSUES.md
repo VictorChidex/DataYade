@@ -13,7 +13,7 @@
 - Media token is passed in the URL query (30 min, media-read-only scope); it can appear in server/proxy logs.
 - Waveforms: built in the background, one file at a time, so after a bulk upload the editor may wait a few seconds per file before they appear; a failed build is retried after 60 s (the failure is remembered in memory only); Remove silences still builds inline when the waveform is not ready.
 - Preview proxies: one automatic retry, then a manual Retry in the media lists (editors); the editor plays the full file meanwhile. One encode at a time; at startup the server re-queues every large video still without a proxy, which can keep the CPU busy for a while on a big library.
-- Reverse is capped at 10 s of source (memory); longer clips must be split first.
+- Reverse: up to 10 minutes of source since v1.193.0 (up to 10 s is reversed inside the export as before; longer clips are first played backwards into a file on disk, 5 s at a time, which takes extra time and disk space while exporting, about as long again as the clip itself on this laptop; the picture in that file is re-encoded once at high quality, so it is very slightly softer; where two 5 s pieces meet, a frame can be repeated or skipped). Longer than 10 minutes must be split first. The editor's preview still steps through reversed clips frame by frame.
 - Keyframe moves are linear or eased (smoothstep, per keyframe); there are no custom curves or bezier handles. Opacity animation uses `geq`, slow on long high-resolution clips.
 - Preview approximates crop/rotate/blur with CSS and steps (not plays) reversed/frozen clips.
 - Hardware-encoder path was only validated for plain timelines on QSV; effect-heavy timelines were tested with libx264.

@@ -51,6 +51,17 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Longer reversed clips (v1.193.0)
+**Reverse** now works on clips with up to **10 minutes** of source (it was 10 seconds).
+- **How:** up to 10 s is still reversed inside the export. Anything longer is first played backwards into a file on disk, 5 s at a time, so memory stays small whatever the length. Those pieces are joined last-first, and the export uses that file forwards. Picture and sound both go backwards, in step.
+- **Thumbnails:** taken from a project with a long reversed clip use the same path.
+- **Fix found during the check:** the editor crashed ("This page couldn't load") when a project's clips had been saved by another tool without a speed. It now fills in the same defaults the server uses when a project loads (speed 1, volume 1, in point 0).
+
+**Checked:**
+- **API test with the real FFmpeg:** a 14 s source of seven 2 s colours with a rising tone, reversed from 0.5 s to 13.5 s. All seven colours appear in reverse order, the tone falls at the right pitch at 3 points, the length is 13 s, and the new path was used. The 10-minute limit is enforced.
+- **Web tests:** the 10-minute limit in the editor, and the defaults filled on load.
+- **In the editor:** I ticked Reverse on a 30 s clip (from 10 s) of a real 5-minute studio recording and exported it (21 s on this laptop). Each sampled frame matched the source played backwards (average difference 0.5–6 out of 255, against 4–34 for forwards), and the file was 30 s long. The test project, its exports and the temporary pieces are gone.
+
 ## Broadcast history search and dates (v1.192.0)
 The **Broadcasts** window (dashboard) has:
 - **Search:** words matched in the studio's name, a destination's name or platform (e.g. "twitch"), who started it, and the error. Every word must match somewhere. It searches as you type.

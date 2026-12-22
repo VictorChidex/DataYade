@@ -16,7 +16,7 @@ from .config import settings
 from .db import SessionLocal
 from .mediatools import find_bin, find_font, graph_file_flag, pick_encoder
 from .models import Asset, Job, Plan, UsageEvent, Workspace
-from .renderer import AssetRef, build_command, export_filename
+from .renderer import AssetRef, build_command, export_filename, prepare_reversed
 from .storage import storage
 from .timeline import Timeline
 
@@ -158,6 +158,7 @@ def _run(job_id: str) -> None:
             enc, enc_args = pick_encoder(job.params.get("hardware", True))
             workdir = settings.render_dir / f"{job_id}-work"
             workdir.mkdir(exist_ok=True)
+            tl, refs = prepare_reversed(tl, refs, find_bin("ffmpeg"), str(workdir))   # long reversed clips, on disk first
             cmd, total = build_command(tl, refs, str(tmp), enc, enc_args, find_bin("ffmpeg"),
                                        find_font(), str(workdir), graph_file_flag(), "" if fmt == "mp4" else fmt,
                                        window=(job.params["start"], job.params["end"]) if job.params.get("end") is not None else None,

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.193.0 — Longer reversed clips
+- Reverse clips with up to 10 minutes of source (was 10 seconds).
+- Fixed: the editor no longer crashes on a project whose clips were saved without a speed.
+
 ## 1.192.0 — Broadcast history search and dates
 - Search past broadcasts by studio, destination, platform, who started them or the error, pick a range of days, and see how many match and their time on air.
 

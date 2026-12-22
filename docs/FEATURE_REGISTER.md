@@ -2,7 +2,7 @@
 
 Status values: `not-started` · `partial` · `done` (implemented AND covered by automated tests, plus a browser check where there is UI) · `blocked`.
 Evidence points at the tests (in `apps/api/tests/` and `apps/web/lib/*.test.ts`) and the PROJECT_STATUS.md section that records how it was checked.
-Last reviewed against the code: v1.192.0 (391 API tests, 270 editor tests, 10 desktop tests).
+Last reviewed against the code: v1.193.0 (392 API tests, 271 editor tests, 10 desktop tests).
 StreamYard parity and differentiation, with availability (functional, needs credentials, needs infrastructure): FEATURE_PARITY.md and PRODUCT_DIFFERENTIATION.md.
 
 ## Module 1: Accounts and workspaces
@@ -42,6 +42,7 @@ StreamYard parity and differentiation, with availability (functional, needs cred
 | M3-02c | MP3 cover art and artist / show name tags | done | `test_mp3_cover_art_and_artist` (real FFmpeg, checked with ffprobe), `lib/prefs.test.ts`; v1.191.0 editor check: the MP3 carried the chosen image as its cover, the artist and the project name as title |
 | M3-03 | Transitions (crossfade, fades), smooth audio joins | done | `test_render.py`, `test_join_fades.py` |
 | M3-04 | Effects: crop/rotate/flip, colour, keyframes, reverse, freeze, speed and speed ramps | done | `test_fx.py`, `timeline.test.ts` |
+| M3-04b | Reverse clips up to 10 minutes long (pieces on disk above 10 s) | done | `test_long_reverse_goes_through_pieces_on_disk` (14 s, colours and a rising tone checked backwards), `timeline.test.ts`; v1.193.0 editor check: a 30 s reversed export of a real studio recording matched the source played backwards |
 | M3-05 | Fill frame, blurred-background fit | done | `test_fill_frame.py` |
 | M3-05b | Workspace intro and outro clips | done | `test_bookends.py` (choose, 60 s limit, images and other workspaces refused, deleted file shows none); `lib/bookends.test.ts` (2 tests: everything moves later, markers and marks too, not added twice, audio bookends, locked tracks, 1 hour limit); v1.174.0, exported and checked frame by frame |
 | M3-06 | Green screen | done | `test_chromakey.py` (incl. despill, v1.100.0), preview keying and colour Detect `lib/chromakey.test.ts` (v1.98.0–v1.99.0; synthetic backdrops only) |

@@ -66,7 +66,7 @@ class Fx(BaseModel):
         return self
 
 
-MAX_REVERSE_SECONDS = 10  # FFmpeg's reverse buffers every frame in memory
+MAX_REVERSE_SECONDS = 600  # longer than 10 s is reversed on disk in pieces first (renderer.prepare_reversed)
 
 
 class Clip(BaseModel):

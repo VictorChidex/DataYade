@@ -6,7 +6,7 @@ reverse playback or animation keyframes cannot be shifted safely, so for those w
 import subprocess
 from pathlib import Path
 
-from .renderer import AssetRef, build_command
+from .renderer import AssetRef, build_command, prepare_reversed
 from .timeline import Clip, TextSpec, Timeline, Track
 
 SPAN = 0.4          # seconds of timeline rendered around the chosen moment
@@ -145,6 +145,7 @@ def make_still(tl: Timeline, refs: dict[str, AssetRef], at: float, out_jpg: Path
             raise RuntimeError("Could not create the frame: " + r.stderr[-400:])
         return
     tmp = workdir / "still.mp4"
+    work, refs = prepare_reversed(work, refs, ffmpeg, str(workdir))
     cmd, dur = build_command(work, refs, str(tmp), encoder, enc_args, ffmpeg, font, str(workdir), None)
     if seek > 0:                                    # stop the render shortly after the moment we want
         i = cmd.index("-t")

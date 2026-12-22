@@ -3,10 +3,13 @@ import os
 import re
 import shutil
 import struct
+import subprocess
 from functools import lru_cache
 from dataclasses import dataclass
 
 from .timeline import Timeline
+
+_NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 PRESETS = {
     "1080p":  {"width": 1920, "height": 1080, "fps": 30},
@@ -255,6 +258,61 @@ def _touches_window(c, start: float, end: float) -> bool:
     """Whether a clip can affect the output of a range export of [start, end): everything a clip draws or plays stays
     inside its own span on the timeline, except the ducking release just after it ends."""
     return c.start < end and c.start + c.duration > start - WINDOW_TAIL
+
+
+IN_GRAPH_REVERSE = 10.0   # up to this much source is reversed inside the export's graph (FFmpeg keeps every frame in memory)
+REVERSE_PIECE = 5.0       # longer clips are reversed on disk in pieces this long, then joined last piece first
+
+
+def prepare_reversed(tl: Timeline, refs: dict[str, AssetRef], ffmpeg: str, workdir: str,
+                     timeout: float = 1800) -> tuple[Timeline, dict[str, AssetRef]]:
+    """Reversed clips with more than IN_GRAPH_REVERSE seconds of source are played backwards into a file first, a few
+    seconds at a time (so memory stays small whatever the length), and the clip then points at that file, forwards.
+    Returns the timeline and asset refs to export; unchanged when nothing needs it."""
+    tracks, refs2, n = [], dict(refs), 0
+    for t in tl.tracks:
+        clips = []
+        for c in t.clips:
+            src = c.duration * c.speed
+            a = refs.get(c.asset_id)
+            if not (c.reverse and a and a.media_type in ("video", "audio") and src > IN_GRAPH_REVERSE + 1e-6) or t.hidden:
+                clips.append(c)
+                continue
+            n += 1
+            d = os.path.join(workdir, f"rev{n}")
+            os.makedirs(d, exist_ok=True)
+            video, audio = a.media_type == "video", a.media_type == "audio" or a.has_audio
+            ext = "mkv" if video else "wav"
+            pieces, at = [], c.in_point + src
+            while at > c.in_point + 1e-6:  # from the end of the used part back to its start
+                start = max(c.in_point, at - REVERSE_PIECE)
+                out = os.path.join(d, f"p{len(pieces):04d}.{ext}")
+                cmd = [ffmpeg, "-v", "error", "-y", "-ss", f"{start:.3f}", "-t", f"{at - start:.3f}", "-i", a.path]
+                if video:
+                    cmd += ["-vf", "reverse", "-c:v", "libx264", "-preset", "veryfast", "-crf", "14", "-pix_fmt", "yuv420p"]
+                    cmd += ["-af", "areverse", "-c:a", "pcm_s16le", "-ar", "48000"] if audio else ["-an"]
+                else:
+                    cmd += ["-vn", "-af", "areverse", "-c:a", "pcm_s16le", "-ar", "48000"]
+                r = subprocess.run(cmd + [out], capture_output=True, text=True, timeout=timeout, creationflags=_NOWIN)
+                if r.returncode != 0 or not os.path.exists(out):
+                    raise RuntimeError("Could not reverse a clip: " + r.stderr[-400:])
+                pieces.append(out)
+                at = start
+            listing = os.path.join(d, "pieces.txt")
+            with open(listing, "w", encoding="utf-8") as fh:
+                fh.writelines(f"file '{os.path.basename(p)}'\n" for p in pieces)
+            joined = os.path.join(d, f"reversed.{ext}")
+            r = subprocess.run([ffmpeg, "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", listing, "-c", "copy", joined],
+                               capture_output=True, text=True, timeout=timeout, creationflags=_NOWIN)
+            if r.returncode != 0 or not os.path.exists(joined):
+                raise RuntimeError("Could not join a reversed clip: " + r.stderr[-400:])
+            for p in pieces:
+                os.remove(p)
+            key = f"reversed-{n}"
+            refs2[key] = AssetRef(joined, a.media_type, a.has_audio)
+            clips.append(c.model_copy(update={"asset_id": key, "in_point": 0.0, "reverse": False}))
+        tracks.append(t.model_copy(update={"clips": clips}))
+    return (tl.model_copy(update={"tracks": tracks}), refs2) if n else (tl, refs)
 
 
 def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, encoder: str,

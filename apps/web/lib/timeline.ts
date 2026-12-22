@@ -84,7 +84,7 @@ export function textShadowCss(tx: Pick<TextSpec, "outline" | "outline_color" | "
 export type Keyframe = { t: number; opacity: number; scale: number; x: number; y: number; ease?: boolean };
 export type Fx = { brightness: number; contrast: number; saturation: number; blur: number; rotate: 0 | 90 | 180 | 270; flip_h: boolean; flip_v: boolean; crop_x: number; crop_y: number; crop_w: number; crop_h: number; key_color: string; key_similarity: number; key_blend: number; key_despill?: number; fit: "contain" | "cover" | "blur"; focus_x: number; focus_y: number };
 export const DEFAULT_FX: Fx = { brightness: 0, contrast: 1, saturation: 1, blur: 0, rotate: 0, flip_h: false, flip_v: false, crop_x: 0, crop_y: 0, crop_w: 1, crop_h: 1, key_color: "", key_similarity: 0.15, key_blend: 0.05, key_despill: 0, fit: "contain", focus_x: 0.5, focus_y: 0.5 };
-export const MAX_REVERSE_SECONDS = 10;
+export const MAX_REVERSE_SECONDS = 600;   // the server reverses more than 10 s in pieces on disk
 export type VolKey = { t: number; gain: number };
 export type Clip = { vol_keys?: VolKey[]; fx?: Fx; keys?: Keyframe[]; reverse?: boolean; freeze?: boolean; enhance?: boolean; duck?: boolean; text?: TextSpec; id: string; asset_id: string; start: number; duration: number; in_point: number; speed: number; volume: number; muted: boolean; fade_in?: number; fade_out?: number };
 export type Track = { id: string; kind: "video" | "audio" | "text"; clips: Clip[]; locked?: boolean; hidden?: boolean };
@@ -105,7 +105,14 @@ export const emptyTimeline = (): Timeline => ({
 
 export function normalize(doc: Partial<Timeline> | null | undefined): Timeline {
   if (!doc || !Array.isArray(doc.tracks) || doc.tracks.length === 0) return emptyTimeline();
-  return { ...emptyTimeline(), ...doc, version: 1 } as Timeline;
+  // Clips saved by other tools may leave out fields the server fills with defaults (speed 1, volume 1, ...);
+  // the editor fills them the same way, so playback never gets NaN.
+  const num = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? v : d);
+  const tracks = doc.tracks.map(t => ({ ...t, clips: (t.clips ?? []).map(c => ({
+    ...c, start: num(c.start, 0), duration: num(c.duration, 0), in_point: num(c.in_point, 0),
+    speed: num(c.speed, 1) > 0 ? num(c.speed, 1) : 1, volume: num(c.volume, 1), muted: !!c.muted, asset_id: c.asset_id ?? "",
+  })) }));
+  return { ...emptyTimeline(), ...doc, tracks, version: 1 } as Timeline;
 }
 
 export const totalDuration = (tl: Timeline) =>

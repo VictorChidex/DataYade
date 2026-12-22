@@ -198,11 +198,12 @@ test("keyframes stay glued to the picture through split, trimLeft and speed chan
   const short = T.trimRight(tl, id, 1.5).tracks[0].clips[0];
   assert.ok(short.keys!.at(-1)!.t <= short.duration + 1e-9);
 });
-test("reverse guard (10s) and exclusivity with freeze", () => {
+test("reverse guard (10 min) and exclusivity with freeze", () => {
   let { tl, id } = withClip({ duration: 4 });
   tl = T.toggleReverse(tl, id); assert.equal(tl.tracks[0].clips[0].reverse, true);
   tl = T.toggleReverse(tl, id); assert.equal(tl.tracks[0].clips[0].reverse, false);
-  const long = withClip({ duration: 12 }); assert.equal(T.toggleReverse(long.tl, long.id), long.tl);
+  const long = withClip({ duration: 601 }); assert.equal(T.toggleReverse(long.tl, long.id), long.tl);
+  const mid = withClip({ duration: 12 }); assert.equal(T.toggleReverse(mid.tl, mid.id).tracks[0].clips[0].reverse, true, "12 s is fine now");
 });
 test("freezeAt splits, inserts a held frame with the right source time, and pushes the rest later", () => {
   let tl = T.addClip(T.emptyTimeline(), "V1", clip({ duration: 6, in_point: 1 }));
@@ -1066,3 +1067,11 @@ test("transcript and silence cuts can cut every unlocked track, keeping them in 
   assert.equal(T.cutRangesEverywhere(tl, "voice", [[30, 40]]), tl);
 });
 
+
+test("loading a document with clip fields left out fills the server's defaults", () => {
+  const tl = T.normalize({ tracks: [{ id: "V1", kind: "video", clips: [{ id: "a", asset_id: "x", start: 0, duration: 30 } as never] }] });
+  const c = tl.tracks[0].clips[0];
+  assert.deepEqual([c.speed, c.volume, c.in_point, c.muted], [1, 1, 0, false]);
+  const odd = T.normalize({ tracks: [{ id: "V1", kind: "video", clips: [{ id: "b", asset_id: "x", start: 2, duration: 3, speed: 0, volume: 0.5 } as never] }] });
+  assert.deepEqual([odd.tracks[0].clips[0].speed, odd.tracks[0].clips[0].volume, odd.tracks[0].clips[0].start], [1, 0.5, 2]);
+});

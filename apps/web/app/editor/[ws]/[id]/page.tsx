@@ -1172,8 +1172,8 @@ function srcTime(c: T.Clip, t: number) {
 function ReverseToggle({ clip, onToggle }: { clip: T.Clip; onToggle: () => void }) {
   const tooLong = !clip.reverse && clip.duration * clip.speed > T.MAX_REVERSE_SECONDS;
   return (
-    <label className={`flex items-center gap-2 ${tooLong ? "opacity-50" : ""}`} title={tooLong ? `Reverse is limited to ${T.MAX_REVERSE_SECONDS}s of source: split the clip first` : "Play backwards (preview steps frame by frame)"}>
-      <input type="checkbox" checked={!!clip.reverse} disabled={tooLong} onChange={onToggle} />Reverse{tooLong ? ` (max ${T.MAX_REVERSE_SECONDS}s)` : ""}
+    <label className={`flex items-center gap-2 ${tooLong ? "opacity-50" : ""}`} title={tooLong ? `Reverse is limited to ${T.MAX_REVERSE_SECONDS / 60} minutes of source: split the clip first` : "Play backwards (preview steps frame by frame)"}>
+      <input type="checkbox" checked={!!clip.reverse} disabled={tooLong} onChange={onToggle} />Reverse{tooLong ? ` (max ${T.MAX_REVERSE_SECONDS / 60} min)` : ""}
     </label>
   );
 }
