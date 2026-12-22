@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.185.0 — Broadcast notifications, and the bell everywhere
+- You get a notification when a broadcast stops on its own (it failed, or the month's minutes ran out).
+- The notification bell is now in the editor and the studio too; there, notifications open in a new tab.
+
 ## 1.184.0 — Older broadcasts and filters
 - The Broadcasts window can show older broadcasts (50 at a time) and filter by studio or to the ones that failed.
 

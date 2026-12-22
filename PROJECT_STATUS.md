@@ -51,6 +51,18 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Broadcast notifications, and the bell in the editor and studio (v1.185.0)
+- **When a broadcast stops on its own**, whoever started it gets a notification with the reason and a link back to the studio. That covers a stream that failed for good after its reconnect attempts, or one stopped because the month's broadcast minutes ran out. Reconnects themselves don't notify, and a stream refused right as it starts shows the error in the studio as before.
+- **The bell is now in the editor's and the studio's top bars** (host only in the studio), not just the dashboard. There a notification opens in a new tab, so an edit or a live show is never navigated away from.
+
+**How it was checked:**
+- **Tests:** the existing reconnect test now checks that no notification is sent during reconnects and exactly one when it gives up (without the stream key). The out-of-minutes test checks one notification with the studio link, not repeated on the next check. 1 web test for the icons. Totals: 374 API, 258 web.
+- **Live** (my feat-check account, studio "Clip check"):
+  - Went live to the local RTMP receiver, then stopped the receiver container. The server reconnected 3 times, then marked the stream failed and stored one "broadcast.failed" notification linking to the studio.
+  - The studio's bell went from 2 to 3 unread by itself, and the list fits on screen, aligned to the right.
+  - In the editor, the bell showed 3 unread. Clicking the broadcast notice opened the studio link in a new tab and marked it read, and the editor stayed open.
+  - The receiver was started again afterwards.
+
 ## Broadcast history: older broadcasts and filters (v1.184.0)
 The dashboard's Broadcasts window used to stop at the 50 most recent. Now:
 - **Show older** loads the next 50, until there are none left.

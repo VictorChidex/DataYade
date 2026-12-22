@@ -1,4 +1,5 @@
 "use client";
+import NotificationBell, { openInNewTab } from "@/components/NotificationBell";
 import QrCode from "@/components/QrCode";
 import LocalRecorder from "@/components/LocalRecorder";
 import { ConnectionQuality, LocalAudioTrack, LocalVideoTrack, Participant, Room, RoomEvent, Track } from "livekit-client";
@@ -129,7 +130,8 @@ export default function StudioRoom({ info, role, cohost = false, onRemove, onInv
         {room?.isRecording && <span data-testid="rec-badge" className="rounded bg-accent px-2 py-0.5 text-[10px] font-bold uppercase text-black" title="This studio is being recorded or streamed">● REC</span>}
         {status === "live" && room && info.workspace_id && info.studio_id && <LocalRecorder room={room} info={info} />}
         <span className="text-xs text-mute">{role === "host" ? "Host" : cohost ? "Co-host" : "Guest"} · {parts.length} in room</span>
-        <div className="ml-auto flex gap-2">
+        <div className="ml-auto flex items-center gap-2">
+          {role === "host" && <NotificationBell align="right" onOpen={openInNewTab} />}
           {status === "live" && <>
             {micOn && <MicMeter track={room?.localParticipant.getTrackPublication(Track.Source.Microphone)?.track?.mediaStreamTrack} />}
             <button className={btn} onClick={async () => { const on = !micOn; if (micId === "tone") { await room!.localParticipant.getTrackPublication(Track.Source.Microphone)?.[on ? "unmute" : "mute"](); } else await room!.localParticipant.setMicrophoneEnabled(on, micOptions(prefs)); setMicOn(on); refresh(); }}>{micOn ? "Mute mic" : "Unmute mic"}</button>

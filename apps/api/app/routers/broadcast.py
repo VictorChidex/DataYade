@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import and_, or_, select, update
 from sqlalchemy.orm import Session
 
-from .. import guard, livekit, secretbox, usage
+from .. import guard, livekit, notify, secretbox, usage
 from . import stage as stage_router
 from ..config import settings
 from ..db import get_db
@@ -143,6 +143,18 @@ def _active(db, studio_id) -> Broadcast | None:
 
 
 def _sync(db: Session, studio: Studio, b: Broadcast) -> Broadcast:
+    """Reconcile our row with what Egress says, and tell whoever started it when a running stream stops on its own
+    (it failed for good, or this month's minutes ran out): they may not be watching the studio."""
+    was = b.status
+    _sync_state(db, studio, b)
+    if was in ("starting", "live") and (b.status == "failed" or (b.status == "ended" and b.error.startswith("Stopped:"))):
+        kind = "broadcast.failed" if b.status == "failed" else "broadcast.limit"
+        notify.add(db, b.started_by, studio.workspace_id, kind, f"The broadcast from “{studio.name}” stopped: {b.error or 'it ended unexpectedly'}",
+                   f"/studio/{studio.workspace_id}/{studio.id}")
+    return b
+
+
+def _sync_state(db: Session, studio: Studio, b: Broadcast) -> Broadcast:
     """Reconcile our row with what Egress says (a stream can end on its own: platform dropped, room empty)."""
     if b.status == "starting" and not b.egress_id and b.retry_at is not None:
         _retry_due(db, studio, b)   # waiting to reconnect after a drop

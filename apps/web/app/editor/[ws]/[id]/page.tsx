@@ -1,4 +1,5 @@
 "use client";
+import NotificationBell, { openInNewTab } from "@/components/NotificationBell";
 import BookendsBox from "@/components/BookendsBox";
 import CaptionsPanel from "@/components/CaptionsPanel";
 import SilencePanel from "@/components/SilencePanel";
@@ -505,6 +506,7 @@ export default function Editor() {
     <div className="h-screen flex flex-col select-none">
       <header className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line bg-panel px-3 py-2 text-sm [&_button]:whitespace-nowrap">
         <Link href="/dashboard" className="text-mute hover:text-ink">←</Link>
+        <NotificationBell onOpen={openInNewTab} />
         <b className="mr-2">{project?.name ?? "…"}</b>
         {project?.is_template && <span className="mr-2 rounded border border-dashed border-accent px-1.5 text-xs text-accent" data-testid="template-badge"
           title="Changes here change the template; projects already made from it stay as they are">Template</span>}

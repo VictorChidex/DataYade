@@ -15,4 +15,4 @@ export function timeAgo(at: string, now = Date.now()): string {
 export const badge = (unread: number) => unread <= 0 ? "" : unread > 9 ? "9+" : String(unread);
 
 /** An icon per kind, so failures stand out. */
-export const icon = (kind: string) => kind.endsWith(".failed") ? "⚠️" : kind === "project.approved" ? "✅" : kind === "project.changes_requested" ? "✏️" : kind === "project.review_requested" ? "👀" : kind.startsWith("webinar.") ? "🎟️" : kind.startsWith("export.") ? "🎬" : kind.startsWith("recording.") ? "⏺️" : kind.startsWith("transcript.") ? "📝" : "•";
+export const icon = (kind: string) => kind.endsWith(".failed") ? "⚠️" : kind === "project.approved" ? "✅" : kind === "project.changes_requested" ? "✏️" : kind === "project.review_requested" ? "👀" : kind.startsWith("webinar.") ? "🎟️" : kind.startsWith("export.") ? "🎬" : kind.startsWith("recording.") ? "⏺️" : kind.startsWith("transcript.") ? "📝" : kind.startsWith("broadcast.") ? "📡" : "•";

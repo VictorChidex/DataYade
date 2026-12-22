@@ -262,6 +262,11 @@ def test_a_stream_is_ended_when_the_minutes_run_out_on_air(c, fake):
         livekit.stop_stream = real
     r = c.get(base, headers=h).json()
     assert r["status"] == "ended" and "minutes are used up" in r["error"]
+    notes = c.get("/api/v1/notifications", headers=h).json()["items"]   # the host is told, once, with a link to the studio
+    assert [n["kind"] for n in notes] == ["broadcast.limit"] and "minutes are used up" in notes[0]["text"]
+    assert notes[0]["link"] == f"/studio/{w}/{s['id']}"
+    c.get(base, headers=h)
+    assert len(c.get("/api/v1/notifications", headers=h).json()["items"]) == 1
     assert fake.stopped[-1] == f"EG_{len(fake.started)}", "the output service was told to stop"
     with SessionLocal() as db:
         assert db.scalar(select(AuditLog).where(AuditLog.action == "broadcast.limit"))
@@ -322,6 +327,7 @@ def test_a_dropped_stream_reconnects_up_to_three_times(c, fake, monkeypatch):
     fake.status = "EGRESS_FAILED"                       # the platform dropped the connection
     st = c.get(base, headers=h).json()
     assert st["status"] == "starting" and st["restarts"] == 1 and "attempt 1 of 3" in st["error"], st
+    assert c.get("/api/v1/notifications", headers=h).json()["items"] == [], "a reconnect isn't worth a notification"
     assert len(fake.started) == 2 and fake.started[1] == fake.started[0], "same room, destinations (with the key), layout and quality"
     assert fake.started[1][3] == "H264_1080P_30"
     fake.status = "EGRESS_ACTIVE"                       # back on air: the note stays so the host knows it happened
@@ -333,6 +339,8 @@ def test_a_dropped_stream_reconnects_up_to_three_times(c, fake, monkeypatch):
         assert st["status"] == "starting" and st["restarts"] == n, st
     st = c.get(base, headers=h).json()                   # a fourth drop: give up
     assert st["status"] == "failed" and "dropped 4 times" in st["error"] and KEY not in str(st), st
+    notes = c.get("/api/v1/notifications", headers=h).json()["items"]
+    assert [n["kind"] for n in notes] == ["broadcast.failed"] and "dropped 4 times" in notes[0]["text"] and KEY not in str(notes)
     assert len(fake.started) == 4
     with SessionLocal() as db:
         acts = [a.action for a in db.scalars(select(AuditLog).where(AuditLog.action.in_(("broadcast.reconnect", "broadcast.failed")))).all()
