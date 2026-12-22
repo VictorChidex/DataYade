@@ -333,6 +333,8 @@ class StepIn(BaseModel):
     id: str = Field(default="", max_length=12)
     label: str = Field(default="", max_length=60)
     command: str = Field(min_length=1, max_length=400)
+    minutes: float | None = Field(default=None, ge=0.25, le=240)   # planned length, for the show clock
+    notes: str = Field(default="", max_length=500)                 # for the host and co-hosts; never on the stream
 
 
 class RundownIn(BaseModel):
@@ -344,9 +346,17 @@ class AtIn(BaseModel):
 
 
 def _rundown(s: Studio) -> dict:
+    """Steps, where the show is, and its clock: when the show started (step 1 run) and when the current step started,
+    in server time, with the server's 'now' so every screen can correct its own clock."""
     r = s.rundown or {}
-    steps = list(r.get("steps") or [])
-    return {"steps": steps, "at": min(int(r.get("at", -1)), len(steps) - 1), "max_steps": MAX_STEPS}
+    steps = [{"label": "", "minutes": None, "notes": "", **x} for x in (r.get("steps") or [])]
+    at = min(int(r.get("at", -1)), len(steps) - 1)
+    return {"steps": steps, "at": at, "max_steps": MAX_STEPS, "show_started": r.get("show_started") if at >= 0 else None,
+            "step_started": r.get("step_started") if at >= 0 else None, "now": datetime.now(timezone.utc).isoformat()}
+
+
+def _keep_clock(r: dict) -> dict:
+    return {"show_started": r["show_started"], "step_started": r["step_started"]}
 
 
 @router.get("/rundown")
@@ -360,11 +370,12 @@ def put_rundown(workspace_id: str, studio_id: str, body: RundownIn, a: Actor = D
     Kept steps keep their place in the show; a rundown that changed under the "at" marker starts over."""
     s = a.studio
     old = _rundown(s)
-    steps = [{"id": x.id or uuid4().hex[:12], "label": " ".join(x.label.split()), "command": " ".join(x.command.split())} for x in body.steps]
+    steps = [{"id": x.id or uuid4().hex[:12], "label": " ".join(x.label.split()), "command": " ".join(x.command.split()),
+              "minutes": round(x.minutes, 2) if x.minutes else None, "notes": x.notes.strip()} for x in body.steps]
     if len({x["id"] for x in steps}) != len(steps):
         raise HTTPException(422, "Two steps have the same id")
     same_start = [x["id"] for x in steps[:old["at"] + 1]] == [x["id"] for x in old["steps"][:old["at"] + 1]]
-    s.rundown = {"steps": steps, "at": old["at"] if same_start else -1}
+    s.rundown = {"steps": steps, "at": old["at"], **_keep_clock(old)} if same_start else {"steps": steps, "at": -1}
     db.commit()
     return _rundown(s)
 
@@ -376,7 +387,13 @@ def set_rundown_at(workspace_id: str, studio_id: str, body: AtIn, a: Actor = Dep
     r = _rundown(s)
     if body.at >= len(r["steps"]):
         raise HTTPException(422, "There is no such step")
-    s.rundown = {"steps": r["steps"], "at": body.at}
+    now = datetime.now(timezone.utc).isoformat()
+    if body.at < 0:
+        s.rundown = {"steps": r["steps"], "at": -1}                       # back to the top: the clock resets
+    else:
+        moved = body.at != r["at"]
+        s.rundown = {"steps": r["steps"], "at": body.at, "show_started": r["show_started"] or now,
+                     "step_started": now if moved or not r["step_started"] else r["step_started"]}   # running a step again keeps its clock
     db.commit()
     return _rundown(s)
 
@@ -429,7 +446,8 @@ def save_template(workspace_id: str, studio_id: str, body: TemplateIn, user: Use
     Never who is backstage, what is showing right now or where the rundown has got to."""
     s = _editor_studio(db, user, workspace_id, studio_id)
     scenes = list(s.scenes or [])
-    steps = [{"label": x.get("label", ""), "command": x["command"]} for x in (s.rundown or {}).get("steps", [])]
+    steps = [{"label": x.get("label", ""), "command": x["command"], "minutes": x.get("minutes"), "notes": x.get("notes", "")}
+             for x in (s.rundown or {}).get("steps", [])]
     custom = normalize(db, s, s.stage or {}, strict=False)["custom"]
     if not scenes and not steps and not custom:
         raise HTTPException(422, "Nothing to save yet: save a scene, write a rundown or design a custom layout first")

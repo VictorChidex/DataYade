@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.181.0 — Rundown timings and notes
+- Rundown steps can have a planned length and private notes; during the show a clock shows time on the step and the show, and how far behind or ahead of plan you are.
+
 ## 1.180.0 — New studio from a template
 - On the dashboard, a new studio can start from a studio template, with its scenes, rundown and custom layout already in place.
 

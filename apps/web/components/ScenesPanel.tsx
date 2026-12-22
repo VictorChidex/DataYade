@@ -1,6 +1,7 @@
 "use client";
 import { qrOk } from "@/lib/qr";
 import LayoutDesigner from "./LayoutDesigner";
+import { clockText, rundownClock } from "@/lib/rundown";
 import { checkSteps, EXAMPLES, runCommands } from "@/lib/commands";
 import { Room, RoomEvent } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -160,11 +161,17 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
   function runCmd(e: React.FormEvent) { e.preventDefault(); if (runLine(cmd)) setCmd(""); }
 
   // Rundown: the show's steps, written ahead, run in order with Next (shared with co-hosts)
-  type Step = { id: string; label: string; command: string };
-  const [rd, setRd] = useState<{ steps: Step[]; at: number }>({ steps: [], at: -1 });
+  type Step = { id: string; label: string; command: string; minutes?: number | null; notes?: string };
+  type Rd = { steps: Step[]; at: number; show_started?: string | null; step_started?: string | null; now?: string };
+  const [rd, setRdRaw] = useState<Rd>({ steps: [], at: -1 });
+  const skew = useRef(0);   // server clock minus this computer's, from the last rundown reply
+  const setRd = useCallback((r: Rd) => { if (r.now) skew.current = Date.parse(r.now) - Date.now(); setRdRaw(r); }, []);
+  const [rdTick, setRdTick] = useState(() => Date.now());
+  useEffect(() => { if (rd.at < 0) return; const t = setInterval(() => setRdTick(Date.now()), 1000); return () => clearInterval(t); }, [rd.at]);
+  const showClock = rundownClock(rd.steps, rd.at, rd.show_started ?? null, rd.step_started ?? null, rdTick + skew.current);
   const [rdEdit, setRdEdit] = useState<Step[] | null>(null);
   const [rdErr, setRdErr] = useState("");
-  const loadRd = useCallback(() => call<{ steps: Step[]; at: number }>(`${base}/rundown`).then(setRd).catch(() => {}), [base, call]);
+  const loadRd = useCallback(() => call<Rd>(`${base}/rundown`).then(setRd).catch(() => {}), [base, call, setRd]);
   useEffect(() => { loadRd(); }, [loadRd]);
   useEffect(() => { if (!rd.steps.length || rdEdit) return; const t = setInterval(loadRd, 5000); return () => clearInterval(t); }, [rd.steps.length, rdEdit, loadRd]);
   async function runStep(i: number) {
@@ -226,6 +233,11 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
                 <button className="px-1 text-mute disabled:opacity-30" disabled={i === rdEdit.length - 1} aria-label={`Move step ${i + 1} down`} onClick={() => setRdEdit(moved(rdEdit, i, 1))}>↓</button>
                 <button className="px-1 text-mute" aria-label={`Delete step ${i + 1}`} onClick={() => setRdEdit(rdEdit.filter((_, k) => k !== i))}>✕</button></div>
               <input aria-label={`Step ${i + 1} commands`} className={inp} maxLength={400} placeholder="e.g. roll the intro; banner Welcome!" value={st.command} onChange={e => setRdEdit(rdEdit.map((x, k) => k === i ? { ...x, command: e.target.value } : x))} />
+              <div className="flex gap-1">
+                <input aria-label={`Step ${i + 1} minutes`} type="number" min={0.25} max={240} step={0.25} className={`${inp} w-20 flex-none`} placeholder="min" title="Planned length in minutes (for the show clock)"
+                  value={st.minutes ?? ""} onChange={e => setRdEdit(rdEdit.map((x, k) => k === i ? { ...x, minutes: e.target.value === "" ? null : Number(e.target.value) } : x))} />
+                <input aria-label={`Step ${i + 1} notes`} className={inp} maxLength={500} placeholder="Notes for you (not on the stream)" value={st.notes ?? ""}
+                  onChange={e => setRdEdit(rdEdit.map((x, k) => k === i ? { ...x, notes: e.target.value } : x))} /></div>
               {ck && ck.level !== "ok" && <p className={ck.level === "blocking" ? "text-accent" : "text-mute"} data-testid="rundown-check">{ck.level === "warning" ? "Check at show time: " : ""}{ck.text}</p>}
             </div>); })}
           <div className="flex gap-1">
@@ -235,11 +247,19 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
           {rdErr && <p role="alert" className="text-accent">{rdErr}</p>}
           <p className="text-mute">Each step is a line of director commands (see “What can I say?”). Red: not understood. Grey: depends on who is in the studio at show time.</p>
         </> : rd.steps.length ? <>
+          {showClock && <div data-testid="rundown-clock" className="flex flex-wrap gap-x-3 rounded bg-raised px-1.5 py-1 font-mono">
+            <span className={showClock.step.over ? "text-accent" : ""} data-over={showClock.step.over}>Step {clockText(showClock.step.elapsed)}{showClock.step.planned != null ? ` / ${clockText(showClock.step.planned)}` : ""}</span>
+            <span>Show {clockText(showClock.show.elapsed)}{showClock.show.planned != null ? ` / ${clockText(showClock.show.planned)}` : ""}</span>
+            {showClock.behind != null && Math.abs(showClock.behind) >= 5 && <span className={showClock.behind > 0 ? "text-accent" : "text-mute"} data-testid="rundown-behind">
+              {showClock.behind > 0 ? `${clockText(showClock.behind)} behind` : `${clockText(-showClock.behind)} ahead`}</span>}</div>}
+          {rd.at >= 0 && rd.steps[rd.at]?.notes && <p className="rounded border border-line px-1.5 py-1" data-testid="rundown-notes"><span className="text-mute">Now: </span>{rd.steps[rd.at].notes}</p>}
+          {rd.steps[rd.at + 1]?.notes && <p className="px-1.5 text-mute" data-testid="rundown-next-notes">Next: {rd.steps[rd.at + 1].notes}</p>}
           <ol className="space-y-0.5">{rd.steps.map((st, i) => (
             <li key={st.id} data-testid="rundown-step" data-state={i <= rd.at ? "done" : i === rd.at + 1 ? "next" : "later"}
               className={`flex items-center gap-1 rounded px-1 ${i === rd.at + 1 ? "bg-raised" : ""} ${i <= rd.at ? "text-mute" : ""}`}>
               <span className="w-4">{i <= rd.at ? "✓" : i === rd.at + 1 ? "▶" : ""}</span>
               <span className="min-w-0 flex-1 truncate" title={st.command}>{i + 1}. {st.label || st.command}</span>
+              {st.minutes ? <span className="font-mono text-mute">{clockText(st.minutes * 60)}</span> : null}
               <button className="text-mute underline hover:text-fg" aria-label={`Run step ${i + 1}`} onClick={() => runStep(i)}>run</button></li>))}</ol>
           <div className="flex gap-1">
             <button className="flex-1 rounded border border-accent py-1 text-accent disabled:opacity-40" disabled={rd.at + 1 >= rd.steps.length} onClick={() => runStep(rd.at + 1)}>

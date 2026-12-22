@@ -399,7 +399,7 @@ Guests in a studio's waiting room (migration 0019). Deleted after a day by the p
 | created_at | datetime | no |  |
 | stage | json | no |  |
 | scenes | json | no |  |
-| rundown | json | no | the show's steps `{steps: [{id, label, command}], at}` (migration 0037) |
+| rundown | json | no | the show's steps `{steps: [{id, label, command, minutes, notes}], at, show_started, step_started}` (migration 0037; lengths, notes and clock v1.181.0) |
 | waiting_room | boolean | no | guests wait until admitted (migration 0019) |
 
 unique(room_name)

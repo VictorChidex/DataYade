@@ -51,6 +51,32 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Rundown timings, notes and show clock (v1.181.0)
+The rundown now keeps time. Each step can have a planned length and private notes, and while the show runs the panel shows the clock.
+
+**Writing the rundown:** each step has a "min" field (planned length, ¼ minute to 4 hours) and a notes field ("Notes for you (not on the stream)"). The step list shows each length, for example "1. Opening 0:15".
+
+**During the show:**
+- **The clock line** shows "Step 0:22 / 0:15" (red once a step runs over), "Show 0:38 / 2:15", and how far "behind" (red) or "ahead" the show is once that's 5 seconds or more.
+- **Behind or ahead** compares when the current step really started with the planned lengths before it, plus any overrun on the current step. Steps without a length count as zero.
+- **Notes:** "Now: …" shows the current step's notes, and "Next: …" shows the next step's.
+- **Running a step again** keeps its clock. "Top" resets the clock. Editing later steps doesn't touch the clock.
+
+**How it works:**
+- The rundown keeps `show_started` (when step 1 was first run) and `step_started` in server time.
+- Every reply includes the server's `now`, so each screen corrects for its own clock. The host and co-hosts see the same times.
+- Studio templates keep lengths and notes. Notes never reach the stream page.
+
+**How it was checked:**
+- **Tests:** 1 new API test and 2 new web tests. Totals: 371 API, 254 web.
+  - In the full API run, 369 passed. Two video-effect render tests (`test_fx.py`) timed out with their renders still running at 78% and 99%, because the computer was heavily loaded: that run took 53 minutes instead of about 5. Rerun on their own, all 9 effect tests passed in 44 s. This change doesn't touch rendering.
+- **In the studio** (my feat-check account, "Episode 4"):
+  - I gave step 1 a length of 0.25 min and a note, and step 3 a length of 2 min and a note.
+  - The list showed "1. Opening 0:15" and "3. Welcome 2:00", and "Next: Smile and say hello" before the start.
+  - After Next, the clock read "Step 0:02 / 0:15 · Show 0:02 / 2:15" with "Now: Smile and say hello". At 22 s it read "Step 0:22 / 0:15" (over), "0:07 behind".
+  - Running step 3 gave "Step 0:02 / 2:00 · Show 0:24 / 2:15 · 0:07 behind" and "Now: Thank the guest".
+  - After a reload the clock carried on ("Show 0:38"), and Top removed it.
+
 ## New studio from a template (v1.180.0)
 Follow-up to studio templates: a new studio can start with a template's scenes, rundown and custom layout straight from the dashboard.
 

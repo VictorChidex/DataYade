@@ -2074,6 +2074,25 @@
       "maxLength": 60,
       "title": "Label",
       "type": "string"
+     },
+     "minutes": {
+      "anyOf": [
+       {
+        "maximum": 240.0,
+        "minimum": 0.25,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Minutes"
+     },
+     "notes": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Notes",
+      "type": "string"
      }
     },
     "required": [
