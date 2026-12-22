@@ -195,6 +195,7 @@ class WebinarRegistration(Base):
     reminded_day_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     reminded_soon_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     replay_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    waitlisted: Mapped[bool] = mapped_column(default=False)   # signed up when it was full: moves up (oldest first) when a seat frees
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     watched_live_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     watched_replay_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.153.0 — Waiting list
+- Full webinars take sign-ups onto a waiting list; people move up automatically, with an email, when a seat frees.
+
 ## 1.152.0 — Cancel a registration
 - People can cancel their webinar registration from the event page; their details, questions and votes are deleted.
 - Links to events that don't exist return a 404 page.

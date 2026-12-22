@@ -9,7 +9,7 @@ import { BASE } from "@/lib/api";
 import { DEFAULT_STAGE, parseStage } from "@/lib/stage";
 import { AudienceQuestion, EventInfo, ics, percents, pickToken, Poll, startsIn, zoneAt } from "@/lib/webinar";
 
-type Watch = { mode: "live"; url: string; token: string; name: string } | { mode: "replay"; src: string; name: string } | { mode: "wait"; status: string; name: string };
+type Watch = { mode: "live"; url: string; token: string; name: string } | { mode: "replay"; src: string; name: string } | { mode: "wait"; status: string; name: string } | { mode: "waitlist"; status: string; name: string; position: number };
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(BASE + path, { ...init, headers: init?.body ? { "Content-Type": "application/json" } : undefined });
@@ -202,17 +202,19 @@ export default function EventPage() {
             onPlay={() => setReplayPlaying(true)} onPause={() => setReplayPlaying(false)} onEnded={() => setReplayPlaying(false)} />
         </section>
         : token ? <section className="rounded-lg border border-line bg-panel p-4 text-sm" data-testid="registered">
-          <p>You&apos;re registered{watch?.name ? `, ${watch.name}` : ""}. Your personal link was emailed to you; this browser remembers it too.</p>
-          {watch?.mode === "live" ? <button className="mt-3 rounded-md bg-accent px-4 py-2 font-medium text-black" onClick={join}>Watch live now</button>
+          {watch?.mode === "waitlist" ? <p data-testid="waitlisted">You&apos;re on the waiting list{watch.name ? `, ${watch.name}` : ""}: number {watch.position} in line. If a seat opens up you&apos;ll move up automatically and get an email; this page updates too.</p>
+            : <p>You&apos;re registered{watch?.name ? `, ${watch.name}` : ""}. Your personal link was emailed to you; this browser remembers it too.</p>}
+          {watch?.mode === "waitlist" ? null : watch?.mode === "live" ? <button className="mt-3 rounded-md bg-accent px-4 py-2 font-medium text-black" onClick={join}>Watch live now</button>
             : <p className="mt-2 text-mute">{ev.status === "ended" ? "This event has ended. If the host shares a replay, it will appear here." : "Come back at the start time: a Watch live button appears here when the host opens the doors."}</p>}
           {ev.status !== "ended" && <button className="mt-3 block text-xs text-mute underline" onClick={cancel}>Cancel my registration</button>}
         </section>
         : ev.can_register ? <form onSubmit={register} className="space-y-3 rounded-lg border border-line bg-panel p-4" data-testid="register">
-          <h2 className="text-sm font-medium">Register to watch</h2>
+          <h2 className="text-sm font-medium">{ev.waitlist ? "Join the waiting list" : "Register to watch"}</h2>
+          {ev.waitlist && <p className="text-xs text-mute">This event is full. If a seat opens up you&apos;ll move up automatically and get an email.</p>}
           <input required maxLength={80} value={name} onChange={e => setName(e.target.value)} placeholder="Your name" aria-label="Your name" className="w-full rounded-md border border-line bg-raised px-3 py-2 text-sm" />
           <input required type="email" maxLength={254} value={email} onChange={e => setEmail(e.target.value)} placeholder="Email" aria-label="Email" className="w-full rounded-md border border-line bg-raised px-3 py-2 text-sm" />
           <p className="text-xs text-mute">Used to send your personal link. The host sees your name and email.</p>
-          <button disabled={busy} className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-black">Register</button>
+          <button disabled={busy} className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-black">{ev.waitlist ? "Join the waiting list" : "Register"}</button>
         </form>
         : <p className="text-sm text-mute">{ev.registration_note || "Registration is closed."}</p>}
       {token && <Polls slug={slug} token={token} />}

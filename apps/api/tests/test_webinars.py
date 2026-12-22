@@ -4,6 +4,7 @@ import json
 from datetime import datetime, timedelta, timezone
 
 import jwt
+import pytest
 from sqlalchemy import select
 
 from app import livekit, mailer, privacy
@@ -14,6 +15,13 @@ from tests.test_stage import PNG, c, setup, upload  # noqa: F401  (module-scoped
 
 WAV = b"RIFF" + (36).to_bytes(4, "little") + b"WAVEfmt " + (16).to_bytes(4, "little") + (1).to_bytes(2, "little") + (1).to_bytes(2, "little") \
     + (8000).to_bytes(4, "little") + (16000).to_bytes(4, "little") + (2).to_bytes(2, "little") + (16).to_bytes(2, "little") + b"data" + (16000).to_bytes(4, "little") + bytes(16000)
+
+
+@pytest.fixture(autouse=True)
+def _fresh_limits():
+    """This file signs up more people than one network may in an hour; each test starts with fresh counters."""
+    from app import ratelimit
+    ratelimit._hits.clear()
 
 
 def make(c, h, w, s, **kw):  # noqa: F811
@@ -88,7 +96,7 @@ def test_event_lifecycle_register_watch_replay(c, monkeypatch):  # noqa: F811
     assert part.status_code == 206 and len(part.content) == 10
 
     regs = c.get(url + "/registrations", headers=h).json()["registrations"]
-    assert regs == [{"name": "Ada L", "email": "ada@example.com", "registered_at": regs[0]["registered_at"], "watched_live": True, "watched_replay": True,
+    assert regs == [{"name": "Ada L", "email": "ada@example.com", "registered_at": regs[0]["registered_at"], "waitlisted": False, "watched_live": True, "watched_replay": True,
                      "live_minutes": 0.0, "replay_minutes": 0.0}]
     assert c.patch(url, headers=h, json={"replay_asset_id": ""}).json()["replay_asset_id"] is None
 
@@ -99,13 +107,14 @@ def test_capacity_closed_registration_and_csv(c, monkeypatch):  # noqa: F811
     ev, url = make(c, h, w, s, max_attendees=1)
     pub = f"/api/v1/events/{ev['slug']}"
     assert c.post(pub + "/register", json={"name": "=HYPERLINK(1)", "email": "one@example.com"}).status_code == 201
-    full = c.post(pub + "/register", json={"name": "Two", "email": "two@example.com"})
+    assert c.post(pub + "/register", json={"name": "Two", "email": "two@example.com"}).json()["waitlisted"] is True
+    full = c.post(pub + "/register", json={"name": "Three", "email": "three@example.com"})   # the waiting list holds as many as the seats
     assert full.status_code == 409 and "full" in full.json()["detail"]
     csv_text = c.get(url + "/registrations?format=csv", headers=h).text
-    assert csv_text.splitlines()[0] == "name,email,registered_at,watched_live,watched_replay,live_minutes,replay_minutes" and "'=HYPERLINK(1)" in csv_text
+    assert csv_text.splitlines()[0] == "name,email,registered_at,waitlisted,watched_live,watched_replay,live_minutes,replay_minutes" and "'=HYPERLINK(1)" in csv_text
     c.patch(url, headers=h, json={"max_attendees": 10, "registration_open": False})
-    assert "closed" in c.post(pub + "/register", json={"name": "Two", "email": "two@example.com"}).json()["detail"]
-    assert c.get(f"/api/v1/workspaces/{w}/webinars", headers=h).json()[0]["registrations"] == 1
+    assert "closed" in c.post(pub + "/register", json={"name": "Four", "email": "four@example.com"}).json()["detail"]
+    assert c.get(f"/api/v1/workspaces/{w}/webinars", headers=h).json()[0]["registrations"] == 2   # more seats: Two moved up
 
 
 def test_permissions_and_privacy(c, monkeypatch):  # noqa: F811
@@ -409,7 +418,7 @@ def test_cancel_registration(c, monkeypatch):  # noqa: F811
     pub = f"/api/v1/events/{ev['slug']}"
     a = c.post(pub + "/register", json={"name": "Ann", "email": "ann12@example.com"}).json()["token"]
     assert "Cancel my registration" in sent[-1]
-    assert c.get(pub).json()["registration_note"] == "This event is full."
+    assert c.get(pub).json()["waitlist"] is True   # full: new sign-ups would wait
     c.post(pub + "/questions", json={"token": a, "text": "Will there be slides?"})
     p = c.post(url + "/polls", headers=h, json={"question": "Q?", "options": ["x", "y"]}).json()
     c.patch(f"{url}/polls/{p['id']}", headers=h, json={"status": "open"})
@@ -423,3 +432,33 @@ def test_cancel_registration(c, monkeypatch):  # noqa: F811
     assert c.get(url + "/polls", headers=h).json()["polls"][0]["total"] == 0
     assert c.get(pub).json()["can_register"]                                      # the place is free again
     assert c.post(pub + "/register", json={"name": "Bo", "email": "bo12@example.com"}).status_code == 201
+
+
+def test_waiting_list(c, monkeypatch):  # noqa: F811
+    from app import ratelimit
+    from app.routers import webinars as wmod
+    ratelimit._hits.clear()
+    sent = []
+    monkeypatch.setattr(mailer, "send", lambda to, subject, body: sent.append((to, subject, body)))
+    h, w, s, _ = setup(c, "web13@x.com")
+    ev, url = make(c, h, w, s, max_attendees=1, starts_at=(datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat())
+    pub = f"/api/v1/events/{ev['slug']}"
+    a = c.post(pub + "/register", json={"name": "Ann", "email": "ann13@example.com"}).json()
+    assert a["waitlisted"] is False and c.get(pub).json()["waitlist"] is True
+    b = c.post(pub + "/register", json={"name": "Bo", "email": "bo13@example.com"}).json()
+    assert b["waitlisted"] is True and sent[-1][1].startswith("You're on the waiting list") and b["token"] in sent[-1][2]
+    assert c.post(pub + "/watch", json={"token": b["token"]}).json() == {"mode": "waitlist", "status": "scheduled", "name": "Bo", "position": 1}
+    c.patch(url, headers=h, json={"status": "live"})
+    assert c.post(pub + "/watch", json={"token": b["token"]}).json()["mode"] == "waitlist"   # no live seat while waiting
+    c.patch(url, headers=h, json={"status": "scheduled"})
+    info = next(x for x in c.get(f"/api/v1/workspaces/{w}/webinars", headers=h).json() if x["id"] == ev["id"])
+    assert info["registrations"] == 1 and info["waitlisted"] == 1
+    with SessionLocal() as db:   # no reminders while waiting
+        sent.clear()
+        wmod.send_reminders(db)
+        assert [t for t, *_ in sent if t == "bo13@example.com"] == []
+    sent.clear()
+    assert c.post(pub + "/cancel", json={"token": a["token"]}).status_code == 204   # Ann's seat goes to Bo
+    assert sent[-1][0] == "bo13@example.com" and sent[-1][1].startswith("You're in") and b["token"] in sent[-1][2]
+    assert c.post(pub + "/watch", json={"token": b["token"]}).json()["mode"] == "wait"
+    assert c.get(url + "/registrations", headers=h).json()["registrations"][0]["waitlisted"] is False

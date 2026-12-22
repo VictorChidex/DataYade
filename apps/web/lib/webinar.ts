@@ -1,6 +1,6 @@
 /** Webinar helpers shared by the host panel and the public event page (pure, tested in webinar.test.ts). */
 export type EventInfo = { title: string; description: string; starts_at: string; duration_minutes: number; status: "scheduled" | "live" | "ended";
-  host: string; can_register: boolean; registration_note: string; has_replay: boolean };
+  host: string; can_register: boolean; registration_note: string; has_replay: boolean; waitlist?: boolean };
 
 /** "in 2 days", "in 3 h 5 min", "in 45 s", or "" once it has started. */
 export function startsIn(startsAt: string, now: number): string {

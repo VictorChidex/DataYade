@@ -84,8 +84,29 @@ class WebinarPatch(BaseModel):
     replay_asset_id: str | None = Field(default=None, max_length=32, description="Library video or audio to replay; empty = none")
 
 
-def _count(db, w: Webinar) -> int:
-    return db.scalar(select(func.count()).select_from(WebinarRegistration).where(WebinarRegistration.webinar_id == w.id)) or 0
+def _count(db, w: Webinar, waitlisted: bool = False) -> int:
+    """Seats taken (or, with waitlisted, people waiting)."""
+    return db.scalar(select(func.count()).select_from(WebinarRegistration).where(
+        WebinarRegistration.webinar_id == w.id, WebinarRegistration.waitlisted.is_(waitlisted))) or 0
+
+
+def _promote(db, w: Webinar) -> int:
+    """Give free seats to the waiting list, oldest sign-up first, and email them. Returns how many moved up."""
+    if w.status == "ended":
+        return 0
+    free = w.max_attendees - _count(db, w)
+    if free <= 0:
+        return 0
+    rows = db.scalars(select(WebinarRegistration).where(WebinarRegistration.webinar_id == w.id, WebinarRegistration.waitlisted.is_(True))
+                      .order_by(WebinarRegistration.created_at).limit(free)).all()
+    for r in rows:
+        r.waitlisted = False
+    db.commit()
+    for r in rows:
+        mailer.send(r.email, f"You're in: {w.title}",
+                    f"Hi {r.name},\n\nA seat opened up, so you've moved off the waiting list for \"{w.title}\" on "
+                    f"{local_time(w.starts_at, r.tz_offset, r.tz_label)}.\n\nYour personal link:\n{_link(w, r)}\n")
+    return len(rows)
 
 
 BEAT_S = 30            # the event page reports every 30 s while someone watches
@@ -113,7 +134,7 @@ def out(db, w: Webinar) -> dict:
     return {"stats": stats(db, w), "id": w.id, "studio_id": w.studio_id, "slug": w.slug, "title": w.title, "description": w.description,
             "starts_at": _aware(w.starts_at).isoformat(), "duration_minutes": w.duration_minutes, "status": w.status,
             "registration_open": w.registration_open, "reminders": w.reminders, "replay_email": w.replay_email, "max_attendees": w.max_attendees, "replay_asset_id": w.replay_asset_id,
-            "registrations": _count(db, w), "path": f"/e/{w.slug}"}
+            "registrations": _count(db, w), "waitlisted": _count(db, w, True), "path": f"/e/{w.slug}"}
 
 
 def _get(db, user, workspace_id, webinar_id, role) -> Webinar:
@@ -183,6 +204,7 @@ def update_webinar(workspace_id: str, webinar_id: str, body: WebinarPatch, user:
         db.commit()
     if was_live and w.status != "live":
         _send_viewers_out(db, w)
+    _promote(db, w)   # more seats (or fewer people): the waiting list moves up
     return out(db, w)
 
 
@@ -215,13 +237,13 @@ def registrations(workspace_id: str, webinar_id: str, format: str = "json", user
     """Who signed up (names and emails: editors only). format=csv for a spreadsheet."""
     w = _get(db, user, workspace_id, webinar_id, "editor")
     rows = db.scalars(select(WebinarRegistration).where(WebinarRegistration.webinar_id == w.id).order_by(WebinarRegistration.created_at)).all()
-    items = [{"name": r.name, "email": r.email, "registered_at": _aware(r.created_at).isoformat(),
+    items = [{"name": r.name, "email": r.email, "registered_at": _aware(r.created_at).isoformat(), "waitlisted": r.waitlisted,
               "watched_live": r.watched_live_at is not None, "watched_replay": r.watched_replay_at is not None,
               "live_minutes": round(r.live_seconds / 60, 1), "replay_minutes": round(r.replay_seconds / 60, 1)} for r in rows]
     if format == "csv":
         buf = io.StringIO()
         wr = csv.writer(buf)
-        wr.writerow(["name", "email", "registered_at", "watched_live", "watched_replay", "live_minutes", "replay_minutes"])
+        wr.writerow(["name", "email", "registered_at", "waitlisted", "watched_live", "watched_replay", "live_minutes", "replay_minutes"])
         for i in items:  # a leading = + - @ would run as a formula in a spreadsheet
             wr.writerow([("'" + str(v)) if str(v)[:1] in "=+-@" else v for v in i.values()])
         return Response(buf.getvalue(), media_type="text/csv",
@@ -243,9 +265,13 @@ def _can_register(db, w: Webinar) -> str:
         return "This event has ended."
     if not w.registration_open:
         return "Registration is closed."
-    if _count(db, w) >= w.max_attendees:
-        return "This event is full."
+    if _count(db, w) >= w.max_attendees and _count(db, w, True) >= w.max_attendees:
+        return "This event and its waiting list are full."
     return ""
+
+
+def _full(db, w: Webinar) -> bool:
+    return _count(db, w) >= w.max_attendees
 
 
 @public.get("/{slug}")
@@ -255,7 +281,7 @@ def event_page(slug: str, db: Session = Depends(get_db)):
     why = _can_register(db, w)
     return {"title": w.title, "description": w.description, "starts_at": _aware(w.starts_at).isoformat(),
             "duration_minutes": w.duration_minutes, "status": w.status, "host": ws.name if ws else "",
-            "can_register": not why, "registration_note": why, "has_replay": w.status == "ended" and _replay(db, w) is not None}
+            "can_register": not why, "registration_note": why, "waitlist": not why and _full(db, w), "has_replay": w.status == "ended" and _replay(db, w) is not None}
 
 
 class RegisterIn(BaseModel):
@@ -283,16 +309,21 @@ def register(slug: str, body: RegisterIn, request: Request, db: Session = Depend
         if why:
             raise HTTPException(409, why)
         r = WebinarRegistration(webinar_id=w.id, name=body.name.strip(), email=email, token_hash=_hash(secret), token_sealed=secretbox.seal(secret),
-                                tz_offset=body.tz_offset, tz_label=body.tz_label.strip())
+                                tz_offset=body.tz_offset, tz_label=body.tz_label.strip(), waitlisted=_full(db, w))
         db.add(r)
     db.commit()
     link = f"{settings.app_url}/e/{w.slug}?t={secret}"
     when = local_time(w.starts_at, r.tz_offset, r.tz_label)
+    if r.waitlisted:
+        mailer.send(email, f"You're on the waiting list: {w.title}",
+                    f"Hi {r.name},\n\n\"{w.title}\" on {when} is full, so you're on the waiting list. If a seat opens up you'll get "
+                    f"an email and this link will let you watch:\n{link}\n\nNo longer interested? Open the link and choose \"Cancel my registration\".\n")
+        return {"token": secret, "name": r.name, "waitlisted": True}
     mailer.send(email, f"You're registered: {w.title}",
                 f"Hi {r.name},\n\nYou're registered for \"{w.title}\" on {when}.\n\nYour personal link (keep it to yourself):\n{link}\n\n"
                 "Open it at the start time to watch live, or later for the replay if the host shares one.\n"
                 "Can't make it? Open the link and choose \"Cancel my registration\".\n")
-    return {"token": secret, "name": r.name}
+    return {"token": secret, "name": r.name, "waitlisted": False}
 
 
 class WatchIn(BaseModel):
@@ -313,6 +344,10 @@ def watch(slug: str, body: WatchIn, request: Request, db: Session = Depends(get_
     ratelimit.hit(f"webinar-watch:{ip}", 120, 3600)
     w = _event(db, slug)
     r = _registration(db, w, body.token)
+    if r.waitlisted and w.status != "ended":
+        ahead = db.scalar(select(func.count()).select_from(WebinarRegistration).where(
+            WebinarRegistration.webinar_id == w.id, WebinarRegistration.waitlisted.is_(True), WebinarRegistration.created_at < r.created_at)) or 0
+        return {"mode": "waitlist", "status": w.status, "name": r.name, "position": ahead + 1}
     if w.status == "live":
         s = db.get(Studio, w.studio_id)
         try:
@@ -373,6 +408,7 @@ def cancel(slug: str, body: WatchIn, db: Session = Depends(get_db)):
             p.votes = {k: v for k, v in p.votes.items() if k != r.id}
     db.delete(r)
     db.commit()
+    _promote(db, w)
     return Response(status_code=204)
 
 
@@ -637,7 +673,8 @@ def send_reminders(db, now: datetime | None = None) -> int:
         if not soon and left <= DAY_MIN_LEFT:
             continue
         col = WebinarRegistration.reminded_soon_at if soon else WebinarRegistration.reminded_day_at
-        regs = db.scalars(select(WebinarRegistration).where(WebinarRegistration.webinar_id == w.id, col.is_(None))).all()
+        regs = db.scalars(select(WebinarRegistration).where(WebinarRegistration.webinar_id == w.id, col.is_(None),
+                                                            WebinarRegistration.waitlisted.is_(False))).all()
         for r in regs:
             when = local_time(start, r.tz_offset, r.tz_label, year=False)
             if sent >= MAX_PER_RUN:

@@ -269,6 +269,7 @@ People who signed up for a webinar (migration 0022): personal data of people wit
 | tz_label | string(16) | no | the browser's short name for that zone ("EST", "GMT+1"); replaced by UTC±hh:mm if it looks odd |
 | reminded_day_at | datetime | yes | when the day-before reminder went out (cleared when the start moves) |
 | replay_sent_at | datetime | yes | when the "replay is ready" email went out (migration 0028) |
+| waitlisted | bool | no | signed up while it was full; moves up oldest-first when a seat frees (migration 0029) |
 | live_seconds / replay_seconds | int | no | time spent watching live / the replay, from the event page's 30 s heartbeats (migration 0026) |
 | seen_at / seen_mode | datetime / string(8) | yes / no | the last heartbeat and what it was for (live, replay, or empty after they left): "watching now" |
 | reminded_soon_at | datetime | yes | when the starting-soon reminder went out |

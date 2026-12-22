@@ -51,6 +51,17 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Webinar waiting list (v1.153.0)
+A full webinar used to turn new sign-ups away.
+- **Joining:** when every seat is taken, the event page offers "Join the waiting list". It holds as many people as there are seats; beyond that, sign-up is refused. People on it get a "You're on the waiting list" email with their link. Their page shows their place in line ("number 1 in line"); they get no live seat and no reminder emails while waiting.
+- **Moving up:** when someone cancels, or the host raises the number of seats, the oldest waiting sign-ups move up, get a "You're in" email (time in their own zone), and their open page switches to registered within about 10 s.
+- **Host:** the dashboard shows "N registered · M waiting". The registrations list and CSV mark who is waiting.
+
+How it was checked:
+- **Tests:** 1 new API test (place in line, no live seat while waiting, no reminders, moving up on cancel with the email and link); the capacity and cancel tests were updated. The webinar tests now reset the sign-up rate limit before each test, because the file signs up more people than one network may in an hour. Totals: 329 API, 216 web.
+- **In the browser:** for a one-seat test event whose seat was taken, the page offered "Join the waiting list". Joining showed "number 1 in line". Cancelling the seat holder's registration moved the waiting person up: the "You're in" email was in the outbox, and the open page switched to "You're registered" about 5 s later. The test webinar was deleted.
+- **Not seen:** the dashboard count (the browser is signed out).
+
 ## Cancelling a webinar registration; 404 for missing events (v1.152.0)
 - **Cancel:** people who registered can now take it back. "Cancel my registration" on the event page (until the event ends) asks for confirmation, then deletes their registration with their name, email and link, their questions, their upvotes and their poll votes. Their place frees up, and the page goes back to the sign-up form. The confirmation email now says how to cancel.
 - **404:** a link to an event that doesn't exist (mistyped, or deleted by the host) now gets a real 404 status with an "Event not found" page, instead of a 200 page that loaded and then said so. If the web server can't reach the API, the page loads as before.
