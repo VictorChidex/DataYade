@@ -1782,6 +1782,9 @@
      "bg_image": {
       "$ref": "#/components/schemas/Picture"
      },
+     "clip": {
+      "$ref": "#/components/schemas/StageClip"
+     },
      "countdown": {
       "$ref": "#/components/schemas/Countdown"
      },
@@ -1836,6 +1839,86 @@
      }
     },
     "title": "Stage",
+    "type": "object"
+   },
+   "StageClip": {
+    "description": "A video (full picture, with its sound) or audio file from the library played on the stream from started_at:\nan intro, an outro, a trailer. Every screen works out where it is from the clock, and it ends by itself.",
+    "properties": {
+     "asset_id": {
+      "anyOf": [
+       {
+        "maxLength": 32,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Asset Id"
+     },
+     "duration": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Duration"
+     },
+     "kind": {
+      "anyOf": [
+       {
+        "enum": [
+         "video",
+         "audio"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Kind"
+     },
+     "name": {
+      "default": "",
+      "maxLength": 120,
+      "title": "Name",
+      "type": "string"
+     },
+     "started_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started At"
+     },
+     "url": {
+      "anyOf": [
+       {
+        "maxLength": 120,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Url"
+     },
+     "visible": {
+      "default": false,
+      "title": "Visible",
+      "type": "boolean"
+     }
+    },
+    "title": "StageClip",
     "type": "object"
    },
    "StartIn": {
@@ -5434,6 +5517,56 @@
     "summary": "Mark Read",
     "tags": [
      "notifications"
+    ]
+   }
+  },
+  "/api/v1/overlay/media/{asset_id}/{sig}": {
+   "get": {
+    "description": "Capability URL for one clip played on the stream (the stream page has no login). Range requests work, so a\nscreen that joins mid-clip can seek straight to the right moment.",
+    "operationId": "stage_media_api_v1_overlay_media__asset_id___sig__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "asset_id",
+      "required": true,
+      "schema": {
+       "title": "Asset Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "sig",
+      "required": true,
+      "schema": {
+       "title": "Sig",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Stage Media",
+    "tags": [
+     "overlay"
     ]
    }
   },

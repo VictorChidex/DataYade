@@ -51,6 +51,30 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Clips on the live stream (v1.175.0)
+The intro and outro (or any trailer or jingle) can now play on the live stream, not only in edited videos. This was the gap noted after v1.174.0.
+
+**In the studio:** the Scenes panel has a "Play on the stream" section:
+- "Play intro" and "Play outro" buttons for the workspace's choices.
+- Any video or audio file from the library (up to 10 minutes) can be picked and played.
+- While a clip plays, the panel shows "▶ name · N s left" with a Stop button.
+- A video covers the whole picture with its sound; an audio file plays over the stage.
+- The stage comes back by itself when the clip ends.
+- The director understands "play intro", "roll the outro" and "stop clip", and Undo works.
+
+**How it works:**
+- The stage has a new `clip` setting. The server checks the file belongs to this workspace, fills in its length and name, and signs a separate address `/overlay/media/{id}/{signature}` for the login-free stream page. Image and video signatures can't be swapped.
+- The address supports Range requests, so a screen that joins mid-clip seeks to the right second. Every screen works out the position from the start time.
+- **Bug found and fixed during the check:** the web page's security policy let the stream recorder load images from the API but not video or audio. The first live test came out black and silent. Its `media-src` now also allows the recorder's address.
+
+**How it was checked:**
+- **Tests:** 1 new API test covering the server's own signed address, the room hearing about it, no-login fetch, a 100-byte Range request returning exactly those bytes, forged and image signatures refused, audio allowed, images and other workspaces refused, and a start time required. Also 2 web tests (position from the clock, including a start slightly in the future; only signed addresses parsed) and the "roll the intro" / "stop clip" commands. Totals: 363 API, 244 web.
+- **On a real stream:** on my test account (feat-check, a separate studio, so as not to disturb yours), I went live to the local RTMP receiver and played an 8 s magenta clip with a 1 kHz tone.
+  - FFmpeg captured the stream: the picture was the clip's magenta (253, 39, 250), and the tone was clearly there (peak −18 dB after a high-pass filter).
+  - After the clip, the stream showed the stage again.
+  - "roll the intro" played the workspace intro, and "stop clip" stopped it.
+- **Cleanup:** the test clips were removed, and the browser was signed back in to host-check.
+
 ## Intro and outro clips (v1.174.0)
 Roadmap phase 4 (branding) gets intro and outro clips. A workspace picks one intro and one outro: any video or audio file up to 60 s from its library. Every project can then add both in one click.
 

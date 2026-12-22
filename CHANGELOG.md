@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.175.0 — Clips on the live stream
+- Play the intro, outro or any video/audio file from the library on the live stream and recording, with its sound; it ends by itself. The director understands "roll the intro" and "stop clip".
+
 ## 1.174.0 — Intro and outro clips
 - Pick a workspace intro and outro (up to 60 s each) and add both to any project in one click; everything else moves later, and one Undo takes them back.
 

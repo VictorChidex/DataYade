@@ -70,3 +70,16 @@ test("polite and punctuated commands", async () => {
   const f = runCommands("Focus on Alice!", D, people);
   assert.ok(f.ok && "state" in f && f.state.focus === "a");
 });
+
+test("play and stop clips", async () => {
+  const { runCommands } = await import("./commands.ts");
+  const { DEFAULT_STAGE: D } = await import("./stage.ts");
+  const now = Date.parse("2026-12-22T12:00:00Z");
+  const media = { intro: { id: "i1", name: "intro.mp4" }, outro: null };
+  const r = runCommands("roll the intro", D, people, [], now, media);
+  assert.ok(r.ok && "state" in r && r.state.clip.asset_id === "i1" && r.state.clip.visible && r.state.clip.started_at === "2026-12-22T12:00:00.000Z");
+  const none = runCommands("play outro", D, people, [], now, media);
+  assert.ok(!none.ok && /No outro/.test(none.error));
+  const stop = runCommands("stop clip", { ...D, clip: { ...D.clip, visible: true } }, people);
+  assert.ok(stop.ok && "state" in stop && !stop.state.clip.visible);
+});

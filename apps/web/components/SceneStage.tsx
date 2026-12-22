@@ -1,7 +1,7 @@
 "use client";
 import { Participant, Room, Track } from "livekit-client";
 import { useEffect, useRef, useState } from "react";
-import { computeTiles, countdownText, H, logoBox, onStage, PartLite, qrBox, StageState, W } from "@/lib/stage";
+import { clipAt, computeTiles, countdownText, H, logoBox, onStage, PartLite, qrBox, StageClip, StageState, W } from "@/lib/stage";
 
 export type PartView = PartLite & { name: string; cam?: Track; screen?: Track; mic?: Track; screenAudio?: Track };
 
@@ -93,8 +93,32 @@ export default function SceneStage({ state, parts, apiBase, playAudio = false, f
           <div style={{ fontSize: 56, fontWeight: 700 }}>{cd.title}</div>
           <div style={{ fontSize: 120, fontWeight: 800, fontVariantNumeric: "tabular-nums", lineHeight: 1 }}>{left || (cd.ends_at ? "Starting now" : "")}</div>
         </div>}
+        <ClipPlayer clip={state.clip} apiBase={apiBase} playAudio={playAudio} />
         {playAudio && onStage(state, parts).map(p => <span key={p.identity}><Sound track={p.mic} /><Sound track={p.screenAudio} /></span>)}
       </div>
     </div>
   );
+}
+
+/** The clip on the stream: a video covers the whole picture (with its sound where this screen plays audio, i.e. the
+ * recorded/streamed page); an audio clip only plays there, and shows a small note in the host's preview. Joining late
+ * seeks to the right second; it ends by itself. */
+function ClipPlayer({ clip, apiBase, playAudio }: { clip: StageClip; apiBase: string; playAudio: boolean }) {
+  const [now, setNow] = useState(() => Date.now());
+  const pos = clipAt(clip, now);
+  useEffect(() => {
+    setNow(Date.now());
+    if (!clip.visible || !clip.started_at) return;
+    const t = window.setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(t);
+  }, [clip.visible, clip.started_at, clip.url]);
+  if (!pos.playing || !clip.url) return null;
+  const seek = (el: HTMLMediaElement) => { const p = clipAt(clip, Date.now()); if (p.playing && Math.abs(el.currentTime - p.offset) > 0.5) el.currentTime = p.offset; el.play().catch(() => {}); };
+  const key = `${clip.url}@${clip.started_at}`;
+  if (clip.kind === "audio") return <>
+    {playAudio && <audio key={key} src={apiBase + clip.url} autoPlay onLoadedMetadata={e => seek(e.currentTarget)} />}
+    {!playAudio && <div data-testid="stage-clip-audio" style={{ position: "absolute", top: 16, left: 16, padding: "6px 14px", borderRadius: 8, background: "rgba(0,0,0,.6)", color: "#fff", fontSize: 22 }}>♪ {clip.name}</div>}
+  </>;
+  return <video key={key} data-testid="stage-clip" src={apiBase + clip.url} autoPlay playsInline muted={!playAudio} onLoadedMetadata={e => seek(e.currentTarget)}
+    style={{ position: "absolute", inset: 0, width: W, height: H, objectFit: "contain", background: "#000" }} />;
 }

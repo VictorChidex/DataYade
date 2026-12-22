@@ -137,3 +137,17 @@ test("qrBox lifts a bottom QR code above a showing banner, and parseStage keeps 
   assert.ok(ok.visible && ok.url && ok.size === 30 && ok.pos === "br");
   assert.equal(parseStage(JSON.stringify({ qr: { visible: true, url: "https://evil.test/x.png" } })).qr.url, null);
 });
+
+test("a clip on the stream: where it is, and only signed media addresses", async () => {
+  const { clipAt, parseStage } = await import("./stage.ts");
+  const start = Date.parse("2026-12-22T12:00:00Z");
+  const c = { asset_id: "a", visible: true, started_at: "2026-12-22T12:00:00Z", url: "/overlay/media/" + "a".repeat(32) + "/" + "b".repeat(32), kind: "video" as const, duration: 10, name: "intro.mp4" };
+  assert.deepEqual(clipAt(c, start + 4000), { playing: true, offset: 4, left: 6 });
+  assert.equal(clipAt(c, start + 10000).playing, false, "ends by itself");
+  assert.equal(clipAt({ ...c, visible: false }, start + 1000).playing, false);
+  assert.equal(clipAt(c, start - 2000).offset, 0, "a start a little in the future (clock skew) plays from the beginning");
+  const p = parseStage(JSON.stringify({ clip: c })).clip;
+  assert.equal(p.url, c.url); assert.equal(p.duration, 10);
+  const bad = parseStage(JSON.stringify({ clip: { ...c, url: "https://evil.test/x.mp4" } })).clip;
+  assert.equal(bad.url, null); assert.equal(bad.visible, false);
+});

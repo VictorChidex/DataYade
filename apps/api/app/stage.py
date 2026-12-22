@@ -57,6 +57,21 @@ class Qr(BaseModel):
     url: str | None = Field(default=None, max_length=1000)  # server-filled, ignored on input
 
 
+CLIP_MAX_SECONDS = 600
+
+
+class StageClip(BaseModel):
+    """A video (full picture, with its sound) or audio file from the library played on the stream from started_at:
+    an intro, an outro, a trailer. Every screen works out where it is from the clock, and it ends by itself."""
+    asset_id: str | None = Field(default=None, max_length=32)
+    visible: bool = False
+    started_at: datetime | None = None
+    url: str | None = Field(default=None, max_length=120)      # server-filled, ignored on input
+    kind: Literal["video", "audio"] | None = None              # server-filled
+    duration: float | None = None                              # server-filled (seconds)
+    name: str = Field(default="", max_length=120)              # server-filled: the file name, for the host
+
+
 class Stage(BaseModel):
     layout: Literal["grid", "speaker", "side", "solo", "screen"] = "grid"
     focus: str | None = Field(default=None, max_length=64)       # participant identity for speaker/solo/screen
@@ -70,6 +85,7 @@ class Stage(BaseModel):
     overlay: Picture = Field(default_factory=Picture)
     countdown: Countdown = Field(default_factory=Countdown)
     qr: Qr = Field(default_factory=Qr)
+    clip: StageClip = Field(default_factory=StageClip)
 
 
 def sign(asset_id: str) -> str:
@@ -78,3 +94,12 @@ def sign(asset_id: str) -> str:
 
 def check_sig(asset_id: str, sig: str) -> bool:
     return hmac.compare_digest(sign(asset_id), sig)
+
+
+def sign_media(asset_id: str) -> str:
+    """A different key purpose from images: an image link never opens a video, and the reverse."""
+    return hmac.new(settings.secret_key.encode(), f"stage-media:{asset_id}".encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def check_media_sig(asset_id: str, sig: str) -> bool:
+    return hmac.compare_digest(sign_media(asset_id), sig)

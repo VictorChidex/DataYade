@@ -9,10 +9,11 @@ export type Outcome =
   | { ok: true; scene: { id: string; name: string }; said: string[] }
   | { ok: false; error: string };
 
+export type Bookends = { intro?: { id: string; name: string } | null; outro?: { id: string; name: string } | null };
 export const EXAMPLES = [
   "grid", "focus on Alice", "solo Bob", "take Carol off stage", "bring Carol back",
   "lower third Jane Doe, CEO", "hide lower third", "banner Q&A starts now", "5 minute countdown",
-  "show qr https://example.com/signup", "clean screen", "scene Intro", "names off",
+  "show qr https://example.com/signup", "clean screen", "scene Intro", "names off", "play intro", "stop clip",
 ];
 
 const LAYOUT_WORDS: [RegExp, Layout, string][] = [
@@ -46,7 +47,7 @@ function minutesFrom(s: string): number | null {
 }
 
 /** One command. Returns the new state and what it did, or an error a person can act on. */
-function one(cmd: string, s: StageState, people: Person[], now: number): { state: StageState; said: string } | string {
+function one(cmd: string, s: StageState, people: Person[], now: number, media: Bookends): { state: StageState; said: string } | string {
   const raw = clean(cmd);
   const c = raw.toLowerCase().replace(/[.!]+$/, "").replace(/^(please |can you |could you |now |ok |okay )+/, "").replace(/ please$/, "");
   const rest = (re: RegExp) => clean(raw.slice(raw.toLowerCase().search(re)).replace(re, ""));
@@ -77,6 +78,14 @@ function one(cmd: string, s: StageState, people: Person[], now: number): { state
     return { state: { ...s, offstage: s.offstage.filter(x => x !== p.identity) }, said: `${p.name} is on the stream` };
   }
   if (/^(everyone|all) (on stage|back|on)$|^bring everyone (back|on)/.test(c)) return { state: { ...s, offstage: [], layout: "grid", focus: null }, said: "Everyone on the stream, grid" };
+
+  // clips on the stream: "play intro", "play the outro", "stop clip"
+  if ((m = c.match(/^(?:play|roll|run|start)(?: the)? (intro|outro)(?: video| clip)?$/))) {
+    const b = media[m[1] as "intro" | "outro"];
+    if (!b) return `No ${m[1]} is chosen for this workspace (pick one in the editor's Intro & outro box).`;
+    return { state: { ...s, clip: { ...s.clip, asset_id: b.id, visible: true, started_at: new Date(now).toISOString() } }, said: `Playing the ${m[1]}: ${b.name}` };
+  }
+  if (/^(stop|end|cut|hide)( the)? (clip|video|intro|outro|playback)$/.test(c)) return { state: { ...s, clip: { ...s.clip, visible: false } }, said: "Clip stopped" };
 
   // hiding things
   if (/^(clean|clear)( the)?( screen| stage| up| everything)?$|^hide (everything|all)$/.test(c))
@@ -125,7 +134,7 @@ function one(cmd: string, s: StageState, people: Person[], now: number): { state
 
 /** A line of commands joined by ";" or " then ". All or nothing: one bad command changes nothing.
  *  "scene NAME" switches to a saved scene and must be on its own. */
-export function runCommands(input: string, state: StageState, people: Person[], scenes: { id: string; name: string }[] = [], now = Date.now()): Outcome {
+export function runCommands(input: string, state: StageState, people: Person[], scenes: { id: string; name: string }[] = [], now = Date.now(), media: Bookends = {}): Outcome {
   const line = clean(input);
   if (!line) return { ok: false, error: "Type a command, for example “focus on Alice”." };
   if (line.length > 400) return { ok: false, error: "That's too long: one or two commands at a time." };
@@ -141,7 +150,7 @@ export function runCommands(input: string, state: StageState, people: Person[], 
   if (parts.length > 6) return { ok: false, error: "Up to 6 commands at a time." };
   let s = state; const said: string[] = [];
   for (const p of parts) {
-    const r = one(p, s, people, now);
+    const r = one(p, s, people, now, media);
     if (typeof r === "string") return { ok: false, error: parts.length > 1 ? `“${clean(p)}”: ${r} Nothing was changed.` : r };
     s = r.state; said.push(r.said);
   }

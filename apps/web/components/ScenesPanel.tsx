@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import SceneStage, { partsFromRoom } from "@/components/SceneStage";
 import { api, Asset, BASE } from "@/lib/api";
 import { START, step, type Director } from "@/lib/director";
-import { DEFAULT_STAGE, H, Layout, moved, onStage, parseStage, sceneForKey, sceneThumb, StageState, W } from "@/lib/stage";
+import { clipAt, DEFAULT_STAGE, H, Layout, moved, onStage, parseStage, sceneForKey, sceneThumb, StageState, W } from "@/lib/stage";
 
 type Scene = { id: string; name: string; state: StageState };
 const LAYOUTS: [Layout, string][] = [["grid", "Grid"], ["speaker", "Speaker"], ["side", "Side by side"], ["solo", "Solo"], ["screen", "Screen"]];
@@ -27,6 +27,9 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
   const [state, setState] = useState<StageState>(DEFAULT_STAGE);
   const [scenes, setScenes] = useState<Scene[]>([]);
   const [images, setImages] = useState<Asset[]>([]);
+  const [clips, setClips] = useState<Asset[]>([]);           // video/audio that can play on the stream
+  const [bookends, setBookends] = useState<{ intro: { id: string; filename: string } | null; outro: { id: string; filename: string } | null }>({ intro: null, outro: null });
+  const [clipPick, setClipPick] = useState("");
   const [name, setName] = useState("");
   const [kits, setKits] = useState<{ id: string; name: string }[]>([]);
   const [kitName, setKitName] = useState("");
@@ -43,7 +46,12 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
         const r = await call<{ state: StageState; scenes: Scene[] }>(`${base}/stage/sync`, { method: "POST" }); // also pushes the saved look into the room
         setState(r.state); setScenes(r.scenes);
         call<{ id: string; name: string }[]>(`${base}/brand-kits`).then(setKits).catch(() => {});
-        if (call === api) setImages((await call<Asset[]>(`/workspaces/${ws}/assets`)).filter(a => a.media_type === "image" && LOGO_MIMES.includes((a as Asset & { mime?: string }).mime ?? "image/png")));
+        if (call === api) {
+          const all = await call<Asset[]>(`/workspaces/${ws}/assets`);
+          setImages(all.filter(a => a.media_type === "image" && LOGO_MIMES.includes((a as Asset & { mime?: string }).mime ?? "image/png")));
+          setClips(all.filter(a => (a.media_type === "video" || a.media_type === "audio") && (a.meta?.duration ?? 0) > 0 && (a.meta?.duration ?? 0) <= 600));
+          call<typeof bookends>(`/workspaces/${ws}/bookends`).then(setBookends).catch(() => {});
+        }
       } catch (e) { setErr((e as Error).message); }
     })();
     return () => { if (timer.current) clearTimeout(timer.current); if (hideTimer.current) clearTimeout(hideTimer.current); };
@@ -132,12 +140,20 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
   const [undo, setUndo] = useState<StageState[]>([]);
   function runCmd(e: React.FormEvent) {
     e.preventDefault();
-    const r = runCommands(cmd, state, parts.map(p => ({ identity: p.identity, name: p.name })), scenes);
+    const r = runCommands(cmd, state, parts.map(p => ({ identity: p.identity, name: p.name })), scenes, Date.now(),
+      { intro: bookends.intro && { id: bookends.intro.id, name: bookends.intro.filename }, outro: bookends.outro && { id: bookends.outro.id, name: bookends.outro.filename } });
     if (!r.ok) { setSaid({ ok: false, text: r.error }); return; }
     setUndo(u => [...u.slice(-19), state]);
     if ("scene" in r) { const sc = scenes.find(x => x.id === r.scene.id); if (sc) applyScene(sc); }
     else { if (auto && r.state.focus !== state.focus) setDirector(false); change(() => r.state, true); }
     setSaid({ ok: true, text: r.said.join(" · ") }); setCmd("");
+  }
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => { if (!state.clip.visible) return; const t = setInterval(() => setClock(Date.now()), 500); return () => clearInterval(t); }, [state.clip.visible]);
+  const clipNow = clipAt(state.clip, clock);
+  function playClip(id: string) {
+    setUndo(u => [...u.slice(-19), state]);
+    change(s => ({ ...s, clip: { ...s.clip, asset_id: id, visible: true, started_at: new Date().toISOString() } }), true);
   }
   function undoLast() {
     const prev = undo[undo.length - 1]; if (!prev) return;
@@ -166,6 +182,23 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
           <ul className="mt-1 space-y-0.5 text-mute">{EXAMPLES.map(x => <li key={x}><button type="button" className="underline" onClick={() => setCmd(x)}>{x}</button></li>)}</ul>
           <p className="mt-1 text-mute">Join several with “;” or “then”. Fixed rules, no AI: it does exactly what it says, and nothing if any part isn't understood.</p></details>
       </form>
+
+      {call === api && <div className={sec} data-testid="clip-controls">
+        <div className={lbl}>Play on the stream</div>
+        {clipNow.playing
+          ? <div className="flex items-center gap-2"><span className="min-w-0 flex-1 truncate" data-testid="clip-playing">▶ {state.clip.name} · {Math.ceil(clipNow.left)} s left</span>
+              <button className="rounded border border-accent px-2 py-1 text-accent" onClick={() => change(s => ({ ...s, clip: { ...s.clip, visible: false } }), true)}>Stop</button></div>
+          : <>
+            {(bookends.intro || bookends.outro) && <div className="flex gap-1">
+              {(["intro", "outro"] as const).map(k => bookends[k] && <button key={k} className="flex-1 rounded border border-line py-1 hover:border-accent" title={bookends[k]!.filename}
+                onClick={() => playClip(bookends[k]!.id)}>Play {k}</button>)}</div>}
+            <div className="flex gap-1">
+              <select aria-label="Clip to play" className={inp} value={clipPick} onChange={e => setClipPick(e.target.value)}>
+                <option value="">Choose a video or audio file…</option>{clips.map(a => <option key={a.id} value={a.id}>{a.filename} ({(a.meta?.duration ?? 0).toFixed(0)} s)</option>)}</select>
+              <button className="rounded border border-line px-2 hover:border-accent disabled:opacity-40" disabled={!clipPick} onClick={() => playClip(clipPick)}>Play</button></div>
+          </>}
+        <p className="text-mute">Plays on the stream and the recording with its sound, then the stage comes back. Up to 10 minutes. Your preview here is silent.</p>
+      </div>}
 
       <div className={sec}>
         <div className={lbl}>Layout</div>

@@ -8,7 +8,20 @@ export type StageState = {
   bg_image: Picture; overlay: Picture;
   countdown: { visible: boolean; title: string; ends_at: string | null };
   qr: { visible: boolean; link: string; label: string; pos: "tl" | "tr" | "bl" | "br"; size: number; url: string | null };
+  clip: StageClip;
 };
+/** A video or audio file played on the stream from started_at (an intro, an outro); url/kind/duration/name come from the server. */
+export type StageClip = { asset_id: string | null; visible: boolean; started_at: string | null; url: string | null; kind: "video" | "audio" | null; duration: number | null; name: string };
+const NO_CLIP: StageClip = { asset_id: null, visible: false, started_at: null, url: null, kind: null, duration: null, name: "" };
+const MEDIA_URL = /^\/overlay\/media\/[a-f0-9]{32}\/[a-f0-9]{32}$/;
+
+/** Where a clip is at `now`: playing (and from which second) or not. Every screen works this out from the same start time. */
+export function clipAt(c: StageClip, now: number): { playing: boolean; offset: number; left: number } {
+  const start = c.started_at ? Date.parse(c.started_at) : NaN;
+  if (!c.visible || !c.url || !c.duration || Number.isNaN(start)) return { playing: false, offset: 0, left: 0 };
+  const offset = Math.max(0, (now - start) / 1000);
+  return offset < c.duration ? { playing: true, offset, left: c.duration - offset } : { playing: false, offset: c.duration, left: 0 };
+}
 export type Picture = { asset_id: string | null; url: string | null; visible: boolean };
 export const DEFAULT_STAGE: StageState = {
   layout: "grid", focus: null, offstage: [], background: "#0b0c0f", names: true,
@@ -19,6 +32,7 @@ export const DEFAULT_STAGE: StageState = {
   overlay: { asset_id: null, url: null, visible: true },
   countdown: { visible: false, title: "Starting soon", ends_at: null },
   qr: { visible: false, link: "", label: "", pos: "br", size: 16, url: null },
+  clip: NO_CLIP,
 };
 
 const OVERLAY_URL = /^\/overlay\/[a-f0-9]{32}\/[a-f0-9]{32}$/;
@@ -47,6 +61,11 @@ export function parseStage(raw: string | undefined | null): StageState {
       qr: { visible: !!o.qr?.visible, link: str(o.qr?.link, 300), label: str(o.qr?.label, 40),
         pos: ["tl", "tr", "bl", "br"].includes(o.qr?.pos) ? o.qr.pos : D.qr.pos, size: Math.min(30, Math.max(8, Number(o.qr?.size) || D.qr.size)),
         url: typeof o.qr?.url === "string" && QR_STREAM_URL.test(o.qr.url) ? o.qr.url : null },
+      clip: typeof o.clip?.url === "string" && MEDIA_URL.test(o.clip.url) ? {
+        asset_id: typeof o.clip.asset_id === "string" ? o.clip.asset_id.slice(0, 32) : null, visible: !!o.clip.visible,
+        started_at: typeof o.clip.started_at === "string" && !Number.isNaN(Date.parse(o.clip.started_at)) ? o.clip.started_at : null,
+        url: o.clip.url, kind: o.clip.kind === "audio" ? "audio" : "video", duration: Math.min(600, Math.max(0, Number(o.clip.duration) || 0)) || null,
+        name: str(o.clip.name, 120) } : { ...NO_CLIP, asset_id: typeof o.clip?.asset_id === "string" ? o.clip.asset_id.slice(0, 32) : null },
     };
   } catch { return DEFAULT_STAGE; }
 }

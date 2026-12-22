@@ -13,7 +13,7 @@ from ..deps import current_user, require_role
 from ..models import Asset, AuditLog, Studio, User, Workspace
 from ..studio_access import Actor, studio_actor
 from .. import qr as qrcodes
-from ..stage import OVERLAY_MIMES, Stage, check_sig, sign
+from ..stage import CLIP_MAX_SECONDS, OVERLAY_MIMES, Stage, check_media_sig, check_sig, sign, sign_media
 
 router = APIRouter(prefix="/workspaces/{workspace_id}/studios/{studio_id}", tags=["stage"])
 public = APIRouter(prefix="/overlay", tags=["overlay"])
@@ -36,6 +36,22 @@ def normalize(db: Session, studio: Studio, raw: dict | Stage, strict: bool) -> d
             raise HTTPException(422, f"{label} must be a PNG, JPEG or WebP image from this workspace's library")
         else:
             pic.asset_id, pic.visible = None, False
+    cl = st.clip
+    cl.url = cl.kind = cl.duration = None
+    cl.name = ""
+    if cl.asset_id:
+        a = db.get(Asset, cl.asset_id)
+        dur = float((a.meta or {}).get("duration") or 0) if a else 0
+        if a and a.workspace_id == studio.workspace_id and a.media_type in ("video", "audio") and 0 < dur <= CLIP_MAX_SECONDS:
+            cl.url, cl.kind, cl.duration, cl.name = f"/overlay/media/{a.id}/{sign_media(a.id)}", a.media_type, round(dur, 3), a.filename[:120]
+        elif strict:
+            raise HTTPException(422, f"A clip on the stream must be a video or audio file from this workspace's library, up to {CLIP_MAX_SECONDS // 60} minutes")
+        else:
+            cl.asset_id, cl.visible = None, False
+    if cl.visible and (not cl.url or not cl.started_at):
+        if strict:
+            raise HTTPException(422, "Choose a clip and when it starts")
+        cl.visible = False
     st.qr.url, st.qr.link = None, st.qr.link.strip()
     if st.qr.link:
         if qrcodes.valid(st.qr.link):
@@ -135,6 +151,17 @@ def apply_scene(workspace_id: str, studio_id: str, scene_id: str, a: Actor = Dep
     s.stage = new
     db.commit()
     return _view(s, push(s))
+
+
+@public.get("/media/{asset_id}/{sig}")
+def stage_media(asset_id: str, sig: str, db: Session = Depends(get_db)):
+    """Capability URL for one clip played on the stream (the stream page has no login). Range requests work, so a
+    screen that joins mid-clip can seek straight to the right moment."""
+    a = db.get(Asset, asset_id)
+    if not check_media_sig(asset_id, sig) or not a or a.media_type not in ("video", "audio"):
+        raise HTTPException(404, "Not found")
+    return FileResponse(storage.path(a.storage_key), media_type=a.mime,
+                        headers={"Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff"})
 
 
 @public.get("/{asset_id}/{sig}")

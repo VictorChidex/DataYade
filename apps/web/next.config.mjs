@@ -11,7 +11,7 @@ const csp = [
   `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: ${api} ${egressApi}`,
-  `media-src 'self' blob: ${api}`,
+  `media-src 'self' blob: ${api} ${egressApi}`,  // clips played on the stream load from the API (egress reaches it by its Docker address)
   // ipc.localhost: the desktop app's command channel (Tauri on Windows); unused and unreachable in a browser.
   `connect-src 'self' ${api} ${live} ${liveHttp} http://ipc.localhost${dev ? " ws://localhost:3000" : ""}`,
   "worker-src 'self' blob:",
