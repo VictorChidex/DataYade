@@ -3,7 +3,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import mailer, mfa, ratelimit, secretbox
+from .. import mailer, mfa, qr, ratelimit, secretbox
 from ..db import get_db
 from ..deps import current_user
 from ..models import AuditLog, User
@@ -46,7 +46,8 @@ def setup(body: PasswordIn, user: User = Depends(current_user), db: Session = De
     secret = mfa.new_secret()
     user.totp_secret = secretbox.seal(secret)
     db.commit()
-    return {"secret": secret, "uri": mfa.otpauth_uri(user.email, secret)}
+    uri = mfa.otpauth_uri(user.email, secret)
+    return {"secret": secret, "uri": uri, "qr": qr.data_url(uri)}
 
 
 @router.post("/2fa/enable")

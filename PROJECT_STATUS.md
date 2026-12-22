@@ -51,6 +51,12 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## QR code for two-step sign-in setup (v1.172.0)
+Setting up two-step sign-in used to mean typing a 32-character key into an authenticator app. Now the account page shows a QR code to scan, with the key and setup link still below it for anyone who can't scan.
+- **How it's made:** the code is made on the server (segno) from the authenticator link and returned inside the signed-in setup reply, as a PNG data image. The secret never goes into a URL, a log or a cache, and the public `/qr` maker still refuses non-web links like this one.
+- **Tests:** a new API test decodes the image with zxing-cpp and gets back exactly the `otpauth://` link, with the right key and issuer. The public maker refusing it is checked too. Totals: 361 API, 236 web.
+- **In the browser:** on host-check's account page, "Set up" showed the QR code (loaded, white background) above the typed key. Cancel removed it, and two-step sign-in stayed off: setup does nothing until a code from the app confirms it. The browser pane has no QR reader, so the on-screen copy wasn't decoded, and no real authenticator app was used.
+
 ## Sign-up no longer reveals which emails have accounts (v1.171.0)
 Sign-up used to answer "Email already registered", which let anyone check whether an address uses DataYade. The owner approved changing it now that real email works.
 

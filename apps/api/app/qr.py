@@ -35,6 +35,13 @@ def svg(text: str, border: int = 2) -> bytes:
     return b.getvalue()
 
 
+def data_url(text: str) -> str:
+    """A PNG data URL for text this server made itself (the 2FA setup's otpauth:// link). Never fed from a request:
+    the secret it carries stays in this one signed-in reply, not in a URL, a log or a cache."""
+    import base64
+    return "data:image/png;base64," + base64.b64encode(png(text, scale=6, border=4)).decode()
+
+
 def sign(text: str) -> str:
     return hmac.new(settings.secret_key.encode(), f"qr:{text.strip()}".encode(), hashlib.sha256).hexdigest()[:32]
 

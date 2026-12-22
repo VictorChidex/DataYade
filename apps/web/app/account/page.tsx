@@ -24,7 +24,7 @@ export default function Account() {
   const [msg, setMsg] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const [pw, setPw] = useState(""); const [confirm, setConfirm] = useState("");
   const [delCode, setDelCode] = useState("");
-  const [mfaSetup, setMfaSetup] = useState<{ secret: string; uri: string; code: string } | null>(null);
+  const [mfaSetup, setMfaSetup] = useState<{ secret: string; uri: string; qr?: string; code: string } | null>(null);
   const [recovery, setRecovery] = useState<string[] | null>(null);
   const [sec, setSec] = useState({ password: "", code: "" });
   const [pwf, setPwf] = useState({ current: "", next: "", again: "", code: "" });
@@ -87,11 +87,14 @@ export default function Account() {
         </div>}
         {!me.two_factor && !mfaSetup && <>
           <p className="text-mute">Ask for a code from an authenticator app (Google Authenticator, Authy, 1Password, Aegis…) as well as your password when you sign in.</p>
-          <form className="flex gap-2" onSubmit={e => { e.preventDefault(); run(async () => { const r = await api<{ secret: string; uri: string }>("/auth/2fa/setup", { method: "POST", body: JSON.stringify({ password: sec.password }) }); setMfaSetup({ ...r, code: "" }); setSec({ password: "", code: "" }); }); }}>
+          <form className="flex gap-2" onSubmit={e => { e.preventDefault(); run(async () => { const r = await api<{ secret: string; uri: string; qr?: string }>("/auth/2fa/setup", { method: "POST", body: JSON.stringify({ password: sec.password }) }); setMfaSetup({ ...r, code: "" }); setSec({ password: "", code: "" }); }); }}>
             <input aria-label="Password to set up two-step" type="password" autoComplete="current-password" className={inp} placeholder="Your password" value={sec.password} onChange={e => setSec({ ...sec, password: e.target.value })} />
             <button className={btn} disabled={busy || !sec.password}>Set up</button></form></>}
         {mfaSetup && <form className="space-y-2" onSubmit={e => { e.preventDefault(); run(async () => { const r = await api<{ recovery_codes: string[] }>("/auth/2fa/enable", { method: "POST", body: JSON.stringify({ code: mfaSetup.code }) }); setRecovery(r.recovery_codes); setMfaSetup(null); await load(); }, "Two-step verification is on."); }}>
-          <p>1. In your authenticator app choose “enter a setup key” and type this key (or open it on your phone: <a className="underline" href={mfaSetup.uri}>setup link</a>):</p>
+          <p>1. In your authenticator app choose “scan a QR code” and point your phone at this code:</p>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {mfaSetup.qr?.startsWith("data:image/png;base64,") && <img src={mfaSetup.qr} alt="QR code for your authenticator app" width={180} height={180} className="rounded bg-white" data-testid="totp-qr" style={{ imageRendering: "pixelated" }} />}
+          <p className="text-mute">Can't scan? Choose “enter a setup key” and type this key (or open it on your phone: <a className="underline" href={mfaSetup.uri}>setup link</a>):</p>
           <p className="select-all break-all rounded bg-raised p-2 font-mono text-sm" data-testid="totp-secret">{mfaSetup.secret}</p>
           <p>2. Enter the 6-digit code the app shows to confirm:</p>
           <div className="flex gap-2"><input aria-label="Code from your app" className={inp} inputMode="numeric" autoComplete="one-time-code" maxLength={8} placeholder="123456" value={mfaSetup.code} onChange={e => setMfaSetup({ ...mfaSetup, code: e.target.value })} />

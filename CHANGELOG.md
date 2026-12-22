@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.172.0 — QR code for two-step sign-in
+- The two-step sign-in setup shows a QR code for authenticator apps; the typed key is still there.
+
 ## 1.171.0 — Sign-up by emailed link
 - Sign-up gives the same answer for every address and creates the account only when the emailed link is opened, so it no longer reveals who has an account.
 

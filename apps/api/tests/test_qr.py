@@ -62,6 +62,21 @@ def test_codes_scan_back_to_the_same_link(c):  # noqa: F811
     assert c.get("/api/v1/qr", params={"d": LINK}).status_code == 401
 
 
+def test_two_step_setup_qr_scans_to_the_authenticator_link(c):  # noqa: F811
+    """The 2FA setup reply carries a QR code an authenticator app reads; it holds the same otpauth:// link and key."""
+    import base64
+    from tests.signup import register
+    h = {"Authorization": "Bearer " + register(c, json={"email": "qr-2fa@x.com", "password": "correct-horse-battery-1"}).json()["access_token"]}
+    s = c.post("/api/v1/auth/2fa/setup", json={"password": "correct-horse-battery-1"}, headers=h).json()
+    assert s["qr"].startswith("data:image/png;base64,")
+    text = scan(base64.b64decode(s["qr"].split(",", 1)[1]))
+    assert text == s["uri"] and text.startswith("otpauth://totp/DataYade:")
+    q = parse_qs(urlparse(text).query)
+    assert q["secret"] == [s["secret"]] and q["issuer"] == ["DataYade"]
+    # the public QR maker still refuses it: a secret must never travel in a URL
+    assert c.get("/api/v1/qr", params={"d": text}, headers=h).status_code == 422
+
+
 def test_qr_on_the_stream(c, pushed):  # noqa: F811
     h, w, s, base = setup(c, "qr2@x.com")
     st = c.put(base + "/stage", headers=h, json={"qr": {"visible": True, "link": LINK, "label": "Scan to register", "pos": "tr", "size": 18}}).json()["state"]["qr"]
