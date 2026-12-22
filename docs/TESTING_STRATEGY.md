@@ -41,4 +41,5 @@ cd apps/web && npx tsc --noEmit                         # type check
 - No browser test automation in the repo (end-to-end checks are run by hand with the built-in browser and recorded in PROJECT_STATUS.md). Playwright would need a new dependency and a browser download: ask first.
 - No multi-machine or bad-network tests for the studio (R1 in TECHNICAL_RISKS.md).
 - No PostgreSQL test run yet (R6).
-- No load tests.
+- Load: only a light sanity check (`scripts/prod-check.py`: 400 requests from 20 clients, 4 exports at once; see PRODUCTION_TEST_REPORT.md). No sustained or capacity test yet.
+- A production-mode run of the whole journey, with isolation and sign-in probes: `scripts/prod-check.py` (last run 22 Dec 2026, all passing).

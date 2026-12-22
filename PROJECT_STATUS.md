@@ -51,6 +51,24 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Production test run (v1.195.0)
+A production-level test of the whole app on this PC. Full results are in docs/PRODUCTION_TEST_REPORT.md.
+
+**How it ran:**
+- The API ran in production mode with its own database and folders, behind the production web build.
+- Every automated suite passed: API, web logic, type check, desktop and the production build. `npm audit` found 0 advisories.
+- `scripts/prod-check.py` (new) runs 35 checks against a running production API:
+  - sign-up by emailed link, upload, a saved edit, an export checked frame by frame;
+  - another account can't see or change anything (404);
+  - forged, unsigned and garbage tokens are refused (401); wrong passwords are rate-limited; huge saves are refused;
+  - refresh-token rotation and theft detection; sign-out;
+  - 400 requests from 20 clients at once (0 errors, p95 256 ms) and 4 exports at once (all done).
+- The browser walk-through on the production build passed: sign-up, the password rules, an upload with the file picker, the editor, an export, sign-out, and no Content Security Policy violations.
+
+**Found and fixed:** the interactive API docs and full route map (`/docs`, `/redoc`, `/openapi.json`) were public in production. They are now development-only; the contract file is still generated from the app. Test: `test_api_docs_only_in_development`.
+
+**Not covered:** HTTPS on a real domain, PostgreSQL, the studio across several machines, real email delivery, the AI models (GPU PC), and sustained load.
+
 ## Webinar reaction totals that last (v1.194.0)
 Webinar reactions used to be kept only in the API's memory, so a restart lost the totals. Now:
 - Each tap adds 1 to the webinar's total for that emoji in the database (one atomic update; who tapped is not kept). The totals survive restarts, and the studio's reaction strip shows them as before.

@@ -69,7 +69,14 @@ async def lifespan(_: FastAPI):
         watch.set()
 
 
-app = FastAPI(title="DataYade API", version="0.1.0", lifespan=lifespan)
+def docs_urls(env: str) -> dict:
+    """The interactive API docs (/docs, /redoc) and the machine-readable map (/openapi.json) are for development only: a
+    production server doesn't hand out a map of every route. The contract file is still made from app.openapi()."""
+    dev = env == "dev"
+    return {"docs_url": "/docs" if dev else None, "redoc_url": "/redoc" if dev else None, "openapi_url": "/openapi.json" if dev else None}
+
+
+app = FastAPI(title="DataYade API", version="0.1.0", lifespan=lifespan, **docs_urls(settings.env))
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins.split(","), allow_credentials=True,
                    allow_methods=["*"], allow_headers=["*"])
 

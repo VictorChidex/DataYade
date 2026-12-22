@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.195.0 — Production test run
+- Ran a production-level test (docs/PRODUCTION_TEST_REPORT.md) and added `scripts/prod-check.py` to repeat it.
+- The API's interactive docs and route map are no longer served in production.
+
 ## 1.194.0 — Webinar reaction totals that last
 - Webinar reaction totals are kept in the database (they survive restarts) and show in the dashboard's attendance line.
 

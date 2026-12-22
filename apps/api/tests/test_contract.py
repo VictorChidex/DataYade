@@ -12,3 +12,16 @@ def test_contract_covers_native_sign_in():
     doc = contract.document()
     assert "refresh_token" in doc["components"]["schemas"]["TokenOut"]["properties"]
     assert "/api/v1/auth/refresh" in doc["paths"]
+
+
+def test_api_docs_only_in_development():
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from app.main import docs_urls
+    for env, shown in (("dev", True), ("production", False), ("beta", False)):
+        a = FastAPI(**docs_urls(env))
+        a.get("/api/v1/ping")(lambda: {"ok": True})
+        with TestClient(a) as c:
+            for path in ("/docs", "/redoc", "/openapi.json"):
+                assert (c.get(path).status_code == 200) is shown, (env, path)
+        assert "/api/v1/ping" in a.openapi()["paths"]   # the contract can still be made from the app itself
