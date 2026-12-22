@@ -332,20 +332,6 @@
     "title": "CodeIn",
     "type": "object"
    },
-   "ConfirmIn": {
-    "properties": {
-     "token": {
-      "maxLength": 200,
-      "title": "Token",
-      "type": "string"
-     }
-    },
-    "required": [
-     "token"
-    ],
-    "title": "ConfirmIn",
-    "type": "object"
-   },
    "Countdown": {
     "description": "A \"starting soon\" card over the whole picture, counting down to ends_at (then it says the show is starting).",
     "properties": {
@@ -2390,6 +2376,41 @@
     "title": "WorkspaceOut",
     "type": "object"
    },
+   "app__routers__admin__ConfirmIn": {
+    "properties": {
+     "code": {
+      "default": "",
+      "maxLength": 32,
+      "title": "Code",
+      "type": "string"
+     },
+     "password": {
+      "maxLength": 256,
+      "minLength": 1,
+      "title": "Password",
+      "type": "string"
+     }
+    },
+    "required": [
+     "password"
+    ],
+    "title": "ConfirmIn",
+    "type": "object"
+   },
+   "app__routers__auth__ConfirmIn": {
+    "properties": {
+     "token": {
+      "maxLength": 200,
+      "title": "Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "token"
+    ],
+    "title": "ConfirmIn",
+    "type": "object"
+   },
    "app__routers__members__InviteIn": {
     "properties": {
      "email": {
@@ -2834,6 +2855,58 @@
     ]
    }
   },
+  "/api/v1/admin/confirm": {
+   "post": {
+    "description": "Password (and the 2FA code when it's on) again: gives a token for admin changes, valid CONFIRM_MINUTES.",
+    "operationId": "confirm_api_v1_admin_confirm_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/app__routers__admin__ConfirmIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Confirm",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
   "/api/v1/admin/costs": {
    "get": {
     "description": "Platform-wide use by month (newest first) and its cost at the configured rates, against the monthly budget.",
@@ -2934,6 +3007,16 @@
     "parameters": [
      {
       "in": "header",
+      "name": "x-admin-confirm",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Admin-Confirm",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
       "name": "authorization",
       "required": false,
       "schema": {
@@ -2974,6 +3057,16 @@
     "description": "on=true: stop exports, broadcasts, recordings and queued transcriptions now, and refuse new ones.\non=false: resume. Both are audit-logged.",
     "operationId": "guard_emergency_api_v1_admin_guard_emergency_post",
     "parameters": [
+     {
+      "in": "header",
+      "name": "x-admin-confirm",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Admin-Confirm",
+       "type": "string"
+      }
+     },
      {
       "in": "header",
       "name": "authorization",
@@ -3025,6 +3118,16 @@
    "put": {
     "operationId": "guard_spend_limit_api_v1_admin_guard_spend_limit_put",
     "parameters": [
+     {
+      "in": "header",
+      "name": "x-admin-confirm",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Admin-Confirm",
+       "type": "string"
+      }
+     },
      {
       "in": "header",
       "name": "authorization",
@@ -3123,6 +3226,16 @@
       "required": true,
       "schema": {
        "title": "Key",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-admin-confirm",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Admin-Confirm",
        "type": "string"
       }
      },
@@ -3235,6 +3348,16 @@
       "required": true,
       "schema": {
        "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-admin-confirm",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Admin-Confirm",
        "type": "string"
       }
      },
@@ -3586,7 +3709,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/ConfirmIn"
+        "$ref": "#/components/schemas/app__routers__auth__ConfirmIn"
        }
       }
      },

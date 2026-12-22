@@ -45,6 +45,12 @@ def login(c, email):
     return h, c.get("/api/v1/workspaces", headers=h).json()[0]["id"]
 
 
+def confirmed(c, h):
+    """Admin changes need a fresh password check: the headers with that confirmation added."""
+    t = c.post("/api/v1/admin/confirm", json={"password": PW}, headers=h).json()["token"]
+    return {**h, "X-Admin-Confirm": t}
+
+
 @pytest.fixture(scope="module")
 def project(c):
     """An exportable one-clip project and an audio asset to transcribe."""
@@ -64,7 +70,7 @@ def project(c):
 def admin(c):
     h, _ = login(c, "guard-admin@x.com")
     admin_cli.main(["grant", "guard-admin@x.com"])
-    return h
+    return confirmed(c, h)
 
 
 def test_only_admins_and_defaults(c):
@@ -140,6 +146,7 @@ def test_spend_alerts_email_admins_once_per_threshold(c, monkeypatch, tmp_path):
     import json
     h, _ = login(c, "alert-admin@x.com")
     admin_cli.main(["grant", "alert-admin@x.com"])
+    h = confirmed(c, h)
     monkeypatch.setattr(settings, "outbox_dir", tmp_path)
     with SessionLocal() as db:   # a clean slate for this month
         guard._put(db, "spend_alerts", {}, None)

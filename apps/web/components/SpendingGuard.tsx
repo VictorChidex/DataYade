@@ -3,6 +3,7 @@
 // stop (halt exports, broadcasts, recordings and queued transcriptions now). Both are audit-logged on the server.
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { adminChange } from "@/lib/adminConfirm";
 import { Alerts, alertText } from "@/lib/admin";
 
 type Guard = {
@@ -34,7 +35,7 @@ export default function SpendingGuard({ card }: { card: string }) {
 
   const stopNow = (e: React.FormEvent) => {
     e.preventDefault();
-    run(() => api<Guard>("/admin/guard/emergency", { method: "POST", body: JSON.stringify({ on: true, reason }) }), r => {
+    run(() => adminChange<Guard>("/admin/guard/emergency", { method: "POST", body: JSON.stringify({ on: true, reason }) }), r => {
       setConfirming(false); setReason("");
       const s = r.stopped;
       return s ? `Stopped ${s.broadcasts} broadcast(s), ${s.recordings} recording(s), ${s.exports} export(s) and ${s.transcriptions} queued transcription(s)${s.errors ? `; ${s.errors} could not be reached and were marked stopped` : ""}.` : "Stopped.";
@@ -56,7 +57,7 @@ export default function SpendingGuard({ card }: { card: string }) {
         <input type="checkbox" className="mt-1" data-testid="spend-limit" checked={g.spend_limit} disabled={busy}
           onChange={e => {
             const on = e.target.checked;
-            run(() => api<Guard>("/admin/guard/spend-limit", { method: "PUT", body: JSON.stringify({ on }) }),
+            run(() => adminChange<Guard>("/admin/guard/spend-limit", { method: "PUT", body: JSON.stringify({ on }) }),
               () => on ? "Spending limit on." : "Spending limit off: nothing pauses work when the budget is passed.");
           }} />
         <span>Pause new heavy work when this month&apos;s projected cost passes the budget
@@ -70,7 +71,7 @@ export default function SpendingGuard({ card }: { card: string }) {
       <div className="flex items-start gap-3 border-t border-line pt-3">
         <p className="flex-1" data-testid="alert-text">{alertText(g.alerts)}</p>
         <button className="shrink-0 rounded border border-line px-3 py-1 text-sm hover:border-accent" disabled={busy}
-          onClick={() => run(() => api<Guard>("/admin/guard/alerts/check", { method: "POST" }),
+          onClick={() => run(() => adminChange<Guard>("/admin/guard/alerts/check", { method: "POST" }),
             r => r.just_sent?.length ? `Alert sent for ${r.just_sent.map(p => `${p}%`).join(", ")}.` : "Checked: no new threshold reached.")}>Check now</button>
       </div>
 
@@ -80,7 +81,7 @@ export default function SpendingGuard({ card }: { card: string }) {
             Emergency stop is on{g.emergency.reason ? `: ${g.emergency.reason}` : ""}{g.emergency.at ? ` (since ${new Date(g.emergency.at).toLocaleString()})` : ""}.
           </p>
           <button className="rounded border border-line px-3 py-1.5 text-sm hover:border-accent" disabled={busy}
-            onClick={() => run(() => api<Guard>("/admin/guard/emergency", { method: "POST", body: JSON.stringify({ on: false }) }),
+            onClick={() => run(() => adminChange<Guard>("/admin/guard/emergency", { method: "POST", body: JSON.stringify({ on: false }) }),
               () => "Resumed: new heavy work is allowed again (unless the spending limit applies).")}>Resume</button>
         </> : !confirming ? <>
           <p className="text-mute">Emergency stop ends every live broadcast, stops recordings (what was recorded is kept), cancels exports and queued transcriptions, and refuses new ones until you resume.</p>

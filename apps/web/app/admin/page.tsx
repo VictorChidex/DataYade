@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api, ensureSession } from "@/lib/api";
 import SpendingGuard from "@/components/SpendingGuard";
+import AdminConfirm from "@/components/AdminConfirm";
+import { adminChange } from "@/lib/adminConfirm";
 import { budgetText, LIMIT_LABELS, limitChanges, mbText, Projection, unitRows, Units, usd } from "@/lib/admin";
 
 type CostMonth = { month: string; exports: number; render_minutes: number; transcription_minutes: number; broadcast_minutes: number; uploaded_gb: number; cost: number; current: boolean };
@@ -42,7 +44,7 @@ export default function Admin() {
     setErr(""); setMsg("");
     const to = plans.find(p => p.key === key)?.name ?? key;
     if (!confirm(`Move “${w.name}” (${w.owner || "no owner"}) to the ${to} plan? Its limits change at once.`)) return;
-    try { await api(`/admin/workspaces/${w.id}/plan`, { method: "PUT", body: JSON.stringify({ plan_key: key }) }); setMsg(`“${w.name}” is now on ${to}.`); await load(q); }
+    try { await adminChange(`/admin/workspaces/${w.id}/plan`, { method: "PUT", body: JSON.stringify({ plan_key: key }) }); setMsg(`“${w.name}” is now on ${to}.`); await load(q); }
     catch (x) { setErr((x as Error).message); }
   }
 
@@ -55,7 +57,7 @@ export default function Admin() {
     if (!name) { setErr("The plan needs a name"); return; }
     if (!Object.keys(changes).length && name === p.name) { setEdit(null); return; }
     try {
-      const r = await api<{ changed: string[] }>(`/admin/plans/${p.key}`, { method: "PUT", body: JSON.stringify({ name, limits: changes }) });
+      const r = await adminChange<{ changed: string[] }>(`/admin/plans/${p.key}`, { method: "PUT", body: JSON.stringify({ name, limits: changes }) });
       setMsg(`Saved ${name}: ${r.changed.map(k => LIMIT_LABELS[k]?.label ?? k).join(", ") || "no changes"}. Workspaces on it (${p.workspaces}) get the new limits at once.`);
       setEdit(null); await load(q);
     } catch (x) { setErr((x as Error).message); }
@@ -65,6 +67,7 @@ export default function Admin() {
 
   return (
     <main className="mx-auto max-w-6xl space-y-6 p-6 text-sm" data-testid="admin">
+      <AdminConfirm />
       <header className="flex items-center gap-3"><Link href="/dashboard" className="text-mute hover:text-ink">←</Link><h1 className="text-lg font-semibold">Admin</h1>
         <span className="text-xs text-mute">Plans and workspaces. Every change is written to the audit log.</span></header>
       {(msg || err) && <p role={err ? "alert" : "status"} className={err ? "text-accent" : "text-ok"}>{err || msg}</p>}

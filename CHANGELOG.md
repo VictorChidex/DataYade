@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.162.0 — Confirm admin changes
+- Admin changes (plans, workspace plans, spending guard) now ask for the password and 2FA code again, good for 10 minutes.
+
 ## 1.161.0 — Trash warnings
 - Workspace owners and admins get an email 3 days before trashed projects are deleted for good.
 

@@ -87,3 +87,8 @@ export function alertText(a: Alerts): string {
   const who = a.last ? ` (latest: ${a.last.percent}%, $${a.last.projected.toFixed(2)} expected, ${a.last.admins} admin${a.last.admins === 1 ? "" : "s"} emailed)` : "";
   return `Admins are emailed when the expected cost reaches ${list} of the budget. Sent this month: ${a.sent.map(p => `${p}%`).join(", ")}${who}.`;
 }
+
+/** Whether an admin confirmation that runs out at `validUntil` (ms) still covers a request made now (30 s margin). */
+export function confirmValid(validUntil: number, now: number): boolean {
+  return validUntil - now > 30_000;
+}

@@ -51,6 +51,20 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Admin changes need the password again (v1.162.0)
+Until now, anyone holding an admin's session (a stolen token, or a laptop left unlocked) could change plans or press the emergency stop.
+- **Rule:** admin *changes* now need a fresh confirmation. That covers editing a plan's limits, moving a workspace to another plan, the spending limit, "Check now" for alerts, and the emergency stop. Looking at the admin pages doesn't need it.
+- **Confirming:** `POST /admin/confirm` checks the password, plus the 2FA code when 2FA is on. It is rate-limited to 10 tries per 10 minutes and written to the audit log. It returns a 10-minute confirmation, which the page sends as `X-Admin-Confirm`.
+- **The confirmation is limited:** it is not a session, so it can't call the API by itself. It only works for the admin who made it, and a session token can't stand in for it.
+- **Admin page:** a "Confirm it's you" dialog asks for the password (and code) the first time a change needs it, then retries the change. It shows the error if the password is wrong. Cancel leaves everything as it was ("Cancelled: the change was not made"). The confirmation is kept only in the page's memory.
+
+How it was checked:
+- **Tests:** 1 new API test (looking is free; changes need confirming; wrong password; non-admins; not a session; tied to its admin; session token refused; expiry; 10-try limit) and 1 web test. The existing admin and spending-guard tests now confirm first. Totals: 339 API, 222 web. The API contract was regenerated (143 paths).
+- **In the browser:** the local test account was made an admin for the check and has since been revoked.
+  - **First change:** "Check now" opened the dialog. A wrong password showed "That password is not right", and the right one (filled by the page itself) ran the check.
+  - **Within 10 minutes:** moving the test workspace to Creator and back to Free didn't ask again.
+  - **After a reload:** it asked again, and Cancel made no change.
+
 ## Trash warning emails (v1.161.0)
 Projects in the trash are removed for good after 30 days. Until now that happened without any warning.
 - **Email:** when 3 days or fewer are left, the workspace's owners and admins (the people who can restore) get one email per workspace. It lists each project with the days left and the date, and links to the dashboard's trash. Example subject: "1 project will soon be deleted for good". Editors and viewers aren't emailed.

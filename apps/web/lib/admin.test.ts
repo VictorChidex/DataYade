@@ -63,3 +63,10 @@ test("unit costs: nothing to divide by, sub-cent rates and AI not built", () => 
   assert.equal(by["Per AI generation"].value, "not built yet");
   assert.equal(by["Per minute transcribed"].value, "$0.002");
 });
+
+test("confirmValid: an admin confirmation stops counting 30 s before it runs out", async () => {
+  const { confirmValid } = await import("./admin.ts");
+  assert.equal(confirmValid(0, 1000), false);
+  assert.equal(confirmValid(100_000, 60_000), true);
+  assert.equal(confirmValid(100_000, 75_000), false);
+});

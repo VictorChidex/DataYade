@@ -1,15 +1,16 @@
 """Admin pages' API: every workspace with its plan and this month's usage, moving a workspace to another plan, and
 editing a plan's limits. Only accounts with users.is_admin (set with `python -m app.admin grant EMAIL`); every change
 is written to the audit log."""
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import costs, guard, usage as usage_mod
+from .. import costs, guard, mfa, ratelimit, usage as usage_mod
 from ..db import get_db
 from ..deps import current_user
 from ..models import Asset, AuditLog, Membership, Plan, User, Workspace
+from ..security import make_token, read_claims, verify_password
 from ..plans import DEFAULT_PLANS
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -22,6 +23,36 @@ def admin_user(user: User = Depends(current_user)) -> User:
     if not user.is_admin:
         raise HTTPException(403, "Admins only")
     return user
+
+
+CONFIRM_MINUTES = 10
+CONFIRM_NEEDED = "Confirm it's you to make admin changes"   # the admin page asks for the password when it sees this
+
+
+def confirmed_admin(admin: User = Depends(admin_user), x_admin_confirm: str = Header(default="")) -> User:
+    """Changes (plans, limits, the spending guard) need a recent password check (and 2FA code), not just a session:
+    a stolen session token alone can look but not change anything."""
+    claims = read_claims(x_admin_confirm, scope="admin-confirm") if x_admin_confirm else None
+    if not claims or claims.get("sub") != admin.id:
+        raise HTTPException(403, CONFIRM_NEEDED)
+    return admin
+
+
+class ConfirmIn(BaseModel):
+    password: str = Field(min_length=1, max_length=256)
+    code: str = Field(default="", max_length=32)
+
+
+@router.post("/confirm")
+def confirm(body: ConfirmIn, admin: User = Depends(admin_user), db: Session = Depends(get_db)):
+    """Password (and the 2FA code when it's on) again: gives a token for admin changes, valid CONFIRM_MINUTES."""
+    ratelimit.hit(f"admin-confirm:{admin.id}", 10, 600, "Too many tries; wait a few minutes")
+    if not verify_password(body.password, admin.password_hash):
+        raise HTTPException(401, "That password is not right")
+    mfa.require_second_factor(db, admin, body.code)
+    db.add(AuditLog(actor_id=admin.id, action="admin.confirmed"))
+    db.commit()
+    return {"token": make_token(admin.id, CONFIRM_MINUTES, scope="admin-confirm"), "expires_in": CONFIRM_MINUTES * 60}
 
 
 @router.get("/plans")
@@ -39,7 +70,7 @@ class PlanEdit(BaseModel):
 
 
 @router.put("/plans/{key}")
-def edit_plan(key: str, body: PlanEdit, admin: User = Depends(admin_user), db: Session = Depends(get_db)):
+def edit_plan(key: str, body: PlanEdit, admin: User = Depends(confirmed_admin), db: Session = Depends(get_db)):
     p = db.get(Plan, key)
     if not p:
         raise HTTPException(404, "No such plan")
@@ -97,7 +128,7 @@ class PlanChange(BaseModel):
 
 
 @router.put("/workspaces/{workspace_id}/plan")
-def change_plan(workspace_id: str, body: PlanChange, admin: User = Depends(admin_user), db: Session = Depends(get_db)):
+def change_plan(workspace_id: str, body: PlanChange, admin: User = Depends(confirmed_admin), db: Session = Depends(get_db)):
     w = db.get(Workspace, workspace_id)
     if not w:
         raise HTTPException(404, "No such workspace")
@@ -133,20 +164,20 @@ def guard_status(admin: User = Depends(admin_user), db: Session = Depends(get_db
 
 
 @router.post("/guard/alerts/check")
-def guard_check_alerts(admin: User = Depends(admin_user), db: Session = Depends(get_db)):
+def guard_check_alerts(admin: User = Depends(confirmed_admin), db: Session = Depends(get_db)):
     """Run the spending alert check now (it also runs every few minutes). Returns the status with the thresholds just sent."""
     sent = guard.check_alerts(db)
     return {**guard.status(db), "just_sent": sent}
 
 
 @router.put("/guard/spend-limit")
-def guard_spend_limit(body: SpendLimitIn, admin: User = Depends(admin_user), db: Session = Depends(get_db)):
+def guard_spend_limit(body: SpendLimitIn, admin: User = Depends(confirmed_admin), db: Session = Depends(get_db)):
     guard.set_spend_limit(db, body.on, admin.id)
     return guard.status(db)
 
 
 @router.post("/guard/emergency")
-def guard_emergency(body: EmergencyIn, admin: User = Depends(admin_user), db: Session = Depends(get_db)):
+def guard_emergency(body: EmergencyIn, admin: User = Depends(confirmed_admin), db: Session = Depends(get_db)):
     """on=true: stop exports, broadcasts, recordings and queued transcriptions now, and refuse new ones.
     on=false: resume. Both are audit-logged."""
     stopped = None
