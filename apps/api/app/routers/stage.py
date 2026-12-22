@@ -402,6 +402,21 @@ def _editor_studio(db: Session, user: User, workspace_id: str, studio_id: str) -
     return s
 
 
+def find_template(db: Session, workspace_id: str, template_id: str) -> dict:
+    t = next((x for x in (db.get(Workspace, workspace_id).studio_templates or []) if x["id"] == template_id), None)
+    if not t:
+        raise HTTPException(404, "Template not found")
+    return t
+
+
+def fill_from_template(db: Session, s: Studio, t: dict) -> None:
+    """The template's scenes (fresh ids, checked again for this studio), rundown (from the top) and custom layout."""
+    s.scenes = [{"id": uuid4().hex[:12], "name": x["name"], "state": normalize(db, s, x["state"], strict=False)} for x in t.get("scenes", [])][:MAX_SCENES]
+    s.rundown = {"steps": [{"id": uuid4().hex[:12], **x} for x in t.get("steps", [])][:MAX_STEPS], "at": -1}
+    cur = normalize(db, s, s.stage or {}, strict=False)
+    s.stage = normalize(db, s, {**cur, "custom": t.get("custom", [])}, strict=False)
+
+
 @router.get("/templates")
 def list_templates(workspace_id: str, studio_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
     _editor_studio(db, user, workspace_id, studio_id)
@@ -454,13 +469,8 @@ def load_template(workspace_id: str, studio_id: str, template_id: str, user: Use
     now is left alone (except a custom layout showing now takes the template's boxes). Pictures or clips deleted since
     the template was saved are dropped quietly, as when applying an old scene."""
     s = _editor_studio(db, user, workspace_id, studio_id)
-    t = next((x for x in (db.get(Workspace, workspace_id).studio_templates or []) if x["id"] == template_id), None)
-    if not t:
-        raise HTTPException(404, "Template not found")
-    s.scenes = [{"id": uuid4().hex[:12], "name": x["name"], "state": normalize(db, s, x["state"], strict=False)} for x in t.get("scenes", [])][:MAX_SCENES]
-    s.rundown = {"steps": [{"id": uuid4().hex[:12], **x} for x in t.get("steps", [])][:MAX_STEPS], "at": -1}
-    cur = normalize(db, s, s.stage or {}, strict=False)
-    s.stage = normalize(db, s, {**cur, "custom": t.get("custom", [])}, strict=False)
+    t = find_template(db, workspace_id, template_id)
+    fill_from_template(db, s, t)
     db.add(AuditLog(actor_id=user.id, action="studio_template.loaded", detail={"workspace": workspace_id, "studio": s.id, "template": template_id}))
     db.commit()
     synced = push(s)

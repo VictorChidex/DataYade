@@ -2089,6 +2089,18 @@
       "minLength": 1,
       "title": "Name",
       "type": "string"
+     },
+     "template_id": {
+      "anyOf": [
+       {
+        "maxLength": 12,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Template Id"
      }
     },
     "required": [
@@ -9677,6 +9689,57 @@
      }
     },
     "summary": "Update Settings",
+    "tags": [
+     "workspaces"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/studio-templates": {
+   "get": {
+    "description": "The workspace's studio templates, to start a new studio from (editors and owners).",
+    "operationId": "studio_templates_api_v1_workspaces__workspace_id__studio_templates_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Studio Templates",
     "tags": [
      "workspaces"
     ]

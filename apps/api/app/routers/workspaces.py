@@ -139,3 +139,11 @@ def set_bookends(workspace_id: str, body: BookendsIn, user: User = Depends(curre
     db.add(AuditLog(actor_id=user.id, workspace_id=workspace_id, action="workspace.bookends", detail=out))
     db.commit()
     return get_bookends(workspace_id, user, db)
+
+
+@router.get("/{workspace_id}/studio-templates")
+def studio_templates(workspace_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """The workspace's studio templates, to start a new studio from (editors and owners)."""
+    require_role(db, user, workspace_id, "editor")
+    from .stage import _summary
+    return [_summary(t) for t in (db.get(Workspace, workspace_id).studio_templates or [])]

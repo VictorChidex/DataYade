@@ -51,6 +51,22 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## New studio from a template (v1.180.0)
+Follow-up to studio templates: a new studio can start with a template's scenes, rundown and custom layout straight from the dashboard.
+
+**On the dashboard:** when the workspace has studio templates, the "Live studios" form has a "New studio starts from" list next to the name: "Empty studio" or, for example, "From 'Weekly show' (1 scene, 3 steps)". Create studio makes the studio already filled in.
+
+**How it works:**
+- `POST /workspaces/{id}/studios` takes an optional `template_id`. A missing template returns 404 before anything is created.
+- The template is applied with the same code as Load in the studio: fresh ids, the rundown from the top, every scene checked for this studio. It is recorded in the audit log.
+- New `GET /workspaces/{id}/studio-templates` lists the templates for editors and owners. Others see no list.
+
+**How it was checked:**
+- **Tests:** 1 new API test. Totals: 370 API, 252 web.
+- **In the browser** (my feat-check account):
+  - The first try picked the wrong list: the project form's template picker had the same accessible name, "Start from". The studio picker is now "New studio starts from".
+  - Then "Episode 4" was created from "Weekly show". It opened with the 3 rundown steps (at step 1), the scene, and the Custom layout button, with the live stage on the default grid.
+
 ## Studio templates (v1.179.0)
 A show can be reused: save one studio's scenes, rundown and custom layout as a workspace template, then load it into another studio (next week's episode, a second host's studio). Brand kits carry a look; templates carry the show.
 

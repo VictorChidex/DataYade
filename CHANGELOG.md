@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.180.0 — New studio from a template
+- On the dashboard, a new studio can start from a studio template, with its scenes, rundown and custom layout already in place.
+
 ## 1.179.0 — Studio templates
 - Save a studio's scenes, rundown and custom layout as a workspace template and load them into another studio in one click.
 

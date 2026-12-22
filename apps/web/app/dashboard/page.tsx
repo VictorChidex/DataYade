@@ -62,6 +62,8 @@ export default function Dashboard() {
   useEffect(() => { api<typeof starters>("/starters").then(setStarters).catch(() => setStarters([])); }, []);
   const [studios, setStudios] = useState<{ id: string; name: string }[]>([]);
   const [sname, setSname] = useState("");
+  const [stpls, setStpls] = useState<{ id: string; name: string; scenes: string[]; steps: number }[]>([]);
+  const [stpl, setStpl] = useState("");
   const [err, setErr] = useState("");
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
@@ -72,6 +74,7 @@ export default function Dashboard() {
   const loadWs = useCallback(() => api<Workspace[]>("/workspaces").then(w => { setWs(w); return w; }), []);
 
   const load = useCallback(async (id: string) => {
+    api<{ id: string; name: string; scenes: string[]; steps: number }[]>(`/workspaces/${id}/studio-templates`).then(setStpls).catch(() => setStpls([]));   // editors only; others get none
     try {
       const [p, a, u] = await Promise.all([
         api<Project[]>(`/workspaces/${id}/projects`),
@@ -144,7 +147,7 @@ export default function Dashboard() {
   }
   async function createStudio(e: React.FormEvent) {
     e.preventDefault(); setErr("");
-    try { await api(`/workspaces/${cur}/studios`, { method: "POST", body: JSON.stringify({ name: sname }) }); setSname(""); load(cur); }
+    try { await api(`/workspaces/${cur}/studios`, { method: "POST", body: JSON.stringify({ name: sname, template_id: stpl || null }) }); setSname(""); setStpl(""); load(cur); }
     catch (x) { setErr((x as Error).message); }
   }
   // files dropped on the media library from the computer: uploaded one by one
@@ -340,6 +343,9 @@ export default function Dashboard() {
           <h2 className="mb-3 text-sm font-medium text-mute uppercase tracking-wide">Live studios</h2>
           <form onSubmit={createStudio} className="mb-4 flex gap-2">
             <input required value={sname} onChange={e => setSname(e.target.value)} placeholder="New studio name" className="rounded-md bg-raised border border-line px-3 py-2 text-sm" />
+            {stpls.length > 0 && <select aria-label="New studio starts from" value={stpl} onChange={e => setStpl(e.target.value)} className="rounded-md bg-raised border border-line px-2 py-2 text-sm">
+              <option value="">Empty studio</option>
+              {stpls.map(t => <option key={t.id} value={t.id}>From “{t.name}” ({t.scenes.length} scene{t.scenes.length === 1 ? "" : "s"}, {t.steps} step{t.steps === 1 ? "" : "s"})</option>)}</select>}
             <button className="rounded-md bg-accent px-4 text-sm font-medium text-black">Create studio</button>
           </form>
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

@@ -24,6 +24,7 @@ public = APIRouter(prefix="/guest", tags=["guest"])
 
 class StudioIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
+    template_id: str | None = Field(default=None, max_length=12)   # start with a studio template's scenes, rundown and custom layout
 
 
 class StudioOut(BaseModel):
@@ -91,6 +92,13 @@ def _lk(fn, *a, **kw):
 def create_studio(workspace_id: str, body: StudioIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     require_role(db, user, workspace_id, "editor")
     s = Studio(workspace_id=workspace_id, name=body.name, room_name=f"st-{secrets.token_urlsafe(18)}", created_by=user.id)
+    if body.template_id:
+        from .stage import fill_from_template, find_template
+        t = find_template(db, workspace_id, body.template_id)   # 404 before anything is created
+        db.add(s)
+        db.flush()
+        fill_from_template(db, s, t)
+        db.add(AuditLog(actor_id=user.id, action="studio_template.loaded", detail={"workspace": workspace_id, "studio": s.id, "template": t["id"], "new": True}))
     db.add(s)
     db.commit()
     return s
