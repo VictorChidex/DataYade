@@ -166,6 +166,12 @@ unique(user_id, workspace_id)
 | workspace_id | varchar(32) | no | FK → workspaces.id, indexed |
 | name | varchar(160) | no |  |
 | kind | varchar(24) | no | video \| audio (v1.167.0: chosen by the user or the starter; sets the editor's default export) |
+| review_status | varchar(16) | no | approval stage: "" \| review \| approved \| changes (migration 0034) |
+| review_note | varchar(300) | no | the last request's or decision's note |
+| review_requested_by | varchar(32) | no | user who asked for the review |
+| reviewed_by | varchar(32) | no | owner/admin who decided |
+| review_revision | integer | yes | the revision asked about or approved (a later revision = edited since) |
+| review_at | datetime | yes | |
 | revision | integer | no |  |
 | folder | varchar(80) | no |  |
 | is_template | boolean | no |  |

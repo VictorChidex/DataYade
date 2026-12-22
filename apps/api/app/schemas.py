@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Any
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
@@ -77,6 +78,10 @@ class ProjectOut(ORM):
     revision: int
     folder: str = ""
     is_template: bool = False
+    review_status: str = ""
+    review_note: str = ""
+    review_revision: int | None = None
+    review_at: datetime | None = None
     document: dict[str, Any]
 
 

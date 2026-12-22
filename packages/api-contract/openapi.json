@@ -1254,6 +1254,39 @@
       "title": "Name",
       "type": "string"
      },
+     "review_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Review At"
+     },
+     "review_note": {
+      "default": "",
+      "title": "Review Note",
+      "type": "string"
+     },
+     "review_revision": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Review Revision"
+     },
+     "review_status": {
+      "default": "",
+      "title": "Review Status",
+      "type": "string"
+     },
      "revision": {
       "title": "Revision",
       "type": "integer"
@@ -1517,6 +1550,26 @@
      "password"
     ],
     "title": "ResetIn",
+    "type": "object"
+   },
+   "ReviewIn": {
+    "properties": {
+     "action": {
+      "pattern": "^(request|withdraw|approve|changes)$",
+      "title": "Action",
+      "type": "string"
+     },
+     "note": {
+      "default": "",
+      "maxLength": 300,
+      "title": "Note",
+      "type": "string"
+     }
+    },
+    "required": [
+     "action"
+    ],
+    "title": "ReviewIn",
     "type": "object"
    },
    "RoleIn": {
@@ -8647,6 +8700,78 @@
      }
     },
     "summary": "Restore Project",
+    "tags": [
+     "projects"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/projects/{project_id}/review": {
+   "post": {
+    "description": "The approval stage. Editors ask for a review (or withdraw it); owners and admins approve the revision asked about or\nask for changes. An approval is for that revision: editing afterwards shows as \"edited since approval\" (the status\nstays, the revision tells). Each step notifies the other side. Like filing, it leaves \"last edited\" alone.",
+    "operationId": "review_api_v1_workspaces__workspace_id__projects__project_id__review_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReviewIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProjectOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Review",
     "tags": [
      "projects"
     ]

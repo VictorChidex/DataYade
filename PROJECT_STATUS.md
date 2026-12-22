@@ -51,6 +51,42 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Approval stage (v1.168.0)
+Roadmap phase 8 asks for an approval stage before clips go out. A project can now be sent for review and approved, all from the dashboard.
+- **Steps:**
+  - An editor clicks **Ask for review** and can add a note. They can **Withdraw review** while it waits.
+  - Owners and admins see **Approve** and **Ask for changes**. Asking for changes needs a note saying what should change.
+- **Notifications:** a request notifies the owners and admins (not the person asking), and a decision notifies the person who asked, through the v1.166.0 bell. Each step is also in the workspace activity history.
+- **Dashboard:**
+  - **Badges:** each card shows "In review", "Changes asked" or "Approved ✓", with the note.
+  - **Edited since approval:** an approval covers the revision approved. A later edit shows "Edited since approval" and offers a new request.
+  - **Filter:** a "N waiting for review" button shows only projects waiting.
+- **API:**
+  - `POST /workspaces/{w}/projects/{id}/review` takes `request`, `withdraw`, `approve` or `changes`, plus an optional note.
+  - Editors can request and withdraw; owners and admins decide.
+  - Six columns were added to `projects` (migration 0034).
+  - Like filing, a review step doesn't change "last edited".
+
+How it was checked:
+- **Tests:** 1 API test covering the whole flow:
+  - **Roles:** viewers refused, editors can't approve, decisions need a waiting request;
+  - **Notifications:** sent with the note and link, and not sent to yourself;
+  - **Changes:** a note is required;
+  - **Revisions:** asking again after an edit records the new revision; an edit after approval keeps "approved" with the older revision;
+  - **Withdrawing:** only from "review";
+  - **Other workspaces:** refused;
+  - **Activity:** entries written.
+  
+  Plus 2 web tests (badges, actions by role and state). Totals: 350 API, 233 web. Contract regenerated (149 paths).
+- **In the browser:** as the local test host, I created "Review check" in a separate tab.
+  - **Requesting:** "Ask for review" with a note showed "In review" with the note, "1 waiting for review", and Approve / Ask for changes / Withdraw.
+  - **Asking for changes:** the note field was required. With a note, the card showed "Changes asked" with the note.
+  - **Approving:** I asked again and approved. The card showed "Approved ✓" and the waiting count went away.
+  - **Editing afterwards:** renaming the project turned the badge into "Edited since approval" and brought back "Ask for review".
+  - **Activity:** the history listed each step in order.
+  - **Cleanup:** the project was deleted for good. The test account's other projects, studio and file (added by hand) were left alone.
+- **Not seen live:** notifications to another person. The test workspace has one member, and you aren't notified about your own steps. The test above covers them.
+
 ## Project types (v1.167.0)
 Roadmap phase 1's last open item. Projects always had a "kind" in the database, but nobody could choose it and nothing used it. Now a project is **Video** or **Audio**.
 - **Creating:** a blank project gets a type picker (🎬 Video / 🎙️ Audio). A starter sets the type itself: "Podcast episode" makes an audio project, the others video.

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.168.0 — Approval stage
+- Projects can be sent for review: editors ask, owners and admins approve or ask for changes, and both sides get a notification. The dashboard shows where each project stands.
+
 ## 1.167.0 — Project types
 - Projects are Video or Audio: pick one when creating, filter by it on the dashboard and change it later. Audio projects export MP3 by default.
 

@@ -76,6 +76,13 @@ class Project(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)  # set = in the trash
     trash_warned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)  # "deleted soon" email sent
+    # approval stage: "" (none) | review (asked for) | approved | changes (changes asked for)
+    review_status: Mapped[str] = mapped_column(String(16), default="", server_default="")
+    review_note: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    review_requested_by: Mapped[str] = mapped_column(String(32), default="", server_default="")
+    reviewed_by: Mapped[str] = mapped_column(String(32), default="", server_default="")
+    review_revision: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)  # the revision asked about / approved
+    review_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
 
 
 class Asset(Base):

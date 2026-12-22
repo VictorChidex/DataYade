@@ -17,6 +17,10 @@ export function activityText(i: ActivityItem): string {
     case "project.trashed": return `moved project ${q(d.name)} to the trash`;
     case "project.restored": return `restored project ${q(d.name)} from the trash`;
     case "project.deleted": return `deleted project ${q(d.name)} for good`;
+    case "project.review_requested": return `asked for a review of ${q(d.name)}`;
+    case "project.review_withdrawn": return `withdrew the review request for ${q(d.name)}`;
+    case "project.approved": return `approved ${q(d.name)}`;
+    case "project.changes_requested": return `asked for changes to ${q(d.name)}`;
     case "project.trash_emptied": return `emptied the trash (${d.count} project${d.count === 1 ? "" : "s"})`;
     case "asset.deleted": return `deleted the file ${q(d.name)}`;
     case "asset.proxy_retry": return "retried a preview copy";

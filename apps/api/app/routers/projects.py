@@ -10,7 +10,8 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from ..db import get_db
 from ..deps import current_user, require_role
-from ..models import AuditLog, Project, User
+from .. import notify
+from ..models import AuditLog, Membership, Project, User
 from ..timeline import Timeline
 from ..schemas import ProjectIn, ProjectOut, ProjectUpdate, clean_folder
 from ..starters import STARTERS
@@ -109,6 +110,52 @@ def update_project(workspace_id: str, project_id: str, body: ProjectUpdate,
     db.commit()
     if res.rowcount == 0:
         raise HTTPException(409, "Project was modified elsewhere; reload and retry")
+    db.refresh(p)
+    return p
+
+
+class ReviewIn(BaseModel):
+    action: str = Field(pattern=r"^(request|withdraw|approve|changes)$")
+    note: str = Field(default="", max_length=300)
+
+
+@router.post("/{project_id}/review", response_model=ProjectOut)
+def review(workspace_id: str, project_id: str, body: ReviewIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """The approval stage. Editors ask for a review (or withdraw it); owners and admins approve the revision asked about or
+    ask for changes. An approval is for that revision: editing afterwards shows as "edited since approval" (the status
+    stays, the revision tells). Each step notifies the other side. Like filing, it leaves "last edited" alone."""
+    p = _get(db, user, workspace_id, project_id, "editor")
+    who = user.name or user.email.split("@")[0]
+    link = f"/editor/{workspace_id}/{p.id}"
+    note = body.note.strip()
+    now = datetime.now(timezone.utc)
+    if body.action == "request":
+        if p.is_template:
+            raise HTTPException(409, "Templates are not reviewed")
+        values = dict(review_status="review", review_note=note, review_requested_by=user.id, reviewed_by="", review_revision=p.revision)
+        action, tell = "project.review_requested", [m.user_id for m in db.scalars(select(Membership).where(
+            Membership.workspace_id == workspace_id, Membership.role.in_(("owner", "admin")), Membership.user_id != user.id))]
+        text = f"{who} asked for a review of “{p.name}”" + (f": {note}" if note else "")
+    elif body.action == "withdraw":
+        if p.review_status != "review":
+            raise HTTPException(409, "No review is waiting")
+        values, action, tell, text = dict(review_status="", review_note="", review_revision=None), "project.review_withdrawn", [], ""
+    else:
+        require_role(db, user, workspace_id, "admin")
+        if p.review_status != "review":
+            raise HTTPException(409, "Nobody has asked for a review of this project")
+        if body.action == "changes" and not note:
+            raise HTTPException(422, "Say what should change")
+        approve = body.action == "approve"
+        values = dict(review_status="approved" if approve else "changes", review_note=note, reviewed_by=user.id, review_revision=p.revision)
+        action = "project.approved" if approve else "project.changes_requested"
+        tell = [p.review_requested_by] if p.review_requested_by and p.review_requested_by != user.id else []
+        text = (f"{who} approved “{p.name}”" if approve else f"{who} asked for changes to “{p.name}”") + (f": {note}" if note else "")
+    db.execute(update(Project).where(Project.id == p.id).values(**values, review_at=now, updated_at=Project.updated_at))
+    db.add(AuditLog(actor_id=user.id, action=action, detail={"workspace": workspace_id, "name": p.name}))
+    db.commit()
+    for uid in tell:
+        notify.add(db, uid, workspace_id, action, text, link)
     db.refresh(p)
     return p
 

@@ -13,6 +13,7 @@ import ActivityLog from "@/components/ActivityLog";
 import BroadcastHistory from "@/components/BroadcastHistory";
 import ContentCalendar from "@/components/ContentCalendar";
 import NotificationBell from "@/components/NotificationBell";
+import { ACTION_LABELS, needsReview, reviewActions, reviewBadge } from "@/lib/review";
 import ProxyBadge from "@/components/ProxyBadge";
 import FolderChips from "@/components/FolderChips";
 import { MEDIA_DRAG, pickDropped, noMatchText, captionBadge, captionsPending, proxyWaiting, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagCounts, tagQuery } from "@/lib/media";
@@ -34,7 +35,9 @@ export default function Dashboard() {
   const [folder, setFolder] = useState(ALL_FOLDERS);
   const vf = validFolder(projects, folder), fl = folderList(projects);
   const [tf, setTf] = useState<TypeFilter>("all");
-  const shown = filterSortProjects(byType(inFolder(projects, vf), tf), q, sort);
+  const [onlyReview, setOnlyReview] = useState(false);
+  const [reviewing, setReviewing] = useState<{ id: string; action: "request" | "changes"; note: string } | null>(null);
+  const shown = filterSortProjects(byType(inFolder(projects, vf), tf), q, sort).filter(p => !onlyReview || p.review_status === "review");
   const [moving, setMoving] = useState<{ id: string; folder: string } | null>(null);
   const [folderEdit, setFolderEdit] = useState<string | null>(null);
   const [dropOn, setDropOn] = useState<string | null>(null);
@@ -269,6 +272,9 @@ export default function Dashboard() {
             {(["all", "video", "audio"] as TypeFilter[]).map(t => <button key={t} aria-pressed={tf === t} onClick={() => setTf(t)}
               className={`rounded-full border px-2.5 py-1 ${tf === t ? "border-accent text-ink" : "border-line text-mute hover:text-ink"}`}>{t === "all" ? "All types" : TYPE_LABELS[t]} <span className="text-mute">{n[t]}</span></button>)}
           </div> : null; })()}
+          {(needsReview(projects) > 0 || onlyReview) && <div className="mb-3 text-xs" data-testid="review-filter">
+            <button aria-pressed={onlyReview} onClick={() => setOnlyReview(v => !v)} className={`rounded-full border px-2.5 py-1 ${onlyReview ? "border-accent text-ink" : "border-line text-mute hover:text-ink"}`}>
+              {onlyReview ? "Showing projects waiting for review · show all" : `${needsReview(projects)} waiting for review`}</button></div>}
           {projects.length > 1 && <div className="mb-3 flex flex-wrap gap-2">
             <input aria-label="Search projects" type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search projects" className="min-w-0 flex-1 rounded-md bg-raised border border-line px-3 py-1.5 text-sm" />
             <select aria-label="Sort projects" value={sort} onChange={e => { if (isSortKey(e.target.value)) { setSort(e.target.value); savePrefs({ projectSort: e.target.value }, []); } }} className="rounded-md bg-raised border border-line px-2 py-1.5 text-sm">
@@ -287,8 +293,19 @@ export default function Dashboard() {
                     <button type="button" className="text-xs text-mute underline" onClick={() => setRenaming(null)}>Cancel</button>
                   </form>
                 ) : (
-                  <Link href={`/editor/${cur}/${p.id}`} className="block p-4 pb-2"><div className="font-medium">{p.name}</div><div className="text-xs text-mute">{p.folder && vf === ALL_FOLDERS && <span data-testid="project-folder">📁 {p.folder} · </span>}<span data-testid="project-type">{typeLabel(p.kind)}</span> · rev {p.revision} · open editor →</div></Link>
+                  <Link href={`/editor/${cur}/${p.id}`} className="block p-4 pb-2"><div className="font-medium">{p.name}</div><div className="text-xs text-mute">{p.folder && vf === ALL_FOLDERS && <span data-testid="project-folder">📁 {p.folder} · </span>}<span data-testid="project-type">{typeLabel(p.kind)}</span> · rev {p.revision} · open editor →</div>
+                    {(() => { const b = reviewBadge(p); return b && <div className="mt-1 text-xs" data-testid="review-badge">
+                      <span className={`rounded px-1.5 py-0.5 ${b.tone === "ok" ? "bg-ok/20 text-ok" : b.tone === "warn" ? "bg-accent/20 text-accent" : "bg-raised text-mute"}`}>{b.text}</span>
+                      {p.review_note && <span className="ml-1 text-mute">“{p.review_note}”</span>}</div>; })()}</Link>
                 )}
+                {reviewing?.id === p.id && <form className="flex flex-wrap items-center gap-2 px-4 pb-2 text-xs" data-testid="review-form" onSubmit={async e => { e.preventDefault();
+                    try { await api(`/workspaces/${cur}/projects/${p.id}/review`, { method: "POST", body: JSON.stringify({ action: reviewing.action, note: reviewing.note }) }); setReviewing(null); load(cur); } catch (x) { setErr((x as Error).message); } }}>
+                  <input aria-label={reviewing.action === "changes" ? "What should change" : "Note for the reviewer"} autoFocus maxLength={300} required={reviewing.action === "changes"}
+                    placeholder={reviewing.action === "changes" ? "What should change?" : "Note for the reviewer (optional)"} value={reviewing.note}
+                    onChange={e => setReviewing({ ...reviewing, note: e.target.value })} onKeyDown={e => { if (e.key === "Escape") setReviewing(null); }} className="min-w-0 flex-1 rounded border border-line bg-raised px-2 py-1" />
+                  <button className="rounded bg-accent px-3 py-1 font-medium text-black">{ACTION_LABELS[reviewing.action]}</button>
+                  <button type="button" className="text-mute underline" onClick={() => setReviewing(null)}>Cancel</button>
+                </form>}
                 {moving?.id === p.id && <form className="flex flex-wrap items-center gap-2 px-4 pb-2 text-xs" onSubmit={async e => { e.preventDefault();
                     try { await api(`/workspaces/${cur}/projects/${p.id}/folder`, { method: "PUT", body: JSON.stringify({ folder: cleanFolder(moving.folder) }) }); setMoving(null); load(cur); } catch (x) { setErr((x as Error).message); } }}>
                   <input aria-label="Move to folder" autoFocus list="dy-folders" maxLength={80} placeholder="Folder (empty = none)" value={moving.folder} onChange={e => setMoving({ id: p.id, folder: e.target.value })} onKeyDown={e => { if (e.key === "Escape") setMoving(null); }} className="min-w-0 flex-1 rounded border border-line bg-raised px-2 py-1" />
@@ -305,6 +322,9 @@ export default function Dashboard() {
                     <button className="hover:text-ink" onClick={() => duplicateProject(p.id)}>Duplicate</button>
                     {canEdit && <button className="hover:text-ink" onClick={() => saveAsTemplate(p)} title="Keep a copy of this project as a starting point for new ones">Save as template</button>}
                     {canEdit && <button className="hover:text-ink" onClick={() => setMoving({ id: p.id, folder: p.folder ?? "" })}>Move to folder</button>}
+                    {!p.is_template && reviewActions(p, ws.find(x => x.id === cur)?.role ?? "").map(a => <button key={a} className="hover:text-ink" data-review-action={a}
+                      onClick={async () => { if (a === "request" || a === "changes") { setReviewing({ id: p.id, action: a, note: "" }); return; }
+                        try { await api(`/workspaces/${cur}/projects/${p.id}/review`, { method: "POST", body: JSON.stringify({ action: a }) }); load(cur); } catch (x) { setErr((x as Error).message); } }}>{ACTION_LABELS[a]}</button>)}
                     {canEdit && <button className="hover:text-ink" title="Change what this project is for (sets the default export format; the timeline is not changed)"
                       onClick={async () => { try { await api(`/workspaces/${cur}/projects/${p.id}/kind`, { method: "PUT", body: JSON.stringify({ kind: p.kind === "audio" ? "video" : "audio" }) }); load(cur); } catch (x) { setErr((x as Error).message); } }}>{p.kind === "audio" ? "Make video" : "Make audio"}</button>}
                     <button className="hover:text-accent" onClick={() => setConfirmDel(p.id)}>Delete</button>

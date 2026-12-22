@@ -1,0 +1,57 @@
+"""Approval stage: editors ask for a review, owners/admins approve or ask for changes, both sides are notified."""
+from sqlalchemy import select
+
+from app import ratelimit
+from app.db import SessionLocal
+from app.models import AuditLog, Membership, User
+from tests.test_stage import c, setup  # noqa: F401
+
+N = "/api/v1/notifications"
+
+
+def join(c, w, email, role):  # noqa: F811
+    r = c.post("/api/v1/auth/register", json={"email": email, "password": "correct-horse-battery-1", "name": email.split("@")[0].title()})
+    with SessionLocal() as db:
+        db.add(Membership(workspace_id=w, user_id=db.scalar(select(User.id).where(User.email == email)), role=role)); db.commit()
+    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+
+def test_review_flow(c):  # noqa: F811
+    ratelimit._hits.clear()
+    own, w, s, _ = setup(c, "rev-owner@x.com")
+    ed = join(c, w, "rev-ed@x.com", "editor")
+    view = join(c, w, "rev-view@x.com", "viewer")
+    P = f"/api/v1/workspaces/{w}/projects"
+    p = c.post(P, headers=ed, json={"name": "Teaser"}).json()
+    assert p["review_status"] == "" and p["review_revision"] is None
+    R = f"{P}/{p['id']}/review"
+    assert c.post(R, headers=view, json={"action": "request"}).status_code == 403
+    assert c.post(R, headers=ed, json={"action": "approve"}).status_code == 403, "editors can't approve"
+    assert c.post(R, headers=own, json={"action": "approve"}).status_code == 409, "nothing asked yet"
+    r = c.post(R, headers=ed, json={"action": "request", "note": "first cut"}).json()
+    assert r["review_status"] == "review" and r["review_revision"] == 1 and r["review_note"] == "first cut"
+    n = c.get(N, headers=own).json()["items"][0]
+    assert n["text"] == "Rev-Ed asked for a review of “Teaser”: first cut" and n["link"] == f"/editor/{w}/{p['id']}"
+    assert c.get(N, headers=ed).json()["items"] == [], "you aren't told about your own request"
+    assert c.post(R, headers=own, json={"action": "changes"}).status_code == 422, "changes need a note"
+    r = c.post(R, headers=own, json={"action": "changes", "note": "shorter intro"}).json()
+    assert r["review_status"] == "changes"
+    assert c.get(N, headers=ed).json()["items"][0]["text"] == "Host asked for changes to “Teaser”: shorter intro"
+    # edit, ask again, approve; then an edit after approval shows in the revision
+    c.patch(f"{P}/{p['id']}", headers=ed, json={"name": "Teaser v2", "base_revision": 1})
+    assert c.post(R, headers=ed, json={"action": "request"}).json()["review_revision"] == 2
+    r = c.post(R, headers=own, json={"action": "approve"}).json()
+    assert r["review_status"] == "approved" and r["review_revision"] == 2
+    assert c.get(N, headers=ed).json()["items"][0]["text"] == "Host approved “Teaser v2”"
+    after = c.patch(f"{P}/{p['id']}", headers=ed, json={"name": "Teaser v3", "base_revision": 2}).json()
+    assert after["review_status"] == "approved" and after["revision"] == 3 and after["review_revision"] == 2
+    # withdraw only from "review"; other workspaces can't touch it
+    assert c.post(R, headers=ed, json={"action": "withdraw"}).status_code == 409
+    c.post(R, headers=ed, json={"action": "request"})
+    assert c.post(R, headers=ed, json={"action": "withdraw"}).json()["review_status"] == ""
+    other, *_ = setup(c, "rev-other@x.com")
+    assert c.post(R, headers=other, json={"action": "request"}).status_code == 404
+    assert c.post(R, headers=ed, json={"action": "nope"}).status_code == 422
+    with SessionLocal() as db:
+        acts = [a.action for a in db.scalars(select(AuditLog).where(AuditLog.workspace_id == w, AuditLog.action.like("project.%")))]
+    assert {"project.review_requested", "project.changes_requested", "project.approved", "project.review_withdrawn"} <= set(acts)

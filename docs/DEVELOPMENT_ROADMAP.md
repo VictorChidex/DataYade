@@ -12,7 +12,7 @@ Mapped onto the master build prompt's phases 0–10, with where each one stands 
 | 5 | Professional video editor | **Done** (acceptance met: import a recording, edit, export without another tool) | Remaining extras: LUTs, motion tracking, GPU effects |
 | 6 | AI studio | **Blocked** for generation (needs a paid provider or a GPU: owner decision). Transcription done | Provider layer with a capability registry and a clearly labelled "not configured" state can be built at $0; TTS waits for a model-download go-ahead |
 | 7 | AI production director | **Not started** | Rule-based command interpreter over the stage (no paid model), assistant and automation modes, undo |
-| 8 | Content repurposing | **Building blocks done** (transcripts, captions, vertical export) | Highlight finder, clip generation into projects, titles/descriptions, approval stage |
+| 8 | Content repurposing | **Building blocks done** (transcripts, captions, vertical export) | Highlight finder and clip projects (done v1.143.0), approval stage (done v1.168.0), titles/descriptions |
 | 9 | Webinars, analytics, collaboration | **Teams done**; webinars and analytics not started | Webinar registration and event pages (done v1.144.0+), per-broadcast analytics (broadcast history done v1.164.0; viewer counts need platform accounts), publishing calendar (webinars and broadcasts by month done v1.165.0; publishing to platforms needs accounts) |
 | 10 | Hardening and cloud readiness | **Ongoing** (security hardening, migrations, sweep). Cloud plan written: CLOUD_ARCHITECTURE, CLOUD_COST_MODEL, SCALING_STRATEGY, DEPLOYMENT_GUIDE, RESOURCE_USAGE_MODEL | Postgres run, S3 storage adapter, containerised API, deployment docs, backup strategy |
 
