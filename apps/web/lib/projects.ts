@@ -57,3 +57,21 @@ export function splitTemplates<P extends { is_template?: boolean; name: string }
   templates.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
   return { projects, templates };
 }
+
+/** Project types: what a project is for. Audio projects export MP3 by default. */
+export type ProjectType = "video" | "audio";
+export const TYPE_LABELS: Record<ProjectType, string> = { video: "🎬 Video", audio: "🎙️ Audio" };
+export const typeLabel = (kind: string) => TYPE_LABELS[kind as ProjectType] ?? kind;
+export type TypeFilter = "all" | ProjectType;
+
+/** Projects of one type ("all" keeps every one), plus the counts for the filter buttons. */
+export function byType<P extends { kind: string }>(projects: P[], t: TypeFilter): P[] {
+  return t === "all" ? projects : projects.filter(p => (p.kind === "audio" ? "audio" : "video") === t);
+}
+export function typeCounts(projects: { kind: string }[]): Record<TypeFilter, number> {
+  const audio = projects.filter(p => p.kind === "audio").length;
+  return { all: projects.length, audio, video: projects.length - audio };
+}
+
+/** The export format an editor should start with for a project of this type. */
+export const defaultExport = (kind: string): "mp4" | "mp3" => kind === "audio" ? "mp3" : "mp4";

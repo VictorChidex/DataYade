@@ -165,7 +165,7 @@ unique(user_id, workspace_id)
 | id | varchar(32) | no | PK |
 | workspace_id | varchar(32) | no | FK → workspaces.id, indexed |
 | name | varchar(160) | no |  |
-| kind | varchar(24) | no |  |
+| kind | varchar(24) | no | video \| audio (v1.167.0: chosen by the user or the starter; sets the editor's default export) |
 | revision | integer | no |  |
 | folder | varchar(80) | no |  |
 | is_template | boolean | no |  |

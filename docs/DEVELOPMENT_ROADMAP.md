@@ -5,7 +5,7 @@ Mapped onto the master build prompt's phases 0–10, with where each one stands 
 | Phase | Scope | State | What closes it |
 |---|---|---|---|
 | 0 | Discovery and planning documents | **Done**: PRD, FEATURE_PARITY, PRODUCT_DIFFERENTIATION, ARCHITECTURE, DATABASE_SCHEMA, this roadmap, TECHNICAL_RISKS, TESTING_STRATEGY | — |
-| 1 | Foundation: auth, workspaces, projects, media library, storage, settings | **Done** (acceptance met: runs locally, sign-up, workspaces, projects) | Remaining: project types (user-facing activity history done in v1.163.0, in-app notifications in v1.166.0) |
+| 1 | Foundation: auth, workspaces, projects, media library, storage, settings | **Done** (acceptance met: runs locally, sign-up, workspaces, projects) | All listed items done: activity history (v1.163.0), in-app notifications (v1.166.0), project types (v1.167.0) |
 | 2 | Live studio | **Mostly done**: LiveKit studio, guest links, backstage, layouts, scenes, chat, polls, Q&A, screen share | Device controls (speaker, level meter, noise suppression, mirror), waiting room, co-hosts, scene duplicate/rename/reorder, custom layouts. Guests across networks need a public server (cloud step) |
 | 3 | Recording and multistreaming | **Partly done**: cloud recording, multistream RTMP with reconnect | Local per-participant recording with chunked upload and recovery, separate tracks, pause/resume, scheduled broadcasts. Platform OAuth adapters wait for developer accounts (owner decision) |
 | 4 | Branding and templates | **Started**: logo, lower third, banner, project templates | Brand kits, background images, overlays, intro/outro clips, countdown, QR codes, studio scene templates, template editor |

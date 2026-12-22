@@ -41,6 +41,7 @@ STARTERS: dict[str, dict] = {
     },
     "podcast": {
         "label": "Podcast episode",
+        "kind": "audio",
         "description": "1920×1080 with two audio tracks (host and guest): an episode title card and segment markers.",
         "document": _doc(1920, 1080, [
             _text("title", 0, 6, "Episode 1: Episode title", 84, "center", box=True, shadow=0),
@@ -68,5 +69,5 @@ router = APIRouter(tags=["projects"])
 @router.get("/starters")
 def list_starters(user: User = Depends(current_user)):
     """The built-in starter templates for the "New project" form."""
-    return [{"key": k, "label": s["label"], "description": s["description"],
+    return [{"key": k, "label": s["label"], "description": s["description"], "kind": s.get("kind", "video"),
              "width": s["document"]["width"], "height": s["document"]["height"]} for k, s in STARTERS.items()]

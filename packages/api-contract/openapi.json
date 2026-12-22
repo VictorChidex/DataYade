@@ -818,6 +818,21 @@
     "title": "JoinOut",
     "type": "object"
    },
+   "KindIn": {
+    "properties": {
+     "kind": {
+      "description": "video: made to be watched (exports MP4 by default); audio: a podcast or other sound-only piece (exports MP3 by default)",
+      "pattern": "^(video|audio)$",
+      "title": "Kind",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind"
+    ],
+    "title": "KindIn",
+    "type": "object"
+   },
    "KitIn": {
     "properties": {
      "name": {
@@ -1185,7 +1200,8 @@
      },
      "kind": {
       "default": "video",
-      "pattern": "^(video|broadcast|audio|design)$",
+      "description": "video or audio; ignored when a starter is given (the starter decides)",
+      "pattern": "^(video|audio)$",
       "title": "Kind",
       "type": "string"
      },
@@ -8355,6 +8371,78 @@
      }
     },
     "summary": "Move To Folder",
+    "tags": [
+     "projects"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/projects/{project_id}/kind": {
+   "put": {
+    "description": "Change what the project is for. Like filing, this leaves the timeline, revision and \"last edited\" time alone.",
+    "operationId": "set_kind_api_v1_workspaces__workspace_id__projects__project_id__kind_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/KindIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProjectOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Kind",
     "tags": [
      "projects"
     ]

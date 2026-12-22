@@ -71,3 +71,14 @@ test("templates are kept apart from projects", async () => {
   assert.deepEqual(r.projects.map(p => p.name), ["B", "C"], "projects keep their order");
   assert.deepEqual(r.templates.map(p => p.name), ["Show 9", "show 10"], "templates by name, numbers in order");
 });
+
+test("project types: labels, filter, counts and default export", async () => {
+  const { byType, typeCounts, typeLabel, defaultExport } = await import("./projects.ts");
+  const ps = [{ name: "a", kind: "video" }, { name: "b", kind: "audio" }, { name: "c", kind: "video" }];
+  assert.deepEqual(byType(ps, "audio").map(p => p.name), ["b"]);
+  assert.deepEqual(byType(ps, "video").map(p => p.name), ["a", "c"]);
+  assert.equal(byType(ps, "all").length, 3);
+  assert.deepEqual(typeCounts(ps), { all: 3, audio: 1, video: 2 });
+  assert.equal(typeLabel("audio"), "🎙️ Audio"); assert.equal(typeLabel("video"), "🎬 Video");
+  assert.equal(defaultExport("audio"), "mp3"); assert.equal(defaultExport("video"), "mp4");
+});

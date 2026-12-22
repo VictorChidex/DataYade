@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.167.0 — Project types
+- Projects are Video or Audio: pick one when creating, filter by it on the dashboard and change it later. Audio projects export MP3 by default.
+
 ## 1.166.0 — Notifications
 - A bell on the dashboard tells you when exports, recordings and transcripts finish or fail, and when someone signs up for your webinar.
 

@@ -16,7 +16,7 @@ import NotificationBell from "@/components/NotificationBell";
 import ProxyBadge from "@/components/ProxyBadge";
 import FolderChips from "@/components/FolderChips";
 import { MEDIA_DRAG, pickDropped, noMatchText, captionBadge, captionsPending, proxyWaiting, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagCounts, tagQuery } from "@/lib/media";
-import { ALL_FOLDERS, cleanFolder, filterSortProjects, folderList, inFolder, isSortKey, loadFolder, NO_FOLDER, PROJECT_DRAG, saveFolder, SORT_LABELS, SortKey, splitTemplates, validFolder } from "@/lib/projects";
+import { ALL_FOLDERS, cleanFolder, filterSortProjects, folderList, inFolder, isSortKey, loadFolder, NO_FOLDER, PROJECT_DRAG, saveFolder, SORT_LABELS, SortKey, splitTemplates, validFolder, byType, typeCounts, typeLabel, TYPE_LABELS, ProjectType, TypeFilter } from "@/lib/projects";
 import { api, Asset, ensureSession, Project, signOut, Usage, Workspace } from "@/lib/api";
 
 /** Choices for deleting old studio recordings (days; 0 = keep). Must match RETENTION_CHOICES in the API. */
@@ -33,7 +33,8 @@ export default function Dashboard() {
   const [sort, setSort] = useState<SortKey>("recent");
   const [folder, setFolder] = useState(ALL_FOLDERS);
   const vf = validFolder(projects, folder), fl = folderList(projects);
-  const shown = filterSortProjects(inFolder(projects, vf), q, sort);
+  const [tf, setTf] = useState<TypeFilter>("all");
+  const shown = filterSortProjects(byType(inFolder(projects, vf), tf), q, sort);
   const [moving, setMoving] = useState<{ id: string; folder: string } | null>(null);
   const [folderEdit, setFolderEdit] = useState<string | null>(null);
   const [dropOn, setDropOn] = useState<string | null>(null);
@@ -54,6 +55,7 @@ export default function Dashboard() {
   const [name, setName] = useState("");
   const [starters, setStarters] = useState<{ key: string; label: string; description: string; width: number; height: number }[]>([]);
   const [starter, setStarter] = useState("");
+  const [newKind, setNewKind] = useState<ProjectType>("video");
   useEffect(() => { api<typeof starters>("/starters").then(setStarters).catch(() => setStarters([])); }, []);
   const [studios, setStudios] = useState<{ id: string; name: string }[]>([]);
   const [sname, setSname] = useState("");
@@ -92,7 +94,7 @@ export default function Dashboard() {
   async function create(e: React.FormEvent) {
     e.preventDefault(); setErr("");
     try {
-      const p = await api<Project>(`/workspaces/${cur}/projects`, { method: "POST", body: JSON.stringify({ name, folder: vf === ALL_FOLDERS ? "" : vf, starter }) });
+      const p = await api<Project>(`/workspaces/${cur}/projects`, { method: "POST", body: JSON.stringify({ name, folder: vf === ALL_FOLDERS ? "" : vf, starter, ...(starter ? {} : { kind: newKind }) }) });
       setName("");
       if (starter) { setStarter(""); router.push(`/editor/${cur}/${p.id}`); } else load(cur);   // a starter opens straight in the editor
     }
@@ -219,6 +221,9 @@ export default function Dashboard() {
               className="rounded-md bg-raised border border-line px-2 py-2 text-sm">
               <option value="">Blank project</option>
               {starters.map(s => <option key={s.key} value={s.key}>{s.label} · {s.width}×{s.height}</option>)}</select>}
+            {!starter && <select aria-label="Project type" value={newKind} onChange={e => setNewKind(e.target.value as ProjectType)} title="Video exports MP4 by default; audio (podcasts, voice-overs) exports MP3"
+              className="rounded-md bg-raised border border-line px-2 py-2 text-sm">
+              {(Object.keys(TYPE_LABELS) as ProjectType[]).map(k => <option key={k} value={k}>{TYPE_LABELS[k]}</option>)}</select>}
             <button className="rounded-md bg-accent px-4 text-sm font-medium text-black">Create</button>
           </form>
           {starter && <p className="-mt-3 mb-4 text-xs text-mute" data-testid="starter-note">{starters.find(s => s.key === starter)?.description} Replace the placeholder titles with your own and drop your media on the timeline.</p>}
@@ -260,6 +265,10 @@ export default function Dashboard() {
                   <span className="text-mute">(empty = take the projects out of the folder)</span></form>)}
             {canEdit && <span className="text-mute" aria-live="polite" data-testid="folder-msg">{msgFolder || "Tip: drag a project onto a folder to file it"}</span>}
           </div>}
+          {(() => { const n = typeCounts(inFolder(projects, vf)); return n.audio > 0 && n.video > 0 || tf !== "all" ? <div className="mb-3 flex flex-wrap items-center gap-2 text-xs" role="group" aria-label="Project type" data-testid="type-filter">
+            {(["all", "video", "audio"] as TypeFilter[]).map(t => <button key={t} aria-pressed={tf === t} onClick={() => setTf(t)}
+              className={`rounded-full border px-2.5 py-1 ${tf === t ? "border-accent text-ink" : "border-line text-mute hover:text-ink"}`}>{t === "all" ? "All types" : TYPE_LABELS[t]} <span className="text-mute">{n[t]}</span></button>)}
+          </div> : null; })()}
           {projects.length > 1 && <div className="mb-3 flex flex-wrap gap-2">
             <input aria-label="Search projects" type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search projects" className="min-w-0 flex-1 rounded-md bg-raised border border-line px-3 py-1.5 text-sm" />
             <select aria-label="Sort projects" value={sort} onChange={e => { if (isSortKey(e.target.value)) { setSort(e.target.value); savePrefs({ projectSort: e.target.value }, []); } }} className="rounded-md bg-raised border border-line px-2 py-1.5 text-sm">
@@ -278,7 +287,7 @@ export default function Dashboard() {
                     <button type="button" className="text-xs text-mute underline" onClick={() => setRenaming(null)}>Cancel</button>
                   </form>
                 ) : (
-                  <Link href={`/editor/${cur}/${p.id}`} className="block p-4 pb-2"><div className="font-medium">{p.name}</div><div className="text-xs text-mute">{p.folder && vf === ALL_FOLDERS && <span data-testid="project-folder">📁 {p.folder} · </span>}{p.kind} · rev {p.revision} · open editor →</div></Link>
+                  <Link href={`/editor/${cur}/${p.id}`} className="block p-4 pb-2"><div className="font-medium">{p.name}</div><div className="text-xs text-mute">{p.folder && vf === ALL_FOLDERS && <span data-testid="project-folder">📁 {p.folder} · </span>}<span data-testid="project-type">{typeLabel(p.kind)}</span> · rev {p.revision} · open editor →</div></Link>
                 )}
                 {moving?.id === p.id && <form className="flex flex-wrap items-center gap-2 px-4 pb-2 text-xs" onSubmit={async e => { e.preventDefault();
                     try { await api(`/workspaces/${cur}/projects/${p.id}/folder`, { method: "PUT", body: JSON.stringify({ folder: cleanFolder(moving.folder) }) }); setMoving(null); load(cur); } catch (x) { setErr((x as Error).message); } }}>
@@ -296,6 +305,8 @@ export default function Dashboard() {
                     <button className="hover:text-ink" onClick={() => duplicateProject(p.id)}>Duplicate</button>
                     {canEdit && <button className="hover:text-ink" onClick={() => saveAsTemplate(p)} title="Keep a copy of this project as a starting point for new ones">Save as template</button>}
                     {canEdit && <button className="hover:text-ink" onClick={() => setMoving({ id: p.id, folder: p.folder ?? "" })}>Move to folder</button>}
+                    {canEdit && <button className="hover:text-ink" title="Change what this project is for (sets the default export format; the timeline is not changed)"
+                      onClick={async () => { try { await api(`/workspaces/${cur}/projects/${p.id}/kind`, { method: "PUT", body: JSON.stringify({ kind: p.kind === "audio" ? "video" : "audio" }) }); load(cur); } catch (x) { setErr((x as Error).message); } }}>{p.kind === "audio" ? "Make video" : "Make audio"}</button>}
                     <button className="hover:text-accent" onClick={() => setConfirmDel(p.id)}>Delete</button>
                   </>}
                 </div>

@@ -67,7 +67,7 @@ class Project(Base):
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
     workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
     name: Mapped[str] = mapped_column(String(160))
-    kind: Mapped[str] = mapped_column(String(24), default="video")  # video|broadcast|audio|design
+    kind: Mapped[str] = mapped_column(String(24), default="video")  # video | audio (what it is for: sets the default export)
     revision: Mapped[int] = mapped_column(Integer, default=1)  # optimistic concurrency
     folder: Mapped[str] = mapped_column(String(80), default="", server_default="")  # one level; "" = no folder
     is_template: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())  # a starting point for new projects

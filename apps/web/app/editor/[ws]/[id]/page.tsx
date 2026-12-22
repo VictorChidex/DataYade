@@ -9,7 +9,7 @@ import { TagEditor } from "@/components/TagEditor";
 import ProxyBadge from "@/components/ProxyBadge";
 import FolderChips from "@/components/FolderChips";
 import { loadClipboard, saveClipboard } from "@/lib/clipboard";
-import { ALL_FOLDERS, inFolder, loadFolder, saveFolder, validFolder } from "@/lib/projects";
+import { ALL_FOLDERS, defaultExport, inFolder, loadFolder, saveFolder, validFolder } from "@/lib/projects";
 import { applyKey, edgeColour } from "@/lib/chromakey";
 import { ENHANCE_HIGHPASS_HZ, levelStep, rmsDb } from "@/lib/enhance";
 import { noMatchText, captionBadge, captionsPending, proxyWaiting, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagQuery , MEDIA_DRAG, pickDropped } from "@/lib/media";
@@ -89,7 +89,7 @@ export default function Editor() {
       try {
         const p = await api<Project>(`/workspaces/${ws}/projects/${id}`);
         const doc = T.normalize(p.document as Partial<T.Timeline>);
-        setProject(p); setRev(p.revision); setH(T.hist(doc)); setSaved(doc);
+        setProject(p); setRev(p.revision); setH(T.hist(doc)); setSaved(doc); setExportFmt(defaultExport(p.kind));
         const mk = T.marksFromDoc(p.document); setMarks(mk); setSavedMarks(`${mk.a ?? ""}|${mk.b ?? ""}`);
         await loadAssets();
         api<{ id: string; role: string }[]>("/workspaces").then(l => setCanTag(["owner", "admin", "editor"].includes(l.find(x => x.id === ws)?.role ?? ""))).catch(() => {});

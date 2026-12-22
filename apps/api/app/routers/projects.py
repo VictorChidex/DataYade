@@ -66,7 +66,8 @@ def create_project(workspace_id: str, body: ProjectIn, user: User = Depends(curr
     if body.starter and body.starter not in STARTERS:
         raise HTTPException(422, "Unknown starter template")
     doc = copy.deepcopy(STARTERS[body.starter]["document"]) if body.starter else {}
-    p = Project(workspace_id=workspace_id, name=body.name, kind=body.kind, folder=clean_folder(body.folder), document=doc)
+    kind = STARTERS[body.starter].get("kind", "video") if body.starter else body.kind   # a starter knows what it is for
+    p = Project(workspace_id=workspace_id, name=body.name, kind=kind, folder=clean_folder(body.folder), document=doc)
     db.add(p)
     db.add(AuditLog(actor_id=user.id, action="project.created", detail={"workspace": workspace_id, "name": p.name}))
     db.commit()
@@ -108,6 +109,20 @@ def update_project(workspace_id: str, project_id: str, body: ProjectUpdate,
     db.commit()
     if res.rowcount == 0:
         raise HTTPException(409, "Project was modified elsewhere; reload and retry")
+    db.refresh(p)
+    return p
+
+
+class KindIn(BaseModel):
+    kind: str = Field(pattern=r"^(video|audio)$", description="video: made to be watched (exports MP4 by default); audio: a podcast or other sound-only piece (exports MP3 by default)")
+
+
+@router.put("/{project_id}/kind", response_model=ProjectOut)
+def set_kind(workspace_id: str, project_id: str, body: KindIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Change what the project is for. Like filing, this leaves the timeline, revision and "last edited" time alone."""
+    p = _get(db, user, workspace_id, project_id, "editor")
+    db.execute(update(Project).where(Project.id == p.id).values(kind=body.kind, updated_at=Project.updated_at))
+    db.commit()
     db.refresh(p)
     return p
 

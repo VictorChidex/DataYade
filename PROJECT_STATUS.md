@@ -51,6 +51,28 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Project types (v1.167.0)
+Roadmap phase 1's last open item. Projects always had a "kind" in the database, but nobody could choose it and nothing used it. Now a project is **Video** or **Audio**.
+- **Creating:** a blank project gets a type picker (🎬 Video / 🎙️ Audio). A starter sets the type itself: "Podcast episode" makes an audio project, the others video.
+- **Dashboard:**
+  - each card shows its type;
+  - type filter buttons with counts appear once the folder holds both kinds;
+  - "Make audio" / "Make video" changes a project's type without touching its timeline, revision or "last edited" time.
+- **Editor:** an audio project opens with MP3 as the export format, a video project with MP4. Either can still be changed.
+- **API:**
+  - `PUT /workspaces/{w}/projects/{id}/kind` (editors and up);
+  - creating a project takes `kind` (`video` or `audio`), and a starter's kind wins;
+  - `GET /starters` lists each starter's kind;
+  - the unused "broadcast" and "design" values are no longer accepted. I checked that no stored project used them.
+
+How it was checked:
+- **Tests:** 1 API test (default video, audio on request, invalid type refused, the starter decides, changing the type leaves the revision and timeline alone, other workspaces refused) and 1 web test (labels, filter, counts, default export). Totals: 349 API, 231 web. Contract regenerated (148 paths).
+- **In the browser:** as the local test host, I created a video and an audio project.
+  - **Dashboard:** the cards read "🎬 Video" and "🎙️ Audio". The filter showed "All types 2 · Video 1 · Audio 1", and Audio showed only the audio project.
+  - **Editor:** the audio project opened with "MP3 audio" selected.
+  - **Changing the type:** "Make audio" changed the video project's type and left it at rev 1. With every project then audio, the filter hid itself.
+  - **Cleanup:** both projects were deleted for good.
+
 ## In-app notifications (v1.166.0)
 Roadmap phase 1 listed notifications as one of its last open items. There is now a bell at the top of the dashboard sidebar.
 - **What sends one:**
