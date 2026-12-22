@@ -9,6 +9,7 @@ from app.db import SessionLocal
 from app.main import app
 from app.models import Membership, StudioInvite
 from app.routers import studio as studio_router
+from tests.signup import register
 
 
 @pytest.fixture(scope="module")
@@ -23,7 +24,7 @@ def _reset_limiter():
 
 
 def signup(c, email):
-    r = c.post("/api/v1/auth/register", json={"email": email, "password": "correct-horse-1", "name": "Host"})
+    r = register(c, json={"email": email, "password": "correct-horse-1", "name": "Host"})
     h = {"Authorization": f"Bearer {r.json()['access_token']}"}
     return h, c.get("/api/v1/workspaces", headers=h).json()[0]["id"]
 

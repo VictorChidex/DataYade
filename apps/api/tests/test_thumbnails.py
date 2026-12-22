@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from app import mediatools, thumbnail
 from app.main import app
 from app.timeline import Clip, Timeline, Track
+from tests.signup import register
 
 pytestmark = pytest.mark.skipif(not mediatools.available(), reason="FFmpeg not installed")
 FF = mediatools.find_bin("ffmpeg")
@@ -38,7 +39,7 @@ def c():
 
 @pytest.fixture(scope="module")
 def ctx(c):
-    r = c.post("/api/v1/auth/register", json={"email": "th@x.com", "password": "correct-horse-1"})
+    r = register(c, json={"email": "th@x.com", "password": "correct-horse-1"})
     h = {"Authorization": f"Bearer {r.json()['access_token']}"}
     w = c.get("/api/v1/workspaces", headers=h).json()[0]["id"]
     ids = {}
@@ -110,7 +111,7 @@ def test_rejects_and_access(c, ctx, tmp_path):
     assert c.post(url, json={"at": 1, "preset": "nope"}, headers=h).status_code == 422
     assert c.post(url, json={"at": 1, "title": "x" * 500}, headers=h).status_code == 422
     assert c.post(url, json={"at": 1}).status_code == 401
-    other = c.post("/api/v1/auth/register", json={"email": "th2@x.com", "password": "correct-horse-1"}).json()["access_token"]
+    other = register(c, json={"email": "th2@x.com", "password": "correct-horse-1"}).json()["access_token"]
     assert c.post(url, json={"at": 1}, headers={"Authorization": f"Bearer {other}"}).status_code in (403, 404)
     assert c.post(f"/api/v1/workspaces/{w}/projects/{'0' * 32}/thumbnail", json={"at": 1}, headers=h).status_code == 404
 

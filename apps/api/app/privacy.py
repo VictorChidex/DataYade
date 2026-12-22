@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from . import livekit
 from .config import settings
 from .models import (Notification, Webinar, WebinarChat, WebinarPoll, WebinarQuestion, WebinarRegistration, UploadSession, Asset, AuditLog, Broadcast, EmailToken, Job, Membership, Project, Recording, Transcript, RefreshToken, Studio,
-                     StreamDestination, StudioInvite, StudioRequest, LocalTake, LocalTrack, UsageEvent, User, Workspace, WorkspaceInvite, LoginThrottle)
+                     StreamDestination, StudioInvite, StudioRequest, LocalTake, LocalTrack, UsageEvent, User, Workspace, WorkspaceInvite, LoginThrottle, SignupRequest)
 from .storage import remove_file, storage
 
 log = logging.getLogger("dy.privacy")
@@ -186,6 +186,7 @@ def delete_user_data(db: Session, user: User) -> dict:
     db.execute(delete(RefreshToken).where(RefreshToken.user_id == user.id))
     db.execute(delete(Notification).where(Notification.user_id == user.id))
     db.execute(delete(EmailToken).where(EmailToken.user_id == user.id))
+    db.execute(delete(SignupRequest).where(SignupRequest.email == user.email.lower()))
     db.execute(delete(AuditLog).where(AuditLog.actor_id == user.id))
     db.execute(delete(Membership).where(Membership.user_id == user.id))
     db.delete(user)

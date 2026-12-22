@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.routers.media import clean_tags
+from tests.signup import register
 
 PW = "correct-horse-1"
 PNG = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000"
@@ -16,7 +17,7 @@ def c():
 
 
 def reg(c, email):
-    r = c.post("/api/v1/auth/register", json={"email": email, "password": PW})
+    r = register(c, json={"email": email, "password": PW})
     h = {"Authorization": f"Bearer {r.json()['access_token']}"}
     return h, c.get("/api/v1/workspaces", headers=h).json()[0]["id"]
 

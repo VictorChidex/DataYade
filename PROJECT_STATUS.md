@@ -51,6 +51,27 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Sign-up no longer reveals which emails have accounts (v1.171.0)
+Sign-up used to answer "Email already registered", which let anyone check whether an address uses DataYade. The owner approved changing it now that real email works.
+
+How it works now:
+- **Same reply for every address:** "Check your email: we sent a link to finish signing up." The difference only reaches the inbox:
+  - **A new address** gets a link (`/signup/<link>`) that creates the account, with its email already confirmed, and signs in. It works once and lasts 24 hours.
+  - **A taken address** gets "Someone tried to sign up with your email… Nothing was changed", with sign-in and reset links. The existing account and password are untouched.
+- **No account before the link:** this also closes "pre-registration": before, anyone could create an account on someone else's address first. A later link from the real owner wins, and all other pending links for the address stop working.
+- **Same work on both paths:** the password is hashed either way, so replies take about as long. There are 5 sign-up emails per address per hour, the same limit whether or not it's taken.
+- **API:** `POST /auth/register` now returns 202 `{status, message}`, and the new `POST /auth/register/complete {token}` returns the tokens (201, cookie for the web, refresh token for the native apps). There's a new `signup_requests` table (migration 0035), and deleting an account also clears pending sign-ups for its address.
+- **Web:** the sign-up form shows the "check your email" message. A new page finishes the sign-up from the link. An invite's "where to go next" is carried over when the link opens in the same browser.
+
+How it was checked:
+- **Tests:** 5 new API tests: same reply and no account or cookie for a taken address; the owner's note; the link signs in once with a confirmed email; the newest link wins; expiry; the per-address limit; weak passwords refused before any email; a stranger can't claim an address. The 62 sign-ups across the other tests now go through the emailed link, like a person; tests that already had an unconfirmed-email step now set that state up directly. Totals: 360 API, 236 web.
+- **In the browser,** with the API's email kept in the local outbox (no real email sent):
+  - Signing up a new test address and the existing host-check address showed the identical message.
+  - The outbox had a sign-up link for the first and a "someone tried" note for the second.
+  - Opening the link landed on the dashboard signed in, with no "confirm your email" banner; opening it again said the link was invalid or used.
+  - The test account was deleted afterwards, and the browser was signed back in to host-check.
+- **Timing:** 4 replies each against the running server: 2.1–2.4 s for the taken address, 2.1–2.2 s for new ones.
+
 ## QR codes (v1.170.0)
 The last missing piece of studio branding media (roadmap phase 4). With the owner's go-ahead, two packages were added from PyPI:
 - `segno` 1.6.6 (76 KB, pure Python) makes the codes;

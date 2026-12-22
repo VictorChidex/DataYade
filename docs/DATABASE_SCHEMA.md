@@ -97,6 +97,20 @@ In-app notices for one person (migration 0033). Pruned after 30 days and beyond 
 | started_at | datetime | no |  |
 | ended_at | datetime | yes |  |
 
+### `signup_requests`
+
+A sign-up waiting for its emailed link (migration 0035). The account is only made when the link is opened; all pending rows for the address are then deleted, and expired ones are cleared on the next sign-up.
+
+| Column | Type | Null | Key / constraint |
+|---|---|---|---|
+| id | varchar(32) | no | PK |
+| email | varchar(255) | no | indexed |
+| name | varchar(120) | no |  |
+| password_hash | varchar(255) | no | Argon2id |
+| token_hash | varchar(64) | no | unique (only the hash of the emailed secret) |
+| expires_at | datetime | no | 24 hours |
+| created_at | datetime | no |  |
+
 ### `email_tokens`
 
 | Column | Type | Null | Key / constraint |

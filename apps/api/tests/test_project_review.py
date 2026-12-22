@@ -5,12 +5,13 @@ from app import ratelimit
 from app.db import SessionLocal
 from app.models import AuditLog, Membership, User
 from tests.test_stage import c, setup  # noqa: F401
+from tests.signup import register
 
 N = "/api/v1/notifications"
 
 
 def join(c, w, email, role):  # noqa: F811
-    r = c.post("/api/v1/auth/register", json={"email": email, "password": "correct-horse-battery-1", "name": email.split("@")[0].title()})
+    r = register(c, json={"email": email, "password": "correct-horse-battery-1", "name": email.split("@")[0].title()})
     with SessionLocal() as db:
         db.add(Membership(workspace_id=w, user_id=db.scalar(select(User.id).where(User.email == email)), role=role)); db.commit()
     return {"Authorization": f"Bearer {r.json()['access_token']}"}

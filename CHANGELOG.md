@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.171.0 — Sign-up by emailed link
+- Sign-up gives the same answer for every address and creates the account only when the emailed link is opened, so it no longer reveals who has an account.
+
 ## 1.170.0 — QR codes
 - Show a QR code with a label on the live stream, and get QR codes for guest links and webinar pages (PNG or SVG).
 

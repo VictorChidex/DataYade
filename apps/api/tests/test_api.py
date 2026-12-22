@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+from tests.signup import register
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 64
 MP4 = b"\0\0\0\x18ftypisom" + b"\0" * 64
@@ -22,7 +23,7 @@ def c():
 
 
 def signup(c, email):
-    r = c.post("/api/v1/auth/register", json={"email": email, "password": "correct-horse-1", "name": "T"})
+    r = register(c, json={"email": email, "password": "correct-horse-1", "name": "T"})
     assert r.status_code == 201, r.text
     h = {"Authorization": f"Bearer {r.json()['access_token']}"}
     ws = c.get("/api/v1/workspaces", headers=h).json()[0]
@@ -31,12 +32,12 @@ def signup(c, email):
 
 def test_auth_flow(c):
     signup(c, "a@x.com")
-    assert c.post("/api/v1/auth/register", json={"email": "A@x.com", "password": "correct-horse-1"}).status_code == 409
+    assert register(c, json={"email": "A@x.com", "password": "correct-horse-1"}).status_code == 202  # same reply as a new address; no account made
     assert c.post("/api/v1/auth/login", json={"email": "a@x.com", "password": "wrong"}).status_code == 401
     r = c.post("/api/v1/auth/login", json={"email": "a@x.com", "password": "correct-horse-1"})
     assert r.status_code == 200
     assert c.get("/api/v1/auth/me").status_code == 401
-    assert c.post("/api/v1/auth/register", json={"email": "b@x.com", "password": "short"}).status_code == 422
+    assert register(c, json={"email": "b@x.com", "password": "short"}).status_code == 422
 
 
 def test_tenant_isolation_and_projects(c):

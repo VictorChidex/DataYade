@@ -427,6 +427,19 @@ class LoginThrottle(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class SignupRequest(Base):
+    """A sign-up waiting for its emailed link. No account exists until the inbox owner clicks it, so
+    nobody can claim someone else's address, and sign-up never says whether an address is taken."""
+    __tablename__ = "signup_requests"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    email: Mapped[str] = mapped_column(String(255), index=True)
+    name: Mapped[str] = mapped_column(String(120), default="")
+    password_hash: Mapped[str] = mapped_column(String(255))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class EmailToken(Base):
     """Single-use emailed secrets: email verification and password reset. Only a hash is stored."""
     __tablename__ = "email_tokens"

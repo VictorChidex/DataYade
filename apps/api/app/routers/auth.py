@@ -11,7 +11,7 @@ from .. import mailer, mfa, ratelimit
 from ..config import settings
 from ..db import get_db
 from ..deps import current_user
-from ..models import AuditLog, EmailToken, LoginThrottle, Membership, RefreshToken, User, Workspace, uid
+from ..models import AuditLog, EmailToken, LoginThrottle, Membership, RefreshToken, SignupRequest, User, Workspace, uid
 from ..schemas import LoginIn, MfaRequired, RegisterIn, TokenOut, UserOut
 from ..security import aware, hash_password, hash_secret, make_token, new_secret, password_problem, verify_password
 
@@ -106,24 +106,65 @@ def _user_out(u: User) -> UserOut:
     return UserOut(id=u.id, email=u.email, name=u.name, email_verified=bool(u.email_verified_at), two_factor=mfa.enabled(u), is_admin=bool(u.is_admin))
 
 
-@router.post("/register", response_model=TokenOut, status_code=201, response_model_exclude_none=True)
-def register(body: RegisterIn, request: Request, response: Response, background: BackgroundTasks, db: Session = Depends(get_db)):
+class TokenIn(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+
+
+SIGNUP_HOURS = 24
+CHECK_EMAIL = "Check your email: we sent a link to finish signing up. It expires in 24 hours."
+
+
+@router.post("/register", status_code=202)
+def register(body: RegisterIn, request: Request, background: BackgroundTasks, db: Session = Depends(get_db)):
+    """Always the same answer, whether or not the address already has an account: the difference only
+    reaches the inbox. New address: a link that creates the account. Taken: a "was this you?" note."""
     ratelimit.hit(f"register:{_ip(request)}", settings.register_rate_per_hour, 3600, "Too many sign-ups from this network; try later")
-    email = body.email.lower()
+    email = body.email.strip().lower()
     if (p := password_problem(body.password, email, body.name)):
         raise HTTPException(422, p)
+    ratelimit.hit(f"register-email:{_throttle_key(email)}", 5, 3600, "We already sent a few emails to that address; check its inbox")
+    pw_hash = hash_password(body.password)  # hashed on both paths, so the reply takes about as long either way
+    t = _now()
+    db.execute(SignupRequest.__table__.delete().where(SignupRequest.expires_at < t))
     if db.scalar(select(User).where(func.lower(User.email) == email)):
-        raise HTTPException(409, "Email already registered")
-    user = User(email=email, name=body.name, password_hash=hash_password(body.password))
+        db.commit()
+        background.add_task(mailer.send, email, "Someone tried to sign up with your email",
+                            "Someone (maybe you) tried to create a DataYade account with this email address, "
+                            "but it already has one. Nothing was changed.\n\n"
+                            f"Sign in: {settings.app_url}/\nForgot your password? {settings.app_url}/forgot-password\n\n"
+                            "If it wasn't you, you can ignore this email.")
+        return {"status": "check_email", "message": CHECK_EMAIL}
+    raw, h = new_secret()
+    db.add(SignupRequest(email=email, name=body.name, password_hash=pw_hash, token_hash=h, expires_at=t + timedelta(hours=SIGNUP_HOURS)))
+    db.commit()
+    background.add_task(mailer.send, email, "Finish signing up to DataYade",
+                        f"Open this link to create your account and sign in:\n{settings.app_url}/signup/{raw}\n\n"
+                        f"It works once and expires in {SIGNUP_HOURS} hours. If you didn't sign up, ignore this email: no account is made.")
+    return {"status": "check_email", "message": CHECK_EMAIL}
+
+
+@router.post("/register/complete", response_model=TokenOut, status_code=201, response_model_exclude_none=True)
+def register_complete(body: TokenIn, request: Request, response: Response, db: Session = Depends(get_db)):
+    """The emailed link: creates the account (its email already proven) and signs in, once."""
+    ratelimit.hit(f"signup:{_ip(request)}", settings.auth_rate_per_min, 60)
+    req = db.scalar(select(SignupRequest).where(SignupRequest.token_hash == hash_secret(body.token)))
+    bad = HTTPException(400, "This sign-up link is invalid, used or expired. Sign up again, or sign in if you already have an account.")
+    if not req or aware(req.expires_at) < _now():
+        raise bad
+    email = req.email
+    db.execute(SignupRequest.__table__.delete().where(SignupRequest.email == email))  # every pending link for the address dies
+    if db.scalar(select(User).where(func.lower(User.email) == email)):
+        db.commit()
+        raise bad
+    user = User(email=email, name=req.name, password_hash=req.password_hash, email_verified_at=_now())
     db.add(user)
     db.flush()
-    ws = Workspace(name=f"{body.name or email.split('@')[0]}'s workspace", kind="personal")
+    ws = Workspace(name=f"{req.name or email.split('@')[0]}'s workspace", kind="personal")
     db.add(ws)
     db.flush()
     db.add(Membership(user_id=user.id, workspace_id=ws.id, role="owner"))
     db.add(AuditLog(actor_id=user.id, action="auth.register"))
     db.commit()
-    _verification_mail(db, user, background)
     return _issue(db, request, response, user)
 
 
@@ -234,10 +275,6 @@ def me(user: User = Depends(current_user)):
 def media_token(user: User = Depends(current_user)):
     """Short-lived, media-read-only token so <video>/<img> tags can stream without the API token."""
     return TokenOut(access_token=make_token(user.id, minutes=30, scope="media"))
-
-
-class TokenIn(BaseModel):
-    token: str = Field(min_length=20, max_length=200)
 
 
 def _consume(db: Session, raw: str, purpose: str) -> EmailToken | None:

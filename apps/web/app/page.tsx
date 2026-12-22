@@ -12,6 +12,7 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   const [deleted, setDeleted] = useState(false);
   const [mfa, setMfa] = useState<{ token: string; code: string } | null>(null);
+  const [sent, setSent] = useState("");
   useEffect(() => { setDeleted(new URLSearchParams(location.search).has("deleted")); }, []);
 
   async function submit(e: React.FormEvent) {
@@ -20,7 +21,13 @@ export default function Login() {
     try {
       let r: { access_token?: string; mfa_required?: boolean; mfa_token?: string };
       if (mfa) r = await api(`/auth/login/2fa`, { method: "POST", body: JSON.stringify({ mfa_token: mfa.token, code: mfa.code }) });
-      else r = await api(`/auth/${mode}`, { method: "POST", body: JSON.stringify(mode === "login" ? { email: f.email, password: f.password } : f) });
+      else if (mode === "register") {
+        const s = await api<{ message: string }>(`/auth/register`, { method: "POST", body: JSON.stringify(f) });
+        // the link may open in another tab: carry "where to go next" (e.g. an invite) over in localStorage
+        const next = sessionStorage.getItem("dy_next"); if (next) localStorage.setItem("dy_signup_next", next);
+        setSent(s.message); setF(x => ({ ...x, password: "" })); return;
+      }
+      else r = await api(`/auth/login`, { method: "POST", body: JSON.stringify({ email: f.email, password: f.password }) });
       if (r.mfa_required) { setMfa({ token: r.mfa_token!, code: "" }); setF(x => ({ ...x, password: "" })); return; }
       setToken(r.access_token!);
       const next = sessionStorage.getItem("dy_next"); sessionStorage.removeItem("dy_next");
@@ -33,7 +40,11 @@ export default function Login() {
       <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-xl border border-line bg-panel p-8">
         <h1 className="text-xl font-semibold">DataYade <span className="text-accent">Studio</span></h1>
         {deleted && <p role="status" className="rounded border border-line bg-raised p-2 text-sm">Your account and its data were deleted.</p>}
-        {mfa ? <>
+        {sent ? <>
+          <p role="status" className="text-sm" data-testid="signup-sent">{sent}</p>
+          <p className="text-xs text-mute">Sent to {f.email}. Nothing there after a few minutes? Check spam, or try again.</p>
+          <button type="button" onClick={() => { setSent(""); setMode("login"); }} className="w-full text-xs text-mute hover:text-ink">Back to sign in</button>
+        </> : mfa ? <>
           <p className="text-sm text-mute">Two-step verification: enter the 6-digit code from your authenticator app, or one of your recovery codes.</p>
           <input className={input} aria-label="Verification code" autoFocus required autoComplete="one-time-code" inputMode="text" maxLength={20} placeholder="123456" value={mfa.code} onChange={e => setMfa({ ...mfa, code: e.target.value })} />
           {err && <p role="alert" className="text-sm text-accent">{err}</p>}

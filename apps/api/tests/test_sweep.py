@@ -15,6 +15,7 @@ from app.main import app
 from app.models import Job, UploadSession, User
 from app.storage import storage
 from sqlalchemy import select
+from tests.signup import register
 
 PNG = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000"
                     "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082")
@@ -52,7 +53,7 @@ def hexid():
 @pytest.fixture(scope="module")
 def ctx():
     with TestClient(app) as c:
-        r = c.post("/api/v1/auth/register", json={"email": "sweep@x.com", "password": "correct-horse-1"})
+        r = register(c, json={"email": "sweep@x.com", "password": "correct-horse-1"})
         h = {"Authorization": f"Bearer {r.json()['access_token']}"}
         w = c.get("/api/v1/workspaces", headers=h).json()[0]["id"]
         a = c.post(f"/api/v1/workspaces/{w}/assets", files={"file": ("p.png", PNG, "image/png")}, headers=h).json()

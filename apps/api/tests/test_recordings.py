@@ -12,6 +12,7 @@ from app.db import SessionLocal
 from app.main import app
 from app.mediatools import find_bin
 from app.models import Asset, Plan, Recording, Workspace
+from tests.signup import register
 
 FFMPEG = find_bin("ffmpeg")
 
@@ -58,7 +59,7 @@ def fake(monkeypatch):
 
 
 def setup(c, email):
-    r = c.post("/api/v1/auth/register", json={"email": email, "password": "correct-horse-1", "name": "R"})
+    r = register(c, json={"email": email, "password": "correct-horse-1", "name": "R"})
     h = {"Authorization": f"Bearer {r.json()['access_token']}"}
     w = c.get("/api/v1/workspaces", headers=h).json()[0]["id"]
     s = c.post(f"/api/v1/workspaces/{w}/studios", json={"name": "Show"}, headers=h).json()
@@ -107,7 +108,7 @@ def test_egress_failures_and_permissions(c, fake):
     assert r.status_code == 502 and "refused" in r.json()["detail"]
     assert c.get(base, headers=h).json()[0]["status"] == "failed"
     fake.fail = None
-    other = c.post("/api/v1/auth/register", json={"email": "rec3b@x.com", "password": "correct-horse-1", "name": "O"}).json()["access_token"]
+    other = register(c, json={"email": "rec3b@x.com", "password": "correct-horse-1", "name": "O"}).json()["access_token"]
     assert c.post(f"{base}/start", json={}, headers={"Authorization": f"Bearer {other}"}).status_code == 404
     assert c.post(f"{base}/start", json={"quality": "4k"}, headers=h).status_code == 422
     with SessionLocal() as db:  # full storage refuses to start rather than silently losing the recording later

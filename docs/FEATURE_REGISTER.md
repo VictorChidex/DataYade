@@ -2,13 +2,13 @@
 
 Status values: `not-started` · `partial` · `done` (implemented AND covered by automated tests, plus a browser check where there is UI) · `blocked`.
 Evidence points at the tests (in `apps/api/tests/` and `apps/web/lib/*.test.ts`) and the PROJECT_STATUS.md section that records how it was checked.
-Last reviewed against the code: v1.170.0 (355 API tests, 236 editor tests, 10 desktop tests).
+Last reviewed against the code: v1.171.0 (360 API tests, 236 editor tests, 10 desktop tests).
 StreamYard parity and differentiation, with availability (functional, needs credentials, needs infrastructure): FEATURE_PARITY.md and PRODUCT_DIFFERENTIATION.md.
 
 ## Module 1: Accounts and workspaces
 | ID | Feature | Status | Evidence / notes |
 |---|---|---|---|
-| M1-01 | Register / login (Argon2id, JWT) | done | `test_api.py::test_auth_flow`, password policy in `test_auth_hardening.py` |
+| M1-01 | Register / login (Argon2id, JWT) | done | `test_api.py::test_auth_flow`, password policy in `test_auth_hardening.py`; sign-up by emailed link that never reveals a taken address (`test_signup.py`, v1.171.0, checked in the browser) |
 | M1-02 | Personal workspace created at sign-up | done | `test_api.py` |
 | M1-03 | Team workspaces and invitations | done | `test_members.py` (invite accept, single use, expiry, escalation rules, last owner protected) |
 | M1-04 | Roles (owner/admin/editor/viewer) | done | `test_api.py::test_quota_and_viewer_role`, `test_members.py` |

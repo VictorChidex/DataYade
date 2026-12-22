@@ -14,6 +14,7 @@ from pydantic import ValidationError
 from app import mediatools
 from app.main import app
 from app.timeline import Clip, Fx, Timeline, Track
+from tests.signup import register
 
 pytestmark = pytest.mark.skipif(not mediatools.available(), reason="FFmpeg not installed")
 FF = mediatools.find_bin("ffmpeg")
@@ -34,7 +35,7 @@ def c():
 @pytest.fixture(scope="module")
 def ctx(c, tmp_path_factory):
     d = tmp_path_factory.mktemp("k")
-    r = c.post("/api/v1/auth/register", json={"email": "k@x.com", "password": "correct-horse-1"})
+    r = register(c, json={"email": "k@x.com", "password": "correct-horse-1"})
     h = {"Authorization": f"Bearer {r.json()['access_token']}"}
     w = c.get("/api/v1/workspaces", headers=h).json()[0]["id"]
     ids = {}

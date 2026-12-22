@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 from app.db import SessionLocal
 from app.main import app
 from app.models import AuditLog
+from tests.signup import register
 
 PW = "correct-horse-1"
 
@@ -15,7 +16,7 @@ def c():
 
 
 def reg(c, email, name=None):
-    r = c.post("/api/v1/auth/register", json={"email": email, "password": PW, **({"name": name} if name else {})})
+    r = register(c, json={"email": email, "password": PW, **({"name": name} if name else {})})
     h = {"Authorization": f"Bearer {r.json()['access_token']}"}
     return h, c.get("/api/v1/workspaces", headers=h).json()[0]["id"]
 

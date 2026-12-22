@@ -11,6 +11,7 @@ from app.config import settings
 from app.db import SessionLocal
 from app.main import app
 from app.models import AuditLog, EmailToken, LoginThrottle, User
+from tests.signup import register
 
 PW = "correct-horse-battery-1"
 NEWPW = "another-long-passphrase-7"
@@ -35,7 +36,7 @@ def clock(monkeypatch):
 
 
 def reg(c, email):
-    r = c.post("/api/v1/auth/register", json={"email": email, "password": PW, "name": "Tester"})
+    r = register(c, json={"email": email, "password": PW, "name": "Tester"})
     return {"Authorization": f"Bearer {r.json()['access_token']}"}
 
 

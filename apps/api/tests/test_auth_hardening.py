@@ -11,6 +11,7 @@ from app.config import settings
 from app.db import SessionLocal
 from app.main import app
 from app.models import AuditLog, LoginThrottle, RefreshToken, StreamDestination, User
+from tests.signup import register
 
 PW = "correct-horse-battery-1"
 
@@ -36,8 +37,16 @@ def device():
 
 
 def reg(cl, email, pw=PW, name="Tester"):
-    r = cl.post("/api/v1/auth/register", json={"email": email, "password": pw, "name": name})
+    r = register(cl, json={"email": email, "password": pw, "name": name})
     return r
+
+
+def unverify(email):
+    """Accounts made before sign-up links (and some edge cases) have an unconfirmed email: recreate that state."""
+    from app.models import User
+    with SessionLocal() as db:
+        db.scalar(select(User).where(User.email == email)).email_verified_at = None
+        db.commit()
 
 
 def auth(tok):
@@ -187,12 +196,15 @@ def test_email_verification_flow_and_gating(c, monkeypatch):
     monkeypatch.setattr(settings, "require_verified_email", True)
     d = device()
     tok = reg(d, "v1@x.com").json()["access_token"]
+    assert d.get("/api/v1/auth/me", headers=auth(tok)).json()["email_verified"] is True, "the sign-up link proves the address"
+    unverify("v1@x.com")
     me = d.get("/api/v1/auth/me", headers=auth(tok)).json()
     assert me["email_verified"] is False
     ws = d.get("/api/v1/workspaces", headers=auth(tok)).json()[0]["id"]
     dest = lambda: d.post(f"/api/v1/workspaces/{ws}/destinations", headers=auth(tok),
                           json={"name": "x", "platform": "youtube", "stream_key": "abcd1234"})
     assert dest().status_code == 403 and "verify" in dest().json()["detail"].lower()
+    assert d.post("/api/v1/auth/resend-verification", headers=auth(tok)).status_code == 202
     raw = link_token("v1@x.com", "verify-email")
     assert d.post("/api/v1/auth/verify-email", json={"token": raw}).status_code == 204
     assert d.post("/api/v1/auth/verify-email", json={"token": raw}).status_code == 400, "single use"
@@ -204,6 +216,8 @@ def test_email_verification_flow_and_gating(c, monkeypatch):
 def test_verification_token_expires_and_resend_is_limited(c):
     d = device()
     tok = reg(d, "v2@x.com").json()["access_token"]
+    unverify("v2@x.com")
+    assert d.post("/api/v1/auth/resend-verification", headers=auth(tok)).status_code == 202
     raw = link_token("v2@x.com", "verify-email")
     from app.models import EmailToken
     with SessionLocal() as db:
@@ -211,8 +225,8 @@ def test_verification_token_expires_and_resend_is_limited(c):
             t.expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
         db.commit()
     assert d.post("/api/v1/auth/verify-email", json={"token": raw}).status_code == 400
-    codes = [d.post("/api/v1/auth/resend-verification", headers=auth(tok)).status_code for _ in range(4)]
-    assert codes == [202, 202, 202, 429]
+    codes = [d.post("/api/v1/auth/resend-verification", headers=auth(tok)).status_code for _ in range(3)]
+    assert codes == [202, 202, 429]
 
 
 # ---------------- password reset / change ----------------
@@ -241,8 +255,13 @@ def test_reset_password_flow_revokes_everything(c):
 
 
 def test_a_verify_token_cannot_reset_a_password_and_vice_versa(c):
-    reg(device(), "r2@x.com")
+    d = device()
+    tok = reg(d, "r2@x.com").json()["access_token"]
+    s = link_token("r2@x.com", "signup")
+    unverify("r2@x.com")
+    d.post("/api/v1/auth/resend-verification", headers=auth(tok))
     v = link_token("r2@x.com", "verify-email")
+    assert device().post("/api/v1/auth/reset-password", json={"token": s, "password": "another-long-passphrase-1"}).status_code == 400, "a sign-up link is not a reset link"
     assert device().post("/api/v1/auth/reset-password", json={"token": v, "password": "another-long-passphrase-1"}).status_code == 400
     device().post("/api/v1/auth/forgot-password", json={"email": "r2@x.com"})
     r = link_token("r2@x.com", "reset-password")

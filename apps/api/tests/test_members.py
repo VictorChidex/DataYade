@@ -11,6 +11,7 @@ from app.config import settings
 from app.db import SessionLocal
 from app.main import app
 from app.models import User, WorkspaceInvite
+from tests.signup import register
 
 PW = "correct-horse-battery-1"
 
@@ -27,7 +28,7 @@ def _clean():
 
 
 def user(c, email):
-    r = c.post("/api/v1/auth/register", json={"email": email, "password": PW, "name": "Person"})
+    r = register(c, json={"email": email, "password": PW, "name": "Person"})
     h = {"Authorization": f"Bearer {r.json()['access_token']}"}
     return h
 
@@ -100,7 +101,11 @@ def test_invite_rules(c, monkeypatch):
     stranger = user(c, "stranger3@x.com")
     assert invite(c, stranger, w, "a@x.com").status_code == 404
     monkeypatch.setattr(settings, "require_verified_email", True)
-    assert invite(c, o, w, "b@x.com").status_code == 403, "inviter must have a verified email"
+    assert invite(c, o, w, "b@x.com").status_code == 201, "the sign-up link already confirmed the address"
+    with SessionLocal() as db:  # an account from before sign-up links, never confirmed
+        db.scalar(select(User).where(User.email == c.get("/api/v1/auth/me", headers=o).json()["email"])).email_verified_at = None
+        db.commit()
+    assert invite(c, o, w, "b2@x.com").status_code == 403, "inviter must have a verified email"
 
 
 def test_admins_cannot_escalate_and_owners_can(c):

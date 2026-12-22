@@ -15,6 +15,7 @@ from app.db import SessionLocal
 from app.main import app
 from app.mediatools import find_bin
 from app.models import Transcript
+from tests.signup import register
 
 PW = "correct-horse-1"
 PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 64
@@ -62,7 +63,7 @@ def eng(monkeypatch):
 
 
 def setup(c, email, name="a.wav", data=None):
-    r = c.post("/api/v1/auth/register", json={"email": email, "password": PW, "name": "T"})
+    r = register(c, json={"email": email, "password": PW, "name": "T"})
     h = {"Authorization": f"Bearer {r.json()['access_token']}"}
     w = c.get("/api/v1/workspaces", headers=h).json()[0]["id"]
     a = c.post(f"/api/v1/workspaces/{w}/assets", files={"file": (name, io.BytesIO(data or make_wav()))}, headers=h)
@@ -129,7 +130,7 @@ def test_concurrency_permissions_and_bad_inputs(c, eng):
     assert mid["status"] in ("queued", "running") and mid["segments"] == []
     eng.gate.set()
     wait(c, h, url)
-    other = {"Authorization": "Bearer " + c.post("/api/v1/auth/register", json={"email": "tr2b@x.com", "password": PW, "name": "O"}).json()["access_token"]}
+    other = {"Authorization": "Bearer " + register(c, json={"email": "tr2b@x.com", "password": PW, "name": "O"}).json()["access_token"]}
     assert c.get(url, headers=other).status_code == 404 and c.post(url, headers=other).status_code == 404
     assert c.get(url).status_code == 401
     img = c.post(f"/api/v1/workspaces/{w}/assets", files={"file": ("p.png", io.BytesIO(PNG))}, headers=h).json()
@@ -193,7 +194,7 @@ def has_transcript(aid):
 
 
 def test_auto_captions_is_opt_in_and_admin_only(c, eng):
-    r = c.post("/api/v1/auth/register", json={"email": "ac1@x.com", "password": PW, "name": "A"})
+    r = register(c, json={"email": "ac1@x.com", "password": PW, "name": "A"})
     h = {"Authorization": f"Bearer {r.json()['access_token']}"}
     w = ws_of(c, h)
     assert c.get("/api/v1/workspaces", headers=h).json()[0]["auto_captions"] is False
@@ -202,11 +203,11 @@ def test_auto_captions_is_opt_in_and_admin_only(c, eng):
     assert has_transcript(a0) is None, "off by default"
     # an editor cannot flip it; a stranger gets 404
     t = c.post("/api/v1/workspaces", json={"name": "Crew"}, headers=h).json()["id"]
-    ed = {"Authorization": "Bearer " + c.post("/api/v1/auth/register", json={"email": "ac1-ed@x.com", "password": PW, "name": "E"}).json()["access_token"]}
+    ed = {"Authorization": "Bearer " + register(c, json={"email": "ac1-ed@x.com", "password": PW, "name": "E"}).json()["access_token"]}
     inv = c.post(f"/api/v1/workspaces/{t}/invitations", json={"email": "ac1-ed@x.com", "role": "editor"}, headers=h).json()
     c.post("/api/v1/invitations/accept", json={"token": inv["path"].rsplit("/", 1)[1]}, headers=ed)
     assert c.patch(f"/api/v1/workspaces/{t}/settings", json={"auto_captions": True}, headers=ed).status_code == 403
-    stranger = {"Authorization": "Bearer " + c.post("/api/v1/auth/register", json={"email": "ac1-st@x.com", "password": PW, "name": "S"}).json()["access_token"]}
+    stranger = {"Authorization": "Bearer " + register(c, json={"email": "ac1-st@x.com", "password": PW, "name": "S"}).json()["access_token"]}
     assert c.patch(f"/api/v1/workspaces/{w}/settings", json={"auto_captions": True}, headers=stranger).status_code == 404
     on = c.patch(f"/api/v1/workspaces/{w}/settings", json={"auto_captions": True}, headers=h)
     assert on.status_code == 200 and on.json()["auto_captions"] is True
@@ -234,7 +235,7 @@ def test_auto_captions_is_opt_in_and_admin_only(c, eng):
 
 
 def test_auto_captions_queue_is_capped_and_failures_dont_break_upload(c, eng, monkeypatch):
-    r = c.post("/api/v1/auth/register", json={"email": "ac2@x.com", "password": PW, "name": "A"})
+    r = register(c, json={"email": "ac2@x.com", "password": PW, "name": "A"})
     h = {"Authorization": f"Bearer {r.json()['access_token']}"}
     w = ws_of(c, h)
     c.patch(f"/api/v1/workspaces/{w}/settings", json={"auto_captions": True}, headers=h)
@@ -255,7 +256,7 @@ def test_recording_import_triggers_auto_captions(c, monkeypatch):
     from app import livekit, recorder
     calls = []
     monkeypatch.setattr(transcribe, "auto_enqueue", lambda aid: calls.append(aid) or True)
-    r = c.post("/api/v1/auth/register", json={"email": "ac3@x.com", "password": PW, "name": "A"})
+    r = register(c, json={"email": "ac3@x.com", "password": PW, "name": "A"})
     h = {"Authorization": f"Bearer {r.json()['access_token']}"}
     w = ws_of(c, h)
     s = c.post(f"/api/v1/workspaces/{w}/studios", json={"name": "S"}, headers=h).json()
@@ -288,7 +289,7 @@ def test_find_silences_pure():
 
 
 def test_silences_endpoint(c):
-    r = c.post("/api/v1/auth/register", json={"email": "sil@x.com", "password": PW, "name": "S"})
+    r = register(c, json={"email": "sil@x.com", "password": PW, "name": "S"})
     h = {"Authorization": f"Bearer {r.json()['access_token']}"}
     w = ws_of(c, h)
     # 2 s silence + 2 s tone + 2 s silence
@@ -308,7 +309,7 @@ def test_silences_endpoint(c):
     assert c.get(f"/api/v1/workspaces/{w}/assets/{aid}/silences?min_seconds=3", headers=h).json()["silences"] == []
     assert c.get(f"/api/v1/workspaces/{w}/assets/{aid}/silences?threshold_db=5", headers=h).status_code == 422
     # a stranger cannot read it, an image has no audio
-    st = {"Authorization": "Bearer " + c.post("/api/v1/auth/register", json={"email": "sil2@x.com", "password": PW, "name": "T"}).json()["access_token"]}
+    st = {"Authorization": "Bearer " + register(c, json={"email": "sil2@x.com", "password": PW, "name": "T"}).json()["access_token"]}
     assert c.get(f"/api/v1/workspaces/{w}/assets/{aid}/silences", headers=st).status_code in (403, 404)
     img = c.post(f"/api/v1/workspaces/{w}/assets", files={"file": ("p.png", io.BytesIO(PNG))}, headers=h).json()["id"]
     assert c.get(f"/api/v1/workspaces/{w}/assets/{img}/silences", headers=h).status_code == 404
@@ -335,7 +336,7 @@ def test_filler_helpers_pure():
 
 
 def test_words_are_stored_and_fillers_endpoint(c, eng):
-    r = c.post("/api/v1/auth/register", json={"email": "fl1@x.com", "password": PW, "name": "F"})
+    r = register(c, json={"email": "fl1@x.com", "password": PW, "name": "F"})
     h = {"Authorization": f"Bearer {r.json()['access_token']}"}
     w = ws_of(c, h)
     aid = upload_wav(c, h, w, "fill.wav", 3)
@@ -354,7 +355,7 @@ def test_words_are_stored_and_fillers_endpoint(c, eng):
     assert c.put(f"/api/v1/workspaces/{w}/assets/{aid}/transcript", json={"segments": segs}, headers=h).status_code == 200
     assert c.get(f"/api/v1/workspaces/{w}/assets/{aid}/transcript/fillers", headers=h).json()["fillers"] == f["fillers"]
     # access control and the static export routes still resolve
-    st = {"Authorization": "Bearer " + c.post("/api/v1/auth/register", json={"email": "fl2@x.com", "password": PW, "name": "G"}).json()["access_token"]}
+    st = {"Authorization": "Bearer " + register(c, json={"email": "fl2@x.com", "password": PW, "name": "G"}).json()["access_token"]}
     assert c.get(f"/api/v1/workspaces/{w}/assets/{aid}/transcript/fillers", headers=st).status_code in (403, 404)
     assert c.get(f"/api/v1/workspaces/{w}/assets/{aid}/transcript/words", headers=st).status_code in (403, 404)
     assert c.get(f"/api/v1/workspaces/{w}/assets/{aid}/transcript/words", headers=h).json()["edited"] is True

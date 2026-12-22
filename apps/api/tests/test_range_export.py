@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 from app import mediatools
 from app.main import app
 from app.timeline import Clip, TextSpec, Timeline, Track
+from tests.signup import register
 
 pytestmark = pytest.mark.skipif(not mediatools.available(), reason="FFmpeg not installed")
 FF = mediatools.find_bin("ffmpeg")
@@ -31,7 +32,7 @@ def c():
 @pytest.fixture(scope="module")
 def ctx(c, tmp_path_factory):
     d = tmp_path_factory.mktemp("rg")
-    r = c.post("/api/v1/auth/register", json={"email": "rg@x.com", "password": "correct-horse-1"})
+    r = register(c, json={"email": "rg@x.com", "password": "correct-horse-1"})
     h = {"Authorization": f"Bearer {r.json()['access_token']}"}
     w = c.get("/api/v1/workspaces", headers=h).json()[0]["id"]
     subprocess.run([FF, "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=blue:s=320x180:r=25:d=4", "-f", "lavfi", "-i", "sine=f=440:d=4",
@@ -136,7 +137,7 @@ def test_export_job_writes_chapters_by_default_and_the_flag_turns_them_off(c, ct
 def test_mp3_export_jobs_carry_chapters_and_wav_does_not(c, ctx):
     """Own account: the shared one is close to the monthly export limit after the other tests."""
     d = ctx[3]
-    r = c.post("/api/v1/auth/register", json={"email": "rg-mp3@x.com", "password": "correct-horse-1"})
+    r = register(c, json={"email": "rg-mp3@x.com", "password": "correct-horse-1"})
     h = {"Authorization": f"Bearer {r.json()['access_token']}"}
     w = c.get("/api/v1/workspaces", headers=h).json()[0]["id"]
     own = {n: c.post(f"/api/v1/workspaces/{w}/assets", files={"file": (f"{n}.mp4", open(d / f"{n}.mp4", "rb"))}, headers=h).json()["id"] for n in ("av", "mute")}

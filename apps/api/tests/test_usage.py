@@ -12,6 +12,7 @@ from app import transcribe, usage
 from app.db import SessionLocal
 from app.main import app
 from app.models import Plan, UsageEvent, Workspace
+from tests.signup import register
 
 PW = "correct-horse-1"
 
@@ -45,7 +46,7 @@ def eng(monkeypatch):
 
 def account(c, email, minutes=1):
     """A workspace on its own small plan, so changing limits here never touches other tests."""
-    r = c.post("/api/v1/auth/register", json={"email": email, "password": PW})
+    r = register(c, json={"email": email, "password": PW})
     h = {"Authorization": f"Bearer {r.json()['access_token']}"}
     w = c.get("/api/v1/workspaces", headers=h).json()[0]["id"]
     with SessionLocal() as db:
@@ -135,7 +136,7 @@ def test_usage_history_by_month_and_by_member(c):
     from sqlalchemy import select
     from app.models import Broadcast, Membership, Studio, User
     h, w = account(c, "hist1@x.com", minutes=60)
-    r2 = c.post("/api/v1/auth/register", json={"email": "hist2@x.com", "password": PW, "name": "Second"})
+    r2 = register(c, json={"email": "hist2@x.com", "password": PW, "name": "Second"})
     h2 = {"Authorization": f"Bearer {r2.json()['access_token']}"}
     m, prev = usage.month_start(), usage.month_start() - timedelta(days=3)
     with SessionLocal() as db:
@@ -167,5 +168,5 @@ def test_usage_history_by_month_and_by_member(c):
     assert len(rv["months"]) == 2 and rv["members"] is None
     assert len(c.get(f"/api/v1/workspaces/{w}/usage/history?months=99", headers=h).json()["months"]) == 12
     # someone outside the workspace learns nothing
-    r3 = c.post("/api/v1/auth/register", json={"email": "hist3@x.com", "password": PW})
+    r3 = register(c, json={"email": "hist3@x.com", "password": PW})
     assert c.get(f"/api/v1/workspaces/{w}/usage/history", headers={"Authorization": f"Bearer {r3.json()['access_token']}"}).status_code == 404

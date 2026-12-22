@@ -16,6 +16,7 @@ from app import mediatools
 from app.main import app
 from app.renderer import AssetRef, build_command
 from app.timeline import Clip, Timeline, Track
+from tests.signup import register
 
 pytestmark = pytest.mark.skipif(not mediatools.available(), reason="FFmpeg not installed")
 FF = mediatools.find_bin("ffmpeg")
@@ -43,7 +44,7 @@ def c():
 
 @pytest.fixture(scope="module")
 def ctx(c):
-    r = c.post("/api/v1/auth/register", json={"email": "r@x.com", "password": "correct-horse-1"})
+    r = register(c, json={"email": "r@x.com", "password": "correct-horse-1"})
     h = {"Authorization": f"Bearer {r.json()['access_token']}"}
     w = c.get("/api/v1/workspaces", headers=h).json()[0]["id"]
     ids = {}
@@ -307,7 +308,7 @@ def test_crossfade_independent_of_clip_array_order(c, ctx):
 
 def test_reexport_of_identical_timeline_reuses_asset(c):
     # own workspace: the shared one has used up the Free plan's monthly export cap by now
-    r = c.post("/api/v1/auth/register", json={"email": "same@x.com", "password": "correct-horse-1"})
+    r = register(c, json={"email": "same@x.com", "password": "correct-horse-1"})
     h = {"Authorization": f"Bearer {r.json()['access_token']}"}
     w = c.get("/api/v1/workspaces", headers=h).json()[0]["id"]
     p = f"{_tmp}/same.mp4"

@@ -9,6 +9,7 @@ from app import livekit
 from app.db import SessionLocal
 from app.main import app
 from app.models import Membership
+from tests.signup import register
 
 PNG = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201a5f645400000000049454e44ae426082")
 
@@ -27,7 +28,7 @@ def pushed(monkeypatch):
 
 
 def setup(c, email):
-    r = c.post("/api/v1/auth/register", json={"email": email, "password": "correct-horse-battery-1", "name": "Host"})
+    r = register(c, json={"email": email, "password": "correct-horse-battery-1", "name": "Host"})
     h = {"Authorization": f"Bearer {r.json()['access_token']}"}
     w = c.get("/api/v1/workspaces", headers=h).json()[0]["id"]
     s = c.post(f"/api/v1/workspaces/{w}/studios", json={"name": "S"}, headers=h).json()

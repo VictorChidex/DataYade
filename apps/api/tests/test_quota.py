@@ -16,6 +16,7 @@ from app.main import app
 from app.models import Asset, Plan, UploadSession, User, Workspace
 from app.routers import media
 from app.storage import storage
+from tests.signup import register
 
 PW = "correct-horse-1"
 MB = 1048576
@@ -36,7 +37,7 @@ def c():
 
 
 def account(c, email, storage_mb=1):
-    r = c.post("/api/v1/auth/register", json={"email": email, "password": PW})
+    r = register(c, json={"email": email, "password": PW})
     h = {"Authorization": f"Bearer {r.json()['access_token']}"}
     w = c.get("/api/v1/workspaces", headers=h).json()[0]["id"]
     with SessionLocal() as db:

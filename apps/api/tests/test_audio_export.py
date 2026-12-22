@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 from app import mediatools
 from app.main import app
 from app.timeline import Clip, TextSpec, Timeline, Track
+from tests.signup import register
 
 pytestmark = pytest.mark.skipif(not mediatools.available(), reason="FFmpeg not installed")
 FF = mediatools.find_bin("ffmpeg")
@@ -31,7 +32,7 @@ def c():
 @pytest.fixture(scope="module")
 def ctx(c, tmp_path_factory):
     d = tmp_path_factory.mktemp("ae")
-    r = c.post("/api/v1/auth/register", json={"email": "ae@x.com", "password": "correct-horse-1"})
+    r = register(c, json={"email": "ae@x.com", "password": "correct-horse-1"})
     h = {"Authorization": f"Bearer {r.json()['access_token']}"}
     w = c.get("/api/v1/workspaces", headers=h).json()[0]["id"]
     subprocess.run([FF, "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=blue:s=320x180:r=25:d=4", "-f", "lavfi", "-i", "sine=f=440:d=4",

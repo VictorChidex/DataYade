@@ -13,6 +13,7 @@ from app.db import SessionLocal
 from app.main import app
 from app.models import (Asset, AuditLog, EmailToken, Job, Membership, RefreshToken, StreamDestination, Studio,
                         UsageEvent, User, Workspace)
+from tests.signup import register
 
 PW = "correct-horse-battery-1"
 PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 64
@@ -30,7 +31,7 @@ def _clean():
 
 
 def signup(c, email, name="Person"):
-    r = c.post("/api/v1/auth/register", json={"email": email, "password": PW, "name": name})
+    r = register(c, json={"email": email, "password": PW, "name": name})
     return {"Authorization": f"Bearer {r.json()['access_token']}"}
 
 

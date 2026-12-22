@@ -9,6 +9,7 @@ from app.config import settings
 from app.db import SessionLocal
 from app.main import app
 from app.models import Job
+from tests.signup import register
 
 PW = "correct-horse-1"
 R0 = {"fixed_month": 0.0, "storage_gb_month": 0.0, "render_minute": 0.0, "transcription_minute": 0.0, "broadcast_minute": 0.0}
@@ -37,7 +38,7 @@ def test_month_fraction_and_projection():
 
 
 def test_cost_report_endpoint(c, monkeypatch):
-    r = c.post("/api/v1/auth/register", json={"email": "cost-admin@x.com", "password": PW})
+    r = register(c, json={"email": "cost-admin@x.com", "password": PW})
     h = {"Authorization": f"Bearer {r.json()['access_token']}"}
     w = c.get("/api/v1/workspaces", headers=h).json()[0]["id"]
     assert c.get("/api/v1/admin/costs", headers=h).status_code == 403

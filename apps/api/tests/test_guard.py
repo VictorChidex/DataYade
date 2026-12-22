@@ -15,6 +15,7 @@ from app.config import settings
 from app.db import SessionLocal
 from app.main import app
 from app.models import AuditLog, Broadcast, Job, Recording, Studio, Transcript
+from tests.signup import register
 
 pytestmark = pytest.mark.skipif(not mediatools.available(), reason="FFmpeg not installed")
 PW = "correct-horse-1"
@@ -37,8 +38,8 @@ def _fresh_projection():
 
 
 def login(c, email):
-    r = c.post("/api/v1/auth/register", json={"email": email, "password": PW})
-    if r.status_code == 409:
+    r = register(c, json={"email": email, "password": PW})
+    if r.status_code != 201:  # already signed up earlier in this module
         r = c.post("/api/v1/auth/login", json={"email": email, "password": PW})
     tok = r.json()["access_token"]
     h = {"Authorization": f"Bearer {tok}"}

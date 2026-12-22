@@ -8,6 +8,7 @@ from app import admin as admin_cli
 from app import hardware, mediatools
 from app.config import settings
 from app.main import app
+from tests.signup import register
 
 PW = "correct-horse-1"
 GOOD = {"os": "Windows 11", "os_version": "x", "arch": "AMD64", "cpu": "Test CPU", "cores": 8, "ram_gb": 16.0,
@@ -81,7 +82,7 @@ def c():
 def test_who_may_see_it(c, monkeypatch):
     url = "/api/v1/system/capabilities"
     assert c.get(url).status_code == 401
-    tok = c.post("/api/v1/auth/register", json={"email": "hw@x.com", "password": PW}).json()["access_token"]
+    tok = register(c, json={"email": "hw@x.com", "password": PW}).json()["access_token"]
     h = {"Authorization": f"Bearer {tok}"}
     r = c.get(url, headers=h)
     assert r.status_code == 200 and {"facts", "checks", "modes", "overall"} <= set(r.json()), "local mode: the owner of the PC"
