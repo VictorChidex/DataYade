@@ -467,3 +467,30 @@ def test_a_stream_stopped_for_lack_of_cpu_is_explained_and_not_restarted(c, fake
     monkeypatch.setattr(bc.livekit, "list_egress", lambda room, e: [{"egress_id": e, "status": "EGRESS_COMPLETE", "details": "End reason: CPU exhausted"}])
     st = c.get(base, headers=h).json()
     assert st["status"] == "failed" and "processing power" in st["error"] and st["restarts"] == 0 and len(fake.started) == n, st
+
+
+def test_broadcast_history(c, fake):
+    from datetime import datetime, timedelta, timezone
+    from app.models import Broadcast
+    h, w, s = setup(c, "b-hist@x.com")
+    d = dest(c, h, w, name="My channel").json()
+    base = f"/api/v1/workspaces/{w}/studios/{s['id']}/broadcast"
+    assert c.get(f"/api/v1/workspaces/{w}/broadcasts", headers=h).json() == {"items": [], "this_month": {"count": 0, "minutes": 0}}
+    c.post(base + "/start", json={"destination_ids": [d["id"]]}, headers=h)
+    c.post(base + "/stop", headers=h)
+    with SessionLocal() as db:   # make the finished one 12 minutes long
+        b = db.scalars(select(Broadcast).where(Broadcast.studio_id == s["id"])).one()
+        b.ended_at = b.started_at + timedelta(minutes=12)
+        db.commit()
+    c.post(base + "/start", json={"destination_ids": [d["id"]]}, headers=h)   # still live
+    c.delete(f"/api/v1/workspaces/{w}/destinations/{d['id']}", headers=h)    # removed later: still listed, by name only
+    r = c.get(f"/api/v1/workspaces/{w}/broadcasts", headers=h).json()
+    live, done = r["items"]
+    assert live["status"] in ("starting", "live") and live["ended_at"] is None and live["studio"] == "S" and live["started_by"] == "H"
+    assert done["status"] == "ended" and done["minutes"] == 12.0
+    assert done["destinations"] == [{"name": "a removed destination", "platform": ""}]
+    assert r["this_month"]["count"] == 2 and r["this_month"]["minutes"] >= 12.0
+    assert KEY not in str(r)
+    other, w2, _ = setup(c, "b-hist2@x.com")
+    assert c.get(f"/api/v1/workspaces/{w}/broadcasts", headers=other).status_code == 404
+    c.post(base + "/stop", headers=h)

@@ -6921,6 +6921,67 @@
     ]
    }
   },
+  "/api/v1/workspaces/{workspace_id}/broadcasts": {
+   "get": {
+    "description": "Past and current broadcasts of this workspace's studios, newest first: when, how long, where to, by whom and\nhow each ended (errors are shown as stored: they never contain stream keys). Editors and up.",
+    "operationId": "history_api_v1_workspaces__workspace_id__broadcasts_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "History",
+    "tags": [
+     "broadcast"
+    ]
+   }
+  },
   "/api/v1/workspaces/{workspace_id}/destinations": {
    "get": {
     "operationId": "list_destinations_api_v1_workspaces__workspace_id__destinations_get",

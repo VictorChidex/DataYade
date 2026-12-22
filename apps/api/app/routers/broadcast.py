@@ -397,3 +397,44 @@ def start_watch() -> threading.Event | None:
                 log.exception("broadcast check failed")
     threading.Thread(target=run, name="broadcast-watch", daemon=True).start()
     return stop
+
+
+# ---------------------------------------------------------------- history
+@router.get("/broadcasts")
+def history(workspace_id: str, limit: int = 50, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Past and current broadcasts of this workspace's studios, newest first: when, how long, where to, by whom and
+    how each ended (errors are shown as stored: they never contain stream keys). Editors and up."""
+    require_role(db, user, workspace_id, "editor")
+    limit = max(1, min(limit, 200))
+    studios = dict(db.execute(select(Studio.id, Studio.name).where(Studio.workspace_id == workspace_id)).all())
+    rows = db.scalars(select(Broadcast).where(Broadcast.studio_id.in_(studios)).order_by(Broadcast.started_at.desc()).limit(limit)).all() if studios else []
+    dests = {d.id: d for d in db.scalars(select(StreamDestination).where(StreamDestination.workspace_id == workspace_id))}
+    people = {u.id: u for u in db.scalars(select(User).where(User.id.in_({b.started_by for b in rows})))}
+    now = datetime.now(timezone.utc)
+    month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+    def mins(b: Broadcast, since: datetime | None = None) -> float:
+        start = b.started_at if b.started_at.tzinfo else b.started_at.replace(tzinfo=timezone.utc)
+        end = b.ended_at or (now if b.status in ("starting", "live") else start)
+        end = end if end.tzinfo else end.replace(tzinfo=timezone.utc)
+        if since and start < since:
+            start = since
+        return max(0.0, (end - start).total_seconds() / 60)
+
+    items = []
+    for b in rows:
+        u = people.get(b.started_by)
+        items.append({
+            "id": b.id, "studio": studios.get(b.studio_id, ""), "status": b.status, "quality": b.quality, "restarts": b.restarts,
+            "error": b.error, "started_by": (u.name or u.email.split("@")[0]) if u else "",
+            "started_at": (b.started_at if b.started_at.tzinfo else b.started_at.replace(tzinfo=timezone.utc)).isoformat(),
+            "ended_at": (b.ended_at if not b.ended_at or b.ended_at.tzinfo else b.ended_at.replace(tzinfo=timezone.utc)).isoformat() if b.ended_at else None,
+            "minutes": round(mins(b), 1),
+            "destinations": [{"name": dests[i].name, "platform": dests[i].platform} if i in dests else {"name": "a removed destination", "platform": ""}
+                             for i in (b.destination_ids or [])],
+        })
+    this_month = db.scalars(select(Broadcast).where(Broadcast.studio_id.in_(studios),
+                                                    Broadcast.started_at >= month - timedelta(days=1))).all() if studios else []
+    total = sum(mins(b, month) for b in this_month)
+    return {"items": items, "this_month": {"count": sum(1 for b in this_month if (b.started_at if b.started_at.tzinfo else b.started_at.replace(tzinfo=timezone.utc)) >= month),
+                                           "minutes": round(total, 1)}}

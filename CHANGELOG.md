@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.164.0 — Broadcast history
+- The dashboard lists a workspace's broadcasts: when, how long, where to and how each ended, with this month's time on air.
+
 ## 1.163.0 — Activity history
 - Owners and admins can see a workspace's activity (projects, files, members, studios, broadcasts, recordings) from the dashboard.
 

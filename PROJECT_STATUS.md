@@ -51,6 +51,17 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Broadcast history (v1.164.0)
+Roadmap phase 9 asked for per-broadcast analytics. The first part that needs no platform accounts is a history of the workspace's broadcasts.
+- **Dashboard:** a **Broadcasts** link (editors and up) lists the 50 most recent. Each row shows when it started and who started it, the studio and quality, the length, where it went, and how it went ("Ended", "Live now", "Stopped on an error: …", "reconnected 2 times"). A line above gives this month's count and time on air.
+- **API:** `GET /workspaces/{w}/broadcasts` (editors and up) returns the history from the existing `broadcasts` table, so no migration was needed. Stream keys never appear, and a destination deleted later is listed as "a removed destination".
+
+How it was checked:
+- **Tests:** 1 API test (empty start, a 12-minute finished broadcast and a live one, removed destination, month totals, no key in the response, other workspaces refused) and 2 web tests (durations, outcome and destination wording). Totals: 344 API, 226 web. The API contract was regenerated (145 paths).
+- **In the browser, with a real broadcast:** as the local test host, I added a custom RTMP destination pointing at the local MediaMTX receiver and went live from the studio. The receiver logged the incoming stream. I stopped after about 48 s.
+  - **Broadcasts list:** "Host check studio · 720p · 48 s · Local test receiver · Ended", started by Host Check.
+  - **Month line:** "1 broadcast, 48 s on air".
+
 ## Workspace activity history (v1.163.0)
 Roadmap phase 1 listed a user-facing activity history as missing. Owners and admins can now see who did what in their workspace, and when.
 - **Dashboard:** an **Activity** link (owners/admins) opens a list, newest first, 50 at a time with "Show older". It reads in plain words, for example "Host Check moved project “Launch” to the trash", "changed Mia's role from viewer to editor" or "made a co-host link in studio “Main”".

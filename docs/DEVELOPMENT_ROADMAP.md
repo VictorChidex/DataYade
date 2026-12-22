@@ -13,7 +13,7 @@ Mapped onto the master build prompt's phases 0–10, with where each one stands 
 | 6 | AI studio | **Blocked** for generation (needs a paid provider or a GPU: owner decision). Transcription done | Provider layer with a capability registry and a clearly labelled "not configured" state can be built at $0; TTS waits for a model-download go-ahead |
 | 7 | AI production director | **Not started** | Rule-based command interpreter over the stage (no paid model), assistant and automation modes, undo |
 | 8 | Content repurposing | **Building blocks done** (transcripts, captions, vertical export) | Highlight finder, clip generation into projects, titles/descriptions, approval stage |
-| 9 | Webinars, analytics, collaboration | **Teams done**; webinars and analytics not started | Webinar registration and event pages, per-broadcast analytics, publishing calendar |
+| 9 | Webinars, analytics, collaboration | **Teams done**; webinars and analytics not started | Webinar registration and event pages (done v1.144.0+), per-broadcast analytics (broadcast history done v1.164.0; viewer counts need platform accounts), publishing calendar |
 | 10 | Hardening and cloud readiness | **Ongoing** (security hardening, migrations, sweep). Cloud plan written: CLOUD_ARCHITECTURE, CLOUD_COST_MODEL, SCALING_STRATEGY, DEPLOYMENT_GUIDE, RESOURCE_USAGE_MODEL | Postgres run, S3 storage adapter, containerised API, deployment docs, backup strategy |
 
 ## Order of the next work (the build loop follows this)
