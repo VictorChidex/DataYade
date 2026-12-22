@@ -51,6 +51,24 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Broadcast history search and dates (v1.192.0)
+The **Broadcasts** window (dashboard) has:
+- **Search:** words matched in the studio's name, a destination's name or platform (e.g. "twitch"), who started it, and the error. Every word must match somewhere. It searches as you type.
+- **From / to days:** whole days in this computer's time zone. A last day before the first is pointed out.
+- **A totals line for what matches:** "8 broadcasts match, 3 h 10 min on air". This month's total above it stays for every studio.
+- **Clear filters.**
+- **Paging:** "Show older" pages through the filtered list.
+- **API:** `q`, `start` and `end` on `GET /workspaces/{id}/broadcasts`, and a `matching` count and minutes when any filter is on.
+
+**Checked:**
+- **API test:** a studio name, a platform ("twitch") through the destinations, error words, several words together, an inclusive start and exclusive end, a range given in another time zone, a backwards range and a too-long search refused, and paging through a search.
+- **In the browser on my test account's 13 real broadcasts:**
+  - "chat" left the 8 from "Chat test studio" (3 h 10 min).
+  - "live output" found the 2 that failed with "Live output service unreachable".
+  - "receiver" matched all 13 by their destination.
+  - Today's date gave 5, and tomorrow gave none.
+  - The backwards range showed its warning, and Clear filters brought all 13 back.
+
 ## MP3 cover art and artist name (v1.191.0)
 For podcasts: when MP3 is the export format, the editor shows two more controls next to Export:
 - **Cover art:** an image from the media library. It is written into the MP3 as its front cover (podcast apps and music players show it), scaled to at most 1400 px wide, as a JPEG.

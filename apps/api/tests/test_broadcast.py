@@ -541,3 +541,46 @@ def test_broadcast_history_pages_and_filters(c, fake):
     other, w2, s3 = setup(c, "b-hist4@x.com")   # another workspace's broadcast can't be used as a place in the list
     assert c.get(url, params={"before": seen[0]["id"]}, headers=other).status_code == 404
     assert c.get(f"/api/v1/workspaces/{w2}/broadcasts", params={"before": seen[0]["id"]}, headers=other).status_code == 422
+
+
+def test_broadcast_history_search_and_time_range(c, fake):
+    from datetime import datetime, timedelta, timezone
+    from app.models import Broadcast, StreamDestination
+    h, w, s = setup(c, "b-hist5@x.com")
+    s2 = c.post(f"/api/v1/workspaces/{w}/studios", json={"name": "Morning Show"}, headers=h).json()
+    t0 = datetime(2026, 5, 10, 9, tzinfo=timezone.utc)
+    with SessionLocal() as db:
+        yt = StreamDestination(workspace_id=w, name="Main channel", platform="youtube", rtmp_url="rtmp://x/live", key_encrypted="x", created_by="")
+        tw = StreamDestination(workspace_id=w, name="Gaming", platform="twitch", rtmp_url="rtmp://x/live", key_encrypted="x", created_by="")
+        db.add_all([yt, tw]); db.flush()
+        rows = [(s["id"], t0, "ended", "", [yt.id]),                                      # 10 May, S, YouTube
+                (s["id"], t0 + timedelta(days=1), "failed", "Stopped: the server refused the key", [tw.id]),
+                (s2["id"], t0 + timedelta(days=2), "ended", "", [yt.id, tw.id]),          # 12 May, Morning Show, both
+                (s2["id"], t0 + timedelta(days=20), "ended", "", [])]                     # 30 May
+        for sid, st, status, err, dests in rows:
+            db.add(Broadcast(studio_id=sid, started_by="", status=status, error=err, started_at=st, ended_at=st + timedelta(minutes=30), destination_ids=dests))
+        db.commit()
+    url = f"/api/v1/workspaces/{w}/broadcasts"
+    get = lambda **p: c.get(url, params=p, headers=h).json()
+    assert get()["matching"] is None                                   # no filter: no separate total
+    assert [x["studio"] for x in get(q="morning")["items"]] == ["Morning Show", "Morning Show"]
+    tw_only = get(q="twitch")
+    assert len(tw_only["items"]) == 2 and tw_only["matching"] == {"count": 2, "minutes": 60.0}
+    assert [x["status"] for x in get(q="refused")["items"]] == ["failed"]                  # words in the error
+    assert len(get(q="main morning")["items"]) == 1                                        # every word must match
+    assert get(q="nothing-like-this")["items"] == [] and get(q="nothing-like-this")["matching"]["count"] == 0
+    may = get(start="2026-05-10T00:00:00+00:00", end="2026-05-12T00:00:00+00:00")
+    assert len(may["items"]) == 2 and may["matching"]["minutes"] == 60.0
+    assert len(get(start="2026-05-11T09:00:00Z")["items"]) == 3                             # start is inclusive
+    assert len(get(end="2026-05-11T09:00:00Z")["items"]) == 1                               # end is not
+    assert len(get(start="2026-05-12T10:00:00+01:00", end="2026-05-13T00:00:00Z")["items"]) == 1   # zones are respected
+    assert c.get(url, params={"start": "2026-05-12T00:00:00Z", "end": "2026-05-11T00:00:00Z"}, headers=h).status_code == 422
+    assert c.get(url, params={"q": "x" * 81}, headers=h).status_code == 422
+    paged, before = [], None   # paging still sees each match once
+    while True:
+        r = get(q="youtube", limit=1, **({"before": before} if before else {}))
+        paged += r["items"]
+        if not r["more"]:
+            break
+        before = r["items"][-1]["id"]
+    assert len(paged) == 2 and len({x["id"] for x in paged}) == 2

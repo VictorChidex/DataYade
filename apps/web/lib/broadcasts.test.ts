@@ -20,3 +20,20 @@ test("outcomeText and destinationsText", async () => {
   assert.equal(destinationsText(b({ destinations: [{ name: "My server", platform: "custom" }, { name: "a removed destination", platform: "" }] })), "My server, a removed destination");
   assert.equal(destinationsText(b({ destinations: [] })), "no destinations");
 });
+
+test("the history's date range covers whole local days", async () => {
+  const { dayRange } = await import("./broadcasts.ts");
+  assert.deepEqual(dayRange("", ""), {});
+  assert.deepEqual(dayRange("2026-05-10", "2026-05-11"), { start: new Date(2026, 4, 10).toISOString(), end: new Date(2026, 4, 12).toISOString() });
+  assert.deepEqual(dayRange("2026-05-31", ""), { start: new Date(2026, 4, 31).toISOString() });
+  assert.deepEqual(dayRange("", "2026-12-31"), { end: new Date(2027, 0, 1).toISOString() });   // across a year
+  assert.equal(dayRange("2026-05-12", "2026-05-10").error, "The last day is before the first");
+  assert.equal(dayRange("12/05/2026", "").error, "Pick a date");
+});
+
+test("how many broadcasts match the filters", async () => {
+  const { matchingText, durationText } = await import("./broadcasts.ts");
+  assert.equal(matchingText({ count: 0, minutes: 0 }, durationText), "No broadcasts match");
+  assert.equal(matchingText({ count: 1, minutes: 30 }, durationText), `1 broadcast matches, ${durationText(30)} on air`);
+  assert.equal(matchingText({ count: 3, minutes: 80 }, durationText), `3 broadcasts match, ${durationText(80)} on air`);
+});

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.192.0 — Broadcast history search and dates
+- Search past broadcasts by studio, destination, platform, who started them or the error, pick a range of days, and see how many match and their time on air.
+
 ## 1.191.0 — MP3 cover art and artist name
 - MP3 exports can carry cover art (an image from the library) and an artist / show name.
 

@@ -2,7 +2,7 @@
 
 Status values: `not-started` · `partial` · `done` (implemented AND covered by automated tests, plus a browser check where there is UI) · `blocked`.
 Evidence points at the tests (in `apps/api/tests/` and `apps/web/lib/*.test.ts`) and the PROJECT_STATUS.md section that records how it was checked.
-Last reviewed against the code: v1.191.0 (390 API tests, 268 editor tests, 10 desktop tests).
+Last reviewed against the code: v1.192.0 (391 API tests, 270 editor tests, 10 desktop tests).
 StreamYard parity and differentiation, with availability (functional, needs credentials, needs infrastructure): FEATURE_PARITY.md and PRODUCT_DIFFERENTIATION.md.
 
 ## Module 1: Accounts and workspaces
@@ -66,6 +66,7 @@ StreamYard parity and differentiation, with availability (functional, needs cred
 | M2-03f | Countdowns, clips, the rundown clock and the event-page countdown follow the server's clock | done | `test_server_time.py`; `lib/servertime.test.ts` (offset from a round trip, quickest sample wins); v1.182.0, on a real local stream with the host's clock 2 minutes fast |
 | M2-03g | Rundown steps can move on by themselves when their minutes are up (one screen wins the move) | done | `test_steps_that_move_on_by_themselves`; `lib/rundown.test.ts` (autoMoveIn); v1.183.0, in a live studio: a 15 s step moved on at 15.04 s and changed the banner |
 | M2-03h | Broadcast history: Show older (paging) and filters by studio and failed only | done | `test_broadcast_history_pages_and_filters` (every broadcast once, equal start times, other workspaces refused); v1.184.0, in the dashboard with 67 broadcasts |
+| M2-03i | Broadcast history: search (studio, destination, platform, who, error) and a date range, with totals for what matches | done | `test_broadcast_history_search_and_time_range`, `lib/broadcasts.test.ts`; v1.192.0 browser check on 13 real broadcasts |
 | M2-03i | Notifications when a broadcast stops on its own (failed or out of minutes); the bell in the editor and studio | done | `test_a_dropped_stream_reconnects_up_to_three_times`, `test_a_stream_is_ended_when_the_minutes_run_out_on_air`; `lib/notifications.test.ts`; v1.185.0, a real stream dropped (receiver stopped) and the studio bell showed it |
 | M2-04 | Recording to the library | done | `test_recordings.py` (mixed audio and video only) |
 | M2-04b | Pause and resume a cloud recording (one file in the library) | done | `test_recordings.py` (pieces in their own files and joined, pauses left out of length and cost, a failed resume stays paused, the emergency stop imports a paused recording); `lib/recording.test.ts`; v1.177.0, recorded through the real Egress |

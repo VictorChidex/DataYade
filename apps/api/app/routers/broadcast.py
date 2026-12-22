@@ -5,9 +5,9 @@ import threading
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import and_, or_, select, update
+from sqlalchemy import String, and_, cast, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from .. import guard, livekit, notify, secretbox, usage
@@ -411,22 +411,46 @@ def start_watch() -> threading.Event | None:
     return stop
 
 
+def _utc(t: datetime) -> datetime:
+    return t.astimezone(timezone.utc) if t.tzinfo else t.replace(tzinfo=timezone.utc)
+
+
 # ---------------------------------------------------------------- history
 @router.get("/broadcasts")
 def history(workspace_id: str, limit: int = 50, before: str | None = None, studio: str | None = None, failed: bool = False,
+            q: str = Query(default="", max_length=80), start: datetime | None = None, end: datetime | None = None,
             user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Past and current broadcasts of this workspace's studios, newest first: when, how long, where to, by whom and
     how each ended (errors are shown as stored: they never contain stream keys). Editors and up.
     Paging: `before` is the id of the last broadcast already shown; `more` says whether older ones exist.
-    Filters: one studio (`studio`), or only the broadcasts that failed (`failed`)."""
+    Filters: one studio (`studio`), only the broadcasts that failed (`failed`), words (`q`: matched in the studio's name,
+    a destination's name or platform, who started it and the error), and a time range (`start` <= started_at < `end`).
+    `matching` counts every broadcast the filters let through, and their minutes, not only this page."""
     require_role(db, user, workspace_id, "editor")
     limit = max(1, min(limit, 200))
     studios = dict(db.execute(select(Studio.id, Studio.name).where(Studio.workspace_id == workspace_id)).all())
     if studio and studio not in studios:
         raise HTTPException(404, "Studio not found")
-    q = select(Broadcast).where(Broadcast.studio_id.in_([studio] if studio else list(studios)))
+    conds = [Broadcast.studio_id.in_([studio] if studio else list(studios))]
     if failed:
-        q = q.where(Broadcast.status == "failed")
+        conds.append(Broadcast.status == "failed")
+    if start and end and end <= start:
+        raise HTTPException(422, "The end of the range must be after its start")
+    if start:
+        conds.append(Broadcast.started_at >= _utc(start))
+    if end:
+        conds.append(Broadcast.started_at < _utc(end))
+    words = q.split()
+    for wd in words[:5]:  # every word must match somewhere
+        like = f"%{wd.lower()}%"
+        sids = [k for k, v in studios.items() if wd.lower() in v.lower()]
+        dids = list(db.scalars(select(StreamDestination.id).where(
+            StreamDestination.workspace_id == workspace_id,
+            or_(func.lower(StreamDestination.name).like(like), func.lower(StreamDestination.platform).like(like)))))
+        uids = list(db.scalars(select(User.id).where(or_(func.lower(User.name).like(like), func.lower(User.email).like(f"{wd.lower()}%@%")))))
+        conds.append(or_(Broadcast.studio_id.in_(sids), Broadcast.started_by.in_(uids), func.lower(Broadcast.error).like(like),
+                         *[cast(Broadcast.destination_ids, String).like(f'%"{d}"%') for d in dids]))
+    q = select(Broadcast).where(*conds)
     if before:
         last = db.get(Broadcast, before)
         if not last or last.studio_id not in studios:
@@ -460,9 +484,11 @@ def history(workspace_id: str, limit: int = 50, before: str | None = None, studi
             "destinations": [{"name": dests[i].name, "platform": dests[i].platform} if i in dests else {"name": "a removed destination", "platform": ""}
                              for i in (b.destination_ids or [])],
         })
+    matching = db.scalars(select(Broadcast).where(*conds)).all() if studios and (failed or studio or words or start or end) else None
     this_month = db.scalars(select(Broadcast).where(Broadcast.studio_id.in_(studios),
                                                     Broadcast.started_at >= month - timedelta(days=1))).all() if studios else []
     total = sum(mins(b, month) for b in this_month)
     return {"items": items, "more": more, "studios": [{"id": k, "name": v} for k, v in sorted(studios.items(), key=lambda kv: kv[1].lower())],
             "this_month": {"count": sum(1 for b in this_month if (b.started_at if b.started_at.tzinfo else b.started_at.replace(tzinfo=timezone.utc)) >= month),
-                                           "minutes": round(total, 1)}}
+                                           "minutes": round(total, 1)},
+            "matching": {"count": len(matching), "minutes": round(sum(mins(b) for b in matching), 1)} if matching is not None else None}
