@@ -116,6 +116,7 @@ def save_scene(workspace_id: str, studio_id: str, body: SceneIn, a: Actor = Depe
     state = normalize(db, s, s.stage or {}, strict=False)
     state["offstage"] = []       # who is backstage is a live decision, not part of a look
     state["lower_third"]["visible"] = state["banner"]["visible"] = state["countdown"]["visible"] = False   # timed things are live decisions
+    state["clip"]["visible"] = False   # a clip plays once, when it is started
     name = " ".join(body.name.split())
     same = next((i for i, x in enumerate(scenes) if x["name"].lower() == name.lower()), None)
     if same is None:
@@ -321,3 +322,59 @@ def apply_kit(workspace_id: str, studio_id: str, kit_id: str, a: Actor = Depends
     s.stage = normalize(db, s, apply_look(cur, kit["look"]), strict=False)
     db.commit()
     return _view(s, push(s))
+
+
+# ---- rundown: the show's steps, each a line of director commands, run one after another with "Next" ----
+MAX_STEPS = 40
+
+
+class StepIn(BaseModel):
+    id: str = Field(default="", max_length=12)
+    label: str = Field(default="", max_length=60)
+    command: str = Field(min_length=1, max_length=400)
+
+
+class RundownIn(BaseModel):
+    steps: list[StepIn] = Field(default_factory=list, max_length=MAX_STEPS)
+
+
+class AtIn(BaseModel):
+    at: int = Field(ge=-1, lt=MAX_STEPS)
+
+
+def _rundown(s: Studio) -> dict:
+    r = s.rundown or {}
+    steps = list(r.get("steps") or [])
+    return {"steps": steps, "at": min(int(r.get("at", -1)), len(steps) - 1), "max_steps": MAX_STEPS}
+
+
+@router.get("/rundown")
+def get_rundown(workspace_id: str, studio_id: str, a: Actor = Depends(studio_actor)):
+    return _rundown(a.studio)
+
+
+@router.put("/rundown")
+def put_rundown(workspace_id: str, studio_id: str, body: RundownIn, a: Actor = Depends(studio_actor), db: Session = Depends(get_db)):
+    """Replace the steps (the browser checks each command; the stage save re-checks whatever a step changes).
+    Kept steps keep their place in the show; a rundown that changed under the "at" marker starts over."""
+    s = a.studio
+    old = _rundown(s)
+    steps = [{"id": x.id or uuid4().hex[:12], "label": " ".join(x.label.split()), "command": " ".join(x.command.split())} for x in body.steps]
+    if len({x["id"] for x in steps}) != len(steps):
+        raise HTTPException(422, "Two steps have the same id")
+    same_start = [x["id"] for x in steps[:old["at"] + 1]] == [x["id"] for x in old["steps"][:old["at"] + 1]]
+    s.rundown = {"steps": steps, "at": old["at"] if same_start else -1}
+    db.commit()
+    return _rundown(s)
+
+
+@router.post("/rundown/at")
+def set_rundown_at(workspace_id: str, studio_id: str, body: AtIn, a: Actor = Depends(studio_actor), db: Session = Depends(get_db)):
+    """Where the show is: the last step run (-1 = from the top). Host and co-hosts share it."""
+    s = a.studio
+    r = _rundown(s)
+    if body.at >= len(r["steps"]):
+        raise HTTPException(422, "There is no such step")
+    s.rundown = {"steps": r["steps"], "at": body.at}
+    db.commit()
+    return _rundown(s)

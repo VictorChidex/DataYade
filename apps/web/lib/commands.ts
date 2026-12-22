@@ -156,3 +156,17 @@ export function runCommands(input: string, state: StageState, people: Person[], 
   }
   return { ok: true, state: s, said };
 }
+
+/** Check a rundown before saving: each step is tried in order on the stage as the steps before it leave it.
+ * "blocking": the command itself isn't understood (fix before saving). "warning": it depends on who or what is
+ * there at show time (a guest not in yet, a scene or intro not made yet), so it can be saved. */
+export function checkSteps(steps: { command: string }[], state: StageState, people: Person[], scenes: { id: string; name: string }[] = [], media: Bookends = {}, now = Date.now()):
+  ({ level: "ok" } | { level: "warning" | "blocking"; text: string })[] {
+  let s = state;
+  return steps.map(st => {
+    const r = runCommands(st.command, s, people, scenes, now, media);
+    if (r.ok) { if ("state" in r) s = r.state; return { level: "ok" as const }; }
+    const soft = /(^|: )(Nobody|No saved scene|No scenes|No (intro|outro) is chosen|No logo|“[^”]*” could be)/.test(r.error);
+    return { level: soft ? "warning" as const : "blocking" as const, text: r.error };
+  });
+}

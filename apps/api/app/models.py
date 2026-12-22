@@ -165,6 +165,7 @@ class Studio(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     stage: Mapped[dict] = mapped_column(JSON, default=dict)      # what the stream shows right now (layout, overlays, backstage)
     scenes: Mapped[list] = mapped_column(JSON, default=list)     # saved presets: [{id, name, state}]
+    rundown: Mapped[dict] = mapped_column(JSON, default=dict)    # the show's steps: {"steps": [{id, label, command}], "at": index of the last one run (-1: none)}
     waiting_room: Mapped[bool] = mapped_column(default=False)    # guests wait until a host or co-host admits them
 
 

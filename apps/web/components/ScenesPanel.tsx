@@ -1,6 +1,6 @@
 "use client";
 import { qrOk } from "@/lib/qr";
-import { EXAMPLES, runCommands } from "@/lib/commands";
+import { checkSteps, EXAMPLES, runCommands } from "@/lib/commands";
 import { Room, RoomEvent } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import SceneStage, { partsFromRoom } from "@/components/SceneStage";
@@ -138,15 +138,38 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
   const [cmd, setCmd] = useState("");
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
   const [undo, setUndo] = useState<StageState[]>([]);
-  function runCmd(e: React.FormEvent) {
-    e.preventDefault();
-    const r = runCommands(cmd, state, parts.map(p => ({ identity: p.identity, name: p.name })), scenes, Date.now(),
-      { intro: bookends.intro && { id: bookends.intro.id, name: bookends.intro.filename }, outro: bookends.outro && { id: bookends.outro.id, name: bookends.outro.filename } });
-    if (!r.ok) { setSaid({ ok: false, text: r.error }); return; }
+  const people = parts.map(p => ({ identity: p.identity, name: p.name }));
+  const media = { intro: bookends.intro && { id: bookends.intro.id, name: bookends.intro.filename }, outro: bookends.outro && { id: bookends.outro.id, name: bookends.outro.filename } };
+  /** Run one line of commands on the stage; false (and the reason shown) when nothing changed. */
+  function runLine(line: string, prefix = ""): boolean {
+    const r = runCommands(line, state, people, scenes, Date.now(), media);
+    if (!r.ok) { setSaid({ ok: false, text: prefix + r.error }); return false; }
     setUndo(u => [...u.slice(-19), state]);
     if ("scene" in r) { const sc = scenes.find(x => x.id === r.scene.id); if (sc) applyScene(sc); }
     else { if (auto && r.state.focus !== state.focus) setDirector(false); change(() => r.state, true); }
-    setSaid({ ok: true, text: r.said.join(" · ") }); setCmd("");
+    setSaid({ ok: true, text: prefix + r.said.join(" · ") }); return true;
+  }
+  function runCmd(e: React.FormEvent) { e.preventDefault(); if (runLine(cmd)) setCmd(""); }
+
+  // Rundown: the show's steps, written ahead, run in order with Next (shared with co-hosts)
+  type Step = { id: string; label: string; command: string };
+  const [rd, setRd] = useState<{ steps: Step[]; at: number }>({ steps: [], at: -1 });
+  const [rdEdit, setRdEdit] = useState<Step[] | null>(null);
+  const [rdErr, setRdErr] = useState("");
+  const loadRd = useCallback(() => call<{ steps: Step[]; at: number }>(`${base}/rundown`).then(setRd).catch(() => {}), [base, call]);
+  useEffect(() => { loadRd(); }, [loadRd]);
+  useEffect(() => { if (!rd.steps.length || rdEdit) return; const t = setInterval(loadRd, 5000); return () => clearInterval(t); }, [rd.steps.length, rdEdit, loadRd]);
+  async function runStep(i: number) {
+    const st = rd.steps[i]; if (!st) return;
+    if (!runLine(st.command, `${i + 1}. ${st.label ? st.label + ": " : ""}`)) return;
+    try { setRd(await call(`${base}/rundown/at`, { method: "POST", body: JSON.stringify({ at: i }) })); } catch { /* the stage changed; the marker catches up on the next poll */ }
+  }
+  const checks = rdEdit ? checkSteps(rdEdit.filter(s => s.command.trim()), state, people, scenes, media) : [];
+  async function saveRd() {
+    const steps = rdEdit!.filter(s => s.command.trim());
+    if (checkSteps(steps, state, people, scenes, media).some(c => c.level === "blocking")) { setRdErr("Fix the steps marked in red first."); return; }
+    try { setRd(await call(`${base}/rundown`, { method: "PUT", body: JSON.stringify({ steps }) })); setRdEdit(null); setRdErr(""); }
+    catch (e) { setRdErr((e as Error).message); }
   }
   const [clock, setClock] = useState(() => Date.now());
   useEffect(() => { if (!state.clip.visible) return; const t = setInterval(() => setClock(Date.now()), 500); return () => clearInterval(t); }, [state.clip.visible]);
@@ -182,6 +205,41 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
           <ul className="mt-1 space-y-0.5 text-mute">{EXAMPLES.map(x => <li key={x}><button type="button" className="underline" onClick={() => setCmd(x)}>{x}</button></li>)}</ul>
           <p className="mt-1 text-mute">Join several with “;” or “then”. Fixed rules, no AI: it does exactly what it says, and nothing if any part isn't understood.</p></details>
       </form>
+
+      <div className={sec} data-testid="rundown">
+        <div className="flex items-center"><div className={lbl}>Rundown</div>
+          {!rdEdit && <button className="ml-auto text-mute underline hover:text-fg" onClick={() => { setRdEdit(rd.steps.length ? rd.steps.map(s => ({ ...s })) : [{ id: "", label: "", command: "" }]); setRdErr(""); }}>{rd.steps.length ? "Edit" : "Write one"}</button>}</div>
+        {rdEdit ? <>
+          {rdEdit.map((st, i) => { const ck = st.command.trim() ? checks[rdEdit.slice(0, i).filter(s => s.command.trim()).length] : undefined; return (
+            <div key={i} className="space-y-0.5 rounded border border-line p-1" data-testid="rundown-step-edit">
+              <div className="flex gap-1"><span className="w-5 pt-1 text-mute">{i + 1}.</span>
+                <input aria-label={`Step ${i + 1} name`} className={inp} maxLength={60} placeholder="Name (e.g. Opening)" value={st.label} onChange={e => setRdEdit(rdEdit.map((x, k) => k === i ? { ...x, label: e.target.value } : x))} />
+                <button className="px-1 text-mute disabled:opacity-30" disabled={i === 0} aria-label={`Move step ${i + 1} up`} onClick={() => setRdEdit(moved(rdEdit, i, -1))}>↑</button>
+                <button className="px-1 text-mute disabled:opacity-30" disabled={i === rdEdit.length - 1} aria-label={`Move step ${i + 1} down`} onClick={() => setRdEdit(moved(rdEdit, i, 1))}>↓</button>
+                <button className="px-1 text-mute" aria-label={`Delete step ${i + 1}`} onClick={() => setRdEdit(rdEdit.filter((_, k) => k !== i))}>✕</button></div>
+              <input aria-label={`Step ${i + 1} commands`} className={inp} maxLength={400} placeholder="e.g. roll the intro; banner Welcome!" value={st.command} onChange={e => setRdEdit(rdEdit.map((x, k) => k === i ? { ...x, command: e.target.value } : x))} />
+              {ck && ck.level !== "ok" && <p className={ck.level === "blocking" ? "text-accent" : "text-mute"} data-testid="rundown-check">{ck.level === "warning" ? "Check at show time: " : ""}{ck.text}</p>}
+            </div>); })}
+          <div className="flex gap-1">
+            <button className="rounded border border-line px-2 py-1 hover:border-accent disabled:opacity-40" disabled={rdEdit.length >= 40} onClick={() => setRdEdit([...rdEdit, { id: "", label: "", command: "" }])}>+ Step</button>
+            <button className="ml-auto rounded border border-accent px-2 py-1 text-accent" onClick={saveRd}>Save</button>
+            <button className="rounded border border-line px-2 py-1" onClick={() => { setRdEdit(null); setRdErr(""); }}>Cancel</button></div>
+          {rdErr && <p role="alert" className="text-accent">{rdErr}</p>}
+          <p className="text-mute">Each step is a line of director commands (see “What can I say?”). Red: not understood. Grey: depends on who is in the studio at show time.</p>
+        </> : rd.steps.length ? <>
+          <ol className="space-y-0.5">{rd.steps.map((st, i) => (
+            <li key={st.id} data-testid="rundown-step" data-state={i <= rd.at ? "done" : i === rd.at + 1 ? "next" : "later"}
+              className={`flex items-center gap-1 rounded px-1 ${i === rd.at + 1 ? "bg-raised" : ""} ${i <= rd.at ? "text-mute" : ""}`}>
+              <span className="w-4">{i <= rd.at ? "✓" : i === rd.at + 1 ? "▶" : ""}</span>
+              <span className="min-w-0 flex-1 truncate" title={st.command}>{i + 1}. {st.label || st.command}</span>
+              <button className="text-mute underline hover:text-fg" aria-label={`Run step ${i + 1}`} onClick={() => runStep(i)}>run</button></li>))}</ol>
+          <div className="flex gap-1">
+            <button className="flex-1 rounded border border-accent py-1 text-accent disabled:opacity-40" disabled={rd.at + 1 >= rd.steps.length} onClick={() => runStep(rd.at + 1)}>
+              {rd.at + 1 < rd.steps.length ? `Next ▶ ${rd.steps[rd.at + 1].label || rd.steps[rd.at + 1].command}`.slice(0, 48) : "End of the rundown"}</button>
+            <button className="rounded border border-line px-2 disabled:opacity-40" disabled={rd.at < 0} title="Back to the first step (changes nothing on the stage)"
+              onClick={async () => { try { setRd(await call(`${base}/rundown/at`, { method: "POST", body: JSON.stringify({ at: -1 }) })); } catch (e) { setErr((e as Error).message); } }}>Top</button></div>
+        </> : <p className="text-mute">Write the show's steps ahead (intro, welcome, each guest, outro), then press Next during the show.</p>}
+      </div>
 
       {call === api && <div className={sec} data-testid="clip-controls">
         <div className={lbl}>Play on the stream</div>

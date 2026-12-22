@@ -83,3 +83,13 @@ test("play and stop clips", async () => {
   const stop = runCommands("stop clip", { ...D, clip: { ...D.clip, visible: true } }, people);
   assert.ok(stop.ok && "state" in stop && !stop.state.clip.visible);
 });
+
+test("rundown check: unknown commands block, show-time gaps only warn", async () => {
+  const { checkSteps } = await import("./commands.ts");
+  const { DEFAULT_STAGE: D } = await import("./stage.ts");
+  const r = checkSteps([{ command: "roll the intro" }, { command: "focus on Zed" }, { command: "make it pop" }, { command: "grid; banner Hi" }, { command: "scene Finale" }], D, people, []);
+  assert.deepEqual(r.map(x => x.level), ["warning", "warning", "blocking", "ok", "warning"]);
+  // steps build on each other: "show lower third" works after an earlier step set its text
+  const chain = checkSteps([{ command: "lower third Ana, Host" }, { command: "hide lower third" }, { command: "show lower third" }], D, people);
+  assert.deepEqual(chain.map(x => x.level), ["ok", "ok", "ok"]);
+});

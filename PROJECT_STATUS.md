@@ -51,6 +51,32 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Rundown (v1.176.0)
+The production director's "automation" half: write the show's steps ahead, then run them one by one during the show.
+
+**In the studio:** the Scenes panel has a "Rundown" section.
+- **Write one / Edit:** each step has a name (optional) and a line of director commands, for example "Opening: roll the intro" or "Welcome: lower third Ana, Host; banner Welcome!". Steps can be added (up to 40), moved up or down, and deleted.
+- **Checked as you type**, with each step tried on the stage the steps before it leave:
+  - Red: the command isn't understood. Saving is refused until it's fixed.
+  - Grey ("Check at show time"): it depends on what's there during the show (a guest not in yet, a scene or intro not made yet). It can be saved.
+- **During the show:** the list marks done steps ✓ and the next ▶. "Next ▶ <step>" runs the next one, and each step also has its own "run". "Top" goes back to the start without changing the stage. Every step goes through the same save as the buttons, so Undo works, and the director line says what happened ("1. Opening: Playing the intro").
+- A step that can't run (for example "focus on Zed" when Zed isn't in) shows why and stays next.
+- The place is saved per studio and shared: a co-host's Next moves everyone's marker, and a reload keeps it.
+
+**How it works:**
+- The studio has a new `rundown` JSON column (migration 0037).
+- `GET`/`PUT /rundown` saves the steps. Spaces are tidied, ids are given, and there are at most 40 steps. Editing keeps the place when the steps already run didn't change, and starts over otherwise.
+- `POST /rundown/at` sets the place.
+- `checkSteps` in the web app runs the same command interpreter as the director line over the whole list.
+- **Bug found while building:** saved scenes kept a playing clip, so applying a scene could replay it. Scenes now save with the clip off, and a test covers it.
+
+**How it was checked:**
+- **Tests:** 2 new API tests and 1 new web test. Totals: 365 API, 245 web.
+- **In a live studio** (my feat-check test account):
+  - Wrote four steps. The red step blocked saving and the grey warning showed; I deleted the red one and moved a step up.
+  - Next ran "roll the intro" (the intro played). The next Next showed "Nobody called 'zed' is here" and stayed on that step. "run" on step 3 put up the lower third and the banner.
+  - A reload kept all three as done, and "Top" went back to the start.
+
 ## Clips on the live stream (v1.175.0)
 The intro and outro (or any trailer or jingle) can now play on the live stream, not only in edited videos. This was the gap noted after v1.174.0.
 

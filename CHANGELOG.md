@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.176.0 — Rundown
+- Write the show's steps ahead in the studio (each a line of director commands, checked as you type) and run them in order with Next. The place is shared with co-hosts and survives a reload. Saved scenes no longer replay a clip.
+
 ## 1.175.0 — Clips on the live stream
 - Play the intro, outro or any video/audio file from the library on the live stream and recording, with its sound; it ends by itself. The director understands "roll the intro" and "stop clip".
 

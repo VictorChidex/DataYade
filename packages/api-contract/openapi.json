@@ -117,6 +117,21 @@
     "title": "AssetOut",
     "type": "object"
    },
+   "AtIn": {
+    "properties": {
+     "at": {
+      "exclusiveMaximum": 40.0,
+      "minimum": -1.0,
+      "title": "At",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "at"
+    ],
+    "title": "AtIn",
+    "type": "object"
+   },
    "Banner": {
     "properties": {
      "color": {
@@ -1668,6 +1683,20 @@
     "title": "RoleIn",
     "type": "object"
    },
+   "RundownIn": {
+    "properties": {
+     "steps": {
+      "items": {
+       "$ref": "#/components/schemas/StepIn"
+      },
+      "maxItems": 40,
+      "title": "Steps",
+      "type": "array"
+     }
+    },
+    "title": "RundownIn",
+    "type": "object"
+   },
    "SceneIn": {
     "properties": {
      "name": {
@@ -1947,6 +1976,33 @@
      "destination_ids"
     ],
     "title": "StartIn",
+    "type": "object"
+   },
+   "StepIn": {
+    "properties": {
+     "command": {
+      "maxLength": 400,
+      "minLength": 1,
+      "title": "Command",
+      "type": "string"
+     },
+     "id": {
+      "default": "",
+      "maxLength": 12,
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "default": "",
+      "maxLength": 60,
+      "title": "Label",
+      "type": "string"
+     }
+    },
+    "required": [
+     "command"
+    ],
+    "title": "StepIn",
     "type": "object"
    },
    "StudioIn": {
@@ -11452,6 +11508,233 @@
     "summary": "Stop",
     "tags": [
      "recordings"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/studios/{studio_id}/rundown": {
+   "get": {
+    "operationId": "get_rundown_api_v1_workspaces__workspace_id__studios__studio_id__rundown_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-studio-key",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Studio-Key",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Rundown",
+    "tags": [
+     "stage"
+    ]
+   },
+   "put": {
+    "description": "Replace the steps (the browser checks each command; the stage save re-checks whatever a step changes).\nKept steps keep their place in the show; a rundown that changed under the \"at\" marker starts over.",
+    "operationId": "put_rundown_api_v1_workspaces__workspace_id__studios__studio_id__rundown_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-studio-key",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Studio-Key",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RundownIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Put Rundown",
+    "tags": [
+     "stage"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/studios/{studio_id}/rundown/at": {
+   "post": {
+    "description": "Where the show is: the last step run (-1 = from the top). Host and co-hosts share it.",
+    "operationId": "set_rundown_at_api_v1_workspaces__workspace_id__studios__studio_id__rundown_at_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "studio_id",
+      "required": true,
+      "schema": {
+       "title": "Studio Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-studio-key",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Studio-Key",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AtIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Rundown At",
+    "tags": [
+     "stage"
     ]
    }
   },
