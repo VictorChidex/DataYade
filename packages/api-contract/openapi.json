@@ -124,6 +124,19 @@
       "minimum": -1.0,
       "title": "At",
       "type": "integer"
+     },
+     "expect": {
+      "anyOf": [
+       {
+        "exclusiveMaximum": 40.0,
+        "minimum": -1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expect"
      }
     },
     "required": [
@@ -2057,6 +2070,11 @@
    },
    "StepIn": {
     "properties": {
+     "auto": {
+      "default": false,
+      "title": "Auto",
+      "type": "boolean"
+     },
      "command": {
       "maxLength": 400,
       "minLength": 1,

@@ -1,7 +1,7 @@
 "use client";
 import { qrOk } from "@/lib/qr";
 import LayoutDesigner from "./LayoutDesigner";
-import { clockText, rundownClock } from "@/lib/rundown";
+import { autoMoveIn, clockText, rundownClock } from "@/lib/rundown";
 import { serverNow, syncServerTime } from "@/lib/servertime";
 import { checkSteps, EXAMPLES, runCommands } from "@/lib/commands";
 import { Room, RoomEvent } from "livekit-client";
@@ -162,7 +162,7 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
   function runCmd(e: React.FormEvent) { e.preventDefault(); if (runLine(cmd)) setCmd(""); }
 
   // Rundown: the show's steps, written ahead, run in order with Next (shared with co-hosts)
-  type Step = { id: string; label: string; command: string; minutes?: number | null; notes?: string };
+  type Step = { id: string; label: string; command: string; minutes?: number | null; notes?: string; auto?: boolean };
   type Rd = { steps: Step[]; at: number; show_started?: string | null; step_started?: string | null; now?: string };
   const [rd, setRdRaw] = useState<Rd>({ steps: [], at: -1 });
   const setRd = setRdRaw;   // the show clock is read on the server's clock (serverNow), like the countdown and clips
@@ -179,9 +179,26 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
     if (!runLine(st.command, `${i + 1}. ${st.label ? st.label + ": " : ""}`)) return;
     try { setRd(await call(`${base}/rundown/at`, { method: "POST", body: JSON.stringify({ at: i }) })); } catch { /* the stage changed; the marker catches up on the next poll */ }
   }
+  // A step set to move on by itself: when its time is up, this screen claims the move on the server first (only one of
+  // the host's and co-hosts' screens wins), then runs the next step's commands.
+  const moveIn = autoMoveIn(rd.steps, rd.at, rd.step_started ?? null, rdTick);
+  const autoTried = useRef("");
+  useEffect(() => {
+    if (moveIn !== 0 || rdEdit) return;
+    const key = `${rd.at}@${rd.step_started}`;
+    if (autoTried.current === key) return;
+    autoTried.current = key;
+    const i = rd.at + 1, st = rd.steps[i];
+    (async () => {
+      try { setRd(await call(`${base}/rundown/at`, { method: "POST", body: JSON.stringify({ at: i, expect: rd.at }) })); }
+      catch { loadRd(); return; }   // another screen moved it on first (it runs the commands)
+      runLine(st.command, `${i + 1}. ${st.label ? st.label + ": " : ""}(on time) `);
+    })();
+  }, [moveIn, rdEdit, rd.at, rd.step_started, rd.steps, base, call, setRd, loadRd, runLine]);
   const checks = rdEdit ? checkSteps(rdEdit.filter(s => s.command.trim()), state, people, scenes, media) : [];
   async function saveRd() {
-    const steps = rdEdit!.filter(s => s.command.trim());
+    // moving on by itself needs a length and a step to move on to (a reorder or a cleared length can leave it set)
+    const steps = rdEdit!.filter(s => s.command.trim()).map((s, i, all) => ({ ...s, auto: !!s.auto && !!s.minutes && i < all.length - 1 }));
     if (checkSteps(steps, state, people, scenes, media).some(c => c.level === "blocking")) { setRdErr("Fix the steps marked in red first."); return; }
     try { setRd(await call(`${base}/rundown`, { method: "PUT", body: JSON.stringify({ steps }) })); setRdEdit(null); setRdErr(""); }
     catch (e) { setRdErr((e as Error).message); }
@@ -238,6 +255,10 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
                   value={st.minutes ?? ""} onChange={e => setRdEdit(rdEdit.map((x, k) => k === i ? { ...x, minutes: e.target.value === "" ? null : Number(e.target.value) } : x))} />
                 <input aria-label={`Step ${i + 1} notes`} className={inp} maxLength={500} placeholder="Notes for you (not on the stream)" value={st.notes ?? ""}
                   onChange={e => setRdEdit(rdEdit.map((x, k) => k === i ? { ...x, notes: e.target.value } : x))} /></div>
+              {i < rdEdit.length - 1 && <label className="flex items-center gap-1 text-mute" title="When this step's minutes are up, the next step runs without pressing Next">
+                <input type="checkbox" aria-label={`Step ${i + 1} moves on by itself`} checked={!!st.auto} disabled={!st.minutes}
+                  onChange={e => setRdEdit(rdEdit.map((x, k) => k === i ? { ...x, auto: e.target.checked } : x))} />
+                Move on by itself when the time is up{!st.minutes ? " (set the minutes first)" : ""}</label>}
               {ck && ck.level !== "ok" && <p className={ck.level === "blocking" ? "text-accent" : "text-mute"} data-testid="rundown-check">{ck.level === "warning" ? "Check at show time: " : ""}{ck.text}</p>}
             </div>); })}
           <div className="flex gap-1">
@@ -251,7 +272,8 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
             <span className={showClock.step.over ? "text-accent" : ""} data-over={showClock.step.over}>Step {clockText(showClock.step.elapsed)}{showClock.step.planned != null ? ` / ${clockText(showClock.step.planned)}` : ""}</span>
             <span>Show {clockText(showClock.show.elapsed)}{showClock.show.planned != null ? ` / ${clockText(showClock.show.planned)}` : ""}</span>
             {showClock.behind != null && Math.abs(showClock.behind) >= 5 && <span className={showClock.behind > 0 ? "text-accent" : "text-mute"} data-testid="rundown-behind">
-              {showClock.behind > 0 ? `${clockText(showClock.behind)} behind` : `${clockText(-showClock.behind)} ahead`}</span>}</div>}
+              {showClock.behind > 0 ? `${clockText(showClock.behind)} behind` : `${clockText(-showClock.behind)} ahead`}</span>}
+            {moveIn != null && <span className="text-accent" data-testid="rundown-auto">Next in {clockText(Math.ceil(moveIn))}</span>}</div>}
           {rd.at >= 0 && rd.steps[rd.at]?.notes && <p className="rounded border border-line px-1.5 py-1" data-testid="rundown-notes"><span className="text-mute">Now: </span>{rd.steps[rd.at].notes}</p>}
           {rd.steps[rd.at + 1]?.notes && <p className="px-1.5 text-mute" data-testid="rundown-next-notes">Next: {rd.steps[rd.at + 1].notes}</p>}
           <ol className="space-y-0.5">{rd.steps.map((st, i) => (
@@ -259,7 +281,7 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
               className={`flex items-center gap-1 rounded px-1 ${i === rd.at + 1 ? "bg-raised" : ""} ${i <= rd.at ? "text-mute" : ""}`}>
               <span className="w-4">{i <= rd.at ? "✓" : i === rd.at + 1 ? "▶" : ""}</span>
               <span className="min-w-0 flex-1 truncate" title={st.command}>{i + 1}. {st.label || st.command}</span>
-              {st.minutes ? <span className="font-mono text-mute">{clockText(st.minutes * 60)}</span> : null}
+              {st.minutes ? <span className="font-mono text-mute" title={st.auto ? "Moves on by itself when the time is up" : undefined}>{clockText(st.minutes * 60)}{st.auto ? " ⏵" : ""}</span> : null}
               <button className="text-mute underline hover:text-fg" aria-label={`Run step ${i + 1}`} onClick={() => runStep(i)}>run</button></li>))}</ol>
           <div className="flex gap-1">
             <button className="flex-1 rounded border border-accent py-1 text-accent disabled:opacity-40" disabled={rd.at + 1 >= rd.steps.length} onClick={() => runStep(rd.at + 1)}>

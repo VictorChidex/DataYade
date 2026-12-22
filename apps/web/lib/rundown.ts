@@ -29,3 +29,13 @@ export function rundownClock(steps: TimedStep[], at: number, showStarted: string
     behind: hasPlan ? behind : null,
   };
 }
+
+/** A step set to move on by itself: how many seconds until it does (0 = now), or null when the current step doesn't
+ * (not started, not automatic, no length, or the last step). `now` is in server time (ms). */
+export function autoMoveIn(steps: (TimedStep & { auto?: boolean })[], at: number, stepStarted: string | null, now: number): number | null {
+  const st = steps[at];
+  if (at < 0 || at + 1 >= steps.length || !st?.auto || !st.minutes || !stepStarted) return null;
+  const t0 = Date.parse(stepStarted);
+  if (Number.isNaN(t0)) return null;
+  return Math.max(0, st.minutes * 60 - (now - t0) / 1000);
+}

@@ -1,4 +1,5 @@
 import json
+import threading
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -335,6 +336,7 @@ class StepIn(BaseModel):
     command: str = Field(min_length=1, max_length=400)
     minutes: float | None = Field(default=None, ge=0.25, le=240)   # planned length, for the show clock
     notes: str = Field(default="", max_length=500)                 # for the host and co-hosts; never on the stream
+    auto: bool = False                                             # move on to the next step when the planned length is up
 
 
 class RundownIn(BaseModel):
@@ -343,13 +345,17 @@ class RundownIn(BaseModel):
 
 class AtIn(BaseModel):
     at: int = Field(ge=-1, lt=MAX_STEPS)
+    expect: int | None = Field(default=None, ge=-1, lt=MAX_STEPS)   # the step this screen thinks is current (automatic moves)
+
+
+_at_lock = threading.Lock()   # two screens moving the show on at the same moment: only one wins
 
 
 def _rundown(s: Studio) -> dict:
     """Steps, where the show is, and its clock: when the show started (step 1 run) and when the current step started,
     in server time, with the server's 'now' so every screen can correct its own clock."""
     r = s.rundown or {}
-    steps = [{"label": "", "minutes": None, "notes": "", **x} for x in (r.get("steps") or [])]
+    steps = [{"label": "", "minutes": None, "notes": "", "auto": False, **x} for x in (r.get("steps") or [])]
     at = min(int(r.get("at", -1)), len(steps) - 1)
     return {"steps": steps, "at": at, "max_steps": MAX_STEPS, "show_started": r.get("show_started") if at >= 0 else None,
             "step_started": r.get("step_started") if at >= 0 else None, "now": datetime.now(timezone.utc).isoformat()}
@@ -371,7 +377,11 @@ def put_rundown(workspace_id: str, studio_id: str, body: RundownIn, a: Actor = D
     s = a.studio
     old = _rundown(s)
     steps = [{"id": x.id or uuid4().hex[:12], "label": " ".join(x.label.split()), "command": " ".join(x.command.split()),
-              "minutes": round(x.minutes, 2) if x.minutes else None, "notes": x.notes.strip()} for x in body.steps]
+              "minutes": round(x.minutes, 2) if x.minutes else None, "notes": x.notes.strip(), "auto": x.auto} for x in body.steps]
+    if any(x["auto"] and not x["minutes"] for x in steps):
+        raise HTTPException(422, "A step that moves on by itself needs a length in minutes")
+    if steps and steps[-1]["auto"]:
+        raise HTTPException(422, "The last step has nothing to move on to, so it can't move on by itself")
     if len({x["id"] for x in steps}) != len(steps):
         raise HTTPException(422, "Two steps have the same id")
     same_start = [x["id"] for x in steps[:old["at"] + 1]] == [x["id"] for x in old["steps"][:old["at"] + 1]]
@@ -384,17 +394,21 @@ def put_rundown(workspace_id: str, studio_id: str, body: RundownIn, a: Actor = D
 def set_rundown_at(workspace_id: str, studio_id: str, body: AtIn, a: Actor = Depends(studio_actor), db: Session = Depends(get_db)):
     """Where the show is: the last step run (-1 = from the top). Host and co-hosts share it."""
     s = a.studio
-    r = _rundown(s)
-    if body.at >= len(r["steps"]):
-        raise HTTPException(422, "There is no such step")
-    now = datetime.now(timezone.utc).isoformat()
-    if body.at < 0:
-        s.rundown = {"steps": r["steps"], "at": -1}                       # back to the top: the clock resets
-    else:
-        moved = body.at != r["at"]
-        s.rundown = {"steps": r["steps"], "at": body.at, "show_started": r["show_started"] or now,
-                     "step_started": now if moved or not r["step_started"] else r["step_started"]}   # running a step again keeps its clock
-    db.commit()
+    with _at_lock:
+        db.refresh(s)
+        r = _rundown(s)
+        if body.at >= len(r["steps"]):
+            raise HTTPException(422, "There is no such step")
+        if body.expect is not None and body.expect != r["at"]:
+            raise HTTPException(409, "The show has already moved on")       # another screen moved it first
+        now = datetime.now(timezone.utc).isoformat()
+        if body.at < 0:
+            s.rundown = {"steps": r["steps"], "at": -1}                       # back to the top: the clock resets
+        else:
+            moved = body.at != r["at"]
+            s.rundown = {"steps": r["steps"], "at": body.at, "show_started": r["show_started"] or now,
+                         "step_started": now if moved or not r["step_started"] else r["step_started"]}   # running a step again keeps its clock
+        db.commit()
     return _rundown(s)
 
 
@@ -446,8 +460,8 @@ def save_template(workspace_id: str, studio_id: str, body: TemplateIn, user: Use
     Never who is backstage, what is showing right now or where the rundown has got to."""
     s = _editor_studio(db, user, workspace_id, studio_id)
     scenes = list(s.scenes or [])
-    steps = [{"label": x.get("label", ""), "command": x["command"], "minutes": x.get("minutes"), "notes": x.get("notes", "")}
-             for x in (s.rundown or {}).get("steps", [])]
+    steps = [{"label": x.get("label", ""), "command": x["command"], "minutes": x.get("minutes"), "notes": x.get("notes", ""),
+              "auto": bool(x.get("auto"))} for x in (s.rundown or {}).get("steps", [])]
     custom = normalize(db, s, s.stage or {}, strict=False)["custom"]
     if not scenes and not steps and not custom:
         raise HTTPException(422, "Nothing to save yet: save a scene, write a rundown or design a custom layout first")

@@ -71,3 +71,22 @@ def test_step_lengths_notes_and_the_show_clock(c, pushed):  # noqa: F811
     s2 = c.post(f"/api/v1/workspaces/{w}/studios", json={"name": "B", "template_id": t["id"]}, headers=h).json()
     got = c.get(f"/api/v1/workspaces/{w}/studios/{s2['id']}/rundown", headers=h).json()["steps"]
     assert [x["minutes"] for x in got] == [0.5, 10, 2] and got[0]["notes"] == "Smile, then welcome everyone"
+
+
+def test_steps_that_move_on_by_themselves(c, pushed):  # noqa: F811
+    h, w, s, base = setup(c, "rd5@x.com")
+    steps = [{"label": "Open", "command": "roll the intro", "minutes": 0.5, "auto": True}, {"label": "Talk", "command": "grid"}]
+    r = c.put(base + "/rundown", json={"steps": steps}, headers=h).json()
+    assert [x["auto"] for x in r["steps"]] == [True, False]
+    # moving on by itself needs a length, and the last step has nowhere to go
+    assert c.put(base + "/rundown", json={"steps": [{"command": "grid", "auto": True}, {"command": "solo"}]}, headers=h).status_code == 422
+    assert c.put(base + "/rundown", json={"steps": [{"command": "grid", "minutes": 1, "auto": True}]}, headers=h).status_code == 422
+    # two screens move the show on from step 1 at the same moment: the first wins, the second is told it already moved
+    c.post(base + "/rundown/at", json={"at": 0}, headers=h)
+    first = c.post(base + "/rundown/at", json={"at": 1, "expect": 0}, headers=h)
+    second = c.post(base + "/rundown/at", json={"at": 1, "expect": 0}, headers=h)
+    assert first.status_code == 200 and first.json()["at"] == 1 and second.status_code == 409
+    # a template keeps the setting
+    t = c.post(base + "/templates", json={"name": "Auto"}, headers=h).json()[0]
+    s2 = c.post(f"/api/v1/workspaces/{w}/studios", json={"name": "B", "template_id": t["id"]}, headers=h).json()
+    assert [x["auto"] for x in c.get(f"/api/v1/workspaces/{w}/studios/{s2['id']}/rundown", headers=h).json()["steps"]] == [True, False]

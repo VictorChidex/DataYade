@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.183.0 — Rundown steps that move on by themselves
+- A rundown step with a planned length can move on to the next step by itself when its time is up; only one screen makes the move.
+
 ## 1.182.0 — Timers follow the server's clock
 - Countdowns, clips on the stream, the rundown clock and the event page's countdown now use the server's time, so a computer whose clock is wrong no longer starts things early or late.
 

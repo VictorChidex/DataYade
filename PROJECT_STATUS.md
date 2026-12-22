@@ -51,6 +51,19 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Rundown steps that move on by themselves (v1.183.0)
+A rundown step with a planned length can now be set to **move on by itself**: when its minutes are up, the next step runs without anyone pressing Next. This helps a solo host keep timed segments (a 30-second intro, a 5-minute sponsor slot) on time.
+
+**How it works:**
+- In the rundown editor, each step except the last has a "Move on by itself when the time is up" box. It's only available once the step has minutes.
+- The live rundown marks those steps with ⏵, and the clock line shows "Next in 0:13" while one counts down.
+- When the time is up, the host's or a co-host's screen first claims the move on the server (`POST /rundown/at` with `expect`, the step it thinks is current). Only then does it run the next step's commands. If two screens try at the same moment, one wins and the other is told the show already moved on (409), so the commands never run twice.
+- Saved and loaded with studio templates.
+
+**How it was checked:**
+- **Tests:** 1 API test (setting saved, refused without a length or on the last step, the second of two simultaneous moves gets a 409, kept by templates) and 1 web test (the countdown to the move). Totals: 373 API, 257 web.
+- **In a live studio** (my feat-check account, studio "Episode 3"): step 1 "banner Welcome to the show" was set to 15 s and to move on by itself, and step 2 was "banner Our first topic". After step 1 ran, the panel showed "Next in 0:13". At 15.04 s step 2 ran by itself; the server's stage showed the new banner and the rundown at step 2. The test rundown was cleared afterwards.
+
 ## Timers follow the server's clock (v1.182.0)
 Countdowns, clips on the stream, the rundown clock and the countdown on webinar event pages no longer depend on anyone's computer clock. Before, a host whose clock was 2 minutes fast started a "1 minute" countdown that viewers saw as 3 minutes.
 

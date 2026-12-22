@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clockText, rundownClock } from "./rundown.ts";
+import { autoMoveIn, clockText, rundownClock } from "./rundown.ts";
 
 const T = (s: number) => new Date(Date.UTC(2026, 0, 1, 10, 0, 0) + s * 1000).toISOString();
 const ms = (s: number) => Date.parse(T(s));
@@ -26,4 +26,15 @@ test("show clock: on time, running over, ahead, and steps without a length", () 
   c = rundownClock(steps, 2, T(0), T(300), ms(900))!;
   assert.equal(c.step.planned, null); assert.equal(c.behind, -60);
   assert.equal(rundownClock([{}, {}], 1, T(0), T(10), ms(20))!.behind, null, "no lengths at all: no plan to compare");
+});
+
+test("a step that moves on by itself", () => {
+  const t0 = "2026-01-01T10:00:00Z", at = (s: number) => Date.parse(t0) + s * 1000;
+  const steps = [{ minutes: 0.5, auto: true }, { minutes: 2 }, { minutes: 1, auto: true }];
+  assert.equal(autoMoveIn(steps, 0, t0, at(10)), 20);
+  assert.equal(autoMoveIn(steps, 0, t0, at(45)), 0, "overdue: now");
+  assert.equal(autoMoveIn(steps, 1, t0, at(500)), null, "not automatic");
+  assert.equal(autoMoveIn(steps, 2, t0, at(500)), null, "the last step has nowhere to go");
+  assert.equal(autoMoveIn(steps, -1, t0, at(5)), null);
+  assert.equal(autoMoveIn(steps, 0, null, at(5)), null);
 });
