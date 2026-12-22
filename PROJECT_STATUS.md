@@ -51,6 +51,19 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Trash warning emails (v1.161.0)
+Projects in the trash are removed for good after 30 days. Until now that happened without any warning.
+- **Email:** when 3 days or fewer are left, the workspace's owners and admins (the people who can restore) get one email per workspace. It lists each project with the days left and the date, and links to the dashboard's trash. Example subject: "1 project will soon be deleted for good". Editors and viewers aren't emailed.
+- **Once only:** each trip to the trash is warned once (`projects.trash_warned_at`, migration 0031). Restoring or deleting again clears it, so a project trashed a second time gets a fresh warning.
+- **Schedule:** the warnings go out with the daily purge, just after it removes expired projects.
+
+How it was checked:
+- **Tests:** 2 new API tests (the right projects and wording, once only, a fresh warning after restore and re-delete, "within a day", owners and admins but not editors). Totals: 338 API, 221 web.
+- **In the browser and outbox:** signed in as the local test host, I created a project and moved it to the trash from the dashboard. I aged it to 28 days in the dev database and ran the warning job once.
+  - **Email:** one email, "Trash warning check (deleted for good in 2 days, 24 Dec 2026)". A second run sent nothing.
+  - **Fix:** the wording assumed several projects, so it now says "To keep it" / "delete it" for a single one.
+  - **Dashboard:** the trash showed "2 days left", and Restore brought the project back. The project was then deleted for good.
+
 ## Audience reactions for the host (v1.160.0)
 Viewers' emoji reactions used to float only on viewers' pages; the host had no idea how the room was reacting.
 - **Studio:** the Audience chat panel now has a reaction strip, for example "👏 3 ❤️ 1 🔥 1". Reactions are listed in the same order as the viewers' buttons. Taps from the last few seconds are highlighted with "+n", so a burst stands out. It refreshes every 3 s.

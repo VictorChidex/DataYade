@@ -158,6 +158,7 @@ unique(user_id, workspace_id)
 | created_at | datetime | no |  |
 | updated_at | datetime | no |  |
 | deleted_at | datetime | yes |  |
+| trash_warned_at | datetime | yes | when owners/admins were emailed that it's about to be removed for good (cleared on delete and restore; migration 0031) |
 
 ### `recordings`
 

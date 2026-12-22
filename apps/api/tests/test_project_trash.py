@@ -118,3 +118,62 @@ def test_empty_trash_removes_only_trashed_projects_of_this_workspace(c):
     assert [x["id"] for x in c.get(base, headers=h).json()] == [live["id"]]
     assert [x["id"] for x in c.get(f"/api/v1/workspaces/{w2}/projects/trash", headers=h2).json()] == [other["id"]], "the other workspace's trash is untouched"
     assert c.delete(f"{base}/trash", headers=h).json() == {"deleted": 0}, "emptying an empty trash is fine"
+
+
+def test_owners_are_warned_once_before_the_trash_deletes_a_project(c, monkeypatch):
+    from app import mailer, trashwarn
+    sent = []
+    monkeypatch.setattr(mailer, "send", lambda to, subject, body: sent.append((to, subject, body)))
+    h, w = reg(c, "trash9@x.com")
+    base = f"/api/v1/workspaces/{w}/projects"
+    old = c.post(base, json={"name": "Old cut"}, headers=h).json()
+    new = c.post(base, json={"name": "Fresh cut"}, headers=h).json()
+    for p in (old, new):
+        c.delete(f"{base}/{p['id']}", headers=h)
+    now = datetime.now(timezone.utc)
+    with SessionLocal() as db:
+        db.get(Project, old["id"]).deleted_at = now - timedelta(days=28)   # 2 days left
+        db.commit()
+        sent.clear()
+        assert trashwarn.send_trash_warnings(db, now) >= 1
+        db.commit()
+        mine = [m for m in sent if m[0] == "trash9@x.com"]
+        assert len(mine) == 1 and mine[0][1] == "1 project will soon be deleted for good"
+        assert "Old cut (deleted for good in 2 days" in mine[0][2] and "To keep it," in mine[0][2] and "Fresh cut" not in mine[0][2] and "/dashboard" in mine[0][2]
+        sent.clear()
+        trashwarn.send_trash_warnings(db, now + timedelta(hours=12))   # once only
+        assert [m for m in sent if m[0] == "trash9@x.com"] == []
+    # restored and trashed again: a new trip to the trash gets a new warning later
+    c.post(f"{base}/{old['id']}/restore", headers=h)
+    c.delete(f"{base}/{old['id']}", headers=h)
+    with SessionLocal() as db:
+        p = db.get(Project, old["id"])
+        assert p.trash_warned_at is None
+        p.deleted_at = now - timedelta(days=29, hours=12)
+        db.commit()
+        sent.clear()
+        trashwarn.send_trash_warnings(db, now)
+        db.commit()
+        assert "within a day" in [m for m in sent if m[0] == "trash9@x.com"][0][2]
+
+
+def test_trash_warning_goes_to_owners_and_admins_only(c, monkeypatch):
+    from app import mailer, trashwarn
+    from app.models import Membership, User
+    sent = []
+    monkeypatch.setattr(mailer, "send", lambda to, subject, body: sent.append(to))
+    h, w = reg(c, "trash10@x.com")
+    hv, _ = reg(c, "trash10v@x.com")
+    p = c.post(f"/api/v1/workspaces/{w}/projects", json={"name": "Shared"}, headers=h).json()
+    c.delete(f"/api/v1/workspaces/{w}/projects/{p['id']}", headers=h)
+    now = datetime.now(timezone.utc)
+    with SessionLocal() as db:
+        from sqlalchemy import select
+        v = db.scalar(select(User).where(User.email == "trash10v@x.com"))
+        db.add(Membership(user_id=v.id, workspace_id=w, role="editor"))
+        db.get(Project, p["id"]).deleted_at = now - timedelta(days=27, hours=1)
+        db.commit()
+        sent.clear()
+        trashwarn.send_trash_warnings(db, now)
+        db.commit()
+    assert "trash10@x.com" in sent and "trash10v@x.com" not in sent

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.161.0 — Trash warnings
+- Workspace owners and admins get an email 3 days before trashed projects are deleted for good.
+
 ## 1.160.0 — Reactions for the host
 - The studio's Audience chat panel shows how viewers are reacting, with recent bursts highlighted.
 

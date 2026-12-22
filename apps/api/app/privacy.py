@@ -317,6 +317,8 @@ def purge(db: Session, now: datetime | None = None) -> dict:
         db.delete(j)
     r["jobs"] = len(old_jobs)
     r["trashed_projects"] = db.execute(delete(Project).where(Project.deleted_at.is_not(None), Project.deleted_at < now - settings.retention_trash_days * day)).rowcount
+    from .trashwarn import send_trash_warnings   # after the delete: those still in the trash with a few days left
+    r["trash_warnings"] = send_trash_warnings(db, now)
     r["upload_sessions"] = _drop_uploads(db, UploadSession.updated_at < now - day)
     e = expire_recordings(db, now)   # only in workspaces whose owner chose a retention
     r.update({"expired_recordings": e["deleted"], "expired_recording_bytes": e["deleted_bytes"]})

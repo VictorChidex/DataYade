@@ -172,6 +172,7 @@ def delete_project(workspace_id: str, project_id: str, user: User = Depends(curr
     """Moves the project to the trash (restorable for `retention_trash_days`); media in the library is not affected."""
     p = _get(db, user, workspace_id, project_id, "admin")
     p.deleted_at = datetime.now(timezone.utc)
+    p.trash_warned_at = None
     db.commit()
 
 
@@ -179,6 +180,7 @@ def delete_project(workspace_id: str, project_id: str, user: User = Depends(curr
 def restore_project(workspace_id: str, project_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
     p = _get(db, user, workspace_id, project_id, "admin", trashed=True)
     p.deleted_at = None
+    p.trash_warned_at = None
     db.commit()
     return p
 
