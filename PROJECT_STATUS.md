@@ -51,6 +51,15 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## AI features in "This computer" (v1.188.0)
+The account page's **This computer** check now has an **AI features** list, so after running `scripts/setup-gpu.ps1` on the Predator you can see at a glance what works:
+- **Graphics card for AI:** the NVIDIA card as PyTorch sees it (name, memory, CUDA version), or why not (PyTorch not installed, or it can't use the card).
+- **AI pictures, AI voice, Voice clean-up:** "Ready" with the model name, or the same reason the feature's own window gives.
+- **Speech to text on the GPU:** ready when Whisper runs on the NVIDIA card; otherwise says which model runs on the CPU. The Captions check also now says CPU or NVIDIA GPU instead of always "CPU".
+- These are information only: they don't change the overall "ready / works, with warnings" verdict, since DataYade works without them.
+
+**Checked:** 3 new API tests (stand-in engines and a stand-in GPU, and the real machine's report). In the browser on this PC, all five show "Not set up" with the right reasons, and Captions says "Ready (base.en, on the CPU)". **Not checked:** how it looks on the Predator with real parts installed.
+
 ## AI voice, voice clean-up and GPU speech to text (v1.187.0)
 Built for the Predator, alongside AI pictures. Like the pictures, **none has run with the real models yet**: this PC doesn't have them, so the setup script's tests on the Predator are the first real run.
 

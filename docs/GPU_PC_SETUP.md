@@ -63,7 +63,7 @@ Then it tests each part it set up and prints the times:
 - a clean-up of that voiceover;
 - Whisper transcribing the voiceover, which shows whether it ran on the GPU.
 
-Then restart the API.
+Then restart the API. On the account page, **This computer → AI features** shows what is ready.
 
 ## 3. Use it
 Dashboard, then **AI pictures**:

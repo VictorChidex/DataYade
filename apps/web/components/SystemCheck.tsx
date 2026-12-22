@@ -7,8 +7,9 @@ import { api } from "@/lib/api";
 type Status = "pass" | "warn" | "fail";
 type Check = { key: string; status: Status; label: string; detail: string };
 type Mode = { key: string; label: string; available: boolean; detail: string };
+type AiPart = { key: string; label: string; ready: boolean; detail: string };
 type Report = {
-  overall: Status; checked_at: number; checks: Check[]; modes: Mode[];
+  overall: Status; checked_at: number; checks: Check[]; modes: Mode[]; ai?: AiPart[];
   facts: { os: string; arch: string; cpu: string; cores: number; ram_gb: number | null; gpus: string[] };
 };
 
@@ -48,6 +49,17 @@ export default function SystemCheck({ card, btn }: { card: string; btn: string }
             </li>
           ))}
         </ul>
+        {!!r.ai?.length && <>
+          <h3 className="pt-1 font-medium">AI features</h3>
+          <ul className="space-y-1" data-testid="ai-parts">
+            {r.ai.map(p => (
+              <li key={p.key} data-ai={p.key} data-ready={p.ready}>
+                <span className={p.ready ? "text-ok" : "text-mute"}>{p.ready ? "Ready" : "Not set up"}</span> · <span className="font-medium">{p.label}</span> <span className="text-mute">— {p.detail}</span>
+              </li>
+            ))}
+          </ul>
+          {r.ai.some(p => !p.ready) && <p className="text-xs text-mute">AI features are optional. On a PC with an NVIDIA graphics card, <code>scripts\setup-gpu.ps1</code> sets them up (see <code>docs/GPU_PC_SETUP.md</code>).</p>}
+        </>}
         <h3 className="pt-1 font-medium">Where processing runs</h3>
         <ul className="space-y-1">
           {r.modes.map(m => (

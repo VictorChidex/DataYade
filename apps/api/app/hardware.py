@@ -178,9 +178,51 @@ def assess(f: dict) -> list[dict]:
             + {"fail": " Under 5 GB: uploads and exports may fail.", "warn": " Under 20 GB: recordings and exports fill disks fast.", "pass": ""}[status])
     t = f["transcription"]
     add("transcription", "pass" if t["available"] else "warn", "Captions (local speech-to-text)",
-        f"Ready ({t['model']}, on the CPU)." if t["available"] else f"Not available: {t['reason']}. Everything else works.")
+        f"Ready ({t['model']}, on the {'NVIDIA GPU' if t.get('device') == 'cuda' else 'CPU'})." if t["available"] else f"Not available: {t['reason']}. Everything else works.")
     add("live", "pass" if f["live_studio"] else "warn", "Live studio",
         "LiveKit keys are set." if f["live_studio"] else "LiveKit keys are not set: the live studio is off. See LOCAL_DEVELOPMENT.md.")
+    return out
+
+
+def ai_gpu() -> dict:
+    """The NVIDIA GPU as PyTorch sees it (what AI pictures and GPU speech to text use)."""
+    if importlib.util.find_spec("torch") is None:
+        return {"available": False, "reason": "PyTorch isn't installed (scripts/setup-gpu.ps1 installs it on a PC with an NVIDIA GPU)"}
+    try:
+        import torch
+        if not torch.cuda.is_available():
+            return {"available": False, "reason": "PyTorch is installed but can't use an NVIDIA GPU (update the driver)"}
+        p = torch.cuda.get_device_properties(0)
+        return {"available": True, "name": p.name, "memory_gb": round(p.total_memory / GB, 1), "cuda": torch.version.cuda or ""}
+    except Exception as e:  # noqa: BLE001
+        return {"available": False, "reason": f"PyTorch failed to start ({type(e).__name__})"}
+
+
+def ai_parts(transcription: dict | None = None) -> list[dict]:
+    """Which AI features this machine can run right now, and why not. Not part of the pass/warn checks: most machines
+    run DataYade without them."""
+    from . import aiaudio, imagegen
+    out = []
+
+    def add(key, label, ready, detail):
+        out.append({"key": key, "label": label, "ready": bool(ready), "detail": detail})
+
+    gpu = ai_gpu()
+    add("gpu", "Graphics card for AI", gpu["available"],
+        f"{gpu['name']}, {gpu['memory_gb']} GB (CUDA {gpu['cuda']})." if gpu["available"] else gpu["reason"] + ".")
+    for key, label, eng, what in (("pictures", "AI pictures", imagegen.get_engine(), "Stable Diffusion 1.5"),
+                                  ("voice", "AI voice", aiaudio.get_voice(), "Kokoro-82M"),
+                                  ("clean", "Voice clean-up", aiaudio.get_clean(), "DeepFilterNet 3")):
+        try:
+            ok, why = eng.status()
+        except Exception as e:  # noqa: BLE001
+            ok, why = False, f"could not check ({type(e).__name__})"
+        add(key, label, ok, f"Ready ({what})." if ok else why.rstrip(".") + ".")
+    t = transcription if transcription is not None else transcription_info()
+    on_gpu = t.get("available") and t.get("device") == "cuda"
+    add("speech_gpu", "Speech to text on the GPU", on_gpu,
+        f"Ready ({t['model']} on the NVIDIA GPU)." if on_gpu else
+        f"Runs on the CPU ({t['model']})." if t.get("available") else f"Speech to text isn't available: {t.get('reason', 'unknown')}.")
     return out
 
 
@@ -199,7 +241,7 @@ def report(refresh: bool = False) -> dict:
             for fn in (mediatools.find_bin, mediatools.encoder_works, mediatools.pick_encoder):
                 fn.cache_clear()
         f = facts()
-        _cache.update(at=now, data={"facts": f, "checks": assess(f), "modes": processing_modes()})
+        _cache.update(at=now, data={"facts": f, "checks": assess(f), "modes": processing_modes(), "ai": ai_parts(f["transcription"])})
     d = _cache["data"]
     worst = "fail" if any(c["status"] == "fail" for c in d["checks"]) else "warn" if any(c["status"] == "warn" for c in d["checks"]) else "pass"
     return {**d, "overall": worst, "checked_at": int(_cache["at"])}

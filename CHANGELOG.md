@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.188.0 — AI features in the system check
+- The account page's "This computer" check lists the AI features (graphics card, pictures, voice, clean-up, GPU speech to text) and whether each is ready, with the reason when not.
+- The captions check says whether speech to text runs on the CPU or the NVIDIA GPU.
+
 ## 1.187.0 — AI voice, voice clean-up and GPU speech to text
 - AI voice on the dashboard: turn a script into a voiceover (Kokoro, 11 English voices) in the media library.
 - Clean up voice in the editor: a new copy of a recording with background noise and room echo removed (DeepFilterNet).

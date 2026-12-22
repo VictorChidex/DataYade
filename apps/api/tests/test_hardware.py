@@ -90,3 +90,39 @@ def test_who_may_see_it(c, monkeypatch):
     assert c.get(url, headers=h).status_code == 403, "hosted: not for ordinary users"
     assert admin_cli.main(["grant", "hw@x.com"]) == 0
     assert c.get(url, headers=h).status_code == 200
+
+
+def test_speech_to_text_says_where_it_runs():
+    assert "on the CPU" in checks()["transcription"]["detail"]
+    gpu = checks(transcription={"available": True, "model": "medium.en", "device": "cuda"})["transcription"]
+    assert gpu["status"] == "pass" and "medium.en, on the NVIDIA GPU" in gpu["detail"]
+
+
+def test_ai_parts_report_what_is_ready_and_why_not(monkeypatch):
+    from app import aiaudio, imagegen
+
+    class Eng:
+        def __init__(self, ok, why=""):
+            self.r = (ok, why)
+
+        def status(self):
+            return self.r
+
+    monkeypatch.setattr(imagegen, "get_engine", lambda: Eng(True))
+    monkeypatch.setattr(aiaudio, "get_voice", lambda: Eng(False, "No voice model on this computer yet (run scripts/setup-gpu.ps1)"))
+    monkeypatch.setattr(aiaudio, "get_clean", lambda: Eng(False, "The voice clean-up program isn't on this computer yet"))
+    monkeypatch.setattr(hardware, "ai_gpu", lambda: {"available": True, "name": "NVIDIA GeForce RTX 2060", "memory_gb": 6.0, "cuda": "12.6"})
+    parts = {p["key"]: p for p in hardware.ai_parts({"available": True, "model": "medium.en", "device": "cuda"})}
+    assert list(parts) == ["gpu", "pictures", "voice", "clean", "speech_gpu"]
+    assert parts["gpu"]["ready"] and parts["gpu"]["detail"] == "NVIDIA GeForce RTX 2060, 6.0 GB (CUDA 12.6)."
+    assert parts["pictures"]["ready"] and parts["pictures"]["detail"] == "Ready (Stable Diffusion 1.5)."
+    assert not parts["voice"]["ready"] and parts["voice"]["detail"] == "No voice model on this computer yet (run scripts/setup-gpu.ps1)."
+    assert parts["speech_gpu"]["ready"] and "medium.en on the NVIDIA GPU" in parts["speech_gpu"]["detail"]
+    cpu = {p["key"]: p for p in hardware.ai_parts({"available": True, "model": "base.en", "device": "cpu"})}
+    assert not cpu["speech_gpu"]["ready"] and cpu["speech_gpu"]["detail"] == "Runs on the CPU (base.en)."
+
+
+def test_this_machine_reports_its_ai_parts():
+    r = hardware.report(refresh=True)
+    assert [p["key"] for p in r["ai"]] == ["gpu", "pictures", "voice", "clean", "speech_gpu"]
+    assert all(isinstance(p["ready"], bool) and p["detail"] for p in r["ai"])
