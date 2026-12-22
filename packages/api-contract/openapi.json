@@ -12336,6 +12336,76 @@
     ]
    }
   },
+  "/api/v1/workspaces/{workspace_id}/webinars/{webinar_id}/reactions": {
+   "get": {
+    "description": "For the studio: how the audience is reacting. `counts` are the taps since `after`, `totals` every tap so far\n(kept in the API's memory: a restart starts them again).",
+    "operationId": "host_reactions_api_v1_workspaces__workspace_id__webinars__webinar_id__reactions_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "webinar_id",
+      "required": true,
+      "schema": {
+       "title": "Webinar Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "after",
+      "required": false,
+      "schema": {
+       "default": -1,
+       "title": "After",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Host Reactions",
+    "tags": [
+     "webinars"
+    ]
+   }
+  },
   "/api/v1/workspaces/{workspace_id}/webinars/{webinar_id}/registrations": {
    "get": {
     "description": "Who signed up (names and emails: editors only). format=csv for a spreadsheet.",

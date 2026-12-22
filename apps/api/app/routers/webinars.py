@@ -242,6 +242,9 @@ def delete_webinar(workspace_id: str, webinar_id: str, user: User = Depends(curr
     db.execute(delete(WebinarRegistration).where(WebinarRegistration.webinar_id == w.id))
     db.delete(w)
     db.commit()
+    with _react_lock:
+        _reactions.pop(w.id, None)
+        _react_totals.pop(w.id, None)
 
 
 @router.get("/{webinar_id}/registrations")
@@ -767,6 +770,7 @@ def moderate_chat(workspace_id: str, webinar_id: str, message_id: int, body: Cha
 REACTIONS = ("👏", "❤️", "😂", "🎉", "🔥", "👍")
 REACT_KEEP = 500
 _reactions: dict[str, list[tuple[int, str]]] = {}
+_react_totals: dict[str, dict[str, int]] = {}   # every tap since the API started, per webinar (for the host)
 _react_seq = [0]
 _react_lock = threading.Lock()
 
@@ -790,6 +794,8 @@ def react(slug: str, body: ReactIn, db: Session = Depends(get_db)):
         lst = _reactions.setdefault(w.id, [])
         lst.append((_react_seq[0], body.emoji))
         del lst[:-REACT_KEEP]
+        tot = _react_totals.setdefault(w.id, {})
+        tot[body.emoji] = tot.get(body.emoji, 0) + 1
     return Response(status_code=204)
 
 
@@ -807,6 +813,28 @@ def reactions(slug: str, t: str, after: int = -1, db: Session = Depends(get_db))
             if n > after:
                 counts[e] = counts.get(e, 0) + 1
     return {"counts": counts, "seq": seq, "choices": list(REACTIONS), "open": w.status == "live"}
+
+
+def _since(w_id: str, after: int) -> tuple[dict[str, int], dict[str, int], int]:
+    with _react_lock:
+        lst = list(_reactions.get(w_id, []))
+        totals = dict(_react_totals.get(w_id, {}))
+        seq = _react_seq[0]
+    counts: dict[str, int] = {}
+    if after >= 0:
+        for n, e in lst:
+            if n > after:
+                counts[e] = counts.get(e, 0) + 1
+    return counts, totals, seq
+
+
+@router.get("/{webinar_id}/reactions")
+def host_reactions(workspace_id: str, webinar_id: str, after: int = -1, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """For the studio: how the audience is reacting. `counts` are the taps since `after`, `totals` every tap so far
+    (kept in the API's memory: a restart starts them again)."""
+    w = _get(db, user, workspace_id, webinar_id, "editor")
+    counts, totals, seq = _since(w.id, after)
+    return {"counts": counts, "totals": totals, "seq": seq, "choices": list(REACTIONS)}
 
 
 # ---------------------------------------------------------------- reminder emails

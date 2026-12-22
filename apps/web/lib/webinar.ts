@@ -129,6 +129,12 @@ export function mergeChat(list: ChatMessage[], incoming: ChatMessage[], removed:
 
 /** How many floating emoji to draw for counts that just arrived: own taps (already drawn when tapped) are taken off,
  * and each kind is capped so a burst stays readable. `mine` is updated in place. */
+/** The host's reaction strip: each reaction tapped so far, in the viewers' button order, with the taps since the last
+ * look (`recent`) so a burst can be highlighted. */
+export function reactionStrip(choices: string[], totals: Record<string, number>, recent: Record<string, number>) {
+  return choices.filter(e => (totals[e] ?? 0) > 0).map(e => ({ emoji: e, total: totals[e], recent: recent[e] ?? 0 }));
+}
+
 export function toFloat(counts: Record<string, number>, mine: Record<string, number>, cap = 8): [string, number][] {
   const out: [string, number][] = [];
   for (const [e, n] of Object.entries(counts)) {

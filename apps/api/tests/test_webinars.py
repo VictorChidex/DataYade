@@ -562,3 +562,24 @@ def test_cancelling_sends_a_confirmation_without_the_link(c, monkeypatch):  # no
     sent.clear()
     c.post(pub + "/cancel", json={"token": c2})
     assert "Register again" not in sent[-1][2]
+
+
+def test_host_sees_reaction_totals(c, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(mailer, "send", lambda *a: None)
+    h, w, s, _ = setup(c, "web18@x.com")
+    ev, url = make(c, h, w, s)
+    pub = f"/api/v1/events/{ev['slug']}"
+    a = c.post(pub + "/register", json={"name": "Ann", "email": "ann18@example.com"}).json()["token"]
+    c.patch(url, headers=h, json={"status": "live"})
+    start = c.get(url + "/reactions", headers=h).json()
+    assert start["totals"] == {} and start["counts"] == {} and "👏" in start["choices"]
+    for e in ("👏", "👏", "🔥"):
+        assert c.post(pub + "/react", json={"token": a, "emoji": e}).status_code == 204
+    r = c.get(url + f"/reactions?after={start['seq']}", headers=h).json()
+    assert r["totals"] == {"👏": 2, "🔥": 1} and r["counts"] == {"👏": 2, "🔥": 1}
+    again = c.get(url + f"/reactions?after={r['seq']}", headers=h).json()
+    assert again["counts"] == {} and again["totals"] == {"👏": 2, "🔥": 1}
+    assert c.get(url + "/reactions").status_code == 401            # hosts only
+    c.delete(url, headers=h)
+    from app.routers import webinars as wmod
+    assert ev["id"] not in wmod._react_totals and ev["id"] not in wmod._reactions

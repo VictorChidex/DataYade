@@ -116,3 +116,10 @@ test("bannerStillMine: a panel lets go once the banner shows something else or i
   assert.equal(bannerStillMine({ visible: false, text: "Poll: X · A 50%" }, "Poll: X · A 50%"), false);
   assert.equal(bannerStillMine({ visible: true, text: "" }, null), false);
 });
+
+test("reactionStrip keeps the button order, skips untapped ones and marks recent taps", async () => {
+  const { reactionStrip } = await import("./webinar.ts");
+  assert.deepEqual(reactionStrip(["👏", "❤️", "🔥"], { "🔥": 3, "👏": 1 }, { "🔥": 2 }),
+    [{ emoji: "👏", total: 1, recent: 0 }, { emoji: "🔥", total: 3, recent: 2 }]);
+  assert.deepEqual(reactionStrip(["👏"], {}, {}), []);
+});

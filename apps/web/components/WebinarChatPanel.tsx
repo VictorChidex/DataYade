@@ -2,7 +2,7 @@
 // Studio (host side): the audience chat of the webinar on this studio. Read along, reply as yourself, hide messages.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
-import { ChatMessage, mergeChat } from "@/lib/webinar";
+import { ChatMessage, mergeChat, reactionStrip } from "@/lib/webinar";
 
 type Web = { id: string; title: string; status: "scheduled" | "live" | "ended"; starts_at: string };
 
@@ -11,6 +11,8 @@ export default function WebinarChatPanel({ ws, studio }: { ws: string; studio: s
   const [msgs, setMsgs] = useState<ChatMessage[]>([]);
   const [text, setText] = useState(""); const [err, setErr] = useState("");
   const last = useRef(0);
+  const [react, setReact] = useState<ReturnType<typeof reactionStrip>>([]);
+  const reactSeq = useRef(-1);
 
   useEffect(() => {   // the live webinar on this studio (chat is only open while live)
     const pick = () => api<Web[]>(`/workspaces/${ws}/webinars?studio_id=${studio}`).then(list => setWeb(list.find(w => w.status === "live") ?? null)).catch(() => {});
@@ -21,6 +23,15 @@ export default function WebinarChatPanel({ ws, studio }: { ws: string; studio: s
   const load = useCallback(() => { if (base) api<{ messages: ChatMessage[] }>(`${base}?after=${last.current}`).then(r => setMsgs(l => {
     const n = mergeChat(l, r.messages); last.current = n.length ? n[n.length - 1].id : last.current; return n; })).catch(e => setErr(e.message)); }, [base]);
   useEffect(() => { load(); const t = setInterval(load, 3000); return () => clearInterval(t); }, [load]);
+
+  useEffect(() => {   // how the audience is reacting: totals, with the last few seconds' taps highlighted
+    if (!web) return;
+    reactSeq.current = -1; setReact([]);
+    const url = `/workspaces/${ws}/webinars/${web.id}/reactions`;
+    const poll = () => api<{ counts: Record<string, number>; totals: Record<string, number>; seq: number; choices: string[] }>(`${url}?after=${reactSeq.current}`)
+      .then(r => { reactSeq.current = r.seq; setReact(reactionStrip(r.choices, r.totals, r.counts)); }).catch(() => {});
+    poll(); const t = setInterval(poll, 3000); return () => clearInterval(t);
+  }, [ws, web?.id]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!web) return null;
   async function send(e: React.FormEvent) {
@@ -33,6 +44,10 @@ export default function WebinarChatPanel({ ws, studio }: { ws: string; studio: s
   return (
     <section className="space-y-2 border-t border-line pt-3 text-sm" data-testid="webinar-chat">
       <div className="flex items-center gap-2"><h3 className="font-medium">Audience chat</h3><span className="text-xs text-mute">{web.title} · live</span></div>
+      <div className="flex flex-wrap gap-2 text-xs" data-testid="host-reactions" title="Audience reactions so far (since the server last started); highlighted ones came in the last few seconds">
+        {react.length ? react.map(r => <span key={r.emoji} className={`rounded px-1.5 py-0.5 ${r.recent ? "bg-accent/20 text-accent" : "bg-raised text-mute"}`}>
+          {r.emoji} {r.total}{r.recent ? ` +${r.recent}` : ""}</span>) : <span className="text-mute">No reactions yet.</span>}
+      </div>
       <ul className="max-h-60 space-y-1 overflow-y-auto">
         {msgs.map(m => <li key={m.id} className={`flex gap-2 ${m.hidden ? "opacity-50 line-through" : ""}`}>
           <span className="flex-1"><span className={`mr-1 font-medium ${m.host ? "text-accent" : ""}`}>{m.name}</span>{m.text}</span>

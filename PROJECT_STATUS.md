@@ -51,6 +51,15 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Audience reactions for the host (v1.160.0)
+Viewers' emoji reactions used to float only on viewers' pages; the host had no idea how the room was reacting.
+- **Studio:** the Audience chat panel now has a reaction strip, for example "👏 3 ❤️ 1 🔥 1". Reactions are listed in the same order as the viewers' buttons. Taps from the last few seconds are highlighted with "+n", so a burst stands out. It refreshes every 3 s.
+- **API:** `GET /workspaces/{w}/webinars/{id}/reactions?after=` (editors) returns `totals`, the taps since `after`, and the sequence number. Totals are kept in the API's memory next to the recent taps; deleting a webinar clears both.
+
+How it was checked:
+- **Tests:** 1 API test (totals and recent counts, hosts only, cleared on delete) and 1 web test (`reactionStrip`). Totals: 336 API, 221 web. The API contract was regenerated (142 paths).
+- **In the browser:** I scheduled a webinar from the dashboard, opened its doors, and entered the studio as the local test host. A scripted viewer tapped 👏👏👏🔥❤️. The strip went from "No reactions yet." to "👏 3 +3 ❤️ 1 +1 🔥 1 +1", then settled to "👏 3 ❤️ 1 🔥 1". The test webinar was deleted.
+
 ## Cancellation emails for webinars (v1.159.0)
 Cancelling a webinar registration used to happen silently. Now an email confirms it.
 - **Subject:** "Cancelled: <title>".

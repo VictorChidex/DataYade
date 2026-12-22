@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.160.0 — Reactions for the host
+- The studio's Audience chat panel shows how viewers are reacting, with recent bursts highlighted.
+
 ## 1.159.0 — Cancellation emails
 - Cancelling a webinar registration (or waiting-list place) now sends a confirmation email with a link to register again.
 
