@@ -174,6 +174,8 @@ class Webinar(Base):
     max_attendees: Mapped[int] = mapped_column(default=500)
     replay_asset_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
     reminders: Mapped[bool] = mapped_column(default=True)   # email registrants a day before and just before the start
+    replay_email: Mapped[bool] = mapped_column(default=True)   # email registrants once the replay is ready after it ends
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_by: Mapped[str] = mapped_column(String(32))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
@@ -192,6 +194,7 @@ class WebinarRegistration(Base):
     tz_label: Mapped[str] = mapped_column(String(16), default="")  # e.g. "EST", "GMT+1": shown next to times in emails
     reminded_day_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     reminded_soon_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    replay_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     watched_live_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     watched_replay_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

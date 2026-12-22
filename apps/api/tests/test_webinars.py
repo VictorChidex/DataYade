@@ -359,3 +359,41 @@ def test_polls(c, monkeypatch):  # noqa: F811
     other = setup(c, "web10b@x.com")[0]
     assert c.get(url + "/polls", headers=other).status_code in (403, 404)
     assert c.delete(purl, headers=h).status_code == 204 and c.get(url + "/polls", headers=h).json()["polls"] == []
+
+
+def test_replay_ready_emails(c, monkeypatch):  # noqa: F811
+    from app.routers import webinars as wmod
+    sent = []
+    monkeypatch.setattr(mailer, "send", lambda to, subject, body: sent.append((to, subject, body)))
+    h, w, s, _ = setup(c, "web11@x.com")
+    with SessionLocal() as db:   # earlier tests' ended webinars with replays get theirs first
+        wmod.send_reminders(db)
+    ev, url = make(c, h, w, s, reminders=False)
+    assert ev["replay_email"] is True
+    pub = f"/api/v1/events/{ev['slug']}"
+    came = c.post(pub + "/register", json={"name": "Came", "email": "came11@example.com"}).json()["token"]
+    c.post(pub + "/register", json={"name": "Missed", "email": "missed11@example.com"})
+    c.patch(url, headers=h, json={"status": "live"})
+    c.post(pub + "/watch", json={"token": came})
+    c.patch(url, headers=h, json={"status": "ended"})
+    sent.clear()
+    with SessionLocal() as db:
+        assert wmod.send_reminders(db) == 0          # ended, but no replay yet
+    aud = upload(c, h, w, "talk11.wav", WAV, "audio/wav")
+    c.patch(url, headers=h, json={"replay_asset_id": aud})
+    with SessionLocal() as db:
+        assert wmod.send_reminders(db) == 2
+        assert wmod.send_reminders(db) == 0          # once each
+    by = {to: (subj, body) for to, subj, body in sent}
+    assert by["came11@example.com"][0] == "Replay: Editing tips live" and "Thanks for joining" in by["came11@example.com"][1]
+    assert f"/e/{ev['slug']}?t={came}" in by["came11@example.com"][1]
+    assert "missed you" in by["missed11@example.com"][1] and by["missed11@example.com"][0].startswith("You missed it")
+    # switched off, or too long after the end: nothing
+    ev2, url2 = make(c, h, w, s, reminders=False)
+    c.post(f"/api/v1/events/{ev2['slug']}/register", json={"name": "Z", "email": "z11@example.com"})
+    assert c.patch(url2, headers=h, json={"replay_email": False, "status": "ended", "replay_asset_id": aud}).json()["replay_email"] is False
+    with SessionLocal() as db:
+        assert wmod.send_reminders(db) == 0
+        c.patch(url2, headers=h, json={"replay_email": True})
+        assert wmod.send_reminders(db, datetime.now(timezone.utc) + timedelta(days=8)) == 0
+        assert wmod.send_reminders(db) == 1

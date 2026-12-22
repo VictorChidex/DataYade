@@ -51,6 +51,18 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Webinar replay email (v1.151.0)
+After a webinar, registrants had to come back to the event page on their own to find the replay.
+- **What's sent:** once a webinar has ended and has a replay, the background job (the same one that sends reminders, every minute) emails each registrant once with their personal link. People who came live get "Replay: <title>" with thanks; the rest get "You missed it, but the replay of "<title>" is ready".
+- **When:** only within 7 days of the end. The end time is now recorded when the status becomes ended, and cleared if the webinar is reopened. Each person is marked before the send, so a crash can't email them twice.
+- **Switch:** a per-webinar "Replay email" switch on the dashboard (on by default).
+
+How it was checked:
+- **Tests:** 1 new API test (nothing before there's a replay; one email each with the right wording and link; nothing when switched off or more than 7 days after the end). Totals: 327 API, 216 web.
+- **Live:** registered on a test event in the browser, then cleared that browser's remembered link. Ending the webinar with a replay video put the "You missed it" email in the outbox about 36 s later, exactly once. Its link opened the event page straight to the replay (10 s, 1920 px wide), and the secret was removed from the address bar. The test webinar was deleted.
+- **Not seen:** the dashboard switch (the browser is signed out).
+- **Unrelated flaky test:** one waveform test failed once in the full run on a Windows file lock and passed when re-run (noted in KNOWN_ISSUES).
+
 ## Webinar polls (v1.150.0)
 Hosts can now ask their webinar audience multiple-choice questions.
 - **Host (studio panel, next to Audience questions):** write a question with 2–6 answers; it's saved as a draft that viewers can't see, so polls can be prepared ahead. Then:

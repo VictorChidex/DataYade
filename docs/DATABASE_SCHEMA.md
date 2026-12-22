@@ -251,6 +251,8 @@ A scheduled event broadcast from a studio, with a public page (migration 0022). 
 | replay_asset_id | string(32) | yes | library video or audio shown after the event |
 | reminders | bool | no | email registrants a day before and ~15 min before (migration 0024, default on) |
 | created_by | string(32) | no |  |
+| replay_email | bool | no | email registrants once the replay is ready after the end (default on; migration 0028) |
+| ended_at | datetime | yes | when the status became ended (cleared if reopened); replay emails go out within 7 days of it |
 | created_at | datetime | no |  |
 
 ### `webinar_registrations`
@@ -266,6 +268,7 @@ People who signed up for a webinar (migration 0022): personal data of people wit
 | tz_offset | int | yes | minutes east of UTC at the event's start, from the registrant's browser (migration 0025); emails use it |
 | tz_label | string(16) | no | the browser's short name for that zone ("EST", "GMT+1"); replaced by UTC±hh:mm if it looks odd |
 | reminded_day_at | datetime | yes | when the day-before reminder went out (cleared when the start moves) |
+| replay_sent_at | datetime | yes | when the "replay is ready" email went out (migration 0028) |
 | live_seconds / replay_seconds | int | no | time spent watching live / the replay, from the event page's 30 s heartbeats (migration 0026) |
 | seen_at / seen_mode | datetime / string(8) | yes / no | the last heartbeat and what it was for (live, replay, or empty after they left): "watching now" |
 | reminded_soon_at | datetime | yes | when the starting-soon reminder went out |

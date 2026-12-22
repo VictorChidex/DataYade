@@ -80,6 +80,7 @@ class WebinarPatch(BaseModel):
     status: str | None = Field(default=None, pattern="^(scheduled|live|ended)$")
     registration_open: bool | None = None
     reminders: bool | None = None
+    replay_email: bool | None = None
     replay_asset_id: str | None = Field(default=None, max_length=32, description="Library video or audio to replay; empty = none")
 
 
@@ -111,7 +112,7 @@ def stats(db, w: Webinar) -> dict:
 def out(db, w: Webinar) -> dict:
     return {"stats": stats(db, w), "id": w.id, "studio_id": w.studio_id, "slug": w.slug, "title": w.title, "description": w.description,
             "starts_at": _aware(w.starts_at).isoformat(), "duration_minutes": w.duration_minutes, "status": w.status,
-            "registration_open": w.registration_open, "reminders": w.reminders, "max_attendees": w.max_attendees, "replay_asset_id": w.replay_asset_id,
+            "registration_open": w.registration_open, "reminders": w.reminders, "replay_email": w.replay_email, "max_attendees": w.max_attendees, "replay_asset_id": w.replay_asset_id,
             "registrations": _count(db, w), "path": f"/e/{w.slug}"}
 
 
@@ -174,6 +175,12 @@ def update_webinar(workspace_id: str, webinar_id: str, body: WebinarPatch, user:
         for r in db.scalars(select(WebinarRegistration).where(WebinarRegistration.webinar_id == w.id)):
             r.reminded_day_at = r.reminded_soon_at = None
     db.commit()
+    if w.status == "ended" and not w.ended_at:
+        w.ended_at = _now()
+        db.commit()
+    elif w.status != "ended" and w.ended_at:   # reopened: it ends again later
+        w.ended_at = None
+        db.commit()
     if was_live and w.status != "live":
         _send_viewers_out(db, w)
     return out(db, w)
@@ -631,6 +638,34 @@ def send_reminders(db, now: datetime | None = None) -> int:
                 body = (f"Hi {r.name},\n\nA reminder that \"{w.title}\" is on {when}.\n\n"
                         f"Your personal link:\n{_link(w, r)}\n\nYou'll get another email just before it starts.\n")
             db.commit()   # marked first: a crash mid-send never emails the same person twice
+            mailer.send(r.email, subject, body)
+            sent += 1
+    return sent + send_replay_emails(db, now, MAX_PER_RUN - sent)
+
+
+REPLAY_WINDOW = timedelta(days=7)   # a replay added later than this after the end goes out without an email
+
+
+def send_replay_emails(db, now: datetime, budget: int) -> int:
+    """Once a webinar has ended and has a replay, email each registrant once: thanks to those who came live, a "sorry we
+    missed you" to the rest, both with their personal link to the replay."""
+    sent = 0
+    rows = db.scalars(select(Webinar).where(Webinar.status == "ended", Webinar.replay_email.is_(True), Webinar.replay_asset_id.is_not(None),
+                                            Webinar.ended_at.is_not(None))).all()
+    for w in rows:
+        if _aware(w.ended_at) < now - REPLAY_WINDOW or not _replay(db, w):
+            continue
+        for r in db.scalars(select(WebinarRegistration).where(WebinarRegistration.webinar_id == w.id, WebinarRegistration.replay_sent_at.is_(None))).all():
+            if sent >= budget:
+                db.commit()
+                return sent
+            r.replay_sent_at = now
+            came = r.watched_live_at is not None
+            subject = f"Replay: {w.title}" if came else f"You missed it, but the replay of \"{w.title}\" is ready"
+            body = (f"Hi {r.name},\n\n" + (f"Thanks for joining \"{w.title}\". The replay is ready if you'd like to watch it again"
+                                            if came else f"Sorry we missed you at \"{w.title}\". The replay is ready")
+                    + f":\n{_link(w, r)}\n\nThat link is personal to you.\n")
+            db.commit()
             mailer.send(r.email, subject, body)
             sent += 1
     return sent

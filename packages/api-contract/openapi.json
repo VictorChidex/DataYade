@@ -2203,6 +2203,17 @@
       "description": "Library video or audio to replay; empty = none",
       "title": "Replay Asset Id"
      },
+     "replay_email": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Replay Email"
+     },
      "starts_at": {
       "anyOf": [
        {

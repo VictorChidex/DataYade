@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.151.0 — Replay email
+- After a webinar ends and its replay is set, everyone registered gets an email with their link to the replay.
+
 ## 1.150.0 — Webinar polls
 - Hosts can run multiple-choice polls during a webinar; viewers vote on the event page and see the results.
 - A poll's results can be shown in the stream's banner.
