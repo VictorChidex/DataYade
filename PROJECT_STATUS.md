@@ -51,6 +51,18 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Export loudness target (v1.190.0)
+Exports can now be levelled to a loudness standard, so a show plays as loud as others on the platform:
+- A **Loudness** choice next to Export in the editor: as mixed (no change, the default), **Podcast (-16 LUFS)**, **YouTube / social (-14 LUFS)**, or **TV broadcast (-23 LUFS)**. It works for MP4, MP3 and WAV.
+- The choice is remembered in this browser.
+- It levels the finished mix after any range cut, so only what is exported is measured. It keeps true peaks under -1.5 dBFS (podcast) or -1 dBFS.
+- API: `loudness` on `POST .../render`, and `GET /workspaces/{id}/loudness-targets` lists the targets.
+
+**Checked:**
+- **API test with the real FFmpeg:** a 12 s quiet, wavering tone (about -40 LUFS as mixed) exported at the podcast and TV targets measured within 1.5 LU of -16 and -23, with the peak under the ceiling, at 48 kHz and the right length. An unknown target is refused.
+- **In the editor:** a podcast MP3 export of a test project measured **-16.1 LUFS, true peak -1.8 dBFS**, and the choice was still selected after a reload.
+- **Cleanup:** the test export was removed, and this browser's choice was put back to "as mixed".
+
 ## AI voiceover at the playhead (v1.189.0)
 The editor has a **+ Voiceover** button (editors and up) next to **+ Text**:
 - It opens the AI voice window with "Make and add at 0:12.33" (the playhead when you pressed it). If a title is selected, its words are the starting script.

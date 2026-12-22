@@ -50,6 +50,10 @@ def _envelope(c) -> str:
 
 # Speech clean-up for the "Enhance audio" clip option: remove rumble below the voice, reduce steady background noise,
 # then even out loudness to a streaming-friendly level (about -16 LUFS) without clipping.
+# Loudness targets for the whole export (EBU R128 measurement): integrated loudness in LUFS and the true-peak ceiling.
+LOUDNESS = {"podcast": (-16.0, -1.5, "Podcasts and Spotify (-16 LUFS)"),
+            "youtube": (-14.0, -1.0, "YouTube and social video (-14 LUFS)"),
+            "broadcast": (-23.0, -1.0, "TV / EBU R128 (-23 LUFS)")}
 ENHANCE_CHAIN = "highpass=f=80,afftdn=nr=14:nf=-45:tn=1,loudnorm=I=-16:TP=-1.5:LRA=11"
 
 
@@ -257,7 +261,7 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                   enc_args: list[str], ffmpeg: str = "ffmpeg", font: str | None = None,
                   workdir: str | None = None, graph_flag: str | None = None, audio_only: str = "",
                   window: tuple[float, float] | None = None, chapters: bool = True, title: str = "",
-                  year: int | None = None) -> tuple[list[str], float]:
+                  year: int | None = None, loudness: str = "") -> tuple[list[str], float]:
     """audio_only: \"\" for a video file, or \"mp3\" / \"wav\" for a sound-only file (no picture is built at all).
     window: (start, end) seconds of the timeline to keep. Clips that cannot reach the window are left out; the rest is composed on the
     timeline's own clock and the output is cut to the window, so reverse, animation and ducking inside the range are exactly as in a full export. Returns the length of what is written."""
@@ -454,6 +458,10 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
         if not audio_only:
             f.append(f"[{last}]trim=start={seek}:end={end:.3f},setpts=PTS-STARTPTS[vwin]")
             vmap = "[vwin]"
+    if loudness in LOUDNESS:  # level the finished mix (after the window cut, so only what is exported is measured)
+        target, peak, _ = LOUDNESS[loudness]
+        f.append(f"{amap}loudnorm=I={target}:TP={peak}:LRA=11,aresample=48000[aloud]")
+        amap = "[aloud]"
     graph = ";".join(f)
     if workdir and graph_flag:  # long graphs go via a file: command lines are length-limited on Windows
         gp = os.path.join(workdir, "graph.txt")

@@ -115,3 +115,43 @@ def test_default_is_still_a_video_and_bad_format_is_refused(c, ctx):
     assert asset["media_type"] == "video" and asset["mime"] == "video/mp4"
     assert "video" in [s["codec_type"] for s in streams(f)[0]]
     assert export(c, ctx, timeline(ctx[2]), "flac", expect=422).status_code == 422
+
+
+def integrated_lufs(f):
+    r = subprocess.run([FF, "-hide_banner", "-nostats", "-i", str(f), "-af", "ebur128=peak=true", "-f", "null", "-"], capture_output=True, text=True)
+    summary = r.stderr[r.stderr.rindex("Summary:"):]
+    import re
+    return float(re.search(r"I:\s+(-?[\d.]+) LUFS", summary).group(1)), float(re.search(r"Peak:\s+(-?[\d.]+) dBFS", summary).group(1))
+
+
+def test_exports_can_be_levelled_to_a_loudness_target(c, ctx):
+    h, w, ids, d = ctx
+    subprocess.run([FF, "-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=220:d=12", "-af", "volume=0.05,tremolo=f=2:d=0.6", "-c:a", "pcm_s16le", str(d / "quiet.wav")], check=True)
+    q = c.post(f"/api/v1/workspaces/{w}/assets", files={"file": ("quiet.wav", open(d / "quiet.wav", "rb"))}, headers=h).json()["id"]
+    tl = Timeline(tracks=[Track(id="A1", kind="audio", clips=[Clip(id="q", asset_id=q, start=0, duration=12)])])
+    targets = {t["key"]: t for t in c.get(f"/api/v1/workspaces/{w}/loudness-targets", headers=h).json()}
+    assert set(targets) == {"podcast", "youtube", "broadcast"} and targets["podcast"]["lufs"] == -16
+    out = {}
+    for key in ("", "podcast", "broadcast"):
+        pr = c.post(f"/api/v1/workspaces/{w}/projects", json={"name": f"loud {key or 'none'}"}, headers=h).json()
+        c.patch(f"/api/v1/workspaces/{w}/projects/{pr['id']}", json={"document": tl.model_dump(), "base_revision": pr["revision"]}, headers=h)
+        r = c.post(f"/api/v1/workspaces/{w}/projects/{pr['id']}/render", json={"format": "wav", "loudness": key}, headers=h)
+        assert r.status_code == 202, r.text
+        end = time.time() + 120
+        while time.time() < end:
+            j = c.get(f"/api/v1/workspaces/{w}/jobs/{r.json()['id']}", headers=h).json()
+            if j["status"] in ("done", "failed"):
+                break
+            time.sleep(0.4)
+        assert j["status"] == "done", j
+        f = d / f"loud-{key or 'none'}.wav"
+        f.write_bytes(c.get(f"/api/v1/workspaces/{w}/assets/{j['result_asset_id']}/content", headers=h).content)
+        out[key] = integrated_lufs(f)
+        s, dur = streams(f)
+        assert s[0]["sample_rate"] == "48000" and abs(dur - 12) < 0.1
+    assert out[""][0] < -35                      # the quiet source, as mixed
+    assert abs(out["podcast"][0] - -16) <= 1.5, out
+    assert abs(out["broadcast"][0] - -23) <= 1.5, out
+    assert out["podcast"][1] <= -1.0, out         # true peak stays under the ceiling (with a little margin)
+    pr = c.post(f"/api/v1/workspaces/{w}/projects", json={"name": "bad"}, headers=h).json()
+    assert c.post(f"/api/v1/workspaces/{w}/projects/{pr['id']}/render", json={"loudness": "loud"}, headers=h).status_code == 422

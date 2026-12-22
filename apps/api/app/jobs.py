@@ -153,7 +153,8 @@ def _run(job_id: str) -> None:
                                        find_font(), str(workdir), graph_file_flag(), "" if fmt == "mp4" else fmt,
                                        window=(job.params["start"], job.params["end"]) if job.params.get("end") is not None else None,
                                        chapters=bool(job.params.get("chapters", True)), title=job.params.get("title", ""),
-                                       year=job.created_at.year if job.created_at else None)
+                                       year=job.created_at.year if job.created_at else None,
+                                       loudness=job.params.get("loudness", ""))
             p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                  creationflags=_NOWIN)
             with _lock:

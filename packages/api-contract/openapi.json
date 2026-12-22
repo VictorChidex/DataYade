@@ -1693,6 +1693,18 @@
       "title": "Hardware",
       "type": "boolean"
      },
+     "loudness": {
+      "default": "",
+      "description": "Level the whole export to a loudness target: podcast -16 LUFS, youtube -14, broadcast -23; empty = as mixed",
+      "enum": [
+       "",
+       "podcast",
+       "youtube",
+       "broadcast"
+      ],
+      "title": "Loudness",
+      "type": "string"
+     },
      "preset": {
       "anyOf": [
        {
@@ -8927,6 +8939,26 @@
      }
     },
     "summary": "Cancel",
+    "tags": [
+     "render"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/loudness-targets": {
+   "get": {
+    "description": "The loudness targets an export can be levelled to.",
+    "operationId": "loudness_targets_api_v1_workspaces__workspace_id__loudness_targets_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Loudness Targets",
     "tags": [
      "render"
     ]

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.190.0 — Export loudness target
+- Level an export to a loudness standard: Podcast (-16 LUFS), YouTube / social (-14 LUFS) or TV broadcast (-23 LUFS), next to Export in the editor.
+
 ## 1.189.0 — AI voiceover at the playhead
 - "+ Voiceover" in the editor: an AI voice reads a script and the clip goes on an audio track at the playhead when it's ready; a selected title's words start the script.
 

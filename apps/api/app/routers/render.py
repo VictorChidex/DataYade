@@ -12,7 +12,7 @@ from ..db import get_db
 from ..deps import current_user, require_role
 from ..plans import DEFAULT_PLANS
 from ..models import Asset, Job, Plan, Project, UsageEvent, User, Workspace
-from ..renderer import PRESETS
+from ..renderer import LOUDNESS, PRESETS
 from ..timeline import Timeline
 
 router = APIRouter(prefix="/workspaces/{workspace_id}", tags=["render"])
@@ -25,6 +25,8 @@ class RenderIn(BaseModel):
     start: float | None = Field(default=None, ge=0, le=3600, description="Export only from this second of the timeline (needs end)")
     end: float | None = Field(default=None, ge=0, le=3600, description="... up to this second")
     chapters: bool = Field(default=True, description="MP4 only: write the timeline's markers into the file as chapters")
+    loudness: Literal["", "podcast", "youtube", "broadcast"] = Field(
+        default="", description="Level the whole export to a loudness target: podcast -16 LUFS, youtube -14, broadcast -23; empty = as mixed")
 
 
 class JobOut(BaseModel):
@@ -41,6 +43,12 @@ class JobOut(BaseModel):
 @router.get("/presets")
 def presets():
     return PRESETS
+
+
+@router.get("/loudness-targets")
+def loudness_targets():
+    """The loudness targets an export can be levelled to."""
+    return [{"key": k, "lufs": v[0], "true_peak": v[1], "label": v[2]} for k, v in LOUDNESS.items()]
 
 
 @router.post("/projects/{project_id}/render", response_model=JobOut, status_code=202)
@@ -95,7 +103,7 @@ def render(workspace_id: str, project_id: str, body: RenderIn, user: User = Depe
     guard.check(db, "export")
     job = Job(workspace_id=workspace_id, user_id=user.id, project_id=p.id, kind="render",
               idempotency_key=idempotency_key,
-              params={"timeline": tl.model_dump(), "hardware": body.hardware, "format": body.format, "chapters": body.chapters,
+              params={"timeline": tl.model_dump(), "hardware": body.hardware, "format": body.format, "chapters": body.chapters, "loudness": body.loudness,
                       "title": p.name,
                               **({"start": body.start, "end": body.end} if body.start is not None else {})})
     db.add(job)
