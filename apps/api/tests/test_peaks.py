@@ -108,3 +108,45 @@ def test_files_without_audio_have_no_waveform(c):
                         "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082")
     a = c.post(f"/api/v1/workspaces/{w}/assets", files={"file": ("p.png", io.BytesIO(png))}, headers=h).json()["id"]
     assert c.get(f"/api/v1/workspaces/{w}/assets/{a}/waveform", headers=h).status_code == 404
+
+
+def test_cache_swap_survives_a_reader_holding_the_file(tmp_path, monkeypatch):
+    """Windows refuses to replace a file someone has open; the swap waits for the reader instead of failing."""
+    import threading
+    import time as _t
+    from app import peaks
+    dest, tmp = tmp_path / "x.peaks.json", tmp_path / "x.part"
+    dest.write_text("[1]")
+    tmp.write_text("[1, 2]")
+    calls = {"n": 0}
+    real = type(tmp).replace
+
+    def flaky(self, target):   # behaves like Windows with a reader for the first few tries
+        calls["n"] += 1
+        if calls["n"] < 4:
+            raise PermissionError(13, "Permission denied")
+        return real(self, target)
+    monkeypatch.setattr(type(tmp), "replace", flaky)
+    peaks._swap_in(tmp, dest)
+    assert calls["n"] == 4 and dest.read_text() == "[1, 2]"
+    # a real reader on this OS while the swap happens: the swap still lands
+    monkeypatch.setattr(type(tmp), "replace", real)
+    tmp.write_text("[3]")
+    f = open(dest)
+    threading.Timer(0.2, f.close).start()
+    t0 = _t.monotonic()
+    peaks._swap_in(tmp, dest)
+    assert dest.read_text() == "[3]" and _t.monotonic() - t0 < 1.5
+
+
+def test_cached_reads_a_locked_or_partial_file_as_not_ready(tmp_path, monkeypatch):
+    from app import peaks
+    from app.config import settings
+    monkeypatch.setattr(settings, "cache_dir", tmp_path)
+    class A:
+        storage_key = "abc.wav"
+    assert peaks.cached(A()) is None
+    (tmp_path / "abc.peaks.json").write_text("[1, 2")
+    assert peaks.cached(A()) is None
+    (tmp_path / "abc.peaks.json").write_text("[1, 2]")
+    assert peaks.cached(A()) == [1, 2]

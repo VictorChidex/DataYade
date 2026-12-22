@@ -33,8 +33,27 @@ def path(a: Asset):
 
 
 def cached(a: Asset) -> list[int] | None:
+    """The cached peaks, or None. On Windows a file being swapped in can't be opened for a moment: that reads as
+    "not yet" rather than an error (the next ask finds it)."""
     p = path(a)
-    return json.loads(p.read_text()) if p.exists() else None
+    try:
+        return json.loads(p.read_text())
+    except FileNotFoundError:
+        return None
+    except (PermissionError, json.JSONDecodeError):
+        return None
+
+
+def _swap_in(tmp, dest, tries: int = 20) -> None:
+    """Replace dest with tmp; on Windows that fails while someone has dest open for reading, so try again briefly."""
+    for i in range(tries):
+        try:
+            tmp.replace(dest)
+            return
+        except PermissionError:
+            if i == tries - 1:
+                raise
+            time.sleep(0.05)
 
 
 def _lock(key: str) -> threading.Lock:
@@ -61,7 +80,7 @@ def build(a: Asset) -> list[int] | None:
         settings.cache_dir.mkdir(parents=True, exist_ok=True)
         tmp = path(a).with_suffix(".part")
         tmp.write_text(json.dumps(peaks))
-        tmp.replace(path(a))  # readers never see half a file
+        _swap_in(tmp, path(a))  # readers never see half a file
         return peaks
 
 

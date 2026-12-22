@@ -51,6 +51,16 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Waveform cache fix on Windows (v1.156.0)
+A full test run once failed with "Permission denied" on a waveform file.
+- **Cause:** the background job writes a finished waveform to a temporary file and swaps it in. On Windows a file can't be replaced while someone has it open, and the waveform endpoint (which the editor asks repeatedly) could be reading the old file at that moment. The same could happen to a real user, leaving a waveform unbuilt until the next try.
+- **Fix:** the swap now retries for up to a second when Windows refuses it. Reading the cache treats a file that's locked or half-written as "not ready yet" (the editor asks again) instead of an error.
+
+How it was checked:
+- **Tests:** 2 new API tests. One simulates the refusal and also holds the file open for real on this PC, and the swap lands once the reader lets go. The other checks that missing, half-written and complete cache files read correctly.
+- **Repeats:** the waveform tests ran 5 times in a row, then the full suite. Totals: 333 API, 218 web.
+- **No browser check:** nothing visible changed.
+
 ## Webinar reactions (v1.155.0)
 Viewers can now cheer without typing.
 - **Viewers:** under the live picture on the event page there's a row of six reactions (👏 ❤️ 😂 🎉 🔥 👍). A tap floats that emoji up over the picture right away. Everyone else's reactions float up too: the page asks every 2 s what's new since it last looked. Your own taps aren't drawn a second time when they come back, and a big burst is capped at 8 of each kind per refresh so it stays readable.

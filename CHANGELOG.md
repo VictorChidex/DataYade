@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.156.0 — Waveform fix
+- Fixed waveforms occasionally failing to save on Windows when the editor was reading them at the same moment.
+
 ## 1.155.0 — Reactions
 - Live webinar viewers can send emoji reactions that float up over the picture for everyone watching.
 
