@@ -290,7 +290,8 @@ def register(slug: str, body: RegisterIn, request: Request, db: Session = Depend
     when = local_time(w.starts_at, r.tz_offset, r.tz_label)
     mailer.send(email, f"You're registered: {w.title}",
                 f"Hi {r.name},\n\nYou're registered for \"{w.title}\" on {when}.\n\nYour personal link (keep it to yourself):\n{link}\n\n"
-                "Open it at the start time to watch live, or later for the replay if the host shares one.\n")
+                "Open it at the start time to watch live, or later for the replay if the host shares one.\n"
+                "Can't make it? Open the link and choose \"Cancel my registration\".\n")
     return {"token": secret, "name": r.name}
 
 
@@ -353,6 +354,24 @@ def heartbeat(slug: str, body: BeatIn, db: Session = Depends(get_db)):
             else:
                 r.replay_seconds += add
     r.seen_at, r.seen_mode = now, ("" if body.left else body.mode)
+    db.commit()
+    return Response(status_code=204)
+
+
+@public.post("/{slug}/cancel", status_code=204)
+def cancel(slug: str, body: WatchIn, db: Session = Depends(get_db)):
+    """Someone takes back their registration: their name, email, link, questions and votes are deleted (their place
+    frees up). Signing up again later is a fresh registration."""
+    w = _event(db, slug)
+    r = _registration(db, w, body.token)
+    db.execute(delete(WebinarQuestion).where(WebinarQuestion.webinar_id == w.id, WebinarQuestion.registration_id == r.id))
+    for q in db.scalars(select(WebinarQuestion).where(WebinarQuestion.webinar_id == w.id)):
+        if r.id in (q.votes or []):
+            q.votes = [x for x in q.votes if x != r.id]
+    for p in db.scalars(select(WebinarPoll).where(WebinarPoll.webinar_id == w.id)):
+        if r.id in (p.votes or {}):
+            p.votes = {k: v for k, v in p.votes.items() if k != r.id}
+    db.delete(r)
     db.commit()
     return Response(status_code=204)
 

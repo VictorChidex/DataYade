@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.152.0 — Cancel a registration
+- People can cancel their webinar registration from the event page; their details, questions and votes are deleted.
+- Links to events that don't exist return a 404 page.
+
 ## 1.151.0 — Replay email
 - After a webinar ends and its replay is set, everyone registered gets an email with their link to the replay.
 

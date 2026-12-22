@@ -162,6 +162,13 @@ export default function EventPage() {
   }
 
   const leave = () => { roomRef.current?.disconnect(); };
+  async function cancel() {   // deletes their sign-up (name, email, questions, votes) and forgets the link here
+    if (!token || !confirm("Cancel your registration? Your name, email, questions and votes are deleted and your link stops working. You can sign up again while registration is open.")) return;
+    try {
+      await call(`/events/${slug}/cancel`, { method: "POST", body: JSON.stringify({ token }) });
+      localStorage.removeItem(key); setToken(null); setWatch(null); setErr(""); load();
+    } catch (x) { setErr((x as Error).message); }
+  }
   const when = ev ? new Date(ev.starts_at) : null;
   const pageUrl = typeof location !== "undefined" ? location.origin + location.pathname : "";
   const countdown = ev && ev.status === "scheduled" ? startsIn(ev.starts_at, now) : "";
@@ -198,6 +205,7 @@ export default function EventPage() {
           <p>You&apos;re registered{watch?.name ? `, ${watch.name}` : ""}. Your personal link was emailed to you; this browser remembers it too.</p>
           {watch?.mode === "live" ? <button className="mt-3 rounded-md bg-accent px-4 py-2 font-medium text-black" onClick={join}>Watch live now</button>
             : <p className="mt-2 text-mute">{ev.status === "ended" ? "This event has ended. If the host shares a replay, it will appear here." : "Come back at the start time: a Watch live button appears here when the host opens the doors."}</p>}
+          {ev.status !== "ended" && <button className="mt-3 block text-xs text-mute underline" onClick={cancel}>Cancel my registration</button>}
         </section>
         : ev.can_register ? <form onSubmit={register} className="space-y-3 rounded-lg border border-line bg-panel p-4" data-testid="register">
           <h2 className="text-sm font-medium">Register to watch</h2>

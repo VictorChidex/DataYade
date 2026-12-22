@@ -4060,6 +4060,52 @@
     ]
    }
   },
+  "/api/v1/events/{slug}/cancel": {
+   "post": {
+    "description": "Someone takes back their registration: their name, email, link, questions and votes are deleted (their place\nfrees up). Signing up again later is a fresh registration.",
+    "operationId": "cancel_api_v1_events__slug__cancel_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "slug",
+      "required": true,
+      "schema": {
+       "title": "Slug",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WatchIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Cancel",
+    "tags": [
+     "webinars"
+    ]
+   }
+  },
   "/api/v1/events/{slug}/heartbeat": {
    "post": {
     "description": "The event page says \"still watching\" every 30 s. Counts toward attendance time; a beat for something that isn't\non (live after the end, a replay before there is one) is ignored.",

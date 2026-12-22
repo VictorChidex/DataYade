@@ -397,3 +397,29 @@ def test_replay_ready_emails(c, monkeypatch):  # noqa: F811
         c.patch(url2, headers=h, json={"replay_email": True})
         assert wmod.send_reminders(db, datetime.now(timezone.utc) + timedelta(days=8)) == 0
         assert wmod.send_reminders(db) == 1
+
+
+def test_cancel_registration(c, monkeypatch):  # noqa: F811
+    sent = []
+    monkeypatch.setattr(mailer, "send", lambda to, subject, body: sent.append(body))
+    from app import ratelimit
+    ratelimit._hits.clear()   # this file signs up more people than one network may in an hour
+    h, w, s, _ = setup(c, "web12@x.com")
+    ev, url = make(c, h, w, s, max_attendees=1)
+    pub = f"/api/v1/events/{ev['slug']}"
+    a = c.post(pub + "/register", json={"name": "Ann", "email": "ann12@example.com"}).json()["token"]
+    assert "Cancel my registration" in sent[-1]
+    assert c.get(pub).json()["registration_note"] == "This event is full."
+    c.post(pub + "/questions", json={"token": a, "text": "Will there be slides?"})
+    p = c.post(url + "/polls", headers=h, json={"question": "Q?", "options": ["x", "y"]}).json()
+    c.patch(f"{url}/polls/{p['id']}", headers=h, json={"status": "open"})
+    c.post(pub + f"/polls/{p['id']}/vote", json={"token": a, "option": 1})
+    assert c.post(pub + "/cancel", json={"token": "x" * 20}).status_code == 403
+    assert c.post(pub + "/cancel", json={"token": a}).status_code == 204
+    assert c.post(pub + "/watch", json={"token": a}).status_code == 403          # the link is dead
+    assert c.post(pub + "/cancel", json={"token": a}).status_code == 403
+    assert c.get(url + "/registrations", headers=h).json()["registrations"] == []
+    assert c.get(url + "/questions", headers=h).json()["questions"] == []
+    assert c.get(url + "/polls", headers=h).json()["polls"][0]["total"] == 0
+    assert c.get(pub).json()["can_register"]                                      # the place is free again
+    assert c.post(pub + "/register", json={"name": "Bo", "email": "bo12@example.com"}).status_code == 201

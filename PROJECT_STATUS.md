@@ -51,6 +51,14 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Cancelling a webinar registration; 404 for missing events (v1.152.0)
+- **Cancel:** people who registered can now take it back. "Cancel my registration" on the event page (until the event ends) asks for confirmation, then deletes their registration with their name, email and link, their questions, their upvotes and their poll votes. Their place frees up, and the page goes back to the sign-up form. The confirmation email now says how to cancel.
+- **404:** a link to an event that doesn't exist (mistyped, or deleted by the host) now gets a real 404 status with an "Event not found" page, instead of a 200 page that loaded and then said so. If the web server can't reach the API, the page loads as before.
+
+How it was checked:
+- **Tests:** 1 new API test (the email mentions cancelling; a wrong link is refused; after cancelling, the link is dead and the registration, question and poll vote are gone; a full event takes a new sign-up). Totals: 328 API, 216 web.
+- **In the browser:** I registered for a one-seat test event, which made it "full". Clicking "Cancel my registration" asked for confirmation; after accepting, the page went back to the sign-up form, the browser had forgotten the link, the host's list was empty and the event was no longer full. /e/doesnotexist was served with status 404 and showed "Event not found". The test webinar was deleted.
+
 ## Webinar replay email (v1.151.0)
 After a webinar, registrants had to come back to the event page on their own to find the replay.
 - **What's sent:** once a webinar has ended and has a replay, the background job (the same one that sends reminders, every minute) emails each registrant once with their personal link. People who came live get "Replay: <title>" with thanks; the rest get "You missed it, but the replay of "<title>" is ready".
