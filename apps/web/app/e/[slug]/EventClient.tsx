@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import SceneStage, { partsFromRoom } from "@/components/SceneStage";
 import { BASE } from "@/lib/api";
+import { serverNow, syncServerTime } from "@/lib/servertime";
 import { DEFAULT_STAGE, parseStage } from "@/lib/stage";
 import { AudienceQuestion, calendarLinks, ChatMessage, EventInfo, ics, mergeChat, percents, toFloat, pickToken, Poll, startsIn, zoneAt } from "@/lib/webinar";
 
@@ -169,7 +170,7 @@ export default function EventPage() {
   const [token, setToken] = useState<string | null>(null);
   const [watch, setWatch] = useState<Watch | null>(null);
   const [name, setName] = useState(""); const [email, setEmail] = useState(""); const [busy, setBusy] = useState(false);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => serverNow());
   const [joined, setJoined] = useState(false);
   const roomRef = useRef<Room | null>(null);
   const [, bump] = useState(0);
@@ -195,7 +196,8 @@ export default function EventPage() {
 
   // until it is live (or over), look again every 10 s; the countdown ticks every second
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
+    syncServerTime(BASE);   // the countdown to the start follows the server's clock, not the viewer's
+    const t = setInterval(() => setNow(serverNow()), 1000);
     const p = setInterval(() => { if (!joined) { load(); check(); } }, 10000);
     return () => { clearInterval(t); clearInterval(p); };
   }, [load, check, joined]);

@@ -1,4 +1,5 @@
 "use client";
+import { serverNow, syncServerTime } from "@/lib/servertime";
 import { Participant, Room, Track } from "livekit-client";
 import { useEffect, useRef, useState } from "react";
 import { clipAt, computeTiles, countdownText, H, logoBox, onStage, PartLite, qrBox, StageClip, StageState, W } from "@/lib/stage";
@@ -39,11 +40,12 @@ export default function SceneStage({ state, parts, apiBase, playAudio = false, f
     fit(); const ro = new ResizeObserver(fit); ro.observe(el); return () => ro.disconnect();
   }, [fill]);
 
+  useEffect(() => { syncServerTime(apiBase); }, [apiBase]);   // timed things follow the server's clock, not this computer's
   const cd = state.countdown;
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(() => serverNow());
   useEffect(() => {
     if (!cd.visible) return;
-    const t = window.setInterval(() => setNow(Date.now()), 250);
+    const t = window.setInterval(() => setNow(serverNow()), 250);
     return () => clearInterval(t);
   }, [cd.visible]);
   const left = countdownText(cd.ends_at, now);
@@ -104,16 +106,16 @@ export default function SceneStage({ state, parts, apiBase, playAudio = false, f
  * recorded/streamed page); an audio clip only plays there, and shows a small note in the host's preview. Joining late
  * seeks to the right second; it ends by itself. */
 function ClipPlayer({ clip, apiBase, playAudio }: { clip: StageClip; apiBase: string; playAudio: boolean }) {
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(() => serverNow());
   const pos = clipAt(clip, now);
   useEffect(() => {
-    setNow(Date.now());
+    setNow(serverNow());
     if (!clip.visible || !clip.started_at) return;
-    const t = window.setInterval(() => setNow(Date.now()), 500);
+    const t = window.setInterval(() => setNow(serverNow()), 500);
     return () => clearInterval(t);
   }, [clip.visible, clip.started_at, clip.url]);
   if (!pos.playing || !clip.url) return null;
-  const seek = (el: HTMLMediaElement) => { const p = clipAt(clip, Date.now()); if (p.playing && Math.abs(el.currentTime - p.offset) > 0.5) el.currentTime = p.offset; el.play().catch(() => {}); };
+  const seek = (el: HTMLMediaElement) => { const p = clipAt(clip, serverNow()); if (p.playing && Math.abs(el.currentTime - p.offset) > 0.5) el.currentTime = p.offset; el.play().catch(() => {}); };
   const key = `${clip.url}@${clip.started_at}`;
   if (clip.kind === "audio") return <>
     {playAudio && <audio key={key} src={apiBase + clip.url} autoPlay onLoadedMetadata={e => seek(e.currentTarget)} />}

@@ -2,6 +2,7 @@
 import { qrOk } from "@/lib/qr";
 import LayoutDesigner from "./LayoutDesigner";
 import { clockText, rundownClock } from "@/lib/rundown";
+import { serverNow, syncServerTime } from "@/lib/servertime";
 import { checkSteps, EXAMPLES, runCommands } from "@/lib/commands";
 import { Room, RoomEvent } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -151,7 +152,7 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
   const media = { intro: bookends.intro && { id: bookends.intro.id, name: bookends.intro.filename }, outro: bookends.outro && { id: bookends.outro.id, name: bookends.outro.filename } };
   /** Run one line of commands on the stage; false (and the reason shown) when nothing changed. */
   function runLine(line: string, prefix = ""): boolean {
-    const r = runCommands(line, state, people, scenes, Date.now(), media);
+    const r = runCommands(line, state, people, scenes, serverNow(), media);
     if (!r.ok) { setSaid({ ok: false, text: prefix + r.error }); return false; }
     setUndo(u => [...u.slice(-19), state]);
     if ("scene" in r) { const sc = scenes.find(x => x.id === r.scene.id); if (sc) applyScene(sc); }
@@ -164,11 +165,10 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
   type Step = { id: string; label: string; command: string; minutes?: number | null; notes?: string };
   type Rd = { steps: Step[]; at: number; show_started?: string | null; step_started?: string | null; now?: string };
   const [rd, setRdRaw] = useState<Rd>({ steps: [], at: -1 });
-  const skew = useRef(0);   // server clock minus this computer's, from the last rundown reply
-  const setRd = useCallback((r: Rd) => { if (r.now) skew.current = Date.parse(r.now) - Date.now(); setRdRaw(r); }, []);
-  const [rdTick, setRdTick] = useState(() => Date.now());
-  useEffect(() => { if (rd.at < 0) return; const t = setInterval(() => setRdTick(Date.now()), 1000); return () => clearInterval(t); }, [rd.at]);
-  const showClock = rundownClock(rd.steps, rd.at, rd.show_started ?? null, rd.step_started ?? null, rdTick + skew.current);
+  const setRd = setRdRaw;   // the show clock is read on the server's clock (serverNow), like the countdown and clips
+  const [rdTick, setRdTick] = useState(() => serverNow());
+  useEffect(() => { if (rd.at < 0) return; const t = setInterval(() => setRdTick(serverNow()), 1000); return () => clearInterval(t); }, [rd.at]);
+  const showClock = rundownClock(rd.steps, rd.at, rd.show_started ?? null, rd.step_started ?? null, rdTick);
   const [rdEdit, setRdEdit] = useState<Step[] | null>(null);
   const [rdErr, setRdErr] = useState("");
   const loadRd = useCallback(() => call<Rd>(`${base}/rundown`).then(setRd).catch(() => {}), [base, call, setRd]);
@@ -186,12 +186,12 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
     try { setRd(await call(`${base}/rundown`, { method: "PUT", body: JSON.stringify({ steps }) })); setRdEdit(null); setRdErr(""); }
     catch (e) { setRdErr((e as Error).message); }
   }
-  const [clock, setClock] = useState(() => Date.now());
-  useEffect(() => { if (!state.clip.visible) return; const t = setInterval(() => setClock(Date.now()), 500); return () => clearInterval(t); }, [state.clip.visible]);
+  const [clock, setClock] = useState(() => serverNow());
+  useEffect(() => { if (!state.clip.visible) return; const t = setInterval(() => setClock(serverNow()), 500); return () => clearInterval(t); }, [state.clip.visible]);
   const clipNow = clipAt(state.clip, clock);
   function playClip(id: string) {
     setUndo(u => [...u.slice(-19), state]);
-    change(s => ({ ...s, clip: { ...s.clip, asset_id: id, visible: true, started_at: new Date().toISOString() } }), true);
+    change(s => ({ ...s, clip: { ...s.clip, asset_id: id, visible: true, started_at: new Date(serverNow()).toISOString() } }), true);
   }
   function undoLast() {
     const prev = undo[undo.length - 1]; if (!prev) return;
@@ -397,7 +397,7 @@ export default function ScenesPanel({ ws, studio, room, tick, call = api }: { ws
           ? <button className="w-full rounded border border-accent py-1 text-accent" onClick={() => change(s => ({ ...s, countdown: { ...s.countdown, visible: false } }), true)}>Hide countdown</button>
           : <div className="flex flex-wrap gap-1">{[1, 2, 5, 10, 15].map(m =>
               <button key={m} className="rounded border border-line px-2 py-1 hover:border-accent" aria-label={`Start a ${m} minute countdown`}
-                onClick={() => change(s => ({ ...s, countdown: { ...s.countdown, visible: true, ends_at: new Date(Date.now() + m * 60000).toISOString() } }), true)}>{m} min</button>)}</div>}
+                onClick={() => change(s => ({ ...s, countdown: { ...s.countdown, visible: true, ends_at: new Date(serverNow() + m * 60000).toISOString() } }), true)}>{m} min</button>)}</div>}
         <p className="text-mute">Covers the whole picture until you hide it; says "Starting now" when it reaches zero.</p>
       </div>
 

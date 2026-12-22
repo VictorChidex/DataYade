@@ -6004,6 +6004,26 @@
     ]
    }
   },
+  "/api/v1/system/time": {
+   "get": {
+    "description": "The server's clock, so every screen (host, guests, viewers, the recorder) times countdowns and clips the same\nway whatever its own clock says. Public: it reveals nothing but the time.",
+    "operationId": "server_time_api_v1_system_time_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Server Time",
+    "tags": [
+     "system"
+    ]
+   }
+  },
   "/api/v1/workspaces": {
    "get": {
     "operationId": "list_workspaces_api_v1_workspaces_get",

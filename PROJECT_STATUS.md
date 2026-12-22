@@ -51,6 +51,22 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Timers follow the server's clock (v1.182.0)
+Countdowns, clips on the stream, the rundown clock and the countdown on webinar event pages no longer depend on anyone's computer clock. Before, a host whose clock was 2 minutes fast started a "1 minute" countdown that viewers saw as 3 minutes.
+
+**How it works:**
+- New public `GET /system/time` returns the server's time, with no caching.
+- Every screen that shows the stage (host preview, guests, the recorder's stream page, webinar viewers) and the event page works out how far its own clock is off. It takes three samples and keeps the one with the quickest round trip. It checks again every 5 minutes and whenever the page is shown again (after sleep or another tab), since a laptop's clock can jump.
+- The host writes countdown end times and clip start times on the server's clock, and every screen reads them the same way.
+- The recorder's stream page reaches the API by its Docker address, which is now allowed in the page's `connect-src` security rule.
+
+**How it was checked:**
+- **Tests:** 1 API test and 2 web tests. Totals: 372 API, 256 web.
+- **On a real local stream** (my feat-check account):
+  - Live to the local RTMP receiver, I moved the studio tab's clock 2 minutes ahead and showed the page again, so it re-measured.
+  - A 2-minute countdown started at 21:09:21 (real time). The host saw "2:00", and a frame grabbed from the stream 3 to 6 seconds later showed "1:57". Without the fix it would have been about "3:57".
+- **Found along the way:** this computer's network address had changed (172.30.9.96 to 192.168.2.12), so no studio could connect. That's the known `DY_NODE_IP` issue. I updated `DY_NODE_IP` in the local `.env` and recreated the LiveKit, Egress and test-receiver containers. Egress and the receiver share LiveKit's network, so they have to be recreated with it, not just restarted.
+
 ## Rundown timings, notes and show clock (v1.181.0)
 The rundown now keeps time. Each step can have a planned length and private notes, and while the show runs the panel shows the clock.
 
