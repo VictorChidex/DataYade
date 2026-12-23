@@ -27,6 +27,12 @@
   - Lines are separated by the font's line height, so very tight line spacing can show part of the next line early.
   - A keyframed clip keeps its own size: zoom only fades it.
   - A title's box is a little larger in the preview than in the export (CSS padding against drawtext's box border; this was already so before transitions).
+- Text templates (v1.212.0):
+  - The layers of a template are separate titles, not a group: moving or deleting one leaves the others where they are.
+  - Restyling a title with a template uses only its main layer, so the extra lines (role, label, rule) are not added.
+  - Highlighting of the spoken word shows only on captions made from a transcript (those with word timings). Spoken-word captions still don't animate in or out.
+  - Spaced titles are drawn letter by letter, so a spaced title is limited to 120 letters, and kerning between letters is left out.
+  - Automatic box padding is a little different in the preview (0.1 by 0.3 of the size) and the export (0.25 of the size).
 - Canva-style animation and turning titles (v1.204.0):
   - Per-letter motion and the other per-word styles (Canva's Burst, Tectonic) and the Flow, Stack, Chop and Match-and-move transitions aren't built. "Rise word by word" (Ascend) is, since v1.206.0.
   - Spoken-word captions (highlighted words) stay in the middle across; only their height can be changed (v1.209.0).

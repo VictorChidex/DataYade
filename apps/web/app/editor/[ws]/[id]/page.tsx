@@ -1,6 +1,8 @@
 "use client";
 import { canClean, scriptFromClip, waitForJob } from "@/lib/aiaudio";
 import AiVoice from "@/components/AiVoice";
+import TextTemplates from "@/components/TextTemplates";
+import { addFromTemplate, applyTemplate, type TextTemplate } from "@/lib/textTemplates";
 import NotificationBell, { openInNewTab } from "@/components/NotificationBell";
 import BookendsBox from "@/components/BookendsBox";
 import CaptionsPanel from "@/components/CaptionsPanel";
@@ -263,6 +265,19 @@ export default function Editor() {
     undo: () => setH(T.undo), redo: () => setH(T.redo),
   };
   const addTitle = () => { const r = T.addText(h.present, t); commit(r.tl); setSel(r.id); };
+  // Text templates: a new title at the playhead, or the selected title (or its whole track) restyled; one undo step.
+  const [tplOpen, setTplOpen] = useState(false);
+  const pickTemplate = (tpl: TextTemplate, scope: "new" | "one" | "track") => {
+    setTplOpen(false);
+    if (scope === "new" || !selInfo?.clip.text) {
+      const r = addFromTemplate(h.present, t, tpl);
+      if (!r.id) { setMsg("The title track is locked: unlock it to add a title"); return; }
+      commit(r.tl); setSel(r.id); setMore([]); setMsg(`Added "${tpl.name}" at the playhead`); return;
+    }
+    if (selInfo.track.locked) { setMsg("That title's track is locked"); return; }
+    commit(applyTemplate(h.present, selInfo.clip.id, tpl, scope));
+    setMsg(scope === "track" ? `"${tpl.name}" applied to ${selInfo.track.clips.filter(c => c.text).length} titles` : `"${tpl.name}" applied to this title`);
+  };
   /** Put a media file on the timeline at `at` (the playhead for the + button, the drop point when dragged) and select it.
    * Works on the latest timeline, so it is safe to call after an upload finishes. Returns where the clip ends (or null). */
   const presentRef = useRef(h.present); presentRef.current = h.present;
@@ -614,6 +629,10 @@ export default function Editor() {
         <button className={btn} onClick={act.undo} disabled={!h.past.length} title="Ctrl+Z">Undo</button>
         <button className={btn} onClick={act.redo} disabled={!h.future.length} title="Ctrl+Shift+Z">Redo</button>
         <button className={btn} onClick={addTitle} title="Add a title at the playhead">+ Text</button>
+        <button className={btn} onClick={() => { setPlaying(false); setTplOpen(true); }} data-testid="open-text-templates"
+          title="Ready-made text looks with motion: subtitles, titles, lower thirds, social, neon. Adds a title, or restyles the selected one (or all subtitles)">Templates</button>
+        {tplOpen && <TextTemplates fonts={fontList.fonts} onClose={() => setTplOpen(false)} onPick={pickTemplate}
+          target={selInfo?.clip.text ? { trackTitles: selInfo.track.clips.filter(c => c.text).length } : null} />}
         {canTag && <button className={btn} onClick={() => { setPlaying(false); setVoiceAt(t); }} data-testid="voice-at-playhead"
           title="Write a script and an AI voice reads it; the voiceover goes on an audio track at the playhead. With a title selected, its words are the starting script.">+ Voiceover{voiceWaiting ? ` (${voiceWaiting}…)` : ""}</button>}
         {voiceAt !== null && <AiVoice ws={ws} placeAt={T.fmt(voiceAt)} initialText={scriptFromClip(selInfo?.clip)}
@@ -772,7 +791,8 @@ export default function Editor() {
                 return (
                 <div key={c.id} data-testid="preview-title" data-clip-id={c.id} title={editing?.id === c.id ? undefined : "Drag to move this title (Shift: straight across or straight up and down). Click it again, or double-click, to change the words."}
                   onMouseDown={e => onTitleDown(e, c)} onDoubleClick={e => { e.stopPropagation(); editTitle(c); }}
-                  className={`pointer-events-auto absolute left-1/2 w-max max-w-full cursor-move select-none whitespace-pre-wrap text-center leading-tight ${sel === c.id ? "outline outline-1 outline-dashed outline-white/60" : ""}`} style={{ top: `${T.textCentre(c.text) * 100}%`, transform: `translate(-50%, -50%) translate(${(m.dx + T.textShiftX(c.text)) * 100}cqw, ${m.dy * 100}cqh) scale(${m.scale}) rotate(${m.angle}deg)`, opacity: editing?.id === c.id ? 1 : m.opacity, ...(blur > 0.001 && editing?.id !== c.id ? { filter: `blur(${blur.toFixed(3)}em)` } : {}), fontSize: `${(c.text.size / 1080) * 100}cqh`, color: c.text.color, fontFamily: fontCss(fontList.fonts, c.text.font), fontWeight: c.text.bold ? 700 : 400, fontStyle: c.text.italic ? "italic" : "normal", textShadow: T.textShadowCss(c.text, px => `${(px / 1080) * 100}cqh`), ...(c.text.line_spacing ? { lineHeight: `calc(1.15em + ${(c.text.line_spacing / 1080) * 100}cqh)` } : {}) }}>
+                  className={`pointer-events-auto absolute left-1/2 w-max max-w-full cursor-move select-none whitespace-pre-wrap text-center leading-tight ${sel === c.id ? "outline outline-1 outline-dashed outline-white/60" : ""}`} style={{ top: `${T.textCentre(c.text) * 100}%`, transform: `translate(${T.alignShift(c.text)}, -50%) translate(${(m.dx + T.textShiftX(c.text)) * 100}cqw, ${m.dy * 100}cqh) scale(${m.scale}) rotate(${m.angle}deg)`, opacity: editing?.id === c.id ? 1 : m.opacity, ...(blur > 0.001 && editing?.id !== c.id ? { filter: `blur(${blur.toFixed(3)}em)` } : {}), fontSize: `${(c.text.size / 1080) * 100}cqh`, color: c.text.color, fontFamily: fontCss(fontList.fonts, c.text.font), fontWeight: c.text.bold ? 700 : 400, fontStyle: c.text.italic ? "italic" : "normal", textShadow: T.textShadowCss(c.text, px => `${(px / 1080) * 100}cqh`),
+                    ...(c.text.letter_spacing ? { letterSpacing: `${(c.text.letter_spacing / 1080) * 100}cqh` } : {}), ...(c.text.align && c.text.align !== "center" && !(c.text.highlight && c.text.words?.length) ? { textAlign: c.text.align } : {}), ...(c.text.line_spacing ? { lineHeight: `calc(1.15em + ${(c.text.line_spacing / 1080) * 100}cqh)` } : {}) }}>
                   {sel === c.id && ([["-left-1.5 -top-1.5", "nwse"], ["-right-1.5 -top-1.5", "nesw"], ["-left-1.5 -bottom-1.5", "nesw"], ["-right-1.5 -bottom-1.5", "nwse"]] as const).map(([at, cur]) =>
                     <span key={at} data-testid="resize-handle" title="Drag to make the title bigger or smaller" onMouseDown={e => onResizeDown(e, c)}
                       className={`pointer-events-auto absolute ${at} h-2.5 w-2.5 border border-accent bg-white`} style={{ cursor: `${cur}-resize` }} />)}
@@ -787,7 +807,7 @@ export default function Editor() {
                     style={{ font: "inherit", color: "inherit", lineHeight: "inherit", padding: "0.05em 0.25em", minWidth: "3ch", fieldSizing: "content" } as React.CSSProperties} />
                   : <>
                   <span data-testid={w ? "wiping" : undefined} className={w ? "relative inline-block" : undefined}>
-                  <span style={{ ...(c.text.box ? { background: "#0008", padding: "0.1em 0.3em" } : {}), ...(w ? { display: "inline-block", clipPath: w.show } : {}) }}>{fading
+                  <span style={{ ...T.boxCss(c.text, px => `${(px / 1080) * 100}cqh`), ...(w ? { display: "inline-block", clipPath: w.show } : {}) }}>{fading
                     ? [...c.text.content].map((ch, k) => ch === "\n" ? ch : <span key={k} data-testid="fading-letter" style={{ opacity: fading[k] }}>{ch}</span>)
                     : rising
                     ? rising.map((p, k) => p.word ? <span key={k} data-testid="rising-word" style={{ display: "inline-block", transform: `translateY(${p.dy}em)`, opacity: p.opacity }}>{p.s}</span> : p.s)
@@ -797,7 +817,7 @@ export default function Editor() {
                     ? <span key={k} data-testid="spoken-word" style={{ color: c.text!.highlight }}>{s}</span> : s)}</span>
                   {w?.band && <span aria-hidden data-testid="wipe-band" className="absolute inset-0" style={{ background: w.color, clipPath: w.band }} />}</span></>}
                   {T.gradientCss(c.text) && !w && !rising && !fading && editing?.id !== c.id && <div aria-hidden data-testid="gradient-letters" className="pointer-events-none absolute inset-0" style={{ textShadow: "none" }}>
-                    <span style={{ ...T.gradientCss(c.text), ...(c.text.box ? { padding: "0.1em 0.3em" } : {}) }}>{c.text.content.slice(0, typed)}<span style={{ visibility: "hidden" }}>{c.text.content.slice(typed)}</span></span></div>}</div>); })())}
+                    <span style={{ ...T.gradientCss(c.text), ...(c.text.box ? { padding: T.boxCss(c.text, px => `${(px / 1080) * 100}cqh`).padding } : {}) }}>{c.text.content.slice(0, typed)}<span style={{ visibility: "hidden" }}>{c.text.content.slice(typed)}</span></span></div>}</div>); })())}
               {nudgeTip && <div data-testid="nudge-tip" className="absolute right-2 top-2 rounded bg-black/80 px-1.5 py-0.5 text-[11px] text-white">{nudgeTip}</div>}
             </div>
           </div>
@@ -893,7 +913,20 @@ export default function Editor() {
                   <label className="block">Sideways {T.sideLabel(tx.offset_x) || "Middle"}
                     <span className="flex items-center gap-1"><input aria-label="Move left or right" type="range" min={-47} max={47} value={Math.round((tx.offset_x ?? 0) * 100)} className="w-full" disabled={!!tx.highlight && !!tx.words?.length} title={tx.highlight && tx.words?.length ? "Spoken-word captions stay in the middle" : undefined} onChange={e => up({ offset_x: T.clampNudge(+e.target.value / 100) })} />
                     {!!tx.offset_x && <button className="text-[10px] text-mute hover:text-fg" title="Back to the middle" onClick={() => up({ offset_x: 0 })}>Reset</button>}</span></label>
+                  {!(tx.highlight && tx.words?.length) && <div className="flex items-center gap-1" role="radiogroup" aria-label="Line up">
+                    <span className="mr-auto">Line up</span>
+                    {(["left", "center", "right"] as const).map(a => <button key={a} role="radio" aria-checked={(tx.align ?? "center") === a} title={a === "center" ? "Centred on its place" : `Its ${a} edge on its place, lines lined up ${a}`}
+                      className={`rounded border px-1.5 py-0.5 text-[11px] ${(tx.align ?? "center") === a ? "border-accent text-accent" : "border-line"}`} onClick={() => up({ align: a })}>{a === "center" ? "Centre" : a[0].toUpperCase() + a.slice(1)}</button>)}</div>}
+                  <label className="block">Letter spacing {tx.letter_spacing ?? 0}<input aria-label="Letter spacing" type="range" min={0} max={100} value={tx.letter_spacing ?? 0} className="w-full" onChange={e => up({ letter_spacing: +e.target.value })} /></label>
+                  {T.tooManySpaced(tx) && <p role="status" className="text-[11px] text-amber-300">Spaced-out letters work on up to {T.MAX_SPACED_LETTERS} letters: the export will refuse this. Shorten the text or set the spacing to 0.</p>}
                   <label className="flex items-center gap-2"><input type="checkbox" checked={tx.box} onChange={e => up({ box: e.target.checked })} />Background box</label>
+                  {tx.box && <div className="space-y-1 pl-5" data-testid="box-style">
+                    <label className="flex items-center gap-2">Colour <input aria-label="Box colour" type="color" value={tx.box_color ?? "#000000"} onChange={e => up({ box_color: e.target.value })} />
+                      <span className="ml-auto">Solid {Math.round((tx.box_opacity ?? 0.55) * 100)}%</span></label>
+                    <input aria-label="Box solidness" type="range" min={0} max={100} value={Math.round((tx.box_opacity ?? 0.55) * 100)} className="w-full" onChange={e => up({ box_opacity: +e.target.value / 100 })} />
+                    <label className="block">Space round the text {tx.box_pad ?? "auto"}
+                      <span className="flex items-center gap-1"><input aria-label="Box padding" type="range" min={0} max={200} value={tx.box_pad ?? Math.round(tx.size * 0.25)} className="w-full" onChange={e => up({ box_pad: +e.target.value })} />
+                      {tx.box_pad !== undefined && tx.box_pad !== null && <button className="text-[10px] text-mute hover:text-fg" onClick={() => up({ box_pad: null })}>Auto</button>}</span></label></div>}
                   <label className="block">Outline {tx.outline ?? 0}<input aria-label="Outline thickness" type="range" min={0} max={12} value={tx.outline ?? 0} className="w-full" onChange={e => up({ outline: +e.target.value })} /></label>
                   {!!tx.outline && <label className="flex items-center gap-2">Outline colour <input aria-label="Outline colour" type="color" value={tx.outline_color ?? "#000000"} onChange={e => up({ outline_color: e.target.value })} /></label>}
                   {!!tx.words?.length && <div className="space-y-1" data-testid="title-highlight">

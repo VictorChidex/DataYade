@@ -18,6 +18,9 @@ class SpinKey(BaseModel):
     ease: bool = Field(default=False, description="Ease the turn to the next keyframe (slow start and stop) instead of a constant speed")
 
 
+MAX_SPACED_LETTERS = 120
+
+
 class TextSpec(BaseModel):
     content: str = Field(min_length=1, max_length=500)
     size: int = Field(default=72, ge=8, le=400, description="Font size in px on a 1080-high canvas")
@@ -42,6 +45,11 @@ class TextSpec(BaseModel):
     gradient: list[str] = Field(default_factory=list, max_length=4,
                                 description="Fill the letters top to bottom with 2-4 colours (empty: the plain colour); chrome and gold are gradients")
     rotate: float = Field(default=0.0, ge=-180, le=180, description="Turns the title about its centre, in degrees clockwise")
+    letter_spacing: int = Field(default=0, ge=0, le=100, description="Extra space after each letter in px on a 1080-high canvas (CSS letter-spacing); spaced titles are drawn a letter at a time")
+    align: Literal["center", "left", "right"] = Field(default="center", description="Which edge of the text sits at its place (offset_x), and how its lines line up; not spoken-word captions")
+    box_color: str = Field(default="#000000", pattern=r"^#[0-9a-fA-F]{6}$", description="Colour of the box behind the text")
+    box_opacity: float = Field(default=0.55, ge=0, le=1, description="How solid the box is (0 clear, 1 solid)")
+    box_pad: int | None = Field(default=None, ge=0, le=200, description="Space between the text and the box's edge in px on a 1080-high canvas (none: a quarter of the size)")
     loop: Literal["none", "breathe", "sway", "float"] = Field(default="none", description="Motion all the time the title shows: gently growing and shrinking, rocking, or bobbing")
     spin: list[SpinKey] = Field(default_factory=list, max_length=50,
                                   description="Angle keyframes (clip time from its start); when set they replace `rotate`, held before the first and after the last")
@@ -52,6 +60,13 @@ class TextSpec(BaseModel):
     def _gradient(self):
         if len(self.gradient) == 1 or any(not re.fullmatch(r"#[0-9a-fA-F]{6}", c) for c in self.gradient):
             raise ValueError("A gradient needs 2 to 4 colours like #ff8800")
+        return self
+
+    @model_validator(mode="after")
+    def _spaced(self):
+        # spaced-out letters are drawn one at a time: a short line (a name, a heading), not a paragraph
+        if self.letter_spacing and sum(1 for ch in self.content if not ch.isspace()) > MAX_SPACED_LETTERS:
+            raise ValueError(f"Spaced-out letters work on up to {MAX_SPACED_LETTERS} letters: shorten the text or set the spacing to 0")
         return self
 
     @model_validator(mode="after")

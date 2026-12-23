@@ -146,14 +146,11 @@ def title_bounds(sp, font_file: str, W: int, H: int) -> tuple[float, float, floa
     """Roughly where a title's letters, box and effects are on its layer (left, top, right, bottom in px): what a wipe
     crosses. Uses the font's own widths and line height."""
     px = H / 1080
-    size = sp.size * px
-    adv, upem, line_units = advances(font_file)
-    lines = sp.content.split("\n")
-    wide = max(sum(adv.get(ord(ch), adv.get(-1, upem // 2)) for ch in line) / upem * size for line in lines)
-    tall = len(lines) * line_units / upem * size + (len(lines) - 1) * sp.line_spacing * px
-    pad = (max(4, size * 0.25) if sp.box else 0) + (sp.outline + sp.extrude + sp.glow) * px + 2
-    mid = H * ({"top": 0.12, "center": 0.5, "bottom": 0.88}[sp.position] + sp.offset_y)
-    return W / 2 - wide / 2 - pad, mid - tall / 2 - pad, W / 2 + wide / 2 + pad, mid + tall / 2 + pad
+    lay = TextLayout(sp, font_file, W, H)
+    tall = len(lay.lines) * lay.pitch - sp.line_spacing * px
+    pad = (box_pad(sp, H) if sp.box else 0) + (sp.outline + sp.extrude + sp.glow) * px + 2
+    mid = (lay.centres[0] + lay.centres[-1]) / 2
+    return W / 2 - lay.block / 2 - pad, mid - tall / 2 - pad, W / 2 + lay.block / 2 + pad, mid + tall / 2 + pad
 
 
 def reveal_steps(content: str, style: str, dur: float, widths) -> list[list[tuple[float, float]]]:
@@ -215,15 +212,10 @@ def rise_tiles(content: str, widths, left_of, centres, W: int, H: int) -> list[t
 def _rise(f: list[str], k: int, c, layer: str, font_file: str, W: int, H: int, FPS: int) -> str:
     """Words rise into place one after another, each fading in as it comes up from below (Canva's "Ascend"). The
     layer is cut into word tiles (`rise_tiles`), and each tile is laid back on a clear frame with its own fade and lift."""
-    sp, px = c.text, H / 1080
-    size = sp.size * px
-    adv, upem, line_units = advances(font_file)
-    width = lambda text: sum(adv.get(ord(ch), adv.get(-1, upem // 2)) for ch in text) / upem * size   # noqa: E731
-    lines = sp.content.split("\n")
-    pitch = line_units / upem * size + sp.line_spacing * px
-    mid = H * ({"top": 0.12, "center": 0.5, "bottom": 0.88}[sp.position] + sp.offset_y)
-    centres = [mid + (i - (len(lines) - 1) / 2) * pitch for i in range(len(lines))]
-    tiles = rise_tiles(sp.content, width, lambda line: W / 2 - width(line) / 2, centres, W, H)
+    sp = c.text
+    lay = TextLayout(sp, font_file, W, H)
+    size = lay.size
+    tiles = rise_tiles(sp.content, lay.width, lay.left_of, lay.centres, W, H)
     if not tiles or len(tiles) > RISE_MAX:   # too many pieces for one picture: words appear in turn instead
         return _reveal(f, k, c.model_copy(update={"in_style": "words"}), layer, font_file, W, H, FPS)
     times = iter(rise_times(sum(1 for t in tiles if t[4]), c.fade_in))
@@ -255,14 +247,9 @@ def _letters(f: list[str], k: int, c, layer: str, font_file: str, W: int, H: int
     """Letters fade in (and/or out) one after another in reading order, each over LETTER_SPAN of the time. A mask per
     line band: across the line, the position is turned into a letter number (spread by the letters' widths), and
     that letter's fade is the mask's brightness. The preview (`letterFades`) works per letter on the same times."""
-    sp, px = c.text, H / 1080
-    size = sp.size * px
-    adv, upem, line_units = advances(font_file)
-    width = lambda text: sum(adv.get(ord(ch), adv.get(-1, upem // 2)) for ch in text) / upem * size   # noqa: E731
-    lines = sp.content.split("\n")
-    pitch = line_units / upem * size + sp.line_spacing * px
-    mid = H * ({"top": 0.12, "center": 0.5, "bottom": 0.88}[sp.position] + sp.offset_y)
-    centres = [mid + (i - (len(lines) - 1) / 2) * pitch for i in range(len(lines))]
+    sp = c.text
+    lay = TextLayout(sp, font_file, W, H)
+    width, lines, centres = lay.width, lay.lines, lay.centres
     n = sum(len(line) for line in lines)
     if n == 0:
         return layer
@@ -278,7 +265,7 @@ def _letters(f: list[str], k: int, c, layer: str, font_file: str, W: int, H: int
         if not line:
             continue
         # letter number at X: proportional to the distance through the line (letter centres at j + 0.5)
-        left, wide = W / 2 - width(line) / 2, max(1.0, width(line))
+        left, wide = lay.left_of(line), max(1.0, width(line))
         idx = f"clip({before}+(X-{left:.1f})/{wide:.1f}*{len(line)}-0.5,{before},{before + len(line) - 1})"
         parts = []
         if c.fade_in > 0 and c.in_style == "letters":
@@ -293,15 +280,10 @@ def _letters(f: list[str], k: int, c, layer: str, font_file: str, W: int, H: int
 def _reveal(f: list[str], k: int, c, layer: str, font_file: str, W: int, H: int, FPS: int) -> str:
     """Hide the parts of the title not typed yet: a mask with one band per line, white up to the right edge of the
     last piece shown, multiplied into the layer's transparency. Everything shows once the typing is done."""
-    sp, px = c.text, H / 1080
-    size = sp.size * px
-    adv, upem, line_units = advances(font_file)
-    width = lambda text: sum(adv.get(ord(ch), adv.get(-1, upem // 2)) for ch in text) / upem * size   # noqa: E731
+    sp = c.text
+    lay = TextLayout(sp, font_file, W, H)
+    width, lines, centres = lay.width, lay.lines, lay.centres
     steps = reveal_steps(sp.content, c.in_style, c.fade_in, width)
-    lines = sp.content.split("\n")
-    pitch = line_units / upem * size + sp.line_spacing * px
-    mid = H * ({"top": 0.12, "center": 0.5, "bottom": 0.88}[sp.position] + sp.offset_y)
-    centres = [mid + (i - (len(lines) - 1) / 2) * pitch for i in range(len(lines))]
     d = f"r={FPS}:d={c.duration:.3f}"
     f.append(f"color=c=black:s={W}x{H}:{d},format=yuv420p[t{k}r0]")
     cur = f"t{k}r0"
@@ -310,7 +292,7 @@ def _reveal(f: list[str], k: int, c, layer: str, font_file: str, W: int, H: int,
         bot = H if i == len(lines) - 1 else int((centres[i] + centres[i + 1]) / 2)
         if bot <= top or not steps[i]:
             continue
-        left = W / 2 - width(line) / 2
+        left = lay.left_of(line)
         terms = "".join(f"+gte(t,{t:.3f})*{w:.1f}" for t, w in steps[i])
         # the band's white rectangle ends where the typing has got to (its left edge is at that point minus its width)
         x = f"if(gte(t,{c.fade_in:.3f}),0,if(lt(t,{steps[i][0][0]:.3f}),-{W + 1},{left:.1f}{terms})-{W})"
@@ -377,6 +359,85 @@ def advances(path: str) -> tuple[dict[int, int], int, int]:
         return {-1: 500}, 1000, 1150
 
 
+@lru_cache(maxsize=32)
+def cap_desc(path: str) -> tuple[float, float]:
+    """(capital height, descender depth) in em of a font, from its OS/2 table (Arial's values if it can't be read)."""
+    try:
+        data = open(path, "rb").read()
+        base = struct.unpack(">I", data[12:16])[0] if data[:4] == b"ttcf" else 0
+        n = struct.unpack(">H", data[base + 4:base + 6])[0]
+        tb = {data[base + 12 + 16 * i:base + 16 + 16 * i]: struct.unpack(">II", data[base + 20 + 16 * i:base + 28 + 16 * i]) for i in range(n)}
+        upem = struct.unpack(">H", data[tb[b"head"][0] + 18:tb[b"head"][0] + 20])[0]
+        o = tb[b"OS/2"][0]
+        version, desc = struct.unpack(">H", data[o:o + 2])[0], struct.unpack(">H", data[o + 76:o + 78])[0]
+        cap = struct.unpack(">h", data[o + 88:o + 90])[0] if version >= 2 else 0
+        return (cap / upem if cap > 0 else 0.716), desc / upem
+    except (OSError, KeyError, struct.error, ZeroDivisionError, IndexError):
+        return 0.716, 0.212
+
+
+DESCENDERS = set("gjpqyQ,;()[]{}|@$_")
+
+
+class TextLayout:
+    """Where a title's lines go on a frame-sized layer, with the block centred across it (W/2): each line's width
+    (letter spacing included, as CSS letter-spacing: after every letter), its left edge (lined up left, right or
+    centred inside the block), its centre height, and for spaced titles where each letter is drawn (baselines)."""
+
+    def __init__(self, sp, font_file: str, W: int, H: int):
+        px = H / 1080
+        self.size = size = sp.size * px
+        adv, upem, line_units = advances(font_file)
+        self.ls = ls = getattr(sp, "letter_spacing", 0) * px
+        self.adv = lambda ch: adv.get(ord(ch), adv.get(-1, upem // 2)) / upem * size + ls   # noqa: E731
+        self.lines = sp.content.split("\n")
+        self.block = max(self.width(line) for line in self.lines)
+        self.align, self.W = getattr(sp, "align", "center"), W
+        self.pitch = line_units / upem * size + sp.line_spacing * px
+        mid = H * ({"top": 0.12, "center": 0.5, "bottom": 0.88}[sp.position] + sp.offset_y)
+        self.centres = [mid + (i - (len(self.lines) - 1) / 2) * self.pitch for i in range(len(self.lines))]
+        self.cap, self.desc = (v * size for v in cap_desc(font_file))
+
+    def width(self, text: str) -> float:
+        return sum(self.adv(ch) for ch in text)
+
+    def left_of(self, line: str) -> float:
+        spare = self.block - self.width(line)
+        return self.W / 2 - self.block / 2 + {"left": 0.0, "right": spare}.get(self.align, spare / 2)
+
+    def shift(self) -> float:
+        """How far right of its place (offset_x) the block's centre is: the place is its left or right edge when lined up that way."""
+        return {"left": self.block / 2, "right": -self.block / 2}.get(self.align, 0.0)
+
+    def baseline(self, i: int) -> float:
+        """Line i's baseline, for letters drawn one at a time: so the line's capitals-to-descenders sit centred on its
+        height, as drawtext centres a whole line."""
+        d = self.desc if DESCENDERS & set(self.lines[i]) else 0.0
+        return self.centres[i] + (self.cap - d) / 2
+
+    def letters(self) -> list[tuple[float, float, str]]:
+        """(x, baseline, letter) of every letter drawn (spaces left out), with the block centred at W/2."""
+        out = []
+        for i, line in enumerate(self.lines):
+            x = self.left_of(line)
+            for ch in line:
+                if not ch.isspace():
+                    out.append((x, self.baseline(i), ch))
+                x += self.adv(ch)
+        return out
+
+    def rows(self) -> tuple[float, float]:
+        """Top of the first line's capitals and bottom of the last line's descenders (or baseline)."""
+        last = len(self.lines) - 1
+        return self.baseline(0) - self.cap, self.baseline(last) + (self.desc if DESCENDERS & set(self.lines[last]) else 0.0)
+
+
+def box_pad(sp, H: int) -> float:
+    """The space between a title's text and its box's edge, in px."""
+    bp = getattr(sp, "box_pad", None)
+    return bp * H / 1080 if bp is not None else max(4, int(sp.size * H / 1080 * 0.25))
+
+
 SLIDES = {"slide-left": (-1, 0), "slide-right": (1, 0), "slide-up": (0, -1), "slide-down": (0, 1)}
 
 
@@ -423,7 +484,10 @@ def _wipe_masks(c, bounds: tuple[float, float, float, float]) -> tuple[str, str]
         elif st == "circle":
             r = f"{p}*{1 + SOFT}" if side == "in" else f"(1-{p})*{1 + SOFT}"
             show.append(f"clip(({r}-hypot(X-{cx:.1f},Y-{cy:.1f})/{rmax:.1f})/{SOFT},0,1)")
-    return "255*" + "*".join(show), ("255*min(1," + "+".join(band) + ")" if band else "")
+    # the band only crosses the clip itself: past the far edge (where it rests once the wipe is done) and above or
+    # below a title it would be a stray bar of colour
+    inside = f"between(X,{L:.1f},{R:.1f})*between(Y,{T_:.1f},{B:.1f})"
+    return "255*" + "*".join(show), (f"255*{inside}*min(1," + "+".join(band) + ")" if band else "")
 
 
 def _mask_layer(f: list[str], tag: str, layer: str, expr: str, W: int, H: int, FPS: int, dur: float) -> str:
@@ -627,13 +691,15 @@ def highlight_ass(clips, W: int, H: int, family: str, cell: float, shift: float 
         px = sp.size * H / 1080
         if sp.box:
             # style 4: one box for the whole line in BackColour (style 3 boxes each colour run, and the overlaps show)
-            border, outline, oc, shadow = 4, max(4, int(sp.size * H / 1080 * 0.25)), _ass_color("#000000", 0xFF), 0.0   # invisible glyph outline: its width pads the box
+            border, outline, oc, shadow = 4, box_pad(sp, H), _ass_color("#000000", 0xFF), 0.0   # invisible glyph outline: its width pads the box
         else:
             border, outline, oc = 1, (max(1.0, sp.outline * H / 1080) if sp.outline else 0.0), _ass_color(sp.outline_color)
             shadow = max(1.0, sp.shadow * H / 1080) if sp.shadow else 0.0
         b, i = (-1 if getattr(sp, "bold", False) else 0), (-1 if getattr(sp, "italic", False) else 0)
-        styles.append(f"Style: c{k},{fam},{px * cl:.1f},{_ass_color(sp.color)},{_ass_color(sp.color)},{oc},{_ass_color('#000000', 0x73 if sp.box else 0x40)},"
-                      f"{b},{i},0,0,100,100,0,0,{border},{outline:.1f},{shadow:.1f},5,0,0,0,1")
+        # the box's colour and see-through-ness (ASS alpha: 0 solid, 255 clear); without a box, the shadow's
+        back = _ass_color(sp.box_color, round((1 - sp.box_opacity) * 255)) if sp.box else _ass_color("#000000", 0x40)
+        styles.append(f"Style: c{k},{fam},{px * cl:.1f},{_ass_color(sp.color)},{_ass_color(sp.color)},{oc},{back},"
+                      f"{b},{i},0,0,100,100,{getattr(sp, 'letter_spacing', 0) * H / 1080:.1f},0,{border},{outline:.1f},{shadow:.1f},5,0,0,0,1")
         y = H * ({"top": 0.12, "center": 0.5, "bottom": 0.88}[sp.position] + sp.offset_y) - sh * px
         parts = [p for p in re.split(r"(\s+)", sp.content) if p]
         speed = c.speed or 1.0
@@ -974,22 +1040,27 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
             if title_turns(c):   # drawn in the middle of its own layer, turned about it, then put back in place
                 c = c.model_copy(update={"text": c.text.model_copy(update={"position": "center", "offset_y": 0.0})})
             sp = c.text
+            ff = fonts.path(sp.font, sp.bold, sp.italic) if sp.font else None
+            ff = ff or font   # the default font when none was chosen, or the chosen one isn't installed here
+            px = H / 1080
+            lay = TextLayout(sp, ff, W, H)
+            xc += lay.shift() / W   # lined up left or right: offset_x is that edge, so the block's centre is half its width over
+            tracked = sp.letter_spacing > 0   # spaced-out letters: drawn one at a time where the layout puts them
             tf = os.path.join(workdir, f"text{k}.txt")
             with open(tf, "w", encoding="utf-8", newline="\n") as fh:  # no "\r\n" on Windows: FFmpeg would draw a blank line
                 fh.write(sp.content)
             y = {"top": "h*0.12", "center": "h*0.5", "bottom": "h*0.88"}[sp.position]
             if sp.offset_y:
                 y = f"({y}+h*{sp.offset_y:.4f})"
-            box = f":box=1:boxcolor=black@0.55:boxborderw={max(4, int(sp.size * H / 1080 * 0.25))}" if sp.box else ""
+            pad = box_pad(sp, H)
+            boxc = f"0x{sp.box_color[1:]}@{sp.box_opacity:.2f}"
+            box = f":box=1:boxcolor={boxc}:boxborderw={pad:.0f}" if sp.box else ""
             deco = ""
             if sp.outline:
                 deco += f":borderw={max(1.0, sp.outline * H / 1080):.1f}:bordercolor=0x{sp.outline_color[1:]}"
             if sp.shadow:
                 off = max(1.0, sp.shadow * H / 1080)
                 deco += f":shadowx={off:.1f}:shadowy={off:.1f}:shadowcolor=black@0.75"
-            ff = fonts.path(sp.font, sp.bold, sp.italic) if sp.font else None
-            ff = ff or font   # the default font when none was chosen, or the chosen one isn't installed here
-            px = H / 1080
             # A title that comes in or goes out is drawn whole (box, glow, 3D, gradient) on a clear layer of its own,
             # in its own time from 0, and that layer is faded, moved, scaled or revealed, then laid over the picture.
             moving = c.fade_in > 0 or c.fade_out > 0 or title_turns(c) or sp.loop != "none"
@@ -999,29 +1070,50 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                 f.append(f"color=c=black@0:s={W}x{H}:r={FPS}:d={c.duration:.3f},format=yuva420p[t{k}c]")
                 last = f"t{k}c"
             on = f"enable='between(t,{t0:.3f},{t0 + c.duration:.3f})'"
-            common = (f"fontfile='{_fpath(ff)}':textfile='{_fpath(tf)}':expansion=none:fontsize={sp.size * px:.1f}:"
-                      f"{'text_align=C:' if chr(10) in sp.content else ''}{f'line_spacing={sp.line_spacing * px:.1f}:' if sp.line_spacing else ''}")
+            face = f"fontfile='{_fpath(ff)}':expansion=none:fontsize={sp.size * px:.1f}:"
+            ta = {"left": "L", "right": "R"}.get(sp.align, "C")
+            common = (f"{face}textfile='{_fpath(tf)}':"
+                      f"{f'text_align={ta}:' if chr(10) in sp.content else ''}{f'line_spacing={sp.line_spacing * px:.1f}:' if sp.line_spacing else ''}")
             sx = 0.0 if moving else xc * W
             at = lambda dx=0.0, dy=0.0: f"x=(w-text_w)/2{dx * px + sx:+.1f}:y={y}-text_h/2{dy * px:+.1f}"   # noqa: E731
+            letters = lay.letters() if tracked else []
+            files: dict[str, str] = {}
+            for _, _, ch in letters:   # one file per letter used (no filtergraph escaping of user text)
+                if ch not in files:
+                    files[ch] = os.path.join(workdir, f"text{k}_{ord(ch)}.txt")
+                    with open(files[ch], "w", encoding="utf-8", newline="\n") as fh:
+                        fh.write(ch)
+
+            def draw(color: str, dx: float = 0.0, dy: float = 0.0, extra: str = "") -> str:
+                """drawtext filter(s) for the letters in `color`, moved (dx, dy) px on a 1080-high canvas."""
+                if not tracked:
+                    return f"drawtext={common}fontcolor={color}:{at(dx, dy)}{extra}"
+                return ",".join(f"drawtext={face}textfile='{_fpath(files[ch])}':fontcolor={color}:y_align=baseline:"
+                                f"x={lx + sx + dx * px:.1f}:y={ly + dy * px:.1f}{extra}" for lx, ly, ch in letters)
+
             layered = bool(sp.glow or sp.extrude)
-            if layered and box:   # the box goes under the glow and the 3D sides: drawn first, with invisible letters
-                f.append(f"[{last}]drawtext={common}fontcolor=black@0:{at()}:{on}{box}[t{k}b]")
+            if tracked and box:   # one box round the whole block (not one per letter), under everything
+                top, bot = lay.rows()
+                f.append(f"[{last}]drawbox=x={W / 2 - lay.block / 2 - pad + sx:.1f}:y={top - pad:.1f}:w={lay.block + 2 * pad:.1f}:"
+                         f"h={bot - top + 2 * pad:.1f}:color={boxc}:t=fill{':replace=1' if moving else ''}:{on}[t{k}b]")   # on a clear layer the box must set its own transparency
+                last, box = f"t{k}b", ""
+            elif layered and box:   # the box goes under the glow and the 3D sides: drawn first, with invisible letters
+                f.append(f"[{last}]{draw('black@0', extra=':' + on + box)}[t{k}b]")
                 last, box = f"t{k}b", ""
             if sp.glow:   # the letters in the glow colour on a clear layer, blurred, laid under the text
                 g = f"t{k}g"
                 # the clear layer is the glow colour (only its transparency is shaped), so blurring fades the glow out
                 # instead of darkening it towards black
                 f.append(f"color=c=0x{sp.glow_color[1:]}@0:s={W}x{H}:r={FPS}:d={c.duration:.3f},format=yuva420p,"
-                         f"drawtext={common}fontcolor=0x{sp.glow_color[1:]}:{at()}"
-                         f"{f':borderw={max(1.0, sp.outline * px):.1f}:bordercolor=0x{sp.glow_color[1:]}' if sp.outline else ''},"
-                         f"gblur=sigma={max(0.5, sp.glow * px / 2):.2f},lutyuv=a='clip(val*2,0,255)',setpts=PTS+{t0:.3f}/TB[{g}]")
+                         + draw(f"0x{sp.glow_color[1:]}", extra=f':borderw={max(1.0, sp.outline * px):.1f}:bordercolor=0x{sp.glow_color[1:]}' if sp.outline else '')
+                         + f",gblur=sigma={max(0.5, sp.glow * px / 2):.2f},lutyuv=a='clip(val*2,0,255)',setpts=PTS+{t0:.3f}/TB[{g}]")
                 f.append(f"[{last}][{g}]overlay=0:0:eof_action=pass:{on}[t{k}gl]")
                 last = f"t{k}gl"
             for j, (dx, dy) in enumerate(sp.extrusion()):   # the 3D sides, farthest first
                 side = f":borderw={max(1.0, sp.outline * px):.1f}:bordercolor=0x{sp.extrude_color[1:]}" if sp.outline else ""
-                f.append(f"[{last}]drawtext={common}fontcolor=0x{sp.extrude_color[1:]}:{at(dx, dy)}:{on}{side}[t{k}x{j}]")
+                f.append(f"[{last}]{draw(f'0x{sp.extrude_color[1:]}', dx, dy, ':' + on + side)}[t{k}x{j}]")
                 last = f"t{k}x{j}"
-            f.append(f"[{last}]drawtext={common}fontcolor={'black@0' if sp.gradient else '0x' + sp.color[1:]}:{at()}:{on}{box}{deco}[t{k}]")
+            f.append(f"[{last}]{draw('black@0' if sp.gradient else '0x' + sp.color[1:], extra=':' + on + box + deco)}[t{k}]")
             last = f"t{k}"
             if sp.gradient:   # the gradient, cut to the letters' shape (a white-on-black mask of them), laid over the letters
                 lines = sp.content.count("\n") + 1
@@ -1031,7 +1123,7 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                 cols = ":".join(f"c{i}=0x{c[1:]}" for i, c in enumerate(sp.gradient))
                 clip = f"s={W}x{H}:r={FPS}:d={c.duration:.3f}"
                 f.append(f"gradients={clip}:{cols}:n={len(sp.gradient)}:x0={W // 2}:y0={top}:x1={W // 2}:y1={bot}:speed=0,format=rgba[t{k}gr]")
-                f.append(f"color=c=black:{clip},drawtext={common}fontcolor=white:{at()},format=gray[t{k}m]")
+                f.append(f"color=c=black:{clip},{draw('white')},format=gray[t{k}m]")
                 f.append(f"[t{k}gr][t{k}m]alphamerge,setpts=PTS+{t0:.3f}/TB[t{k}gf]")
                 f.append(f"[{last}][t{k}gf]overlay=0:0:eof_action=pass:{on}[t{k}g2]")
                 last = f"t{k}g2"

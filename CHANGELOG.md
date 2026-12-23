@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.212.0 — Text templates, with letter spacing, alignment and coloured boxes
+- **New "Templates" button next to "+ Text".** It opens a gallery of 35 ready-made, styled titles in six groups: Titles, Lower thirds, Subtitles, Quotes & intros, Social and Glow. Each card shows the template's look and how it comes in and goes out.
+  - With nothing selected, a click adds the template at the playhead.
+  - With a title selected, the template restyles it and keeps its words and timing. With a subtitle selected, you can restyle every subtitle on its track at once.
+  - Many templates have 2 or 3 layers, for example a name with a role underneath, a small label above a headline, or a thin gold rule. Each layer is its own title on its own text track. It comes in a moment after the one before, and they all go out together.
+  - The look is quiet and classic: ivory, gold and navy; wide-spaced capitals; serif and sans pairings; thin rules.
+- **Three new title settings, in the preview and the export:**
+  - Letter spacing (0 to 100).
+  - Line up left, centre or right. A left-aligned title keeps its left edge where you put it, and every line of a two-line title starts at the same place.
+  - A box with its own colour, solidness and padding. The padding can be set by hand or left on Auto.
+- **Fixed:** in the export, the coloured band of the "Colour wipe" entrance could stay on screen after the wipe as a full-height bar. It is now limited to the title.
+
 ## 1.211.0 — Change a title's words right on the preview
 - **Click a selected title again, or double-click any title, to change its words where they are.** The words open selected, in the title's own font and size, so you can type straight over them.
   - Ctrl+Enter, or clicking anywhere else, keeps the new words as one undo step. Escape throws the change away. Enter starts a new line.

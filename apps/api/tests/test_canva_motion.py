@@ -95,6 +95,21 @@ def test_clip_wipes(ctx):
     assert row[int(W * 0.2)] == "red" and row[int(W * 0.53)] == "green" and row[int(W * 0.85)] == "blue", (row[64], row[170], row[272])
 
 
+def test_colour_wipe_band_stays_on_the_title(ctx):
+    """A title's colour band crosses only the title: never above or below it, and gone once the wipe is done (it used
+    to rest past the title's right edge, the full height of the picture, for the rest of the title)."""
+    ids = ctx[3]
+    tracks = [{"id": "b", "kind": "video", "clips": [{"id": "B", "asset_id": ids["blue"], "start": 0, "duration": 2}]},
+              {"id": "t", "kind": "text", "clips": [{"id": "T", "start": 0, "duration": 2, "fade_in": 0.6, "in_style": "color-right", "wipe_color": "#00ff00",
+                                                     "text": {"content": "HHHH", "size": 120, "position": "bottom", "box": False}}]}]
+    mid, done = _export(ctx, tracks, at=(0.3, 1.2))
+    greens = lambda fr: [(x, y) for y in range(H) for x in range(W) if _kind(_px(fr, x, y)) == "green"]   # noqa: E731
+    g = greens(mid)
+    assert g, "the band shows while the title wipes in"
+    assert min(y for _, y in g) > H * 0.55, "only at the title's height (near the bottom), not up the picture"
+    assert not greens(done), "no band left once the wipe is done"
+
+
 def test_title_animations(ctx):
     def t(cid, start, content="HHHH", dur=1, **k):
         return {"id": cid, "start": start, "duration": dur, "fade_in": k.pop("fade_in", 1),
@@ -187,3 +202,32 @@ def test_titles_move_sideways(ctx):
     assert abs(still[2] - 0.75 * W) < 3 and abs(still[3] - H / 2) < 4, still
     assert abs(moving[2] - 0.25 * W) < 3, moving
     assert abs(turned[2] - 0.8 * W) < 3 and abs(turned[3] - 0.7 * H) < 4 and turned[1] > turned[0], turned   # standing up, right and low
+
+
+def test_spacing_alignment_and_coloured_boxes(ctx):
+    """Premium title styling on real exports: letters spaced out (drawn one at a time, still and moving), a title
+    lined up left or right of its place, the lines of a left-aligned title starting at the same x, and a coloured,
+    solid box (round a spaced title too)."""
+    def t(cid, start, content="HHHH", **k):
+        clip = {"id": cid, "start": start, "duration": 1, "fade_in": k.pop("fade_in", 0), "in_style": "fade",
+                "text": {"content": content, "size": 240, "position": "center", "box": False, **k}}
+        return clip
+    clips = [t("P", 0), t("S", 1, letter_spacing=60), t("L", 2, align="left", offset_x=-0.3), t("R", 3, align="right", offset_x=0.3),
+             t("M", 4, letter_spacing=60, align="left", offset_x=-0.3, fade_in=0.2), t("Two", 5, "HHHH\nHH", size=120, align="left", offset_x=-0.3),
+             t("B", 6, "HH", box=True, box_color="#00ff00", box_opacity=1, box_pad=60), t("SB", 7, "HH", letter_spacing=60, box=True, box_color="#00ff00", box_opacity=1, box_pad=60),
+             t("SBm", 8, "HH", letter_spacing=60, box=True, box_color="#00ff00", box_opacity=1, box_pad=60, fade_in=0.2)]   # on a moving title's clear layer too
+    frames = _export(ctx, [{"id": "t", "kind": "text", "clips": clips}], at=[i + 0.6 for i in range(9)])
+    plain, spaced, left, right, moving, two = (_box(x) for x in frames[:6])
+    assert 22 < spaced[0] - plain[0] < 38, (plain, spaced)           # three gaps of 10 px between four letters
+    assert abs(spaced[2] - (plain[2] - 5)) < 4, (plain, spaced)       # centred with the trailing space (as CSS letter-spacing)
+    assert 58 < left[2] - left[0] / 2 < 72, left                     # left edge at 0.2 of the width (64 px)
+    assert 248 < right[2] + right[0] / 2 < 262, right                # right edge at 0.8 (256 px)
+    assert 58 < moving[2] - moving[0] / 2 < 72 and moving[0] > plain[0] + 20, moving   # spaced, moving, lined up left
+    bright = lambda fr, y0, y1: [x for y in range(y0, y1) for x in range(W) if min(_px(fr, x, y)) > 60]   # noqa: E731
+    top, bottom = bright(frames[5], 0, int(two[3])), bright(frames[5], int(two[3]), H)
+    assert abs(min(top) - min(bottom)) <= 3 and max(top) > max(bottom) + 20, (min(top), min(bottom))   # both lines start at the same x
+    for fr in frames[6:]:
+        greens = [(x, y) for y in range(H) for x in range(W) if _kind(_px(fr, x, y)) == "green"]
+        assert len(greens) > 2000, len(greens)                       # a solid green box round the letters
+        gx = [x for x, _ in greens]
+        assert min(gx) < W / 2 - 30 and max(gx) > W / 2 + 30

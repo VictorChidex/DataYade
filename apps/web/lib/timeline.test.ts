@@ -1235,3 +1235,14 @@ test("words typed into a title on the preview are kept as typed", () => {
   assert.equal(T.cleanTitleText("   "), " ", "a title can't be empty");
   assert.equal(T.cleanTitleText("x".repeat(600)).length, 500);
 });
+
+test("a title's box colour, solidness and padding, and where its box sits when lined up left or right", () => {
+  const u = (px: number) => `${px}u`;
+  assert.deepEqual(T.boxCss({ box: false }, u), {});
+  assert.deepEqual(T.boxCss({ box: true }, u), { background: "rgba(0, 0, 0, 0.55)", padding: "0.1em 0.3em" }, "as before");
+  assert.deepEqual(T.boxCss({ box: true, box_color: "#c8102e", box_opacity: 1, box_pad: 14 }, u), { background: "rgba(200, 16, 46, 1)", padding: "14u" });
+  assert.equal(T.alignShift({}), "-50%"); assert.equal(T.alignShift({ align: "left" }), "0%"); assert.equal(T.alignShift({ align: "right" }), "-100%");
+  assert.equal(T.alignShift({ align: "left", highlight: "#ff0", words: [[0, 1]] }), "-50%", "spoken-word captions stay centred");
+  assert.equal(T.tooManySpaced({ content: "x".repeat(121), letter_spacing: 4 }), true);
+  assert.equal(T.tooManySpaced({ content: "x".repeat(121), letter_spacing: 0 }), false);
+});

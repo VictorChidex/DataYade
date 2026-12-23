@@ -15,7 +15,15 @@ export type TextSpec = { content: string; size: number; color: string; position:
   /** Turned about its centre, degrees clockwise (-180..180); `spin` keyframes (clip time) replace it when set. */
   rotate?: number; spin?: SpinKey[];
   /** Motion all the time the title shows. */
-  loop?: "none" | "breathe" | "sway" | "float" };
+  loop?: "none" | "breathe" | "sway" | "float";
+  /** Extra space after each letter (px on a 1080-high canvas, as CSS letter-spacing; at most 120 letters when set). */
+  letter_spacing?: number;
+  /** Which edge of the text sits at its place (offset_x) and how its lines line up (not spoken-word captions). */
+  align?: TextAlign;
+  /** The box behind the text: its colour, how solid it is (0..1), and the space round the text (px; absent: automatic). */
+  box_color?: string; box_opacity?: number; box_pad?: number | null };
+export type TextAlign = "center" | "left" | "right";
+export const MAX_SPACED_LETTERS = 120;
 export type SpinKey = { t: number; angle: number; ease?: boolean };
 
 /** The words of a title's text that the highlight counts (anything between spaces). */
@@ -109,6 +117,24 @@ export function dragTitle(tx: TextSpec, dx: number, dy: number, axis: "x" | "y" 
 /** The words to keep after editing a title: as typed (Windows line breaks made plain), up to 500 characters; a blank
  * title keeps one space, as the panel's text box does (a title can't be empty). */
 export const cleanTitleText = (text: string) => { const t = text.replace(/\r\n?/g, "\n").slice(0, 500); return t.trim() ? t : " "; };
+
+/** Where the title's box sits across its place: its centre, or its left or right edge (CSS translateX of the box).
+ * Spoken-word captions always sit by their centre. */
+export const alignShift = (tx: Pick<TextSpec, "align" | "highlight" | "words">): string =>
+  tx.highlight && tx.words?.length ? "-50%" : tx.align === "left" ? "0%" : tx.align === "right" ? "-100%" : "-50%";
+
+/** The box behind a title as CSS: its colour and see-through-ness, and the space round the text (`unit` turns px on a
+ * 1080-high canvas into CSS lengths). */
+export function boxCss(tx: Pick<TextSpec, "box" | "box_color" | "box_opacity" | "box_pad">, unit: (px: number) => string): Record<string, string> {
+  if (!tx.box) return {};
+  const hex = /^#[0-9a-fA-F]{6}$/.test(tx.box_color ?? "") ? tx.box_color! : "#000000", a = Math.max(0, Math.min(1, tx.box_opacity ?? 0.55));
+  const rgb = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(", ");
+  return { background: `rgba(${rgb}, ${a})`, padding: tx.box_pad === undefined || tx.box_pad === null ? "0.1em 0.3em" : unit(tx.box_pad) };
+}
+
+/** Too many letters to space out (the export draws spaced letters one at a time). */
+export const tooManySpaced = (tx: Pick<TextSpec, "content" | "letter_spacing">): boolean =>
+  !!tx.letter_spacing && tx.content.replace(/\s/g, "").length > MAX_SPACED_LETTERS;
 
 /** Smallest and largest title sizes the server takes (px on a 1080-high picture). */
 export const TEXT_SIZE: [number, number] = [8, 400];
@@ -981,9 +1007,11 @@ export function setFitAll(tl: Timeline, fit: "contain" | "cover"): Timeline {
 export function restyleTrack(tl: Timeline, id: string): Timeline {
   const f = findClip(tl, id);
   if (!f || f.track.locked || f.track.kind !== "text" || !f.clip.text) return tl;
-  const { size, color, position, box, outline, outline_color, shadow, offset_y, offset_x, highlight, font, bold, italic, line_spacing, extrude, extrude_color, extrude_dir, glow, glow_color, gradient } = f.clip.text;
+  const { size, color, position, box, outline, outline_color, shadow, offset_y, offset_x, highlight, font, bold, italic, line_spacing, extrude, extrude_color, extrude_dir, glow, glow_color, gradient,
+    letter_spacing, align, box_color, box_opacity, box_pad } = f.clip.text;
   const look = { size, color, position, box, outline, outline_color, shadow, offset_y, offset_x: offset_x ?? 0, highlight: highlight ?? "", font: font ?? "", bold: !!bold, italic: !!italic,
-    line_spacing: line_spacing ?? 0, extrude: extrude ?? 0, extrude_color, extrude_dir, glow: glow ?? 0, glow_color, gradient: gradient ?? [] };
+    line_spacing: line_spacing ?? 0, extrude: extrude ?? 0, extrude_color, extrude_dir, glow: glow ?? 0, glow_color, gradient: gradient ?? [],
+    letter_spacing: letter_spacing ?? 0, align: align ?? "center", box_color: box_color ?? "#000000", box_opacity: box_opacity ?? 0.55, box_pad: box_pad ?? null };
   return { ...tl, tracks: tl.tracks.map(t => (t.id !== f.track.id ? t : { ...t, clips: t.clips.map(c => (c.text ? { ...c, text: { ...c.text, ...look } } : c)) })) };
 }
 

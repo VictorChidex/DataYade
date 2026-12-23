@@ -1,0 +1,102 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as T from "./timeline.ts";
+import { addFromTemplate, applyTemplate, CATEGORIES, fitMotion, templateByKey, TEXT_TEMPLATES, templatesIn, type TextTemplate } from "./textTemplates.ts";
+
+// Fonts installed where exports run (GET /fonts); a template must not need a download.
+const INSTALLED = ["", "times", "georgia", "palatino", "cambria", "constantia", "arial", "segoe", "calibri", "verdana", "tahoma", "trebuchet", "candara", "corbel",
+  "franklin", "bahnschrift", "impact", "arialblack", "segoescript", "segoeprint", "inkfree", "gabriola", "comic", "mvboli", "courier", "consolas", "lucidaconsole", "cascadia"];
+const hex = /^#[0-9a-fA-F]{6}$/;
+
+test("every text template is something the server accepts and the export can draw", () => {
+  const keys = new Set<string>();
+  const looks = (t: TextTemplate) => [{ l: t.look, m: t.motion, words: t.sample }, ...(t.layers ?? []).map(x => ({ l: x.look, m: x.motion, words: x.content }))];
+  for (const t of TEXT_TEMPLATES) {
+    assert.ok(!keys.has(t.key), `${t.key} twice`); keys.add(t.key);
+    assert.ok(CATEGORIES.includes(t.category), t.key);
+    for (const x of t.layers ?? []) assert.ok(Math.abs(x.dy) < 0.3 && (x.delay ?? 0) < (t.length ?? 3) - 0.5, t.key);
+    for (const { l, m: motion, words } of looks(t)) {
+    const tt = { ...t, motion, sample: words };
+    assert.ok(INSTALLED.includes(l.font ?? ""), `${t.key}: font ${l.font} is not installed`);
+    if (l.size !== undefined) assert.ok(l.size >= 8 && l.size <= 400, t.key);
+    assert.ok((l.outline ?? 0) <= 12 && (l.shadow ?? 0) <= 12 && (l.glow ?? 0) <= 60 && (l.extrude ?? 0) <= 60, t.key);
+    assert.ok(Math.abs(l.offset_x ?? 0) <= 0.5 && Math.abs(l.offset_y ?? 0) <= 0.5, t.key);
+    assert.ok((l.gradient ?? []).length <= 4 && (l.gradient ?? []).length !== 1, t.key);
+    for (const c of [l.color, l.outline_color, l.glow_color, l.extrude_color, l.highlight || undefined, t.motion.wipe_color, ...(l.gradient ?? [])]) if (c !== undefined) assert.match(c, hex, t.key);
+    assert.ok((l.letter_spacing ?? 0) <= 100 && !T.tooManySpaced({ content: words, letter_spacing: l.letter_spacing }), t.key);
+    assert.ok((l.box_opacity ?? 0.5) >= 0 && (l.box_opacity ?? 0.5) <= 1 && (l.box_pad ?? 0) <= 200, t.key);
+    if (l.box_color !== undefined) assert.match(l.box_color, hex, t.key);
+    if (tt.motion.in_style) assert.ok(tt.motion.in_style in T.TITLE_IN_STYLES, `${t.key}: ${tt.motion.in_style}`);
+    if (tt.motion.out_style) assert.ok(tt.motion.out_style in T.TITLE_OUT_STYLES, `${t.key}: ${tt.motion.out_style}`);
+    assert.ok(tt.sample.trim() && tt.sample.length <= 500, t.key);
+    if (l.highlight) assert.ok(!tt.motion.fade_in && !tt.motion.fade_out, `${t.key}: spoken-word captions aren't animated in the export`);
+    }
+  }
+  for (const c of CATEGORIES) assert.ok(templatesIn(c).length >= 4, `${c} has a few to choose from`);
+});
+
+test("a template's entrance and exit shrink to fit a short subtitle", () => {
+  assert.deepEqual(fitMotion({ in_style: "zoom", fade_in: 0.2 }, 3), { in_style: "zoom", fade_in: 0.2, out_style: "fade", fade_out: 0 });
+  const m = fitMotion({ in_style: "blur", fade_in: 0.9, out_style: "blur", fade_out: 0.6 }, 1);
+  assert.ok(m.fade_in + m.fade_out <= 0.9 + 1e-9 && m.fade_in > m.fade_out, "in proportion, with a moment fully shown");
+  assert.deepEqual(fitMotion({ in_style: "color-right", fade_in: 0.5, wipe_color: "#dc2626" }, 4).wipe_color, "#dc2626");
+});
+
+const txt = (tl: T.Timeline) => tl.tracks.find(t => t.kind === "text")!;
+const captions = (): T.Timeline => {
+  let tl = T.addTrack(T.emptyTimeline(), "text");
+  const tr = tl.tracks.find(t => t.kind === "text")!.id;
+  tl = T.addClip(tl, tr, { asset_id: "", start: 0, duration: 1.2, in_point: 0, speed: 1, volume: 1, muted: false,
+    text: { content: "hello there", size: 44, color: "#ffffff", position: "bottom", box: true, words: [[0, 0.5], [0.5, 1.1]], extrude: 20, offset_x: 0 } });
+  tl = T.addClip(tl, tr, { asset_id: "", start: 1.2, duration: 2, in_point: 0, speed: 1, volume: 1, muted: false,
+    text: { content: "second line", size: 44, color: "#ffffff", position: "bottom", box: true, rotate: 10 } });
+  return tl;
+};
+
+test("applying a template restyles one title, or every subtitle on the track, and keeps the words", () => {
+  const tl = captions(), [a, b] = txt(tl).clips, karaoke = templateByKey("sub-gold")!;
+  const one = applyTemplate(tl, a.id, karaoke, "one");
+  const [a1, b1] = txt(one).clips;
+  assert.equal(a1.text!.content, "hello there"); assert.deepEqual(a1.text!.words, [[0, 0.5], [0.5, 1.1]]);
+  assert.equal(a1.text!.highlight, "#f2c14e"); assert.equal(a1.text!.font, "arialblack");
+  assert.equal(a1.text!.extrude, 0, "the old 3D is gone: a template is the whole look");
+  assert.equal(a1.fade_in, 0, "no entrance: the export doesn't animate spoken-word captions");
+  assert.deepEqual(b1, b, "the other subtitle is untouched");
+  const all = txt(applyTemplate(tl, a.id, karaoke, "track")).clips;
+  assert.ok(all.every(c => c.text!.font === "arialblack"));
+  assert.equal(all[1].text!.rotate, 10, "a turn stays");
+  // A lower third moves sideways, but spoken-word captions stay centred (they can't move sideways).
+  const lt = txt(applyTemplate(tl, a.id, templateByKey("lt-executive")!, "track")).clips;
+  assert.equal(lt[0].text!.offset_x, 0); assert.equal(lt[0].text!.align, "center");
+  assert.equal(lt[1].text!.offset_x, -0.42); assert.equal(lt[1].text!.align, "left");
+  assert.equal(lt.length, 2, "restyling adds no layers");
+  // Titles without a position keep where they are.
+  const moved = T.setText(tl, b.id, { position: "top", offset_y: 0.1 });
+  const big = txt(applyTemplate(moved, b.id, templateByKey("gl-neon")!, "one")).clips[1];
+  assert.equal(big.text!.position, "center", "neon sets the middle");
+  const locked = { ...tl, tracks: tl.tracks.map(t => ({ ...t, locked: true })) };
+  assert.equal(applyTemplate(locked, a.id, karaoke, "track"), locked);
+});
+
+test("adding a template puts all its layers at the playhead, each on its own text track, staggered", () => {
+  const tpl = templateByKey("lt-broadcast")!;
+  const r = addFromTemplate(T.emptyTimeline(), 5, tpl);
+  const c = T.findClip(r.tl, r.id)!.clip;
+  assert.equal(c.start, 5); assert.equal(c.duration, 5);
+  assert.equal(c.text!.content, "JORDAN BLAKE"); assert.equal(c.text!.letter_spacing, 6); assert.equal(c.text!.box_color, "#0f1b2d");
+  assert.equal(c.in_style, "color-right"); assert.equal(c.wipe_color, "#f2c14e");
+  assert.equal(r.ids.length, 2);
+  const role = T.findClip(r.tl, r.ids[1])!;
+  assert.notEqual(role.track.id, T.findClip(r.tl, r.id)!.track.id, "its own track");
+  assert.equal(role.clip.start, 5.35); assert.ok(Math.abs(role.clip.start + role.clip.duration - 10) < 1e-9, "goes out with the name");
+  assert.equal(role.clip.text!.align, "left"); assert.equal(role.clip.text!.offset_x, -0.42, "lined up with the name");
+  assert.ok(Math.abs(role.clip.text!.offset_y! - (-0.07 + 0.072)) < 1e-9, "just under it");
+  // Three layers: two more tracks; adding another later reuses them where they are free.
+  const three = addFromTemplate(T.emptyTimeline(), 0, templateByKey("lt-executive")!);
+  assert.equal(three.ids.length, 3); assert.equal(three.tl.tracks.filter(t => t.kind === "text").length, 3);
+  const again = addFromTemplate(three.tl, 20, templateByKey("lt-executive")!);
+  assert.equal(again.tl.tracks.filter(t => t.kind === "text").length, 3);
+  const empty = T.addTrack(T.emptyTimeline(), "text");
+  const locked = { ...empty, tracks: empty.tracks.map(t => (t.kind === "text" ? { ...t, locked: true } : t)) };
+  assert.equal(addFromTemplate(locked, 0, templateByKey("sub-clean")!).id, "");
+});

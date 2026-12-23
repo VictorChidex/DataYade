@@ -1,6 +1,6 @@
 # Project Status (single source of truth)
 
-Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
+Updated: 2026-12-23 (v1.212.0: text templates)
 
 ## What actually works (tested)
 - **API** (`apps/api`, FastAPI + SQLAlchemy + SQLite): register/login (Argon2id + JWT), personal workspace auto-creation, team workspace creation, RBAC (owner/admin/editor/viewer), projects CRUD with optimistic-concurrency revisions, media upload (magic-byte type check, streamed size cap, per-plan storage quota, SHA-256 dedupe), asset download/delete, usage endpoint, config-driven plan tiers seeded in DB, audit log + usage ledger tables.
@@ -62,6 +62,15 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
   - `test_canva_motion.py::test_titles_move_sideways` checks still, moving and turned titles at 75%, 25% and 80% across.
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
+
+## Text templates (v1.212.0)
+- **Editor:** a "Templates" button opens `TextTemplates.tsx`, with 35 templates from `lib/textTemplates.ts` in six groups. A pick adds the template at the playhead (`addFromTemplate`; each layer goes on its own free text track, a little later than the last, and they all end together). With a title selected, a pick restyles that title or its whole track instead (`applyTemplate`; only the main layer is used, and words and timing are kept).
+- **Title settings:** `letter_spacing`, `align`, `box_color`, `box_opacity` and `box_pad`, in `timeline.py` and `timeline.ts`, with the panel's "Line up", "Letter spacing" and box controls.
+- **Export:** `TextLayout` in `renderer.py` measures spaced letters from the font itself. A spaced title is drawn letter by letter (drawtext has no spacing), with one `drawbox` behind the block. Alignment moves the block, and `text_align` lines up the lines. Highlighted captions get the box colour and spacing through libass.
+- **Fixed:** the colour-wipe band is limited to the title's box, so it no longer stays on screen after the wipe.
+- **Checked:**
+  - Web: 300 tests pass. API: the full suite passes (450), plus a new spacing/alignment/box test that also covers boxes on moving titles (it failed before that fix).
+  - In the browser, the gallery's six groups were checked by eye. Every template was exported in one 175 s test video, and one frame of each was checked. Lower thirds, rules, spaced capitals, boxes and glows all draw.
 
 ## Change a title's words on the preview (v1.211.0)
 - **Editor:** `editing` state holds the title being changed. A click without moving on the already-selected title, or a double-click, calls `editTitle`. The title then shows a `title-editor` textarea in its place, in its own font, size, colour and turn, at full opacity and without blur so it can be read mid-animation. `finishEdit` commits `cleanTitleText(text)` once (plain line breaks, at most 500 characters, a blank title kept as one space). Ctrl+Enter, blur or selecting another clip keep the words; Escape cancels. Locked tracks don't open.

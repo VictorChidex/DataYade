@@ -298,3 +298,9 @@ Phase 4b (above) built rotating titles and bounce.
 
 ### Next phase
 - spoken-word captions with animations.
+
+## Phase 5: letter spacing, alignment, boxes and templates (v1.212.0)
+- Letter spacing is in thousandths of an em, as in CSS (0 to 100). The export reads each letter's advance from the font's cmap and hmtx tables (`advances()`). It draws one drawtext per letter on a shared baseline (`y_align=baseline`), because FFmpeg's drawtext has no letter spacing.
+- Line up left, centre or right moves the whole block, and `text_align` lines up the lines within it. The preview uses CSS `text-align` and a matching translate.
+- A box has its own colour, solidness and padding, and is drawn by one `drawbox` round a spaced block. Highlighted captions take the box and spacing through ASS `BackColour` and `Spacing`.
+- The template gallery uses only fonts that are installed, and checks that in a test. Its palette is ivory #f5f0e6, gold #c9a96e and navy #0f1b2d.
