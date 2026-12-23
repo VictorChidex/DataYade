@@ -68,7 +68,7 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - Each piece is painted with a slice of the one gradient: `gradSlice` sizes the gradient to the whole block and shifts it by where the piece sits before any motion. The export also moves and fades pieces of the finished, gradient-filled title.
   - The plain letters under those pieces are see-through, so a half-faded piece shows the gradient dimmed rather than greyed by white letters below. The export draws no letters under a gradient either.
 - **Checked:** in the browser, a two-line diagonal gradient title rising word by word and an across gradient fading letter by letter, compared with export frames at the same times. Colours matched mid-motion and when settled.
-  - Noted: the preview starts a later line's words rising a little sooner than the export (not new).
+  - Rise timing was also compared word by word: at 0.83 s both draw the second word at 54% and the third at 4%, so the preview's times are the export's.
 
 ## Gradient titles keep their gradient while they wipe (v1.225.0)
 - **Editor:** the gradient overlay over a title's letters is no longer hidden during a wipe; it takes the same `clipPath` (`clipWipe(...).show`) as the title.
