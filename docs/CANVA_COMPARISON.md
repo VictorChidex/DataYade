@@ -61,7 +61,8 @@ Typewriter (letters), Word by word, Line by line.
 ## Text templates (CapCut / Canva style)
 - ✅ v1.212.0: 35 templates in six groups (titles, lower thirds, subtitles, quotes and intros, social, glow), with 2 or 3 layers that come in one after another. They can restyle a whole subtitle track at once, as CapCut's caption templates do. Since v1.215.0, captions that light up the spoken word can also pop, slide, bounce or blur in and out, as CapCut's animated caption styles do.
 - ✅ Letter spacing, left/centre/right alignment, and box colour, solidness and padding.
-- ❌ Not yet: grouped layers that move as one, and animated stickers or shapes inside templates.
+- ✅ Grouped layers that move as one: a template's layers (v1.223.0), titles grouped by hand (v1.224.0), and video, audio and pictures in a group too (v1.236.0, moving together on the preview since v1.237.0).
+- ❌ Not yet: animated stickers or shapes inside templates.
 
 ## What DataYade has that Canva's panel doesn't list
 - Separate in and out styles and times on one clip, with no need for a clip next to it.
