@@ -63,6 +63,14 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Boxes fade in with their letters (v1.230.0)
+- **Editor:** while a title fades letter by letter, its box span measures each line's letters (left, right, middle) and puts `letterMask` on itself. That is one `mask-image` band per line, as the export's `_letters` mask: a stop per letter at (j + 0.5)/n of the way across the line, carrying `letterFades`' value. Beyond the line, the box follows the first or last letter.
+  - So the box and letters fade together, and the letters no longer fade on their own.
+  - A gradient title's overlay takes the same mask.
+- **Checked:**
+  - A web test of the mask: stops, bands meeting half-way between lines with letters, an empty line skipped. 311 web tests pass.
+  - In the browser, a boxed two-line title fading in at 0.8 s matched the export frame: the box comes in with "BOXED LETTE" and the second line hasn't started. A boxed gradient title near 3.8 s faded box and gradient together.
+
 ## Thumbnails taken mid-transition show the right frame (v1.229.0)
 - **API:** `thumbnail.window_timeline` shifts the chosen moment to time 0 for speed, which restarts each clip's own clock. It now returns None (render from the start and seek, as for reverse and keyframes) when a clip on screen at that moment depends on its clock (`_clocked`):
   - coming in or going out right then;

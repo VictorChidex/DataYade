@@ -141,6 +141,33 @@ export default function Editor() {
   const inkOf = useInk(fontList.fonts);   // letters' real height, so title boxes are the export's size
   // A piece of a title (a rising word, a fading letter) painted with its slice of the gradient over the whole block: the
   // gradient is the block's size, shifted by where the piece sits (its place before any motion).
+  // A title fading letter by letter is faded by a mask over its box (the export's _letters mask), so the box fades with
+  // its letters: each line's letters are measured where they sit in the box.
+  const letterMasks = useRef(new Map<string, Record<string, string>>());
+  const setMask = (el: HTMLElement | null, m?: Record<string, string>) => {
+    if (!el) return;
+    for (const k of ["mask-image", "mask-size", "mask-position", "mask-repeat"]) { el.style.removeProperty(k); el.style.removeProperty("-webkit-" + k); }
+    if (!m) return;
+    el.style.setProperty("mask-image", m.maskImage); el.style.setProperty("-webkit-mask-image", m.maskImage);
+    el.style.setProperty("mask-size", m.maskSize); el.style.setProperty("-webkit-mask-size", m.maskSize);
+    el.style.setProperty("mask-position", m.maskPosition); el.style.setProperty("-webkit-mask-position", m.maskPosition);
+    el.style.setProperty("mask-repeat", m.maskRepeat); el.style.setProperty("-webkit-mask-repeat", m.maskRepeat);
+  };
+  const fadeByLetters = (el: HTMLElement | null, c: T.Clip, fading: number[] | null) => {
+    if (!el) return;
+    if (!fading || !c.text) { letterMasks.current.delete(c.id); setMask(el, undefined); return; }
+    const spans = [...el.querySelectorAll<HTMLElement>("[data-testid=fading-letter]")];
+    let k = 0;
+    const lines: T.LineBox[] = c.text.content.split("\n").map(line => {
+      const mine = spans.slice(k, k + [...line].length); k += [...line].length;
+      if (!mine.length) return null;
+      const left = Math.min(...mine.map(s => s.offsetLeft)), right = Math.max(...mine.map(s => s.offsetLeft + s.offsetWidth));
+      const mid = mine.reduce((a, s) => a + s.offsetTop + s.offsetHeight / 2, 0) / mine.length;
+      return { left, right, mid };
+    });
+    const m = T.letterMask(c.text.content, fading, lines, el.offsetHeight);
+    letterMasks.current.set(c.id, m); setMask(el, m);
+  };
   const gradSlice = (el: HTMLElement | null) => {
     const b = el?.offsetParent as HTMLElement | null;
     if (!el || !b) return;
@@ -869,8 +896,8 @@ export default function Editor() {
                     style={{ font: "inherit", color: "inherit", lineHeight: "inherit", padding: "0.05em 0.25em", minWidth: "3ch", fieldSizing: "content" } as React.CSSProperties} />
                   : <>
                   <span data-testid={w ? "wiping" : undefined} className={w ? "relative inline-block" : undefined}>
-                  <span style={{ ...T.boxBlockCss(c.text, inkOf(c.text), px => `${(px / 1080) * 100}cqh`), ...(w ? { display: "inline-block", ...T.maskCss(w.show) } : {}) }}>{fading
-                    ? [...c.text.content].map((ch, k) => ch === "\n" ? ch : <span key={k} data-testid="fading-letter" style={{ opacity: fading[k], ...(T.gradientCss(c.text!) ? { color: "transparent" } : {}) }}>{ch}</span>)
+                  <span ref={el => fadeByLetters(el, c, fading)} style={{ ...T.boxBlockCss(c.text, inkOf(c.text), px => `${(px / 1080) * 100}cqh`), ...(w ? { display: "inline-block", ...T.maskCss(w.show) } : {}), ...(fading ? { display: "inline-block", position: "relative" } : {}) }}>{fading
+                    ? [...c.text.content].map((ch, k) => ch === "\n" ? ch : <span key={k} data-testid="fading-letter" data-fade={fading[k].toFixed(3)} style={T.gradientCss(c.text!) ? { color: "transparent" } : undefined}>{ch}</span>)
                     : rising
                     ? rising.map((p, k) => p.word ? <span key={k} data-testid="rising-word" style={{ display: "inline-block", transform: `translateY(${p.dy}em)`, opacity: p.opacity, ...(T.gradientCss(c.text!) ? { color: "transparent" } : {}) }}>{p.s}</span> : p.s)
                     : typed < c.text.content.length
@@ -881,10 +908,10 @@ export default function Editor() {
                   {/* one block (not one strip per line), so a gradient spreads over every line as the export spreads it, padded as
                       the title's box pads its letters, and cut by a wipe as the title is */}
                   {T.gradientCss(c.text) && editing?.id !== c.id && <div aria-hidden data-testid="gradient-letters" className="pointer-events-none absolute inset-0" style={{ textShadow: "none" }}>
-                    <span style={{ ...(rising || fading ? { position: "relative", color: "transparent" } : T.gradientCss(c.text)), display: "inline-block", ...(c.text.box ? { padding: T.boxBlockCss(c.text, inkOf(c.text), px => `${(px / 1080) * 100}cqh`).padding } : {}), ...(w ? T.maskCss(w.show) : {}) }}>{fading
-                    // rising words and fading letters carry their own slice of the one gradient, as in the export (it moves
-                    // and fades pieces of the finished title)
-                    ? [...c.text.content].map((ch, k) => ch === "\n" ? ch : <span key={k} ref={gradSlice} style={{ ...T.gradientCss(c.text!), opacity: fading[k] }}>{ch}</span>)
+                    <span ref={el => setMask(el, fading ? letterMasks.current.get(c.id) : undefined)} style={{ ...(rising ? { position: "relative", color: "transparent" } : T.gradientCss(c.text)), display: "inline-block", ...(c.text.box ? { padding: T.boxBlockCss(c.text, inkOf(c.text), px => `${(px / 1080) * 100}cqh`).padding } : {}), ...(w ? T.maskCss(w.show) : {}) }}>{fading
+                    // fading letters: the title's own letter mask fades the whole gradient; rising words carry their own
+                    // slice of the one gradient, as in the export (it moves pieces of the finished title)
+                    ? c.text.content
                     : rising
                     ? rising.map((p, k) => p.word ? <span key={k} ref={gradSlice} style={{ ...T.gradientCss(c.text!), display: "inline-block", transform: `translateY(${p.dy}em)`, opacity: p.opacity }}>{p.s}</span> : p.s)
                     : <>{c.text.content.slice(0, typed)}<span style={{ visibility: "hidden" }}>{c.text.content.slice(typed)}</span></>}</span></div>}</div>); })())}

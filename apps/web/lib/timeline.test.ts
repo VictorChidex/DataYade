@@ -1332,3 +1332,15 @@ test("a title's box is sized as the export draws it: one box round the block, th
   assert.equal(tall.padding, "35px 40px", "a box taller than the lines pads them evenly above and below");
   assert.deepEqual(T.boxBlockCss({ content: "x", size: 100, box: false }, ink, px => `${px}px`), {});
 });
+
+test("a title fading letter by letter fades its box with it, through the export's mask", () => {
+  // "AB\n\nCD": two lines with letters and an empty one between
+  const fades = [0.25, 0.5, 1, 1, 0, 1];
+  const m = T.letterMask("AB\n\nCD", fades, [{ left: 10, right: 50, mid: 20 }, null, { left: 20, right: 60, mid: 80 }], 100);
+  assert.equal(m.maskImage, "linear-gradient(to right, rgba(0,0,0,0.250) 20.0px, rgba(0,0,0,0.500) 40.0px), linear-gradient(to right, rgba(0,0,0,0.000) 30.0px, rgba(0,0,0,1.000) 50.0px)");
+  assert.equal(m.maskSize, "100% 50.0px, 100% 50.0px", "bands meet half-way between the lines with letters");
+  assert.equal(m.maskPosition, "0 0.0px, 0 50.0px");
+  assert.equal(m.maskRepeat, "no-repeat, no-repeat");
+  assert.equal(m.WebkitMaskImage, m.maskImage);
+  assert.deepEqual(T.letterMask("", [], [null], 10), {});
+});

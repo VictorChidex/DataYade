@@ -761,6 +761,37 @@ export function letterFades(c: Clip, local: number): number[] | null {
   });
 }
 
+/** Where one line of a title sits in its box, in px from the box's top-left: its letters' left and right edges and its
+ * middle height (null for an empty line). */
+export type LineBox = { left: number; right: number; mid: number } | null;
+
+/** The mask that fades a title letter by letter as the export does (renderer._letters): one band per line, from half-way
+ * to the line above down to half-way to the line below. Across a band, letter j of the line fades at (j + 0.5) / n of
+ * the way across the line's letters (an even spread), and past the first or last letter the box follows that letter.
+ * `fades` are letterFades' (one per character, line breaks included); `height` is the box's. Fading the box this way
+ * fades the box with the letters over it. */
+export function letterMask(content: string, fades: number[], lines: LineBox[], height: number): Record<string, string> {
+  const texts = content.split("\n"), mids = lines.map(l => l?.mid ?? null);
+  const images: string[] = [], sizes: string[] = [], places: string[] = [];
+  let at = 0, top = 0;
+  texts.forEach((text, i) => {
+    const chars = [...text], box = lines[i], ours = fades.slice(at, at + chars.length);
+    at += chars.length + 1;
+    if (!box || !chars.length) return;
+    const next = mids.slice(i + 1).find(m => m !== null);
+    const bottom = next == null ? height : (box.mid + next) / 2;
+    const wide = Math.max(1, box.right - box.left);
+    const stops = ours.map((o, j) => `rgba(0,0,0,${o.toFixed(3)}) ${(box.left + ((j + 0.5) / chars.length) * wide).toFixed(1)}px`);
+    images.push(`linear-gradient(to right, ${stops.join(", ")})`);
+    sizes.push(`100% ${Math.max(0, bottom - top).toFixed(1)}px`);
+    places.push(`0 ${top.toFixed(1)}px`);
+    top = bottom;
+  });
+  if (!images.length) return {};
+  const img = images.join(", "), size = sizes.join(", "), pos = places.join(", "), rep = images.map(() => "no-repeat").join(", ");
+  return { maskImage: img, WebkitMaskImage: img, maskSize: size, WebkitMaskSize: size, maskPosition: pos, WebkitMaskPosition: pos, maskRepeat: rep, WebkitMaskRepeat: rep };
+}
+
 /** 0..1 opacity/gain multiplier of a clip's fades at time t. */
 export function fadeFactor(c: Clip, t: number): number {
   const fi = c.fade_in ?? 0, fo = c.fade_out ?? 0;

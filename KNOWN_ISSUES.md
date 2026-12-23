@@ -41,7 +41,7 @@
 - Canva-style animation and turning titles (v1.204.0):
   - Per-letter motion and the other per-word styles (Canva's Burst, Tectonic) and the Flow, Stack, Chop and Match-and-move transitions aren't built. "Rise word by word" (Ascend) is, since v1.206.0.
   - Spoken-word captions (highlighted words) stay in the middle across; only their height can be changed (v1.209.0).
-  - Letter by letter (v1.208.0): the export works out each letter's place from an even spread across the line, so in very uneven words (a "W" next to an "i") the fade can run a little ahead or behind a letter. A title's box fades with its letters in the export; the preview keeps the box still.
+  - Letter by letter (v1.208.0): the export works out each letter's place from an even spread across the line, so in very uneven words (a "W" next to an "i") the fade can run a little ahead or behind a letter. The preview fades the same way, box included, since v1.230.0. A line that wraps on its own in the preview (one too long for the frame) is faded as one line.
   - Rise word by word (v1.206.0):
     - In the export, a title's box comes in piece by piece with its words; the preview keeps the box still.
     - Titles with more than 60 pieces (words, plus lines with no words) appear word by word instead, without rising.
