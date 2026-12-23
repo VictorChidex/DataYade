@@ -264,6 +264,16 @@ export default function Editor() {
       if (sel) commit(T.duplicateClip(h.present, sel));
     },
     ripple: () => { if (sel) { commit(T.rippleDelete(h.present, sel)); setSel(null); } },
+    group: () => {
+      const g = T.groupTitles(h.present, selIds);
+      if (!g) { setMsg("Select two or more titles to group them"); return; }
+      commit(g.tl); setSel(g.ids[0]); setMore(g.ids.slice(1)); setMsg(`Grouped ${g.ids.length} titles: a click on any of them picks them all up (Alt-click: one)`);
+    },
+    ungroup: () => {
+      const u = T.ungroup(h.present, selIds.length ? selIds : sel ? [sel] : []);
+      if (!u.count) { setMsg("Nothing selected is in a group"); return; }
+      commit(u.tl); setMsg(`Ungrouped ${u.count} titles`);
+    },
     undo: () => setH(T.undo), redo: () => setH(T.redo),
   };
   const addTitle = () => { const r = T.addText(h.present, t); commit(r.tl); setSel(r.id); };
@@ -348,6 +358,7 @@ export default function Editor() {
       if (mod && e.key === "z") { e.preventDefault(); e.shiftKey ? act.redo() : act.undo(); }
       else if (mod && e.key === "y") { e.preventDefault(); act.redo(); }
       else if (mod && e.key === "s") { e.preventDefault(); save(); }
+      else if (mod && (e.key === "g" || e.key === "G")) { e.preventDefault(); e.shiftKey ? act.ungroup() : act.group(); }
       else if (mod && (e.key === "a" || e.key === "A")) { const all = T.allClipIds(h.present); if (all.length) { e.preventDefault(); setSel(all[0]); setMore(all.slice(1)); setMsg(`Selected ${all.length} clips`); } }
       else if (e.key === "?") { e.preventDefault(); setKeysOpen(o => !o); }
       else if (!mod && (e.key === "m" || e.key === "M")) { commit(T.toggleMarker(h.present, t)); }
@@ -903,6 +914,15 @@ export default function Editor() {
                     {vids.length > 1 && <button className={btn + " w-full"} title="Gives every other selected video clip the same effects as the main clip (brightness, fit, crop, green screen...)" onClick={() => { commit(T.copyFxToClips(h.present, main.id, selIds)); setMsg("Copied the main clip's effects to the group"); }}>Copy main clip's effects to the group</button>}
                   </>}
                 </div>);
+              })()}
+              {(() => {
+                const titles = selIds.filter(i => !!T.findClip(tl, i)?.clip.text);
+                const grouped = selIds.some(i => T.groupOf(tl, i).length > 1);
+                const whole = grouped && T.groupOf(tl, selIds[0]).length === selIds.length && selIds.every(i => T.groupOf(tl, selIds[0]).includes(i));
+                return <div className="flex gap-2" data-testid="group-buttons">
+                  {titles.length > 1 && !whole && <button className={btn + " flex-1"} title="Ctrl+G. A click on any of them will then pick them all up (Alt-click: just one)" onClick={act.group}>Group {titles.length} titles</button>}
+                  {grouped && <button className={btn + " flex-1"} title="Ctrl+Shift+G. Each becomes a title of its own (a template's layers too)" onClick={act.ungroup}>Ungroup</button>}
+                </div>;
               })()}
               <button className={btn + " w-full"} onClick={act.dup}>Duplicate {selIds.length} clips</button>
               <button className={btn + " w-full"} onClick={act.del}>Delete {selIds.length} clips</button>

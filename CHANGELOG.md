@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.224.0 — Group and ungroup titles
+- **Select two or more titles and press Ctrl+G (or "Group titles" in the panel)** to make them one group. A click on any of them, in the preview or on the timeline, picks them all up, as a template's layers do. Alt-click picks out one.
+- **Ctrl+Shift+G (or "Ungroup")** breaks a group up, a template's layers included.
+- Restyling a title with a template never removes titles you grouped with it yourself; only the layers an earlier template added are replaced.
+- Grouping a template's layer with other titles joins them to that template's set, under its title.
+
 ## 1.223.0 — A template's layers stay one group
 - **Clicking any part of a lower third or other layered template, in the preview or on the timeline, picks up the whole set**: the title and all its layers. Drag to move them together.
   - Click again to pick out the one you clicked; click a third time to change its words.

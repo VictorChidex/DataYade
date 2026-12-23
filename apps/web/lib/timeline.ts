@@ -1107,18 +1107,44 @@ export function restyleTrack(tl: Timeline, id: string): Timeline {
 
 // ---- multi-select ----
 /** Toggle `id` in a selection list (Shift/Ctrl+click). The list keeps click order; the first entry is the "primary" clip shown in the panel. */
-/** The title a template made and the layers that came with it (their `group` is its id), the title first: what a click
- * on any of them selects. Locked tracks are left out; a clip in no group is on its own. */
+/** The title a clip is grouped under: a template layer's `group` is its title's id; a group made by hand marks it
+ * with a leading "+" (restyling a title replaces only its template layers, never what was grouped by hand). */
+export const groupHead = (c: Pick<Clip, "group">): string => (c.group ?? "").replace(/^\+/, "");
+
+/** A title and the titles grouped under it (a template's layers, or ones grouped by hand), the title first: what a
+ * click on any of them selects. Locked tracks are left out; a clip in no group is on its own. */
 export function groupOf(tl: Timeline, id: string): string[] {
   const f = findClip(tl, id);
   if (!f) return [];
-  const head = f.clip.group && findClip(tl, f.clip.group) ? f.clip.group : id;
+  const head = groupHead(f.clip) && findClip(tl, groupHead(f.clip)) ? groupHead(f.clip) : id;
   const open = tl.tracks.filter(t => !t.locked);
-  const members = open.flatMap(t => t.clips.filter(c => c.group === head).map(c => c.id));
+  const members = open.flatMap(t => t.clips.filter(c => c.id !== head && groupHead(c) === head).map(c => c.id));
   if (!members.length) return [id];
   const lead = open.some(t => t.clips.some(c => c.id === head)) ? [head] : [];
   const ids = [...lead, ...members];
   return ids.includes(id) ? ids : [id];
+}
+
+/** Group the selected titles (with any group they are already in) under one title, so a click on any of them picks up
+ * them all; null with fewer than two titles on unlocked tracks. The lead is a title in no group of its own (a template's
+ * title keeps its layers as they are), else the first. */
+export function groupTitles(tl: Timeline, ids: string[]): { tl: Timeline; ids: string[] } | null {
+  const isTitle = (id: string) => { const f = findClip(tl, id); return !!f?.clip.text && !f.track.locked; };
+  const all = [...new Set(ids.filter(isTitle).flatMap(id => groupOf(tl, id)).filter(isTitle))];
+  if (all.length < 2) return null;
+  const head = all.find(id => !findClip(tl, id)!.clip.group) ?? all[0];
+  const set = new Set(all);
+  const next: Timeline = { ...tl, tracks: tl.tracks.map(t => ({ ...t, clips: t.clips.map(c => !set.has(c.id) ? c
+    : c.id === head ? (c.group ? { ...c, group: "" } : c)
+    : c.group === head ? c : { ...c, group: "+" + head }) })) };
+  return { tl: next, ids: [head, ...all.filter(x => x !== head)] };
+}
+
+/** Break up the groups the given clips are in (template layers too): each becomes a title of its own. */
+export function ungroup(tl: Timeline, ids: string[]): { tl: Timeline; count: number } {
+  const all = new Set(ids.flatMap(id => groupOf(tl, id)));
+  if (all.size < 2) return { tl, count: 0 };
+  return { tl: { ...tl, tracks: tl.tracks.map(t => ({ ...t, clips: t.clips.map(c => all.has(c.id) && c.group ? { ...c, group: "" } : c) })) }, count: all.size };
 }
 
 export function toggleSel(sel: string[], id: string): string[] { return sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id]; }
@@ -1297,8 +1323,9 @@ export function pasteGroup(tl: Timeline, g: GroupClipboard, at: number): { tl: T
     cur = next; ids.push(added.id); fresh.set(old, added.id);
     if (group) placed.push({ clip: added.id, group });
   }
-  // a layer whose title was pasted with it belongs to the pasted title; one pasted without its title stands alone
-  const regroup = new Map(placed.filter(p => fresh.has(p.group)).map(p => [p.clip, fresh.get(p.group)!]));
+  // a layer whose title was pasted with it belongs to the pasted title (a group made by hand stays so); one pasted
+  // without its title stands alone
+  const regroup = new Map(placed.filter(p => fresh.has(groupHead(p))).map(p => [p.clip, (p.group.startsWith("+") ? "+" : "") + fresh.get(groupHead(p))!]));
   if (regroup.size) cur = { ...cur, tracks: cur.tracks.map(t => ({ ...t, clips: t.clips.map(c => regroup.has(c.id) ? { ...c, group: regroup.get(c.id) } : c) })) };
   return { tl: cur, ids };
 }

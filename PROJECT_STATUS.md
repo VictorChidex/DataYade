@@ -63,6 +63,15 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Group and ungroup titles (v1.224.0)
+- **Timeline:** a group made by hand is marked in `Clip.group` with a leading "+" (`+<title id>`); a template's layers keep the bare id.
+  - `groupHead`, `groupOf`, `groupTitles` and `ungroup` in `lib/timeline.ts`. `layersOf`, and so restyling, still match only the bare id, so a restyle never removes hand-grouped titles.
+  - `pasteGroup` keeps the "+" when it points pasted titles at the pasted lead.
+- **Editor:** "Group N titles" and "Ungroup" in the panel for several clips, Ctrl+G and Ctrl+Shift+G, and both in the shortcut list.
+- **Checked:**
+  - A web test: grouping, the "+" mark, two restyles leaving a hand-grouped title alone, joining a template's set, copying a group, ungrouping. 310 web tests pass.
+  - In the browser: two titles grouped with Ctrl+G; a later click on one picked up both, with Ungroup shown; after Ungroup a click picked one; the saved project held `+c`.
+
 ## A template's layers stay one group (v1.223.0)
 - **Editor:** `groupOf` in `lib/timeline.ts` gives a title and the layers whose `group` is its id (title first, unlocked tracks only). The preview's `onTitleDown` and the timeline's `onClipDown` select that set on a plain click and drag it as one.
   - A set picked up by that click isn't narrowed when the mouse comes up. The next click on a member narrows to it. A title already selected on its own stays so, so a third click edits its words.

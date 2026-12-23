@@ -168,3 +168,39 @@ test("a click on a template's title or any of its layers picks up the whole set,
   const orphan = { ...made.tl, tracks: made.tl.tracks.map(t => ({ ...t, clips: t.clips.filter(c => c.id !== head) })) };
   assert.deepEqual(T.groupOf(orphan, layers[0]), [layers[0]]);
 });
+
+test("titles grouped by hand move as one, survive a restyle, and come apart with Ungroup", () => {
+  let tl = T.addTrack(T.emptyTimeline(), "text");
+  const a = T.addText(tl, 0); tl = a.tl;
+  tl = T.addTrack(tl, "text");
+  const tr2 = tl.tracks.filter(t => t.kind === "text")[1].id;
+  tl = T.addClip(tl, tr2, { asset_id: "", start: 0, duration: 3, in_point: 0, speed: 1, volume: 1, muted: false, text: { content: "sub line", size: 40, color: "#ffffff", position: "bottom", box: false } });
+  const b = tl.tracks.find(t => t.id === tr2)!.clips[0].id;
+  assert.equal(T.groupTitles(tl, [a.id]), null, "one title is no group");
+  const g = T.groupTitles(tl, [a.id, b])!;
+  assert.deepEqual(g.ids, [a.id, b]);
+  assert.equal(T.findClip(g.tl, b)!.clip.group, "+" + a.id, "marked as made by hand");
+  assert.deepEqual(T.groupOf(g.tl, b), [a.id, b]);
+  assert.deepEqual(layersOf(g.tl, a.id), [], "not a template layer");
+  // restyling the title adds the template's layers and leaves the hand-grouped title alone
+  const exec = templateByKey("lt-executive")!;
+  const r = restyleWithLayers(g.tl, a.id, exec);
+  assert.ok(T.findClip(r.tl, b), "still there");
+  const again = restyleWithLayers(r.tl, a.id, exec);
+  assert.ok(T.findClip(again.tl, b), "still there after a second restyle");
+  assert.equal(T.groupOf(again.tl, a.id).length, 1 + exec.layers!.length + 1, "the title, its template layers and the hand-grouped title");
+  // grouping a template's layer with another title joins the template's set under its title
+  const made = addFromTemplate(T.addTrack(g.tl, "text"), 20, exec);
+  const joined = T.groupTitles(made.tl, [made.ids[1], a.id])!;
+  assert.equal(joined.ids[0], made.id, "the template's title leads");
+  assert.equal(joined.ids.length, made.ids.length + 2);
+  assert.deepEqual(new Set(layersOf(joined.tl, made.id)), new Set(made.ids.slice(1)), "its layers stay its template layers");
+  // a group copied whole keeps its hand-made link to the copied title
+  const dup = T.duplicateGroup(g.tl, g.ids)!;
+  assert.equal(T.findClip(dup.tl, dup.ids[1])!.clip.group, "+" + dup.ids[0]);
+  // Ungroup frees everyone
+  const u = T.ungroup(g.tl, [b]);
+  assert.equal(u.count, 2);
+  assert.deepEqual(T.groupOf(u.tl, b), [b]);
+  assert.equal(T.ungroup(u.tl, [b]).count, 0);
+});
