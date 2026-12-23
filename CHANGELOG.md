@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.209.0 — Move titles anywhere: sideways too; a box that fits the text
+- **Drag a title in any direction**, not only up and down. It can go anywhere from 3% to 97% across and down the picture, turned and spinning titles included. It snaps back to the middle within 1.5%, and holding Shift keeps it straight across or straight up and down.
+  - A "Sideways" slider in the title panel does the same, with Reset.
+  - The export puts still, moving and turned titles at the same spot.
+  - Spoken-word captions still only move up and down.
+- **A selected title's dashed box fits its words**, instead of running across the whole picture, and you grab the title by its words.
+- **The preview keeps the picture's shape.** In a narrow window it used to grow taller than the picture, with black bars above and below, and titles were placed against that taller box, so they looked higher or lower than in the export.
+
 ## 1.208.0 — Letters that fade in one by one; drag any title anywhere up or down
 - **"Letter by letter (fade)"** is a new way for titles to come in and to go out: the letters fade in one after another in reading order, each over 30% of the time, the last finishing at the end. Going out, the first letters leave first.
   - Choose it under Transitions and animation → Comes in or Goes out. Coming in, it starts at 1.5 s.

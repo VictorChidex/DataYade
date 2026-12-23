@@ -481,12 +481,13 @@ export default function Editor() {
     const f = T.findClip(h.present, c.id); if (!f || f.track.locked) { setSel(c.id); setMore([]); return; }
     e.preventDefault(); e.stopPropagation(); setPlaying(false); setSel(c.id); setMore([]);
     const box = (e.currentTarget as HTMLElement).parentElement!.getBoundingClientRect();
-    const base = h.present, y0 = e.clientY, start = c.text.offset_y ?? 0, pos = c.text.position;
+    const base = h.present, x0 = e.clientX, y0 = e.clientY, tx = c.text;
     let moved = false;
     const move = (ev: MouseEvent) => {
-      if (!moved && Math.abs(ev.clientY - y0) < 3) return;
+      if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 3) return;
       moved = true;
-      const p = T.dragPlace(pos, start, (ev.clientY - y0) / box.height);
+      const dx = (ev.clientX - x0) / box.width, dy = (ev.clientY - y0) / box.height;   // Shift: only along the way it moved most
+      const p = T.dragTitle(tx, dx, dy, ev.shiftKey ? (Math.abs(ev.clientX - x0) > Math.abs(ev.clientY - y0) ? "x" : "y") : null);
       setNudgeTip(T.placeLabel(p)); setDraft(T.setText(base, c.id, p));
     };
     const up = () => {
@@ -727,7 +728,7 @@ export default function Editor() {
         </aside>
 
         <section className="flex min-w-0 flex-1 flex-col items-center justify-center bg-black p-3">
-          <div className="relative max-h-full max-w-full overflow-hidden bg-black ring-1 ring-line" style={{ aspectRatio: `${cw}/${ch}`, height: "min(100%, 46vh)", containerType: "size" }}>
+          <div className="relative max-h-full max-w-full overflow-hidden bg-black ring-1 ring-line" style={{ aspectRatio: `${cw}/${ch}`, width: `min(100%, calc(46vh * ${cw / ch}))`, containerType: "size" }}>
             <Player tl={tl} t={t} playing={playing && rate > 0} rate={Math.max(1, rate)} url={mediaUrl} assets={assetMap} ready={!!mtoken} />
             <div className="pointer-events-none absolute inset-0">
               {T.activeTexts(tl, t).map(c => c.text && (() => {
@@ -739,9 +740,9 @@ export default function Editor() {
                 const blur = moving ? T.blurAt(c, t) : 0;
                 const fading = moving && !rising ? T.letterFades(c, t - c.start) : null;
                 return (
-                <div key={c.id} data-testid="preview-title" data-clip-id={c.id} title="Drag up or down to move this title"
+                <div key={c.id} data-testid="preview-title" data-clip-id={c.id} title="Drag to move this title (Shift: straight across or straight up and down)"
                   onMouseDown={e => onTitleDown(e, c)}
-                  className={`pointer-events-auto absolute left-0 right-0 cursor-ns-resize select-none whitespace-pre-wrap text-center leading-tight ${sel === c.id ? "outline outline-1 outline-dashed outline-white/60" : ""}`} style={{ top: `${T.textCentre(c.text) * 100}%`, transform: `translateY(-50%) translate(${m.dx * 100}cqw, ${m.dy * 100}cqh) scale(${m.scale}) rotate(${m.angle}deg)`, opacity: m.opacity, ...(blur > 0.001 ? { filter: `blur(${blur.toFixed(3)}em)` } : {}), fontSize: `${(c.text.size / 1080) * 100}cqh`, color: c.text.color, fontFamily: fontCss(fontList.fonts, c.text.font), fontWeight: c.text.bold ? 700 : 400, fontStyle: c.text.italic ? "italic" : "normal", textShadow: T.textShadowCss(c.text, px => `${(px / 1080) * 100}cqh`), ...(c.text.line_spacing ? { lineHeight: `calc(1.15em + ${(c.text.line_spacing / 1080) * 100}cqh)` } : {}) }}>
+                  className={`pointer-events-auto absolute left-1/2 w-max max-w-full cursor-move select-none whitespace-pre-wrap text-center leading-tight ${sel === c.id ? "outline outline-1 outline-dashed outline-white/60" : ""}`} style={{ top: `${T.textCentre(c.text) * 100}%`, transform: `translate(-50%, -50%) translate(${(m.dx + T.textShiftX(c.text)) * 100}cqw, ${m.dy * 100}cqh) scale(${m.scale}) rotate(${m.angle}deg)`, opacity: m.opacity, ...(blur > 0.001 ? { filter: `blur(${blur.toFixed(3)}em)` } : {}), fontSize: `${(c.text.size / 1080) * 100}cqh`, color: c.text.color, fontFamily: fontCss(fontList.fonts, c.text.font), fontWeight: c.text.bold ? 700 : 400, fontStyle: c.text.italic ? "italic" : "normal", textShadow: T.textShadowCss(c.text, px => `${(px / 1080) * 100}cqh`), ...(c.text.line_spacing ? { lineHeight: `calc(1.15em + ${(c.text.line_spacing / 1080) * 100}cqh)` } : {}) }}>
                   {sel === c.id && moving && <span data-testid="turn-handle" title="Drag to turn the title (Shift: 15° steps)" onMouseDown={e => onTurnDown(e, c)}
                     className="pointer-events-auto absolute left-1/2 top-0 h-3 w-3 -translate-x-1/2 -translate-y-[170%] cursor-grab rounded-full border border-white bg-accent" />}
                   <span data-testid={w ? "wiping" : undefined} className={w ? "relative inline-block" : undefined}>
@@ -848,6 +849,9 @@ export default function Editor() {
                   <label className="block">Nudge {T.nudgeLabel(tx.offset_y)}
                     <span className="flex items-center gap-1"><input aria-label="Nudge up or down" type="range" min={-40} max={40} value={Math.round((tx.offset_y ?? 0) * 100)} className="w-full" onChange={e => up({ offset_y: T.clampNudge(+e.target.value / 100) })} />
                     {!!tx.offset_y && <button className="text-[10px] text-mute hover:text-fg" title="Back on the position line" onClick={() => up({ offset_y: 0 })}>Reset</button>}</span></label>
+                  <label className="block">Sideways {T.sideLabel(tx.offset_x) || "Middle"}
+                    <span className="flex items-center gap-1"><input aria-label="Move left or right" type="range" min={-47} max={47} value={Math.round((tx.offset_x ?? 0) * 100)} className="w-full" disabled={!!tx.highlight && !!tx.words?.length} title={tx.highlight && tx.words?.length ? "Spoken-word captions stay in the middle" : undefined} onChange={e => up({ offset_x: T.clampNudge(+e.target.value / 100) })} />
+                    {!!tx.offset_x && <button className="text-[10px] text-mute hover:text-fg" title="Back to the middle" onClick={() => up({ offset_x: 0 })}>Reset</button>}</span></label>
                   <label className="flex items-center gap-2"><input type="checkbox" checked={tx.box} onChange={e => up({ box: e.target.checked })} />Background box</label>
                   <label className="block">Outline {tx.outline ?? 0}<input aria-label="Outline thickness" type="range" min={0} max={12} value={tx.outline ?? 0} className="w-full" onChange={e => up({ outline: +e.target.value })} /></label>
                   {!!tx.outline && <label className="flex items-center gap-2">Outline colour <input aria-label="Outline colour" type="color" value={tx.outline_color ?? "#000000"} onChange={e => up({ outline_color: e.target.value })} /></label>}

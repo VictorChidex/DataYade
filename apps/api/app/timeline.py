@@ -28,6 +28,7 @@ class TextSpec(BaseModel):
     outline_color: str = Field(default="#000000", pattern=r"^#[0-9a-fA-F]{6}$")
     shadow: int = Field(default=0, ge=0, le=12, description="Drop-shadow offset in px on a 1080-high canvas (0 = none)")
     offset_y: float = Field(default=0.0, ge=-0.5, le=0.5, description="Moves the text down (+) or up (-) from its position, as a fraction of the canvas height")
+    offset_x: float = Field(default=0.0, ge=-0.5, le=0.5, description="Moves the text right (+) or left (-) from the middle, as a fraction of the canvas width (not spoken-word captions)")
     highlight: str = Field(default="", pattern=r"^(#[0-9a-fA-F]{6})?$", description="Colour of the word being spoken (empty: none); needs words")
     font: str = Field(default="", max_length=40, pattern=r"^((gf|up)-[a-z0-9_-]+|[a-z0-9]*)$", description="Font family key from GET /fonts, a font library id (gf-...) from GET /fonts/library, or an uploaded font (up-...) (empty: the default font)")
     bold: bool = False

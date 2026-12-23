@@ -51,6 +51,18 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Titles anywhere: sideways placement, fitted box (v1.209.0)
+- **Model:** `TextSpec.offset_x` (−0.5..0.5 of the width).
+- **Export:** a still title's drawtext x moves by it. A moving or turned title is drawn in the middle of its own layer (where its reveals and masks expect it), and the layer is laid over that far across.
+- **Editor:**
+  - `dragTitle` handles both directions (with Shift to keep to one), `textShiftX`, `sideLabel`, and a "Sideways" slider.
+  - The title element is now as wide as its text (`w-max`, centred with translate), so the dashed outline fits.
+  - The preview box sets its width from 46vh x the aspect ratio, so it is always the picture's shape.
+- **Checked:**
+  - `test_canva_motion.py::test_titles_move_sideways` checks still, moving and turned titles at 75%, 25% and 80% across.
+  - A web test for `dragTitle`.
+  - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
+
 ## Letters fading one by one; dragging titles anywhere (v1.208.0, typography phase 4c)
 - **Letters:**
   - `in_style` and `out_style` "letters" (titles only).

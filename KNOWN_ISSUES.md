@@ -29,6 +29,7 @@
   - A title's box is a little larger in the preview than in the export (CSS padding against drawtext's box border; this was already so before transitions).
 - Canva-style animation and turning titles (v1.204.0):
   - Per-letter motion and the other per-word styles (Canva's Burst, Tectonic) and the Flow, Stack, Chop and Match-and-move transitions aren't built. "Rise word by word" (Ascend) is, since v1.206.0.
+  - Spoken-word captions (highlighted words) stay in the middle across; only their height can be changed (v1.209.0).
   - Letter by letter (v1.208.0): the export works out each letter's place from an even spread across the line, so in very uneven words (a "W" next to an "i") the fade can run a little ahead or behind a letter. A title's box fades with its letters in the export; the preview keeps the box still.
   - Rise word by word (v1.206.0):
     - In the export, a title's box comes in piece by piece with its words; the preview keeps the box still.

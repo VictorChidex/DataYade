@@ -1,5 +1,7 @@
 // Pure timeline-editing logic (no React, no imports) so it is unit-testable with `node --test`.
 export type TextSpec = { content: string; size: number; color: string; position: "top" | "center" | "bottom"; box: boolean; outline?: number; outline_color?: string; shadow?: number; offset_y?: number;
+  /** Sideways from the middle, fraction of the width (+ right); not used by spoken-word captions. */
+  offset_x?: number;
   /** Font family key from the server's list ("" or absent: the default font), and its style. */
   font?: string; bold?: boolean; italic?: boolean;
   /** Effects (px on a 1080-high canvas): extra space between lines, 3D extrusion (depth, side colour, direction), glow. */
@@ -88,10 +90,30 @@ export function dragPlace(position: TextSpec["position"], start: number, dy: num
   return { position: pos, offset_y: clampNudge(target - TEXT_LINE[pos]) };
 }
 
+/** How far right (+) of the middle a title is drawn, fraction of the width: its sideways nudge, except on spoken-word
+ * captions (the export lays those out in the middle). */
+export const textShiftX = (tx: TextSpec) => (tx.highlight && tx.words?.length ? 0 : clampNudge(tx.offset_x ?? 0));
+
+/** Where a title goes when dragged by (`dx`, `dy`) (fractions of the width and height) from `tx`: up and down as
+ * `dragPlace`, and sideways with its centre kept between 3% and 97% of the width, snapping back to the middle within
+ * 1.5%. `axis` keeps it to one direction (Shift while dragging). Spoken-word captions only move up and down. */
+export function dragTitle(tx: TextSpec, dx: number, dy: number, axis: "x" | "y" | null = null):
+  { position: TextSpec["position"]; offset_y: number; offset_x: number } {
+  const p = axis === "x" ? { position: tx.position, offset_y: tx.offset_y ?? 0 } : dragPlace(tx.position, tx.offset_y ?? 0, dy);
+  const fixed = axis === "y" || (!!tx.highlight && !!tx.words?.length);
+  let x = fixed ? (tx.offset_x ?? 0) : Math.max(-0.47, Math.min(0.47, (tx.offset_x ?? 0) + dx));
+  if (!fixed && Math.abs(x) < 0.015) x = 0;
+  return { ...p, offset_x: clampNudge(x) };
+}
+
+/** "Left 20%", "Right 5%" or "" for a sideways nudge. */
+export const sideLabel = (v: number | undefined) => { const p = Math.round(clampNudge(v ?? 0) * 100); return p === 0 ? "" : p < 0 ? `Left ${-p}%` : `Right ${p}%`; };
+
 /** "Top, down 40%": where a dragged title has ended up. */
 export function placeLabel(p: { position: TextSpec["position"]; offset_y: number }): string {
   const n = nudgeLabel(p.offset_y);
-  return `${{ top: "Top", center: "Middle", bottom: "Bottom" }[p.position]}${n === "None" ? "" : ", " + n.toLowerCase()}`;
+  const s = sideLabel((p as { offset_x?: number }).offset_x);
+  return `${{ top: "Top", center: "Middle", bottom: "Bottom" }[p.position]}${n === "None" ? "" : ", " + n.toLowerCase()}${s ? ", " + s.toLowerCase() : ""}`;
 }
 
 /** "Up 5%", "Down 12%" or "None" for the nudge control's label. */
@@ -945,8 +967,8 @@ export function setFitAll(tl: Timeline, fit: "contain" | "cover"): Timeline {
 export function restyleTrack(tl: Timeline, id: string): Timeline {
   const f = findClip(tl, id);
   if (!f || f.track.locked || f.track.kind !== "text" || !f.clip.text) return tl;
-  const { size, color, position, box, outline, outline_color, shadow, offset_y, highlight, font, bold, italic, line_spacing, extrude, extrude_color, extrude_dir, glow, glow_color, gradient } = f.clip.text;
-  const look = { size, color, position, box, outline, outline_color, shadow, offset_y, highlight: highlight ?? "", font: font ?? "", bold: !!bold, italic: !!italic,
+  const { size, color, position, box, outline, outline_color, shadow, offset_y, offset_x, highlight, font, bold, italic, line_spacing, extrude, extrude_color, extrude_dir, glow, glow_color, gradient } = f.clip.text;
+  const look = { size, color, position, box, outline, outline_color, shadow, offset_y, offset_x: offset_x ?? 0, highlight: highlight ?? "", font: font ?? "", bold: !!bold, italic: !!italic,
     line_spacing: line_spacing ?? 0, extrude: extrude ?? 0, extrude_color, extrude_dir, glow: glow ?? 0, glow_color, gradient: gradient ?? [] };
   return { ...tl, tracks: tl.tracks.map(t => (t.id !== f.track.id ? t : { ...t, clips: t.clips.map(c => (c.text ? { ...c, text: { ...c.text, ...look } } : c)) })) };
 }

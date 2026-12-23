@@ -176,3 +176,14 @@ def test_letters_fade_one_by_one(ctx):
     assert _box_in(early, *left, lo=150)[1] > 30 and _box_in(early, *right, lo=30)[1] == 0, (_box_in(early, *left), _box_in(early, *right))
     assert _box_in(going, *left, lo=30)[1] == 0 and _box_in(going, *right, lo=150)[1] > 30   # first in, first out
     assert _box_in(done, *left, lo=150)[1] > 30 and _box_in(done, *right, lo=150)[1] > 30
+
+
+def test_titles_move_sideways(ctx):
+    def t(cid, start, x, **k):
+        return {"id": cid, "start": start, "duration": 1, **k,
+                "text": {"content": "HH", "size": 120, "position": "center", "box": False, "offset_x": x, **k.pop("text", {})}}
+    clips = [t("still", 0, 0.25), t("moving", 1, -0.25, fade_in=0.2, in_style="rise"), t("turned", 2, 0.3, text={"rotate": 90, "offset_y": 0.2})]
+    still, moving, turned = (_box(fr) for fr in _export(ctx, [{"id": "t", "kind": "text", "clips": clips}], at=(0.5, 1.6, 2.5)))
+    assert abs(still[2] - 0.75 * W) < 3 and abs(still[3] - H / 2) < 4, still
+    assert abs(moving[2] - 0.25 * W) < 3, moving
+    assert abs(turned[2] - 0.8 * W) < 3 and abs(turned[3] - 0.7 * H) < 4 and turned[1] > turned[0], turned   # standing up, right and low

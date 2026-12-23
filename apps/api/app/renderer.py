@@ -51,7 +51,7 @@ def angle_expr(sp, t: str = "t") -> str:
     return _interp([(k.t, k.angle) for k in sp.spin], t, [k.ease for k in sp.spin])
 
 
-def _title_motion(f: list[str], k: int, c, layer: str, under: str, font_file: str, W: int, H: int, FPS: int, yc: float, bounds) -> str:
+def _title_motion(f: list[str], k: int, c, layer: str, under: str, font_file: str, W: int, H: int, FPS: int, yc: float, bounds, xc: float = 0.0) -> str:
     """Animate a title's own layer (title-local time) and lay it over `under`: typewriter / word-by-word reveal, fade,
     turn, zoom (a pop), slide. A turning title was drawn at the layer's centre and is turned about it; `yc` is where its
     centre goes on the frame (0..1 of the height). Returns the new picture's label. Same curves as the editor preview."""
@@ -92,7 +92,7 @@ def _title_motion(f: list[str], k: int, c, layer: str, under: str, font_file: st
         sy += f"-0.3*(1-({_bounce(f'clip({lt}/{c.fade_in:.3f},0,1)')}))*{{S}}"
     if sp.loop == "float":
         sy += f"+0.012*sin(2*PI*{lt}/{LOOP_PERIOD['float']})*{{S}}"
-    ox = "(main_w-overlay_w)/2" + sx.replace("{S}", "main_w")
+    ox = "(main_w-overlay_w)/2" + (f"+{xc:.4f}*main_w" if xc else "") + sx.replace("{S}", "main_w")
     oy = (f"{yc:.4f}*main_h-overlay_h/2" if turn else f"{yc:.4f}*(main_h-overlay_h)") + sy.replace("{S}", "main_h")
     on = ""
     if (c.fade_in > 0 and c.in_style == "flicker") or (c.fade_out > 0 and c.out_style == "flicker"):
@@ -969,6 +969,8 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
         lit = [c for c in texts if c.text.highlighted()]
         for k, c in enumerate(c for c in texts if not c.text.highlighted()):
             yc = {"top": 0.12, "center": 0.5, "bottom": 0.88}[c.text.position] + c.text.offset_y
+            xc = c.text.offset_x   # sideways: a still title is drawn there; a moving one is drawn in the middle of its
+            # own layer (where its reveals, wipes and masks expect it) and the layer is laid that far over
             if title_turns(c):   # drawn in the middle of its own layer, turned about it, then put back in place
                 c = c.model_copy(update={"text": c.text.model_copy(update={"position": "center", "offset_y": 0.0})})
             sp = c.text
@@ -999,7 +1001,8 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
             on = f"enable='between(t,{t0:.3f},{t0 + c.duration:.3f})'"
             common = (f"fontfile='{_fpath(ff)}':textfile='{_fpath(tf)}':expansion=none:fontsize={sp.size * px:.1f}:"
                       f"{'text_align=C:' if chr(10) in sp.content else ''}{f'line_spacing={sp.line_spacing * px:.1f}:' if sp.line_spacing else ''}")
-            at = lambda dx=0.0, dy=0.0: f"x=(w-text_w)/2{dx * px:+.1f}:y={y}-text_h/2{dy * px:+.1f}"   # noqa: E731
+            sx = 0.0 if moving else xc * W
+            at = lambda dx=0.0, dy=0.0: f"x=(w-text_w)/2{dx * px + sx:+.1f}:y={y}-text_h/2{dy * px:+.1f}"   # noqa: E731
             layered = bool(sp.glow or sp.extrude)
             if layered and box:   # the box goes under the glow and the 3D sides: drawn first, with invisible letters
                 f.append(f"[{last}]drawtext={common}fontcolor=black@0:{at()}:{on}{box}[t{k}b]")
@@ -1033,7 +1036,7 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                 f.append(f"[{last}][t{k}gf]overlay=0:0:eof_action=pass:{on}[t{k}g2]")
                 last = f"t{k}g2"
             if moving:
-                last = _title_motion(f, k, c, last, under, ff, W, H, FPS, yc, title_bounds(sp, ff, W, H))
+                last = _title_motion(f, k, c, last, under, ff, W, H, FPS, yc, title_bounds(sp, ff, W, H), xc)
         if lit:  # spoken-word highlight: libass lays the line out once and colours one word at a time
             fontdir = os.path.join(workdir, "fonts")
             os.makedirs(fontdir, exist_ok=True)

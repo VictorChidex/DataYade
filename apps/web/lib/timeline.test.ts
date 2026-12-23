@@ -1207,3 +1207,17 @@ test("a dragged title can go anywhere from top to bottom, changing its anchor wh
   assert.equal(T.placeLabel({ position: "bottom", offset_y: -0.06 }), "Bottom, up 6%");
   assert.equal(T.placeLabel({ position: "center", offset_y: 0 }), "Middle");
 });
+
+test("titles can be dragged sideways too, anywhere across the picture", () => {
+  const tx = { content: "Hi", size: 80, color: "#fff", position: "top", box: false, offset_y: 0, offset_x: 0.1 } as T.TextSpec;
+  assert.deepEqual(T.dragTitle(tx, 0.2, 0.7), { position: "bottom", offset_y: -0.06, offset_x: 0.3 }, "down and right together");
+  assert.deepEqual(T.dragTitle(tx, -0.105, 0), { position: "top", offset_y: 0, offset_x: 0 }, "snaps back to the middle");
+  assert.deepEqual(T.dragTitle(tx, 0.9, 0), { position: "top", offset_y: 0, offset_x: 0.47 }, "the centre stays inside (97%)");
+  assert.deepEqual(T.dragTitle(tx, 0.2, 0.3, "y"), { position: "top", offset_y: 0.3, offset_x: 0.1 }, "Shift: straight down");
+  assert.deepEqual(T.dragTitle(tx, 0.2, 0.3, "x"), { position: "top", offset_y: 0, offset_x: 0.3 }, "Shift: straight across");
+  const cap = { ...tx, highlight: "#ff0", words: [[0, 1], [1, 2]] } as unknown as T.TextSpec;
+  assert.equal(T.dragTitle(cap, 0.3, 0).offset_x, 0.1, "spoken-word captions only move up and down");
+  assert.equal(T.textShiftX(cap), 0); assert.equal(T.textShiftX(tx), 0.1);
+  assert.equal(T.placeLabel({ position: "bottom", offset_y: -0.06, offset_x: -0.2 } as never), "Bottom, up 6%, left 20%");
+  assert.equal(T.sideLabel(0), ""); assert.equal(T.sideLabel(0.05), "Right 5%");
+});
