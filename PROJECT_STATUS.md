@@ -63,6 +63,15 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Thumbnails taken mid-transition show the right frame (v1.229.0)
+- **API:** `thumbnail.window_timeline` shifts the chosen moment to time 0 for speed, which restarts each clip's own clock. It now returns None (render from the start and seek, as for reverse and keyframes) when a clip on screen at that moment depends on its clock (`_clocked`):
+  - coming in or going out right then;
+  - a title with a loop, angle keyframes or spoken-word times.
+  - Clips that start at or after the moment are shifted as before.
+- **Checked:**
+  - A test of the window rules (half wiped in, half slid out, a loop, angle keys, starting right there, settled, starting later). 16 thumbnail tests pass.
+  - In the browser: a thumbnail at 0.73 s of a title wiping in over 1.6 s showed it half wiped in, as the editor did. Before the fix the title was missing.
+
 ## Thumbnails in your title fonts (v1.228.0)
 - **API:** `POST /projects/{id}/thumbnail` takes `font` (validated as a title's font: installed family, `gf-` library or `up-` uploaded) and `bold`.
   - `thumbnail.title_specs` puts them on the title and subtitle, and wraps with `font_width(file)`: the font's own advance widths (`renderer.advances`), or the old estimate without a font.

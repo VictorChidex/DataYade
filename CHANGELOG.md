@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.229.0 — Thumbnails taken mid-transition show the right frame
+- A thumbnail taken while something is coming in or going out (a wipe, slide, fade, typewriter…) now shows it exactly as it is at that moment, as the editor does. Before, it showed the transition restarted, so a title half wiped in was missing. The same goes for titles that loop, turn on keyframes or highlight spoken words.
+- These thumbnails take a little longer: the video is rendered from the start up to that moment.
+
 ## 1.228.0 — Thumbnails in your title fonts
 - The thumbnail maker has a font picker and a Bold button for its title and subtitle. It offers the same families as titles, plus any library or uploaded font the project's titles use, so a thumbnail can match the video's look.
 - Long thumbnail titles wrap using the chosen font's real letter widths, so a wide font like Arial Black still stays inside the picture.

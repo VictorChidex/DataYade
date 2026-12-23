@@ -127,6 +127,21 @@ def test_window_keeps_trims_and_falls_back_for_keyframes():
     assert thumbnail.window_timeline(rev, 1.0) is None, "reverse clips fall back to render-and-seek"
 
 
+def test_a_clip_mid_transition_falls_back_to_render_and_seek():
+    from app.timeline import TextSpec
+    def one(**kw):
+        return Timeline(tracks=[Track(id="T", kind="text", clips=[Clip(id="a", start=0, duration=4, text=TextSpec(content="HI", **kw.pop("text", {})), **kw)])])
+    assert thumbnail.window_timeline(one(fade_in=1.6, in_style="wipe-right"), 0.8) is None, "half wiped in"
+    assert thumbnail.window_timeline(one(fade_out=1, out_style="slide-left"), 3.5) is None, "half way out"
+    assert thumbnail.window_timeline(one(text={"loop": "breathe"}), 2) is None, "a loop's phase depends on the clip's clock"
+    assert thumbnail.window_timeline(one(text={"spin": [{"t": 0, "angle": 0}, {"t": 3, "angle": 90}]}), 2) is None
+    assert thumbnail.window_timeline(one(fade_in=1.6, in_style="wipe-right"), 0.0) is not None, "starting right there: nothing to restart"
+    settled = thumbnail.window_timeline(one(fade_in=1, fade_out=1), 2)
+    assert settled is not None and settled.tracks[0].clips[0].fade_in == 0, "in place and not leaving yet: shifted as before"
+    later = Timeline(tracks=[Track(id="T", kind="text", clips=[Clip(id="a", start=2.1, duration=2, fade_in=1, text=TextSpec(content="HI", loop="sway"))])])
+    assert thumbnail.window_timeline(later, 2.0) is not None, "a clip that starts after the moment keeps its own clock"
+
+
 def _project(c, ctx, name, tl):
     h, w, _, _ = ctx
     pr = c.post(f"/api/v1/workspaces/{w}/projects", json={"name": name}, headers=h).json()

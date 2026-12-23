@@ -1,8 +1,9 @@
 """Thumbnails: one still frame of the composed timeline (all tracks, effects and titles), optionally with a big title on top.
 
 Method: shift the timeline so the chosen moment becomes time 0, keep only what is on screen right then, render a fraction of a
-second with the normal renderer, and keep its first frame as a JPEG. That is fast even at the end of a long timeline. Clips with
-reverse playback or animation keyframes cannot be shifted safely, so for those we render from the start and seek instead."""
+second with the normal renderer, and keep its first frame as a JPEG. That is fast even at the end of a long timeline. A clip
+whose look at that moment depends on how long it has been showing (reverse playback, keyframes, coming in or going out right
+then, a title's loop, angle keyframes or spoken-word times) cannot be shifted safely, so then we render from the start and seek."""
 import subprocess
 from pathlib import Path
 
@@ -14,8 +15,16 @@ EPS = 1e-6
 _NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
+def _clocked(c: Clip, t: float) -> bool:
+    """Whether clip `c`, on screen at timeline time t, looks different when its own clock is restarted there: in the middle
+    of coming in or going out, or a title that loops, turns on keyframes or highlights words at set times."""
+    local, tx = t - c.start, c.text
+    return (local < c.fade_in - EPS or (c.fade_out > 0 and local > c.duration - c.fade_out + EPS)
+            or bool(tx and (tx.loop != "none" or tx.spin or tx.words)))
+
+
 def window_timeline(tl: Timeline, t: float, span: float = SPAN) -> Timeline | None:
-    """The part of `tl` between t and t+span, moved to start at 0. None if a visible clip can't be shifted exactly."""
+    """The part of `tl` between t and t+span, moved to start at 0. None if a clip on screen at t can't be shifted exactly."""
     tracks = []
     for tr in tl.tracks:
         keep = []
@@ -23,7 +32,7 @@ def window_timeline(tl: Timeline, t: float, span: float = SPAN) -> Timeline | No
             end = c.start + c.duration
             if end <= t + EPS or c.start >= t + span:
                 continue
-            if c.reverse or c.keys:
+            if c.reverse or c.keys or (c.start < t - EPS and _clocked(c, t)):
                 return None
             d = max(0.0, t - c.start)                      # how much of the clip lies before t
             new_dur = min(end, t + span) - max(c.start, t)
