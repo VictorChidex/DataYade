@@ -63,6 +63,14 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Burst: words pop in (v1.238.0)
+- **Timeline:** `in_style` takes "burst" (titles only).
+- **Export:** `_rise` handles both "rise" and "burst" on the same word tiles and times. A bursting tile fades in over the first 30% of its time. It is scaled every frame (`scale` with `eval=frame`) by `burst_scale`, the same "ease out back" as the title zoom, and placed with `overlay` so the word's middle (`word_centres`) stays put. FFmpeg's `scale` with per-frame sizes was tried first: `pad` rejects changing sizes, `overlay` takes them.
+- **Preview:** `riseWords` gives each word a scale too (`burstScale`). Word spans scale about their middle, and a boxed title's tiles scale about their word's middle.
+- **Checked:**
+  - Tests: an export where word 2 is 12 rows tall while growing, 22 past full size and 20 settled, about the same middle row, with word 3 not yet in and word 1 settled. The curve, the word middles, and the preview's times and curve against the export's. 316 web tests pass.
+  - In the browser: "POP THESE WORDS" at 1.02 s, and a boxed "BOXED / BURST" at 4.40 s, matched export frames. The panel lists "✺ Burst (words pop in)".
+
 ## Groups move together on the preview (v1.237.0)
 - **Web:** `dragTitles` moves the video-track clips in the set by the lead title's own move (after its snapping), through a new `shiftPlace`. It shifts every keyframe's x and y, or adds one at the clip's start when there are none, within ±2.
 - **API:** only the `group` field's description changed.

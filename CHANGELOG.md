@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.238.0 — Burst: words pop in
+- A new title entrance, **Burst** (✺), like Canva's: the words pop in one after another, each growing from its middle past full size and settling. A boxed title's box comes in piece by piece with its words. The preview and the export match.
+
 ## 1.237.0 — Groups move together on the preview
 - Dragging a grouped title on the preview now moves the group's video and pictures with it, by the same amount, so the layout holds. A clip that already moves keeps its motion, shifted. The group's audio is left alone.
 

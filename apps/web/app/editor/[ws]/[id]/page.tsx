@@ -177,7 +177,7 @@ export default function Editor() {
     const spans = [...el.querySelectorAll<HTMLElement>("[data-testid=rising-word]")];
     const count = c.text.content.split("\n").length;
     const lines: { words: { left: number; right: number }[]; mid: number }[] = Array.from({ length: count }, () => ({ words: [], mid: NaN }));
-    const moves: { dy: number; opacity: number }[] = [];
+    const moves: { dy: number; scale: number; opacity: number; cx: number; cy: number }[] = [];
     let line = 0, k = 0;
     for (const p of rising) {
       if (!p.word) { line += (p.s.match(/\n/g) ?? []).length; continue; }
@@ -186,7 +186,7 @@ export default function Editor() {
       lines[line].words.push({ left: sp.offsetLeft, right: sp.offsetLeft + sp.offsetWidth });
       const mid = sp.offsetTop + sp.offsetHeight / 2;
       lines[line].mid = Number.isNaN(lines[line].mid) ? mid : lines[line].mid;
-      moves.push({ dy: p.dy, opacity: p.opacity });
+      moves.push({ dy: p.dy, scale: p.scale, opacity: p.opacity, cx: sp.offsetLeft + sp.offsetWidth / 2, cy: mid });
     }
     // lines with no words: placed by the spacing of the lines that have some
     const known = lines.map((l, i) => [i, l.mid] as const).filter(([, m]) => !Number.isNaN(m));
@@ -197,9 +197,10 @@ export default function Editor() {
     const fill = T.boxBlockCss(c.text, inkOf(c.text), px => `${(px / 1080) * 100}cqh`).background;
     holder.replaceChildren(...T.riseTiles(lines, W, H).map(tile => {
       const box = document.createElement("span"), inner = document.createElement("span");
-      const mv = tile.word >= 0 ? moves[tile.word] : { dy: 0, opacity: 1 };
+      const mv = tile.word >= 0 ? moves[tile.word] : { dy: 0, scale: 1, opacity: 1, cx: 0, cy: 0 };
+      // a bursting word's tile grows about the word's middle, as the export scales it
       Object.assign(box.style, { position: "absolute", left: `${tile.x}px`, top: `${tile.y}px`, width: `${tile.w}px`, height: `${tile.h}px`, overflow: "hidden",
-        transform: `translateY(${mv.dy}em)`, opacity: String(mv.opacity) });
+        transform: `translateY(${mv.dy}em) scale(${mv.scale})`, transformOrigin: `${mv.cx - tile.x}px ${mv.cy - tile.y}px`, opacity: String(mv.opacity) });
       Object.assign(inner.style, { position: "absolute", left: `${-tile.x}px`, top: `${-tile.y}px`, width: `${W}px`, height: `${H}px`, background: fill });
       box.dataset.testid = "rise-tile";
       box.append(inner);
@@ -939,7 +940,7 @@ export default function Editor() {
                   {rising && c.text.box && <span aria-hidden data-testid="rise-tiles" className="pointer-events-none absolute inset-0" style={{ zIndex: -1 }} />}{fading
                     ? [...c.text.content].map((ch, k) => ch === "\n" ? ch : <span key={k} data-testid="fading-letter" data-fade={fading[k].toFixed(3)} style={T.gradientCss(c.text!) ? { color: "transparent" } : undefined}>{ch}</span>)
                     : rising
-                    ? rising.map((p, k) => p.word ? <span key={k} data-testid="rising-word" style={{ display: "inline-block", transform: `translateY(${p.dy}em)`, opacity: p.opacity, ...(T.gradientCss(c.text!) ? { color: "transparent" } : {}) }}>{p.s}</span> : p.s)
+                    ? rising.map((p, k) => p.word ? <span key={k} data-testid="rising-word" style={{ display: "inline-block", transform: `translateY(${p.dy}em) scale(${p.scale})`, opacity: p.opacity, ...(T.gradientCss(c.text!) ? { color: "transparent" } : {}) }}>{p.s}</span> : p.s)
                     : typed < c.text.content.length
                     ? <>{c.text.content.slice(0, typed)}<span data-testid="untyped" style={{ visibility: "hidden" }}>{c.text.content.slice(typed)}</span></>
                     : T.highlightPieces(c, t).map(([s, hi], k) => hi
@@ -953,7 +954,7 @@ export default function Editor() {
                     // slice of the one gradient, as in the export (it moves pieces of the finished title)
                     ? c.text.content
                     : rising
-                    ? rising.map((p, k) => p.word ? <span key={k} ref={gradSlice} style={{ ...T.gradientCss(c.text!), display: "inline-block", transform: `translateY(${p.dy}em)`, opacity: p.opacity }}>{p.s}</span> : p.s)
+                    ? rising.map((p, k) => p.word ? <span key={k} ref={gradSlice} style={{ ...T.gradientCss(c.text!), display: "inline-block", transform: `translateY(${p.dy}em) scale(${p.scale})`, opacity: p.opacity }}>{p.s}</span> : p.s)
                     : <>{c.text.content.slice(0, typed)}<span style={{ visibility: "hidden" }}>{c.text.content.slice(typed)}</span></>}</span></div>}</div>); })())}
               {nudgeTip && <div data-testid="nudge-tip" className="absolute right-2 top-2 rounded bg-black/80 px-1.5 py-0.5 text-[11px] text-white">{nudgeTip}</div>}
             </div>
@@ -1615,8 +1616,8 @@ function FxPanel(p: { clip: T.Clip; playheadLocal: number; btn: string; onFx: (x
 
 const TRANSITION_ICONS: Record<T.InStyle, string> = { fade: "◐", "slide-left": "←", "slide-right": "→", "slide-up": "↑", "slide-down": "↓", zoom: "⤢",
   "wipe-left": "⇤", "wipe-right": "⇥", "wipe-up": "⤒", "wipe-down": "⤓", circle: "◯", "color-left": "▌", "color-right": "▐", "color-up": "▀", "color-down": "▄",
-  typewriter: "⌨", words: "¶", lines: "☰", rise: "⇡", letters: "ᵃ", stomp: "⬇", bounce: "⤵", tumble: "↻", flicker: "✷", blur: "◌" };
-const LONG_IN = ["typewriter", "words", "lines", "rise", "letters"], ONE_SECOND = ["bounce", "flicker", "tumble", "blur"];
+  typewriter: "⌨", words: "¶", lines: "☰", rise: "⇡", burst: "✺", letters: "ᵃ", stomp: "⬇", bounce: "⤵", tumble: "↻", flicker: "✷", blur: "◌" };
+const LONG_IN = ["typewriter", "words", "lines", "rise", "burst", "letters"], ONE_SECOND = ["bounce", "flicker", "tumble", "blur"];
 
 type Turn = { local: number; setAngle: (a: number) => void; addKey: () => void; setText: (p: Partial<T.TextSpec>) => void };
 

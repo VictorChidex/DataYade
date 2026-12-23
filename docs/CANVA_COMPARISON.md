@@ -55,7 +55,8 @@ Typewriter (letters), Word by word, Line by line.
 | Breathe | gently grows and shrinks while it shows | ✅ v1.204.0: "While showing: Breathe" (with Sway and Float) |
 | Ascend | words rise one by one | ✅ v1.206.0 "Rise word by word" |
 | (blur, as in other editors) | comes into focus / goes out of focus | ✅ v1.207.0 "Blur", in and out |
-| Block, Burst, Shift, Tectonic, Scrapbook | stylised entrances | ❌ not yet |
+| Burst | words pop in one by one, growing past full size and settling | ✅ v1.238.0 |
+| Block, Shift, Tectonic, Scrapbook | stylised entrances | ❌ not yet |
 | Motion path ("Create an animation") | drag an element along a path | Partly: video clips have position, size and opacity keyframes; titles have angle keyframes (v1.204.0) |
 
 ## Text templates (CapCut / Canva style)

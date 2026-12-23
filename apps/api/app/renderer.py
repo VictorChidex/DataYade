@@ -58,7 +58,7 @@ def _title_motion(f: list[str], k: int, c, layer: str, under: str, font_file: st
     sp, chain = c.text, []
     if c.fade_in > 0 and c.in_style in ("typewriter", "words", "lines"):
         layer = _reveal(f, k, c, layer, font_file, W, H, FPS)
-    if c.fade_in > 0 and c.in_style == "rise":
+    if c.fade_in > 0 and c.in_style in ("rise", "burst"):
         layer = _rise(f, k, c, layer, font_file, W, H, FPS)
     if (c.fade_in > 0 and c.in_style == "letters") or (c.fade_out > 0 and c.out_style == "letters"):
         layer = _letters(f, k, c, layer, font_file, W, H, FPS)
@@ -244,9 +244,40 @@ def rise_tiles(content: str, widths, left_of, centres, W: int, H: int) -> list[t
     return out
 
 
+def word_centres(content: str, widths, left_of, centres, H: int) -> list[tuple[float, float]]:
+    """The middle (x, y) of each word, in reading order (the word tiles of `rise_tiles`, same lines skipped): where a
+    bursting word grows from. y is its line's middle."""
+    lines, out = content.split("\n"), []
+    for i, line in enumerate(lines):
+        top = 0 if i == 0 else int((centres[i - 1] + centres[i]) / 2)
+        bot = H if i == len(lines) - 1 else int((centres[i] + centres[i + 1]) / 2)
+        top, bot = top // 2 * 2, (bot + 1) // 2 * 2 if i == len(lines) - 1 else bot // 2 * 2
+        if bot <= top:
+            continue
+        x = left_of(line)
+        for tok in re.findall(r"\S+\s*|\s+", line):
+            core = tok.rstrip()
+            if core:
+                out.append((x + widths(core) / 2, centres[i]))
+            x += widths(tok)
+    return out
+
+
+BURST_BACK = 1.70158   # the overshoot of a bursting word's growth ("ease out back", as the title zoom's pop): up to about 110%
+BURST_SHOW = 0.3       # the share of a word's time it takes to fade in
+
+
+def burst_scale(u: float) -> float:
+    """A bursting word's size at `u` (0..1) of its time: from nothing, past full size, settling at 1. The preview's
+    `riseWords` uses the same curve."""
+    v = min(1.0, max(0.0, u)) - 1
+    return max(0.0, 1 + (BURST_BACK + 1) * v ** 3 + BURST_BACK * v ** 2)
+
+
 def _rise(f: list[str], k: int, c, layer: str, font_file: str, W: int, H: int, FPS: int) -> str:
-    """Words rise into place one after another, each fading in as it comes up from below (Canva's "Ascend"). The
-    layer is cut into word tiles (`rise_tiles`), and each tile is laid back on a clear frame with its own fade and lift."""
+    """Words come in one after another. "rise": each fades in as it comes up from below (Canva's "Ascend"). "burst":
+    each pops in, growing from its middle past full size and settling (Canva's "Burst"). The layer is cut into word
+    tiles (`rise_tiles`), and each tile is laid back on a clear frame with its own fade and lift or growth."""
     sp = c.text
     lay = TextLayout(sp, font_file, W, H)
     size = lay.size
@@ -254,18 +285,28 @@ def _rise(f: list[str], k: int, c, layer: str, font_file: str, W: int, H: int, F
     if not tiles or len(tiles) > RISE_MAX:   # too many pieces for one picture: words appear in turn instead
         return _reveal(f, k, c.model_copy(update={"in_style": "words"}), layer, font_file, W, H, FPS)
     times = iter(rise_times(sum(1 for t in tiles if t[4]), c.fade_in))
+    burst = c.in_style == "burst"
+    mids = iter(word_centres(sp.content, lay.width, lay.left_of, lay.centres, H))
     f.append(f"[{layer}]split={len(tiles)}" + "".join(f"[t{k}q{j}]" for j in range(len(tiles))))
     f.append(f"color=c=black@0:s={W}x{H}:r={FPS}:d={c.duration:.3f},format=yuva420p[t{k}q0b]")
     cur = f"t{k}q0b"
     drop = RISE_DROP * size
     for j, (x, y, w, h, word) in enumerate(tiles):
-        chain, oy = f"crop={w}:{h}:{x}:{y}", str(y)
-        if word:
+        chain, ox, oy = f"crop={w}:{h}:{x}:{y}", str(x), str(y)
+        if word and burst:   # grows about the word's middle: the tile is scaled, and placed so that point stays put
+            st, d = next(times)
+            cx, cy = next(mids)
+            u = f"clip((t-{st:.3f})/{d:.3f},0,1)"
+            s = f"max(0,1+{BURST_BACK + 1:.5f}*pow({u}-1,3)+{BURST_BACK:.5f}*pow({u}-1,2))"
+            chain += (f",fade=t=in:st={st:.3f}:d={d * BURST_SHOW:.3f}:alpha=1"
+                      f",scale=w='max(2,trunc(iw*{s}/2)*2)':h='max(2,trunc(ih*{s}/2)*2)':eval=frame")
+            ox, oy = f"{cx:.1f}-{cx - x:.1f}*w/{w}", f"{cy:.1f}-{cy - y:.1f}*h/{h}"
+        elif word:
             st, d = next(times)
             chain += f",fade=t=in:st={st:.3f}:d={d:.3f}:alpha=1"
             oy = f"{y}+{drop:.1f}*pow(1-clip((t-{st:.3f})/{d:.3f},0,1),3)"
         f.append(f"[t{k}q{j}]{chain}[t{k}q{j}c]")
-        f.append(f"[{cur}][t{k}q{j}c]overlay=x={x}:y='{oy}':eof_action=pass[t{k}q{j + 1}b]")
+        f.append(f"[{cur}][t{k}q{j}c]overlay=x='{ox}':y='{oy}':eof_action=pass[t{k}q{j + 1}b]")
         cur = f"t{k}q{j + 1}b"
     return cur
 

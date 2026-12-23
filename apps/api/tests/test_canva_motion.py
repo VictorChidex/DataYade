@@ -158,6 +158,34 @@ def test_rise_word_by_word(ctx):
     assert abs(w[2][0][0] - w[2][2][0]) < 1 and abs(w[2][0][0] - H / 2) < 6, w[2]   # all landed on one line
 
 
+def _height_in(frame, x0, x1, lo=30):
+    """How many rows have a bright pixel between columns x0 and x1, and the middle row of them."""
+    rows = [y for y in range(H) if any(min(_px(frame, x, y)) > lo for x in range(int(x0), int(x1)))]
+    return (len(rows), (rows[0] + rows[-1]) / 2) if rows else (0, None)
+
+
+def test_burst_words_pop_in_one_by_one(ctx):
+    from app.renderer import burst_scale, word_centres
+    assert abs(burst_scale(0)) < 1e-9 and abs(burst_scale(1) - 1) < 1e-9
+    assert 1.08 < max(burst_scale(i / 100) for i in range(101)) < 1.12          # overshoots about 10%, then settles
+    assert word_centres("ab cd\n\nef", lambda s: 10 * len(s), lambda line: 50 - 5 * len(line), [20, 40, 60], 80) == [(35.0, 20), (65.0, 20), (50.0, 60)]
+    clip = {"id": "B", "start": 0, "duration": 3, "fade_in": 2, "in_style": "burst",
+            "text": {"content": "HH HH HH", "size": 160, "position": "center", "box": False}}
+    # word 2 starts at 0.6 s and takes 0.8 s: small at 0.7 s, past full size at 0.95 s
+    small, big, done = _export(ctx, [{"id": "t", "kind": "text", "clips": [clip]}], at=(0.7, 0.95, 2.5))
+    full = _box(done)
+    a, b = full[2] - full[0] / 2, full[2] + full[0] / 2
+    third = [(a + (b - a) * i / 3, a + (b - a) * (i + 1) / 3) for i in range(3)]
+    mid = (third[1][0] + 3, third[1][1] - 3)                                      # inside word 2, clear of its neighbours
+    h_small, h_big, h_done = (_height_in(fr, *mid) for fr in (small, big, done))
+    print("word 2 heights", h_small, h_big, h_done)
+    assert 0 < h_small[0] < 0.75 * h_done[0], (h_small, h_done)                  # growing in
+    assert h_big[0] > h_done[0], (h_big, h_done)                                  # past full size
+    assert abs(h_small[1] - h_done[1]) <= 1.5 and abs(h_big[1] - h_done[1]) <= 1.5   # growing about its middle
+    assert _height_in(small, third[2][0] + 3, third[2][1] - 3)[0] == 0           # word 3 not yet
+    assert abs(_height_in(big, third[0][0] + 3, third[0][1] - 3)[0] - _height_in(done, third[0][0] + 3, third[0][1] - 3)[0]) <= 1   # word 1 settled
+
+
 def test_blur_in_and_out(ctx):
     from app.renderer import blur_commands, blur_sigma
     from app.timeline import Clip

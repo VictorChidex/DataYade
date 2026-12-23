@@ -1230,6 +1230,20 @@ test("titles rise in word by word, on the export's times", () => {
   assert.ok(T.TITLE_ONLY.includes("rise") && T.TITLE_IN_STYLES.rise === "Rise word by word" && !T.TITLE_OUT_STYLES.rise);
 });
 
+test("words burst in one by one, on the export's times and curve", () => {
+  const c = { id: "b", start: 0, duration: 3, fade_in: 2, in_style: "burst", text: { content: "HH HH HH" } } as unknown as T.Clip;
+  assert.equal(T.riseWords(c, 2), null, "all in");
+  const [a, b, d] = T.riseWords(c, 0.7)!.filter(p => p.word);   // words start at 0, 0.6, 1.2 and take 0.8 s
+  assert.ok(a.scale > 1, "word 1 still settling after its overshoot");
+  assert.ok(Math.abs(b.scale - T.burstScale(0.125)) < 1e-12 && b.scale > 0.45 && b.scale < 0.55, JSON.stringify(b));   // as the export's 12-of-20 rows
+  assert.ok(Math.abs(b.opacity - 0.125 / 0.3) < 1e-9 && b.dy === 0);
+  assert.ok(Math.abs(d.scale) < 1e-9); assert.equal(d.opacity, 0);
+  assert.ok(Math.abs(T.burstScale(0)) < 1e-9 && T.burstScale(1) === 1 && T.burstScale(0.4375) > 1.05, "past full size at 0.95 s, as the export");
+  assert.ok(T.TITLE_ONLY.includes("burst") && T.TITLE_IN_STYLES.burst === "Burst (words pop in)" && !T.TITLE_OUT_STYLES.burst);
+  // a rising title's words keep their size
+  assert.ok(T.riseWords({ ...c, in_style: "rise" } as T.Clip, 0.7)!.every(p => p.scale === 1));
+});
+
 test("titles blur into and out of focus, as the export does", () => {
   const c = { id: "b", start: 2, duration: 3, fade_in: 1, fade_out: 1, in_style: "blur", out_style: "blur", text: { content: "x" } } as unknown as T.Clip;
   assert.equal(T.blurAt(c, 2), 0.25); assert.equal(T.blurAt(c, 2.5), 0.25 * 0.25); assert.equal(T.blurAt(c, 3.5), 0);

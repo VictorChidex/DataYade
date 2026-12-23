@@ -39,7 +39,8 @@
   - Highlighting of the spoken word shows only on captions made from a transcript (those with word timings).
   - Spaced titles are drawn letter by letter, so a spaced title is limited to 120 letters, and kerning between letters is left out.
 - Canva-style animation and turning titles (v1.204.0):
-  - Per-letter motion and the other per-word styles (Canva's Burst, Tectonic) and the Flow, Stack, Chop and Match-and-move transitions aren't built. "Rise word by word" (Ascend) is, since v1.206.0.
+  - Per-letter motion and the other per-word styles (Canva's Tectonic, Block, Shift, Scrapbook) and the Flow, Stack, Chop and Match-and-move transitions aren't built. "Rise word by word" (Ascend) is, since v1.206.0, and "Burst" (words pop in) since v1.238.0.
+  - Burst (v1.238.0): each word grows from its middle. A word past full size can overlap its neighbour by a pixel or two, and a title with more than 60 word pieces falls back to word by word, as rise does.
   - Spoken-word captions (highlighted words) stay in the middle across; only their height can be changed (v1.209.0).
   - Letter by letter (v1.208.0): the export works out each letter's place from an even spread across the line, so in very uneven words (a "W" next to an "i") the fade can run a little ahead or behind a letter. The preview fades the same way, box included, since v1.230.0. A line that wraps on its own in the preview (one too long for the frame) is faded as one line.
   - Rise word by word (v1.206.0):

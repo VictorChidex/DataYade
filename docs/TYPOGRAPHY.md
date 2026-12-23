@@ -248,7 +248,7 @@ Phase 4: motion typography. Rotation (a drag handle and an angle), rotation keyf
   - angle keyframes with ease, up to ±3600° for spins, shown as ◆ on the timeline.
   - The title turns about its own centre and keeps its place.
 - **Checked:** export tests measuring every style; web tests on the preview's curves; and a browser comparison of preview and export (`docs/guide/32`–`33`).
-- **Not yet:** per-letter and per-word motion (Ascend, Burst), and turning spoken-word captions.
+- **Not yet:** turning spoken-word captions. Per-word motion came later: Ascend ("rise", v1.206.0) and Burst (v1.238.0).
 
 ## Phase 4a: transitions and title animations (v1.202.0)
 

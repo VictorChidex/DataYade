@@ -558,9 +558,9 @@ export const toggleTrack = (tl: Timeline, trackId: string, key: "locked" | "hidd
 
 export type WipeStyle = "wipe-left" | "wipe-right" | "wipe-up" | "wipe-down" | "circle" | "color-left" | "color-right" | "color-up" | "color-down";
 export type OutStyle = "fade" | "slide-left" | "slide-right" | "slide-up" | "slide-down" | "zoom" | WipeStyle | "tumble" | "flicker" | "blur" | "letters";
-export type InStyle = OutStyle | "typewriter" | "words" | "lines" | "rise" | "stomp" | "bounce";
+export type InStyle = OutStyle | "typewriter" | "words" | "lines" | "rise" | "burst" | "stomp" | "bounce";
 /** Styles only titles can use (the export refuses them on video tracks). */
-export const TITLE_ONLY: InStyle[] = ["typewriter", "words", "lines", "rise", "letters", "stomp", "bounce", "tumble", "flicker", "blur"];
+export const TITLE_ONLY: InStyle[] = ["typewriter", "words", "lines", "rise", "burst", "letters", "stomp", "bounce", "tumble", "flicker", "blur"];
 const WIPE_NAMES: Record<WipeStyle, string> = { "wipe-right": "Wipe right", "wipe-left": "Wipe left", "wipe-up": "Wipe up", "wipe-down": "Wipe down", circle: "Circle wipe",
   "color-right": "Colour wipe right", "color-left": "Colour wipe left", "color-up": "Colour wipe up", "color-down": "Colour wipe down" };
 const SLIDE_NAMES = { "slide-left": "Slide left", "slide-right": "Slide right", "slide-up": "Slide up", "slide-down": "Slide down" } as const;
@@ -568,7 +568,7 @@ const SLIDE_NAMES = { "slide-left": "Slide left", "slide-right": "Slide right", 
 export const OUT_STYLES: Partial<Record<InStyle, string>> = { fade: "Fade", ...SLIDE_NAMES, zoom: "Zoom", ...WIPE_NAMES };
 /** Titles coming in (Canva-style entrances included) and going out. */
 export const TITLE_IN_STYLES: Partial<Record<InStyle, string>> = { fade: "Fade", ...SLIDE_NAMES, zoom: "Pop", stomp: "Stomp", bounce: "Bounce", tumble: "Tumble",
-  flicker: "Neon flicker", blur: "Blur (into focus)", typewriter: "Typewriter", words: "Word by word", lines: "Line by line", rise: "Rise word by word", letters: "Letter by letter (fade)", ...WIPE_NAMES };
+  flicker: "Neon flicker", blur: "Blur (into focus)", typewriter: "Typewriter", words: "Word by word", lines: "Line by line", rise: "Rise word by word", burst: "Burst (words pop in)", letters: "Letter by letter (fade)", ...WIPE_NAMES };
 export const TITLE_OUT_STYLES: Partial<Record<InStyle, string>> = { fade: "Fade", ...SLIDE_NAMES, zoom: "Zoom", tumble: "Tumble", flicker: "Neon flicker", blur: "Blur (out of focus)", letters: "Letter by letter (fade)", ...WIPE_NAMES };
 /** Spoken-word captions (a highlighted word follows the speech) come in and go out with these styles; the others,
  * which cut up or reveal the words, would fight the highlight. They don't turn or move while they show. */
@@ -736,21 +736,30 @@ export function typedChars(c: Clip, local: number): number {
   return shown >= pieces.length ? text.length : pieces[Math.min(shown, pieces.length) - 1];
 }
 
-/** A title rising in word by word ("rise"): each piece of the text with how far below its place it still is (in em)
- * and how see-through, at clip time `local`; null when the title isn't rising now. Spaces and line breaks are plain
- * pieces (dy 0, opacity 1). Same times and curve as the export (`rise_times`): each word takes 40% of the time, they
- * start evenly one after another, the last landing at the end; it comes up 0.6 of the font size, easing out, as it fades in. */
-export function riseWords(c: Clip, local: number): { s: string; word: boolean; dy: number; opacity: number }[] | null {
-  const text = c.text?.content ?? "", fi = c.fade_in ?? 0;
-  if (!(fi > 0) || c.in_style !== "rise" || local >= fi) return null;
+/** A bursting word's size at `u` (0..1) of its time: from nothing, past full size (about 110%), settling at 1 (the
+ * export's burst_scale, the same "ease out back" as the title zoom's pop). */
+export function burstScale(u: number): number {
+  const v = clamp01(u) - 1;
+  return Math.max(0, 1 + 2.70158 * v ** 3 + 1.70158 * v ** 2);
+}
+
+/** A title coming in word by word, "rise" or "burst": each piece of the text with how far below its place it still is
+ * (in em), its size and how see-through, at clip time `local`; null when the title isn't coming in that way now. Spaces
+ * and line breaks are plain pieces (dy 0, scale 1, opacity 1). Same times and curves as the export (`rise_times`): each
+ * word takes 40% of the time, they start evenly one after another, the last landing at the end. A rising word comes up
+ * 0.6 of the font size, easing out, as it fades in; a bursting one grows from its middle (`burstScale`), fading in over
+ * the first 30% of its time. */
+export function riseWords(c: Clip, local: number): { s: string; word: boolean; dy: number; scale: number; opacity: number }[] | null {
+  const text = c.text?.content ?? "", fi = c.fade_in ?? 0, burst = c.in_style === "burst";
+  if (!(fi > 0) || (c.in_style !== "rise" && !burst) || local >= fi) return null;
   const parts = text.match(/\S+|\s+/g) ?? [];
   const n = parts.filter(p => /\S/.test(p)).length, d = n > 1 ? fi * 0.4 : fi;
   let j = 0;
   return parts.map(s => {
-    if (!/\S/.test(s)) return { s, word: false, dy: 0, opacity: 1 };
+    if (!/\S/.test(s)) return { s, word: false, dy: 0, scale: 1, opacity: 1 };
     const st = n > 1 ? (fi - d) * j / (n - 1) : 0; j++;
     const u = clamp01((local - st) / d);
-    return { s, word: true, dy: 0.6 * (1 - u) ** 3, opacity: u };
+    return burst ? { s, word: true, dy: 0, scale: burstScale(u), opacity: clamp01(u / 0.3) } : { s, word: true, dy: 0.6 * (1 - u) ** 3, scale: 1, opacity: u };
   });
 }
 
