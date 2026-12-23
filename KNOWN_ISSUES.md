@@ -28,7 +28,12 @@
   - A keyframed clip keeps its own size: zoom only fades it.
   - A title's box is a little larger in the preview than in the export (CSS padding against drawtext's box border; this was already so before transitions).
 - Canva-style animation and turning titles (v1.204.0):
-  - Per-letter and per-word motion (Canva's Ascend, Burst, Tectonic) and the Flow, Stack, Chop and Match-and-move transitions aren't built.
+  - Per-letter motion and the other per-word styles (Canva's Burst, Tectonic) and the Flow, Stack, Chop and Match-and-move transitions aren't built. "Rise word by word" (Ascend) is, since v1.206.0.
+  - Rise word by word (v1.206.0):
+    - In the export, a title's box comes in piece by piece with its words; the preview keeps the box still.
+    - A gradient title shows plain while rising in the preview.
+    - Titles with more than 60 pieces (words, plus lines with no words) appear word by word instead, without rising.
+    - Each word is cut out half-way through the spaces around it, so a long outline or glow from one word can ride along with the next.
   - Captions that highlight the spoken word don't turn or animate.
   - The preview draws a wipe's edge sharp. The export softens it over 1.5% of what it crosses, and works the wipe out on a quarter-size frame.
   - While a title wipes in or out, the preview shows a gradient title in its plain colour.

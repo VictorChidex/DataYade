@@ -112,3 +112,32 @@ def test_title_animations(ctx):
     assert wipe[0] < 0.75 * wipe_done[0] and wipe[2] < wipe_done[2] - 5, (wipe, wipe_done)  # revealed from the left
     assert 1.05 < big[0] / small[0] < 1.12, (big, small)                                  # breathing: 104% then 96%
     assert bounce[3] < bounce_done[3] - 20 and abs(bounce_done[3] - H / 2) < 6, (bounce, bounce_done)   # dropping in from above
+
+
+def _box_in(frame, x0, x1, lo=60):
+    ys, n = [], 0
+    for y in range(H):
+        for x in range(int(x0), int(x1)):
+            i = (y * W + x) * 3
+            if frame[i] > lo and frame[i + 1] > lo and frame[i + 2] > lo:
+                ys.append(y); n += 1
+    return ((min(ys) + max(ys)) / 2, n) if ys else (None, 0)
+
+
+def test_rise_word_by_word(ctx):
+    from app.renderer import rise_tiles, rise_times
+    assert rise_times(3, 2.0) == [(0.0, 0.8), (0.6, 0.8), (1.2, 0.8)] and rise_times(1, 1.0) == [(0.0, 1.0)]
+    tiles = rise_tiles("ab cd\n\nef", lambda s: 10 * len(s), lambda line: 50 - 5 * len(line), [20, 40, 60], 100, 80)
+    assert [t[:4] for t in tiles] == [(0, 0, 50, 30), (50, 0, 50, 30), (0, 30, 100, 20), (0, 50, 100, 30)]   # cut in the space; covers it all
+    assert [t[4] for t in tiles] == [True, True, False, True]
+    clip = {"id": "R", "start": 0, "duration": 3, "fade_in": 2, "in_style": "rise",
+            "text": {"content": "HH HH HH", "size": 160, "position": "center", "box": False}}
+    early, mid, done = _export(ctx, [{"id": "t", "kind": "text", "clips": [clip]}], at=(0.3, 0.8, 2.5))
+    full = _box(done)
+    a, b = full[2] - full[0] / 2, full[2] + full[0] / 2
+    third = [(a + (b - a) * i / 3, a + (b - a) * (i + 1) / 3) for i in range(3)]
+    w = [[_box_in(fr, *third[i], lo=30) for i in range(3)] for fr in (early, mid, done)]
+    assert w[0][0][1] > 30 and w[0][1][1] == 0 and w[0][2][1] == 0, w[0]          # only the first word yet
+    assert w[1][1][1] > 30 and w[1][2][1] == 0, w[1]                                # the second is on its way, the third not yet
+    assert w[1][1][0] > w[1][0][0] + 4, w[1]                                        # ... and still lower than the first (about 7 px)
+    assert abs(w[2][0][0] - w[2][2][0]) < 1 and abs(w[2][0][0] - H / 2) < 6, w[2]   # all landed on one line

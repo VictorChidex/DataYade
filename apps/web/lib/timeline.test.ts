@@ -1159,3 +1159,16 @@ test("transitions and title animations follow the export's curves", () => {
   assert.deepEqual([0.1, 0.45, 0.7].map(l => T.typedChars(wd, l)), [2, 4, 8], "word by word, across lines");
   assert.equal(T.typedChars(clip({ text: { content: "Hi", size: 72, color: "#fff", position: "bottom", box: false } }), 0), 2);
 });
+
+test("titles rise in word by word, on the export's times", () => {
+  const c = { id: "r", start: 0, duration: 3, fade_in: 2, in_style: "rise", text: { content: "HH HH\nHH" } } as unknown as T.Clip;
+  assert.equal(T.riseWords(c, 2), null, "landed");
+  assert.equal(T.riseWords({ ...c, in_style: "words" } as T.Clip, 0.5), null);
+  const at = (s: number) => T.riseWords(c, s)!.filter(p => p.word);
+  assert.deepEqual(T.riseWords(c, 0)!.map(p => p.s), ["HH", " ", "HH", "\n", "HH"]);
+  const [a, b, d] = at(0.8);   // words start at 0, 0.6, 1.2 and take 0.8 s
+  assert.equal(a.opacity, 1); assert.equal(a.dy, 0);
+  assert.ok(Math.abs(b.opacity - 0.25) < 1e-9 && Math.abs(b.dy - 0.6 * 0.75 ** 3) < 1e-9, JSON.stringify(b));
+  assert.equal(d.opacity, 0); assert.equal(d.dy, 0.6);
+  assert.ok(T.TITLE_ONLY.includes("rise") && T.TITLE_IN_STYLES.rise === "Rise word by word" && !T.TITLE_OUT_STYLES.rise);
+});

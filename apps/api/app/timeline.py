@@ -9,7 +9,7 @@ MAX_TIMELINE_SECONDS = 3600
 EXTRUDE_DIRS = {"down-right": (1, 1), "down-left": (-1, 1), "up-right": (1, -1), "up-left": (-1, -1), "down": (0, 1), "up": (0, -1)}
 
 
-TITLE_ONLY = ("typewriter", "words", "lines", "stomp", "bounce", "tumble", "flicker")
+TITLE_ONLY = ("typewriter", "words", "lines", "rise", "stomp", "bounce", "tumble", "flicker")
 
 
 class SpinKey(BaseModel):
@@ -153,7 +153,7 @@ class Clip(BaseModel):
     in_style: Literal["fade", "slide-left", "slide-right", "slide-up", "slide-down", "zoom",
                       "wipe-left", "wipe-right", "wipe-up", "wipe-down", "circle",
                       "color-left", "color-right", "color-up", "color-down",
-                      "typewriter", "words", "lines", "stomp", "bounce", "tumble", "flicker"] = Field(
+                      "typewriter", "words", "lines", "rise", "stomp", "bounce", "tumble", "flicker"] = Field(
         default="fade", description="How the clip comes in over fade_in seconds: fade, slide, zoom (a pop on titles), line/circle/colour "
                                     "wipes; titles also: typewriter, words, lines (one at a time), stomp, bounce, tumble, flicker")
     out_style: Literal["fade", "slide-left", "slide-right", "slide-up", "slide-down", "zoom",

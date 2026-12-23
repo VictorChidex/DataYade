@@ -285,7 +285,12 @@ Phase 4: motion typography. Rotation (a drag handle and an angle), rotation keyf
 - Rotation (a drag handle and keyframes), bounce and per-letter effects come next.
 
 ### Next phase
-Phase 4b covers:
-- rotating titles: a drag handle, an angle slider, and angle keyframes, as asked earlier;
-- more animations: bounce, per-letter fade, blur in;
+Phase 4b (above) built rotating titles and bounce.
+
+## Phase 4c: titles rise in word by word (v1.206.0)
+- "Rise word by word" (Canva's Ascend) comes in one word at a time: each fades in while coming up 0.6 of the font size, easing out. Each word takes 40% of the time, and the last one lands at the end.
+- The export cuts the title into word tiles (`rise_tiles`) and moves each one. The preview moves each word as an inline block (`riseWords`).
+
+### Next phase
+- per-letter fade and blur in;
 - spoken-word captions with animations.

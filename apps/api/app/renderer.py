@@ -58,6 +58,8 @@ def _title_motion(f: list[str], k: int, c, layer: str, under: str, font_file: st
     sp, chain = c.text, []
     if c.fade_in > 0 and c.in_style in ("typewriter", "words", "lines"):
         layer = _reveal(f, k, c, layer, font_file, W, H, FPS)
+    if c.fade_in > 0 and c.in_style == "rise":
+        layer = _rise(f, k, c, layer, font_file, W, H, FPS)
     if wiping(c):
         layer = _wipe(f, f"t{k}w", c, layer, bounds, W, H, FPS)
     quick = {"zoom": 0.3, "stomp": 0.3, "bounce": 0.25}   # these show themselves early and keep moving
@@ -138,6 +140,74 @@ def reveal_steps(content: str, style: str, dur: float, widths) -> list[list[tupl
     for j, (i, piece) in enumerate(pieces):
         out[i].append((dur * j / n, widths(piece)))
     return out
+
+
+RISE_SPAN, RISE_DROP, RISE_MAX = 0.4, 0.6, 60   # each word's share of the time; how far below it starts (x the font size); most pieces
+
+
+def rise_times(n: int, dur: float) -> list[tuple[float, float]]:
+    """(start, length) of each of `n` words rising in over `dur` seconds: one after another, overlapping, the last
+    landing at `dur`. The editor's preview (`riseWords`) uses the same times."""
+    if n <= 1:
+        return [(0.0, dur)] * n
+    d = dur * RISE_SPAN
+    return [((dur - d) * j / (n - 1), d) for j in range(n)]
+
+
+def rise_tiles(content: str, widths, left_of, centres, W: int, H: int) -> list[tuple[int, int, int, int, bool]]:
+    """Cut a title's layer into one tile per word (x, y, w, h, is_word), in reading order: each line's band split
+    half-way through the spaces between words, the first word reaching the left edge and the last the right edge, so
+    the tiles cover the whole layer. A line with no words is one still tile."""
+    lines, out = content.split("\n"), []
+    for i, line in enumerate(lines):
+        top = 0 if i == 0 else int((centres[i - 1] + centres[i]) / 2)
+        bot = H if i == len(lines) - 1 else int((centres[i] + centres[i + 1]) / 2)
+        top, bot = top // 2 * 2, (bot + 1) // 2 * 2 if i == len(lines) - 1 else bot // 2 * 2
+        if bot <= top:
+            continue
+        x, cuts = left_of(line), []
+        for tok in re.findall(r"\S+\s*|\s+", line):
+            core = tok.rstrip()
+            if core:
+                cuts.append(x + widths(core) + (widths(tok) - widths(core)) / 2)
+            x += widths(tok)
+        if not cuts:
+            out.append((0, top, W, bot - top, False))
+            continue
+        edges = [0] + [min(W, max(0, int(v) // 2 * 2)) for v in cuts[:-1]] + [W]
+        out += [(a, top, b - a, bot - top, True) for a, b in zip(edges, edges[1:]) if b > a]
+    return out
+
+
+def _rise(f: list[str], k: int, c, layer: str, font_file: str, W: int, H: int, FPS: int) -> str:
+    """Words rise into place one after another, each fading in as it comes up from below (Canva's "Ascend"). The
+    layer is cut into word tiles (`rise_tiles`), and each tile is laid back on a clear frame with its own fade and lift."""
+    sp, px = c.text, H / 1080
+    size = sp.size * px
+    adv, upem, line_units = advances(font_file)
+    width = lambda text: sum(adv.get(ord(ch), adv.get(-1, upem // 2)) for ch in text) / upem * size   # noqa: E731
+    lines = sp.content.split("\n")
+    pitch = line_units / upem * size + sp.line_spacing * px
+    mid = H * ({"top": 0.12, "center": 0.5, "bottom": 0.88}[sp.position] + sp.offset_y)
+    centres = [mid + (i - (len(lines) - 1) / 2) * pitch for i in range(len(lines))]
+    tiles = rise_tiles(sp.content, width, lambda line: W / 2 - width(line) / 2, centres, W, H)
+    if not tiles or len(tiles) > RISE_MAX:   # too many pieces for one picture: words appear in turn instead
+        return _reveal(f, k, c.model_copy(update={"in_style": "words"}), layer, font_file, W, H, FPS)
+    times = iter(rise_times(sum(1 for t in tiles if t[4]), c.fade_in))
+    f.append(f"[{layer}]split={len(tiles)}" + "".join(f"[t{k}q{j}]" for j in range(len(tiles))))
+    f.append(f"color=c=black@0:s={W}x{H}:r={FPS}:d={c.duration:.3f},format=yuva420p[t{k}q0b]")
+    cur = f"t{k}q0b"
+    drop = RISE_DROP * size
+    for j, (x, y, w, h, word) in enumerate(tiles):
+        chain, oy = f"crop={w}:{h}:{x}:{y}", str(y)
+        if word:
+            st, d = next(times)
+            chain += f",fade=t=in:st={st:.3f}:d={d:.3f}:alpha=1"
+            oy = f"{y}+{drop:.1f}*pow(1-clip((t-{st:.3f})/{d:.3f},0,1),3)"
+        f.append(f"[t{k}q{j}]{chain}[t{k}q{j}c]")
+        f.append(f"[{cur}][t{k}q{j}c]overlay=x={x}:y='{oy}':eof_action=pass[t{k}q{j + 1}b]")
+        cur = f"t{k}q{j + 1}b"
+    return cur
 
 
 def _reveal(f: list[str], k: int, c, layer: str, font_file: str, W: int, H: int, FPS: int) -> str:

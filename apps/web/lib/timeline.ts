@@ -378,9 +378,9 @@ export const toggleTrack = (tl: Timeline, trackId: string, key: "locked" | "hidd
 
 export type WipeStyle = "wipe-left" | "wipe-right" | "wipe-up" | "wipe-down" | "circle" | "color-left" | "color-right" | "color-up" | "color-down";
 export type OutStyle = "fade" | "slide-left" | "slide-right" | "slide-up" | "slide-down" | "zoom" | WipeStyle | "tumble" | "flicker";
-export type InStyle = OutStyle | "typewriter" | "words" | "lines" | "stomp" | "bounce";
+export type InStyle = OutStyle | "typewriter" | "words" | "lines" | "rise" | "stomp" | "bounce";
 /** Styles only titles can use (the export refuses them on video tracks). */
-export const TITLE_ONLY: InStyle[] = ["typewriter", "words", "lines", "stomp", "bounce", "tumble", "flicker"];
+export const TITLE_ONLY: InStyle[] = ["typewriter", "words", "lines", "rise", "stomp", "bounce", "tumble", "flicker"];
 const WIPE_NAMES: Record<WipeStyle, string> = { "wipe-right": "Wipe right", "wipe-left": "Wipe left", "wipe-up": "Wipe up", "wipe-down": "Wipe down", circle: "Circle wipe",
   "color-right": "Colour wipe right", "color-left": "Colour wipe left", "color-up": "Colour wipe up", "color-down": "Colour wipe down" };
 const SLIDE_NAMES = { "slide-left": "Slide left", "slide-right": "Slide right", "slide-up": "Slide up", "slide-down": "Slide down" } as const;
@@ -388,7 +388,7 @@ const SLIDE_NAMES = { "slide-left": "Slide left", "slide-right": "Slide right", 
 export const OUT_STYLES: Partial<Record<InStyle, string>> = { fade: "Fade", ...SLIDE_NAMES, zoom: "Zoom", ...WIPE_NAMES };
 /** Titles coming in (Canva-style entrances included) and going out. */
 export const TITLE_IN_STYLES: Partial<Record<InStyle, string>> = { fade: "Fade", ...SLIDE_NAMES, zoom: "Pop", stomp: "Stomp", bounce: "Bounce", tumble: "Tumble",
-  flicker: "Neon flicker", typewriter: "Typewriter", words: "Word by word", lines: "Line by line", ...WIPE_NAMES };
+  flicker: "Neon flicker", typewriter: "Typewriter", words: "Word by word", lines: "Line by line", rise: "Rise word by word", ...WIPE_NAMES };
 export const TITLE_OUT_STYLES: Partial<Record<InStyle, string>> = { fade: "Fade", ...SLIDE_NAMES, zoom: "Zoom", tumble: "Tumble", flicker: "Neon flicker", ...WIPE_NAMES };
 export const STYLE_NAMES: Record<InStyle, string> = { ...OUT_STYLES, ...TITLE_OUT_STYLES, ...TITLE_IN_STYLES } as Record<InStyle, string>;
 export const LOOPS = { none: "Nothing", breathe: "Breathe (grow and shrink)", sway: "Sway (rock side to side)", float: "Float (bob up and down)" } as const;
@@ -535,6 +535,24 @@ export function typedChars(c: Clip, local: number): number {
   }
   const shown = Math.floor((Math.max(0, local) / fi) * pieces.length + 1e-9) + 1;   // piece j appears at fi * j / n
   return shown >= pieces.length ? text.length : pieces[Math.min(shown, pieces.length) - 1];
+}
+
+/** A title rising in word by word ("rise"): each piece of the text with how far below its place it still is (in em)
+ * and how see-through, at clip time `local`; null when the title isn't rising now. Spaces and line breaks are plain
+ * pieces (dy 0, opacity 1). Same times and curve as the export (`rise_times`): each word takes 40% of the time, they
+ * start evenly one after another, the last landing at the end; it comes up 0.6 of the font size, easing out, as it fades in. */
+export function riseWords(c: Clip, local: number): { s: string; word: boolean; dy: number; opacity: number }[] | null {
+  const text = c.text?.content ?? "", fi = c.fade_in ?? 0;
+  if (!(fi > 0) || c.in_style !== "rise" || local >= fi) return null;
+  const parts = text.match(/\S+|\s+/g) ?? [];
+  const n = parts.filter(p => /\S/.test(p)).length, d = n > 1 ? fi * 0.4 : fi;
+  let j = 0;
+  return parts.map(s => {
+    if (!/\S/.test(s)) return { s, word: false, dy: 0, opacity: 1 };
+    const st = n > 1 ? (fi - d) * j / (n - 1) : 0; j++;
+    const u = clamp01((local - st) / d);
+    return { s, word: true, dy: 0.6 * (1 - u) ** 3, opacity: u };
+  });
 }
 
 /** 0..1 opacity/gain multiplier of a clip's fades at time t. */

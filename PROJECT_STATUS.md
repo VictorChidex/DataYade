@@ -51,6 +51,15 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Titles that rise in word by word (v1.206.0, typography phase 4c)
+- **Model:** `in_style` "rise" (titles only).
+- **Export:** `rise_tiles` cuts the title's layer into one tile per word: each line's band is split half-way through the spaces, so the tiles cover the whole layer. `rise_times` gives each word its start and length. `_rise` lays every tile on a clear frame with its own alpha fade and an easing lift, then the usual fades, turning and slides follow. More than 60 tiles fall back to word by word.
+- **Preview:** `riseWords` gives each word its lift (in em) and opacity on the same times. The title shows the words as inline blocks while rising.
+- **Checked:**
+  - `test_canva_motion.py::test_rise_word_by_word` checks the times, the tiles, and an export: the first word alone at 0.3 s, the second still lower at 0.8 s with the third not there, and all on one line when done.
+  - A web test checks the same curve.
+  - In the browser, "Line one / Line two" in the Canva test project matched between the preview and the export at 0.53 s (`docs/guide/35`).
+
 ## AI voice in many English accents (v1.205.0)
 - **Engine:** `aiaudio.PiperEngine` runs `data/tools/piper/piper.exe` once per voiceover, with the script on stdin, `--speaker` for multi-speaker voice files and `--length_scale` for speed. `VoiceRouter` sends each voice to Kokoro or Piper and is ready when either is.
 - **Catalogue:** `aiaudio._P` lists 54 Piper voices. Each has an accent, a gender, a model and a speaker. Accents come from the corpora's own speaker lists (VCTK `speaker-info.txt`, CMU ARCTIC, the L2-ARCTIC paper).

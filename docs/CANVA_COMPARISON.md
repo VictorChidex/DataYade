@@ -53,7 +53,7 @@ Typewriter (letters), Word by word, Line by line.
 | Tumble / Roll | rolls in upside down and lands upright | ✅ v1.204.0: Tumble (uses rotation) |
 | Neon | flickers on like a sign | ✅ v1.204.0: Flicker |
 | Breathe | gently grows and shrinks while it shows | ✅ v1.204.0: "While showing: Breathe" (with Sway and Float) |
-| Ascend | words rise one by one | ❌ not yet (each word needs its own movement) |
+| Ascend | words rise one by one | ✅ v1.206.0 "Rise word by word" |
 | Block, Burst, Shift, Tectonic, Scrapbook | stylised entrances | ❌ not yet |
 | Motion path ("Create an animation") | drag an element along a path | Partly: video clips have position, size and opacity keyframes; titles have angle keyframes (v1.204.0) |
 

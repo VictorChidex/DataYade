@@ -735,6 +735,7 @@ export default function Editor() {
                 const m = moving ? T.clipMotion(c, t) : { opacity: 1, dx: 0, dy: 0, scale: 1, angle: 0 };
                 const w = moving ? T.clipWipe(c, t) : null;
                 const typed = moving ? T.typedChars(c, t - c.start) : c.text.content.length;
+                const rising = moving ? T.riseWords(c, t - c.start) : null;
                 return (
                 <div key={c.id} data-testid="preview-title" data-clip-id={c.id} title="Drag up or down to move this title"
                   onMouseDown={e => onTitleDown(e, c)}
@@ -742,12 +743,14 @@ export default function Editor() {
                   {sel === c.id && moving && <span data-testid="turn-handle" title="Drag to turn the title (Shift: 15° steps)" onMouseDown={e => onTurnDown(e, c)}
                     className="pointer-events-auto absolute left-1/2 top-0 h-3 w-3 -translate-x-1/2 -translate-y-[170%] cursor-grab rounded-full border border-white bg-accent" />}
                   <span data-testid={w ? "wiping" : undefined} className={w ? "relative inline-block" : undefined}>
-                  <span style={{ ...(c.text.box ? { background: "#0008", padding: "0.1em 0.3em" } : {}), ...(w ? { display: "inline-block", clipPath: w.show } : {}) }}>{typed < c.text.content.length
+                  <span style={{ ...(c.text.box ? { background: "#0008", padding: "0.1em 0.3em" } : {}), ...(w ? { display: "inline-block", clipPath: w.show } : {}) }}>{rising
+                    ? rising.map((p, k) => p.word ? <span key={k} data-testid="rising-word" style={{ display: "inline-block", transform: `translateY(${p.dy}em)`, opacity: p.opacity }}>{p.s}</span> : p.s)
+                    : typed < c.text.content.length
                     ? <>{c.text.content.slice(0, typed)}<span data-testid="untyped" style={{ visibility: "hidden" }}>{c.text.content.slice(typed)}</span></>
                     : T.highlightPieces(c, t).map(([s, hi], k) => hi
                     ? <span key={k} data-testid="spoken-word" style={{ color: c.text!.highlight }}>{s}</span> : s)}</span>
                   {w?.band && <span aria-hidden data-testid="wipe-band" className="absolute inset-0" style={{ background: w.color, clipPath: w.band }} />}</span>
-                  {T.gradientCss(c.text) && !w && <div aria-hidden data-testid="gradient-letters" className="pointer-events-none absolute inset-0" style={{ textShadow: "none" }}>
+                  {T.gradientCss(c.text) && !w && !rising && <div aria-hidden data-testid="gradient-letters" className="pointer-events-none absolute inset-0" style={{ textShadow: "none" }}>
                     <span style={{ ...T.gradientCss(c.text), ...(c.text.box ? { padding: "0.1em 0.3em" } : {}) }}>{c.text.content.slice(0, typed)}<span style={{ visibility: "hidden" }}>{c.text.content.slice(typed)}</span></span></div>}</div>); })())}
               {nudgeTip && <div data-testid="nudge-tip" className="absolute right-2 top-2 rounded bg-black/80 px-1.5 py-0.5 text-[11px] text-white">Nudge {nudgeTip}</div>}
             </div>
@@ -1378,8 +1381,8 @@ function FxPanel(p: { clip: T.Clip; playheadLocal: number; btn: string; onFx: (x
 
 const TRANSITION_ICONS: Record<T.InStyle, string> = { fade: "◐", "slide-left": "←", "slide-right": "→", "slide-up": "↑", "slide-down": "↓", zoom: "⤢",
   "wipe-left": "⇤", "wipe-right": "⇥", "wipe-up": "⤒", "wipe-down": "⤓", circle: "◯", "color-left": "▌", "color-right": "▐", "color-up": "▀", "color-down": "▄",
-  typewriter: "⌨", words: "¶", lines: "☰", stomp: "⬇", bounce: "⤵", tumble: "↻", flicker: "✷" };
-const LONG_IN = ["typewriter", "words", "lines"], ONE_SECOND = ["bounce", "flicker", "tumble"];
+  typewriter: "⌨", words: "¶", lines: "☰", rise: "⇡", stomp: "⬇", bounce: "⤵", tumble: "↻", flicker: "✷" };
+const LONG_IN = ["typewriter", "words", "lines", "rise"], ONE_SECOND = ["bounce", "flicker", "tumble"];
 
 type Turn = { local: number; setAngle: (a: number) => void; addKey: () => void; setText: (p: Partial<T.TextSpec>) => void };
 

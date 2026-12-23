@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.206.0 — Titles that rise in word by word
+- **"Rise word by word"** is a new way for titles to come in (Canva's "Ascend"): each word comes up from a little below its place and fades in, one after another, overlapping, until the last word lands at the end of the "Comes in" time.
+  - Choose it under Transitions and animation → Comes in. It starts at 1.5 s, like the other word and letter styles.
+  - It shows as ⇡ on the timeline.
+  - The preview and the export use the same timing: each word takes 40% of the time and rises 0.6 of the font size, slowing as it lands.
+
 ## 1.205.0 — AI voice in many English accents
 - **Pick an accent in the AI voice window**, then a voice in it:
   - American, Canadian, English (southern England, northern England, Manchester, Cumbria), Scottish, Welsh, Irish, Northern Irish, Australian, New Zealand, South African and Indian; 42 voices, women and men.
