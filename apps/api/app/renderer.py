@@ -157,6 +157,26 @@ def gradient_line(direction: str, left: float, top: float, right: float, bottom:
     return (int(round(a[0])), int(round(a[1]))), (int(round(b[0])), int(round(b[1])))
 
 
+def gradient_radial(left: float, top: float, right: float, bottom: float, W: int, H: int) -> tuple[tuple[int, int], tuple[int, int]]:
+    """A radial gradient over the text block, as CSS's "circle farthest-corner at center": its middle, and a point at
+    the block's half-diagonal from it (FFmpeg's radial gradient reaches its last colour at that distance). The point
+    must lie inside the frame (FFmpeg mishandles one on or past the edge), so it goes the way with the most room; a
+    block bigger than the frame gets a slightly smaller circle."""
+    cx, cy = (left + right) / 2, (top + bottom) / 2
+    r = math.hypot(right - left, bottom - top) / 2
+    cx, cy = min(max(cx, 0), W - 1), min(max(cy, 0), H - 1)
+    best = (0.0, (1.0, 0.0))
+    for k in range(16):   # the direction with the most room before the frame's edge
+        dx, dy = math.cos(k * math.pi / 8), math.sin(k * math.pi / 8)
+        room = min((W - 1 - cx) / dx if dx > 1e-9 else cx / -dx if dx < -1e-9 else math.inf,
+                   (H - 1 - cy) / dy if dy > 1e-9 else cy / -dy if dy < -1e-9 else math.inf)
+        if room > best[0]:
+            best = (room, (dx, dy))
+    room, (dx, dy) = best
+    d = min(r, room)
+    return (int(round(cx)), int(round(cy))), (int(round(cx + dx * d)), int(round(cy + dy * d)))
+
+
 def title_bounds(sp, font_file: str, W: int, H: int) -> tuple[float, float, float, float]:
     """Roughly where a title's letters, box and effects are on its layer (left, top, right, bottom in px): what a wipe
     crosses. Uses the font's own widths and line height."""
@@ -1227,8 +1247,10 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                 top, bot = int(round(mid - tall / 2)), int(round(mid + tall / 2))
                 cols = ":".join(f"c{i}=0x{c[1:]}" for i, c in enumerate(sp.gradient))
                 clip = f"s={W}x{H}:r={FPS}:d={c.duration:.3f}"
-                (x0, y0), (x1, y1) = gradient_line(sp.gradient_dir, W / 2 + sx - lay.block / 2, top, W / 2 + sx + lay.block / 2, bot)
-                f.append(f"gradients={clip}:{cols}:n={len(sp.gradient)}:x0={x0}:y0={y0}:x1={x1}:y1={y1}:speed=0,format=rgba[t{k}gr]")
+                edges = (W / 2 + sx - lay.block / 2, top, W / 2 + sx + lay.block / 2, bot)
+                radial = sp.gradient_dir == "radial"
+                (x0, y0), (x1, y1) = gradient_radial(*edges, W, H) if radial else gradient_line(sp.gradient_dir, *edges)
+                f.append(f"gradients={clip}:{cols}:n={len(sp.gradient)}:x0={x0}:y0={y0}:x1={x1}:y1={y1}{':type=radial' if radial else ''}:speed=0,format=rgba[t{k}gr]")
                 f.append(f"color=c=black:{clip},{draw('white')},format=gray[t{k}m]")
                 f.append(f"[t{k}gr][t{k}m]alphamerge,setpts=PTS+{t0:.3f}/TB[t{k}gf]")
                 f.append(f"[{last}][t{k}gf]overlay=0:0:eof_action=pass:{on}[t{k}g2]")

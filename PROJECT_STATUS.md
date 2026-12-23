@@ -63,6 +63,16 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Radial gradients on titles (v1.232.0)
+- **Timeline:** `gradient_dir` takes "radial".
+- **Export:** FFmpeg's `gradients` filter, `type=radial`. `renderer.gradient_radial` gives the block's middle and a point at half its diagonal, CSS's "circle farthest-corner". That point is kept inside the frame, the way with the most room, because FFmpeg mishandles one on or past the edge (measured: a point at x=W gave a radius of 15 px instead of 112).
+- **Preview:** `radial-gradient(circle farthest-corner at 50% 50%, …)`. The panel has a fourth "Runs" button, ◎ "Out from the middle".
+- **Checked:**
+  - FFmpeg's radial geometry was measured first (the radius is the distance to the second point).
+  - Tests: an export with red in the middle of the word and blue at both ends; the point at the half-diagonal and inside the frame; the CSS. 312 web tests pass.
+  - In the browser, a three-colour radial title and a boxed two-line one matched export frames. The panel showed the radial button selected.
+  - The API contract was regenerated.
+
 ## Boxes rise with their words (v1.231.0)
 - **Editor:** while a boxed title rises, its box background is turned off and drawn as tiles instead.
   - `riseTiles` in `lib/timeline.ts` cuts them as the export's `rise_tiles`: per line, a band between the half-way points to the neighbouring lines; across it, one tile per word, cut half-way through the space after each word, the ends reaching the box's edges; a line with no words is one still tile.

@@ -7,7 +7,7 @@ export type TextSpec = { content: string; size: number; color: string; position:
   /** Effects (px on a 1080-high canvas): extra space between lines, 3D extrusion (depth, side colour, direction), glow. */
   line_spacing?: number; extrude?: number; extrude_color?: string; extrude_dir?: ExtrudeDir; glow?: number; glow_color?: string;
   /** Fill the letters top to bottom with 2–4 colours (empty: the plain colour). */
-  gradient?: string[]; gradient_dir?: "down" | "across" | "diagonal";
+  gradient?: string[]; gradient_dir?: "down" | "across" | "diagonal" | "radial";
   /** Colour of the word being spoken ("" or absent: no highlight). Needs `words`. */
   highlight?: string;
   /** When each word of `content` is spoken, [start, end] in the title's own time (in_point-based, so trims and splits keep it). */
@@ -237,8 +237,9 @@ export function extrusion(tx: Pick<TextSpec, "extrude" | "extrude_dir">): [numbe
 export function gradientCss(tx: Pick<TextSpec, "gradient" | "gradient_dir">): Record<string, string> | undefined {
   const g = tx.gradient ?? [];
   if (g.length < 2) return undefined;
-  const way = { down: "to bottom", across: "to right", diagonal: "to bottom right" }[tx.gradient_dir ?? "down"];
-  return { backgroundImage: `linear-gradient(${way}, ${g.join(", ")})`, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" };
+  const way = { down: "to bottom", across: "to right", diagonal: "to bottom right", radial: "" }[tx.gradient_dir ?? "down"];
+  const image = tx.gradient_dir === "radial" ? `radial-gradient(circle farthest-corner at 50% 50%, ${g.join(", ")})` : `linear-gradient(${way}, ${g.join(", ")})`;
+  return { backgroundImage: image, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" };
 }
 
 /** Ready-made looks for the title panel: only the effect settings change. */

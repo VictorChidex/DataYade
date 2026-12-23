@@ -1097,7 +1097,7 @@ export default function Editor() {
                         onClick={() => up({ gradient: tx.gradient?.length ? [...tx.gradient, "#ffffff"] : [tx.color, "#ff5e62"] })}>+</button>}
                       {!!tx.gradient?.length && <button className="text-[10px] text-mute hover:text-fg" onClick={() => up({ gradient: [] })}>None</button>}</div>
                     {(tx.gradient?.length ?? 0) > 1 && <div role="radiogroup" aria-label="Gradient direction" className="flex items-center gap-1 text-[11px]"><span className="mr-auto">Runs</span>
-                      {([["down", "↓", "Top to bottom"], ["across", "→", "Left to right"], ["diagonal", "↘", "Top left to bottom right"]] as const).map(([v, icon, label]) =>
+                      {([["down", "↓", "Top to bottom"], ["across", "→", "Left to right"], ["diagonal", "↘", "Top left to bottom right"], ["radial", "◎", "Out from the middle"]] as const).map(([v, icon, label]) =>
                         <button key={v} role="radio" aria-checked={(tx.gradient_dir ?? "down") === v} aria-label={label} title={label} onClick={() => up({ gradient_dir: v })}
                           className={`rounded border px-1.5 ${(tx.gradient_dir ?? "down") === v ? "border-accent text-fg" : "border-line text-mute hover:border-accent"}`}>{icon}</button>)}</div>}
                     <label className="block">Glow {tx.glow ?? 0}<input aria-label="Glow" type="range" min={0} max={60} value={tx.glow ?? 0} className="w-full" onChange={e => up({ glow: +e.target.value })} /></label>

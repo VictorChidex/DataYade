@@ -900,6 +900,8 @@ test("3D extrusion, glow and looks", () => {
   assert.equal(T.gradientCss({}), undefined);
   assert.equal(T.gradientCss({ gradient: ["#ff0000"] }), undefined, "one colour is no gradient");
   assert.equal(T.gradientCss({ gradient: ["#ff0000", "#0000ff"] })!.backgroundImage, "linear-gradient(to bottom, #ff0000, #0000ff)");
+  assert.equal(T.gradientCss({ gradient: ["#ff0000", "#0000ff"], gradient_dir: "radial" })!.backgroundImage,
+    "radial-gradient(circle farthest-corner at 50% 50%, #ff0000, #0000ff)", "out from the middle, as the export's circle to the block's corners");
   assert.equal(T.TEXT_LOOKS.chrome.spec.gradient!.length, 4);
   assert.deepEqual(T.TEXT_LOOKS.flat.spec.gradient, []);
 });

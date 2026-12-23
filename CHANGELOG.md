@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.232.0 — Radial gradients on titles
+- Gradient titles can now run **out from the middle** (◎ in the panel). The first colour sits in the middle of the title and the last at its corners, in the preview and in the export.
+
 ## 1.231.0 — Boxes rise with their words
 - In the preview, a boxed title that rises word by word now brings its box in piece by piece. Each word's part of the box rises and fades with it, as in the export. Before, the whole box was there from the start.
 

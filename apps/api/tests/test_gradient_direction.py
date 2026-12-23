@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from app import mediatools
 from app.main import app
 from tests.signup import register
-from tests.test_text_effects import RED, WHITE, _frames, _where
+from tests.test_text_effects import RED, WHITE, W, _frames, _where
 
 pytestmark = pytest.mark.skipif(not mediatools.available(), reason="FFmpeg not here")
 
@@ -31,3 +31,24 @@ def test_gradient_can_run_across_and_diagonally(ctx):
     assert red[1] < blue[1] - 30 and red[2] < blue[2] - 3, (red, blue)        # red top left, blue bottom right
     assert _where(frame, WHITE)[0] == 0
 
+
+
+def test_gradient_can_spread_out_from_the_middle(ctx):
+    BLUE = lambda r, g, b: b > 150 and r < 120 and g < 90   # noqa: E731
+    (frame,) = _frames(ctx, {"gradient": ["#ff0000", "#0000ff"], "gradient_dir": "radial"}, at=(0.5,))
+    red = _where(frame, RED)
+    assert red[0] > 100 and abs(red[1] - W / 2) < 25, red                     # red in the middle of the word
+    halves = [0, 0]
+    for i in range(0, len(frame), 3):
+        if BLUE(frame[i], frame[i + 1], frame[i + 2]):
+            halves[(i // 3) % W >= W / 2] += 1
+    assert halves[0] > 100 and halves[1] > 100, halves                        # blue at both ends, not one side
+
+
+def test_radial_gradient_point_stays_inside_the_frame():
+    from app.renderer import gradient_radial
+    (cx, cy), (x1, y1) = gradient_radial(100, 40, 300, 100, 640, 360)
+    assert (cx, cy) == (200, 70)
+    assert abs(((x1 - cx) ** 2 + (y1 - cy) ** 2) ** 0.5 - (200 ** 2 + 60 ** 2) ** 0.5 / 2) < 1.5, (x1, y1)   # the half-diagonal
+    (cx, cy), (x1, y1) = gradient_radial(-200, 0, 840, 360, 640, 360)       # wider than the frame
+    assert 0 <= x1 <= 639 and 0 <= y1 <= 359, (x1, y1)
