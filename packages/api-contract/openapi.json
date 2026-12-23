@@ -209,6 +209,21 @@
     "title": "Body_upload_api_v1_workspaces__workspace_id__assets_post",
     "type": "object"
    },
+   "Body_upload_font_api_v1_fonts_workspaces__workspace_id__uploads_post": {
+    "properties": {
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "format": "binary",
+      "title": "File",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_upload_font_api_v1_fonts_workspaces__workspace_id__uploads_post",
+    "type": "object"
+   },
    "BookendsIn": {
     "properties": {
      "intro": {
@@ -6078,6 +6093,171 @@
      }
     },
     "summary": "Get Taxonomy",
+    "tags": [
+     "fonts"
+    ]
+   }
+  },
+  "/api/v1/fonts/workspaces/{workspace_id}/uploads": {
+   "get": {
+    "description": "The fonts this workspace uploaded, newest first.",
+    "operationId": "uploads_api_v1_fonts_workspaces__workspace_id__uploads_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Uploads",
+    "tags": [
+     "fonts"
+    ]
+   },
+   "post": {
+    "description": "Add a TTF, OTF or WOFF file to the workspace's fonts. It's checked first (a real single font, its embedding\nsetting allows use); styles of one family (bold, italic) join that family.",
+    "operationId": "upload_font_api_v1_fonts_workspaces__workspace_id__uploads_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_upload_font_api_v1_fonts_workspaces__workspace_id__uploads_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Upload Font",
+    "tags": [
+     "fonts"
+    ]
+   }
+  },
+  "/api/v1/fonts/workspaces/{workspace_id}/uploads/{family_id}": {
+   "delete": {
+    "description": "Remove an uploaded font (every style of it). Titles that used it are drawn in the default font.",
+    "operationId": "delete_font_api_v1_fonts_workspaces__workspace_id__uploads__family_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "family_id",
+      "required": true,
+      "schema": {
+       "title": "Family Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Font",
     "tags": [
      "fonts"
     ]

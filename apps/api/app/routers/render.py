@@ -209,6 +209,8 @@ async def make_thumbnail(workspace_id: str, project_id: str, body: ThumbIn, user
     if used >= quota:
         raise HTTPException(402, "Storage quota exceeded")
 
+    from .. import fonts as _fonts
+    _fonts.WORKSPACE.set(workspace_id)   # this workspace's uploaded fonts can be drawn (the thread pool copies the context)
     workdir = settings.render_dir / f"thumb-{uuid.uuid4().hex}"
     workdir.mkdir(parents=True, exist_ok=True)
     out = workdir / "thumb.jpg"

@@ -6,7 +6,7 @@ The professional typography brief is built in seven phases, and each phase is te
 |---|---|---|
 | 1 | Font catalogue: index, licences, classes, search API, fonts on demand | **done (v1.197.0)** |
 | 2 | Font Library screen: search, filters, live previews, compare, grid and list, favourites; picker in the editor | **done (v1.198.0)** |
-| 3 | Typography controls and effects: spacing, case, gradient, stroke, glow, 3D extrusion (depth, side colour, direction), neon, chrome and other effects; custom font upload (TTF, OTF, WOFF, WOFF2) | **3a done (v1.199.0)**: 3D, glow and neon, line spacing; **3b done (v1.200.0)**: gradients, chrome, gold; 3c next |
+| 3 | Typography controls and effects: spacing, case, gradient, stroke, glow, 3D extrusion (depth, side colour, direction), neon, chrome and other effects; custom font upload (TTF, OTF, WOFF, WOFF2) | **3a done (v1.199.0)**: 3D, glow and neon, line spacing; **3b done (v1.200.0)**: gradients, chrome, gold; **3c done (v1.201.0)**: your own fonts |
 | 4 | Motion typography: rotation (handle, slider), rotation keyframes, entrance, exit and continuous animations | planned |
 | 5 | Recommendations and pairings, 25 curated collections, presets and templates | planned |
 | 6 | Integration: thumbnail maker, captions, brand kit, studio overlays | planned |
@@ -201,3 +201,40 @@ Phase 3b: letter spacing, gradient fills, chrome and metallic looks, and uploadi
 Phase 3c covers:
 - uploading your own fonts (TTF, OTF, WOFF, WOFF2), checked before use and kept per workspace;
 - letter spacing, which needs drawing each character on its own, since FFmpeg's drawtext has no tracking setting.
+
+## Phase 3c: uploading your own fonts (v1.201.0)
+
+### What was implemented
+- **Upload:** a workspace uploads TTF, OTF or WOFF files. Each file is checked before it's kept:
+  - WOFF is unpacked with zlib, with every table's size checked so a small file can't unpack to a huge one.
+  - The result must pass `fontlib.validate` (header, table directory inside the file, cmap/name/outline tables) and be a single font.
+  - The OS/2 embedding setting must not be "restricted licence".
+- **Families:** the family name (name IDs 16/1), weight (OS/2 usWeightClass) and italic (fsSelection, or head macStyle) come from the font itself. Styles of one family share an id and appear as one font with bold and italic.
+- **Privacy:**
+  - Uploads are kept per workspace and listed only there.
+  - The font library and every family endpoint hide other workspaces' uploads.
+  - Exports and stills draw an uploaded font only for its own workspace.
+  - Deleting a workspace removes its fonts.
+- **Editor and Font library screen:** "Your fonts", an upload control (a real file input, so keyboards and screen readers reach it), Delete, and a licence reminder.
+
+### Files
+- `apps/api/app/fontupload.py` (new)
+- `app/routers/fontlib.py` (upload, list and delete, plus the privacy checks)
+- `app/fonts.py` (`WORKSPACE` context, `up-` paths), `app/jobs.py`, `app/routers/render.py`, `app/timeline.py`, `app/privacy.py`
+- `tests/test_font_upload.py`
+- `apps/web/lib/fontLibrary.ts` (`isUpload`, `uploadProblem`, licence line), `components/FontLibrary.tsx`, the editor, the dashboard link, `app/fonts/page.tsx`
+
+### Tests
+- **API:** 5 tests on real font files, covering the WOFF round trip, refusals, privacy, an export and deletion.
+- **Web:** checks run before upload.
+- **In the browser:** Special Elite was uploaded as WOFF, previewed, used on a title and exported, and the frame shows the uploaded face (`docs/guide/26`–`27`).
+
+### Outstanding issues
+- WOFF2 needs the `brotli` package, which hasn't been approved or installed.
+- Font collections aren't accepted.
+- Uploaded fonts aren't classified into the classes.
+- The licence is the uploader's responsibility beyond the embedding setting.
+- Letter spacing is still to do (drawtext has no tracking).
+
+### Next phase
+Phase 4: motion typography. Rotation (a drag handle and an angle), rotation keyframes, and title animations: typewriter, fade or slide by word, pop.

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { classGroups, libStyleNote, faceName, fileUrl, isLibrary, languagesLine, libraryCss, libraryQuery, licenceLine, NO_FILTERS, stylesLine, toggleCompare, type LibFont, type Taxonomy } from "./fontLibrary.ts";
+import { classGroups, libStyleNote, faceName, fileUrl, isLibrary, isUpload, uploadProblem, languagesLine, libraryCss, libraryQuery, licenceLine, NO_FILTERS, stylesLine, toggleCompare, type LibFont, type Taxonomy } from "./fontLibrary.ts";
 
 test("query sends only what differs from the defaults", () => {
   assert.equal(libraryQuery(NO_FILTERS), "limit=48");
@@ -11,6 +11,14 @@ test("query sends only what differs from the defaults", () => {
 
 test("library keys and names", () => {
   assert.ok(isLibrary("gf-lobster") && !isLibrary("georgia") && !isLibrary("") && !isLibrary(undefined));
+  assert.ok(isLibrary("up-1234abcd-my-font") && isUpload("up-1234abcd-my-font") && !isUpload("gf-lobster"), "uploads draw like library fonts");
+  assert.equal(uploadProblem("Brand.ttf", 50_000), "");
+  assert.equal(uploadProblem("brand.WOFF", 50_000), "");
+  assert.match(uploadProblem("brand.woff2", 50_000), /WOFF2/);
+  assert.match(uploadProblem("brand.png", 50_000), /TTF, OTF or WOFF/);
+  assert.match(uploadProblem("huge.otf", 26 * 1024 * 1024), /too large/);
+  assert.match(uploadProblem("tiny.ttf", 10), /too small/);
+  assert.match(licenceLine(font({ license: "upload" })), /Your upload/);
   assert.equal(faceName("gf-lobster"), "dy-gf-lobster");
   assert.equal(libraryCss("gf-lobster"), '"dy-gf-lobster", Arial, sans-serif');
   assert.equal(fileUrl("http://localhost:8000/api/v1", "/api/v1/fontfiles/gf-x/X.ttf"), "http://localhost:8000/api/v1/fontfiles/gf-x/X.ttf");

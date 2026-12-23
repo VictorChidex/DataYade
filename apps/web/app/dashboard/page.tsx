@@ -202,7 +202,7 @@ export default function Dashboard() {
         {voice && cur && <AiVoice ws={cur} onClose={() => { setVoice(false); load(cur); }} />}
         {cur && <button className="block text-xs text-mute underline hover:text-ink" onClick={() => setCal(true)}>Calendar</button>}
         {cal && cur && <ContentCalendar ws={cur} canEdit={canEdit} onClose={() => setCal(false)} />}
-        <Link href="/fonts" className="block text-xs text-mute underline hover:text-ink">Font library</Link>
+        <Link href={cur ? `/fonts?ws=${cur}` : "/fonts"} className="block text-xs text-mute underline hover:text-ink">Font library</Link>
         {(() => { const w = ws.find(x => x.id === cur); return w && (w.role === "owner" || w.role === "admin") ? (
           <label className="flex items-start gap-2 text-xs text-mute" title="Runs speech-to-text on this computer for every new video/audio upload and recording">
             <input type="checkbox" aria-label="Auto-transcribe new uploads" className="mt-0.5" checked={!!w.auto_captions}

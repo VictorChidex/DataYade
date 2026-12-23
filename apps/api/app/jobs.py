@@ -181,6 +181,8 @@ def _run(job_id: str) -> None:
         if job_id in _cancel:
             _finish(db, job, "cancelled"); return
         job.status = "running"
+        from . import fonts as _fonts
+        _fonts.WORKSPACE.set(job.workspace_id)   # this workspace's uploaded fonts can be drawn, nobody else's
         db.commit()
         try:
             tl = Timeline.model_validate(job.params["timeline"])

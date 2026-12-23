@@ -51,6 +51,21 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Your own fonts (v1.201.0, typography phase 3c)
+- **Upload:** `POST /fonts/workspaces/{ws}/uploads` (editor role) checks the file (`app/fontupload.py`) and stores it in `data/fonts/upload/<ws>/<family>/<sha16>.<ttf|otf>`.
+  - WOFF is unpacked to its TrueType/OpenType file.
+  - The family name, weight and italic come from the font's own name, OS/2 and head tables, so styles of one family join one id, `up-<ws8>-<family>`.
+  - A new file for a style that's already there replaces it.
+- **Listing and deleting:** `GET` and `DELETE` on the same address.
+- **Privacy:**
+  - The library search, the class counts, details, favourites and "used" never show another workspace's uploads.
+  - Exports and stills draw an uploaded font only for its own workspace. A context variable is set by the render job and the thumbnail route; others get the default font.
+  - Deleting a workspace removes its font files and anyone's favourites or use counts of them.
+- **Editor:** the font picker and the /fonts screen (`?ws=` from the dashboard) have "Your fonts" with an upload control and Delete. Uploaded fonts are previewed and used like library fonts.
+- **Checked:**
+  - 5 API tests use the Arial files Windows ships: family building, WOFF, replacing a style; restricted embedding, WOFF2, junk, cut-off TTF and cut-off WOFF refused; privacy between workspaces; an export; delete.
+  - In the browser, Special Elite was uploaded as WOFF, previewed, put on a title and exported. The frame shows the typewriter face (docs/guide/26–27).
+
 ## Gradient titles: chrome, gold, sunset (v1.200.0, typography phase 3b)
 - **How the export draws it:** FFmpeg makes a gradient picture from the top to the bottom of the title's lines, then cuts it to the shape of the letters (a white-on-black copy of them). The letters underneath are drawn invisibly, so their outline, shadow and box still show but no plain-colour edge does.
 - **How the preview draws it:** a copy of the title with the gradient clipped to its letters, laid over the shadowed letters (CSS shadows would otherwise cover it).

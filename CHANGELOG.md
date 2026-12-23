@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.201.0 — Upload your own fonts
+- **Upload fonts:** a workspace can add its own TTF, OTF and WOFF files, from "Your fonts" in the editor's font picker or on the Font library screen. Bold and italic files of the same font join one entry, using the name inside the font file.
+- **Checks before a font is kept:**
+  - it must be a real, undamaged single font (WOFF is unpacked first, with its sizes checked);
+  - fonts whose own licence setting forbids embedding are refused;
+  - WOFF2, font collections and other files get a clear message.
+- **Private to the workspace:** other workspaces can't list, open or export with its fonts, and the files have unguessable names. Up to 40 font files per workspace, 25 MB each.
+- Delete a font from "Your fonts". Deleting a workspace deletes its fonts.
+
 ## 1.200.0 — Gradient titles: chrome, gold, sunset
 - **Gradient fill:** 2–4 colours running from the top of the letters to the bottom. The outline, shadow and box keep their own colours. In the title panel, **+** adds a colour and **None** removes the gradient.
 - New ready-made looks: Chrome, Gold and Sunset. "No effects" also removes the gradient.

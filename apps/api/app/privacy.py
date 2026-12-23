@@ -130,6 +130,14 @@ def delete_workspace_data(db: Session, ws_id: str) -> dict:
         db.delete(s)
         counts["studios"] += 1
     db.execute(delete(Transcript).where(Transcript.workspace_id == ws_id))
+    from . import fontlib
+    from .models import FontFamily, FontFavorite, FontUse
+    up = list(db.scalars(select(FontFamily.id).where(FontFamily.source == "upload", FontFamily.workspace_id == ws_id)))
+    if up:   # the workspace's own fonts: files, and anyone's favourites and use counts of them
+        db.execute(delete(FontFavorite).where(FontFavorite.family_id.in_(up)))
+        db.execute(delete(FontUse).where(FontUse.family_id.in_(up)))
+        db.execute(delete(FontFamily).where(FontFamily.id.in_(up)))
+    shutil.rmtree(fontlib.library_dir() / "upload" / ws_id, ignore_errors=True)
     _drop_uploads(db, UploadSession.workspace_id == ws_id)
     for a in db.scalars(select(Asset).where(Asset.workspace_id == ws_id)):
         delete_asset_files(a)

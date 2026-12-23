@@ -38,6 +38,8 @@ LICENCE_INFO = {   # what each licence allows (all three: free for commercial us
             "note": "Free to use commercially, embed in videos and images, and redistribute; the font may not be sold on its own."},
     "Apache-2.0": {"name": "Apache License 2.0", "url": "https://www.apache.org/licenses/LICENSE-2.0", "commercial": True,
                    "note": "Free to use commercially; keep the licence and copyright notice when redistributing the font files."},
+    "upload": {"name": "Uploaded by your workspace", "url": "", "commercial": False,
+               "note": "A font you uploaded: you're responsible for having the right to use it in your videos and images."},
     "UFL": {"name": "Ubuntu Font Licence 1.0", "url": "https://ubuntu.com/legal/font-licence", "commercial": True,
             "note": "Free to use commercially and embed; modified versions must be renamed."},
 }

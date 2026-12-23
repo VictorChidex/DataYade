@@ -6,6 +6,7 @@ name (the browser finds it installed), with a generic fallback (serif, sans-seri
 A family whose regular file isn't on the computer running the API is left out of the list the editor gets, and a
 text clip that names one is drawn in the default font."""
 import logging
+from contextvars import ContextVar
 import os
 import re
 from functools import lru_cache
@@ -48,6 +49,9 @@ FAMILIES: dict[str, tuple[str, str, str, str, str, str, str]] = {
 
 log = logging.getLogger("dataYade.fonts")
 
+# The workspace an export or still is being made for: its own uploaded fonts (up-...) can be used, nobody else's.
+WORKSPACE: ContextVar[str | None] = ContextVar("font_workspace", default=None)
+
 
 def _dirs() -> list[Path]:
     """Where font files are looked for: DY_FONTS_DIR, then the system's fonts folders."""
@@ -78,7 +82,7 @@ def _find(name: str) -> str | None:
 def path(key: str, bold: bool = False, italic: bool = False) -> str | None:
     """The file to draw `key` in that style: the exact style if the family has it, else the nearest (bold italic →
     bold → italic → regular). None when the family is unknown or not installed (the caller uses the default font)."""
-    if key.startswith("gf-"):
+    if key.startswith(("gf-", "up-")):
         return library_path(key, bold, italic)
     fam = FAMILIES.get(key)
     if not fam:
@@ -121,11 +125,14 @@ def library_path(key: str, bold: bool = False, italic: bool = False) -> str | No
     from .models import FontFamily
     with SessionLocal() as db:
         fam = db.get(FontFamily, key)
-        if not fam or fam.source != "google":
+        if not fam or (fam.source == "upload" and fam.workspace_id != WORKSPACE.get()):
             return None
         st = pick_style(fam.styles, bold, italic)
         if not st:
             return None
+        if fam.source == "upload":
+            p = fontlib.library_dir() / "upload" / fam.dir / st["filename"]
+            return str(p) if p.is_file() else None
         try:
             fontlib.install(db, fam, only=[st["filename"]])
         except (ValueError, OSError) as e:

@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import {
-  CATEGORIES, classGroups, faceName, languagesLine, libraryQuery, licenceLine, NO_FILTERS, PAGE, SAMPLES, SORTS, stylesLine, toggleCompare,
+  CATEGORIES, classGroups, faceName, languagesLine, UPLOAD_TYPES, uploadProblem, libraryQuery, licenceLine, NO_FILTERS, PAGE, SAMPLES, SORTS, stylesLine, toggleCompare,
   type LibFilters, type LibFont, type LibPage, type Taxonomy,
 } from "@/lib/fontLibrary";
 import { family as loadFamily, loadAll, loadRegular } from "@/lib/fontLoader";
@@ -67,13 +67,17 @@ function Details({ id, text, onClose, onPick, onFav }: { id: string; text: strin
   );
 }
 
-export default function FontLibrary({ onPick, current }: { onPick?: (f: LibFont) => void; current?: string }) {
+export default function FontLibrary({ onPick, current, workspace }: { onPick?: (f: LibFont) => void; current?: string; workspace?: string }) {
+  const [mine, setMine] = useState<LibFont[] | null>(null);   // the workspace's uploaded fonts, when "Your fonts" is shown
+  const [showMine, setShowMine] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [tax, setTax] = useState<Taxonomy | null>(null);
   const [filters, setFilters] = useState<LibFilters>(NO_FILTERS);
   const [q, setQ] = useState("");
   const [page, setPage] = useState<LibPage | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [note, setNote] = useState("");
   const [text, setText] = useState(SAMPLES[0]);
   const [size, setSize] = useState(32);
   const [view, setView] = useState<"grid" | "list">("grid");
@@ -99,7 +103,32 @@ export default function FontLibrary({ onPick, current }: { onPick?: (f: LibFont)
   }, [filters]);
   useEffect(() => { load(0); }, [load]);
 
-  const set = (p: Partial<LibFilters>) => setFilters(f => ({ ...f, ...p }));
+  const loadMine = useCallback(async () => {
+    if (!workspace) return;
+    const r = await api<{ fonts: LibFont[] }>(`/fonts/workspaces/${workspace}/uploads`);
+    for (const f of r.fonts) seen.current.set(f.id, f);
+    setMine(r.fonts);
+  }, [workspace]);
+  useEffect(() => { loadMine().catch(() => {}); }, [loadMine]);
+  const upload = async (file: File | undefined) => {
+    if (!file || !workspace) return;
+    const bad = uploadProblem(file.name, file.size);
+    if (bad) { setErr(bad); return; }
+    setUploading(true); setErr("");
+    try {
+      const body = new FormData(); body.append("file", file);
+      const f = await api<LibFont>(`/fonts/workspaces/${workspace}/uploads`, { method: "POST", body });
+      await loadMine(); setShowMine(true); setOpen(null);
+      setErr(""); setNote(`Added ${f.name} (${f.styles.length} style${f.styles.length === 1 ? "" : "s"})`);
+    } catch (e) { setErr((e as Error).message); }
+    finally { setUploading(false); }
+  };
+  const remove = async (f: LibFont) => {
+    if (!workspace || !confirm(`Delete ${f.name} from this workspace's fonts? Titles using it will be drawn in the default font.`)) return;
+    await api(`/fonts/workspaces/${workspace}/uploads/${f.id}`, { method: "DELETE" }).catch(e => setErr((e as Error).message));
+    await loadMine().catch(() => {});
+  };
+  const set = (p: Partial<LibFilters>) => { setShowMine(false); setFilters(f => ({ ...f, ...p })); };
   const fav = async (f: LibFont) => {
     await api(`/fonts/favorites/${f.id}`, { method: f.favorite ? "DELETE" : "PUT" }).catch(e => setErr((e as Error).message));
     setPage(p => p && { ...p, fonts: filters.favorites && f.favorite ? p.fonts.filter(x => x.id !== f.id) : p.fonts.map(x => x.id === f.id ? { ...x, favorite: !x.favorite } : x) });
@@ -111,6 +140,14 @@ export default function FontLibrary({ onPick, current }: { onPick?: (f: LibFont)
   return (
     <div className="flex min-h-0 flex-1 gap-4" data-testid="font-library">
       <nav aria-label="Font classes" className="w-56 shrink-0 space-y-3 overflow-y-auto pr-1 text-sm">
+        {workspace && <div className="space-y-1 rounded border border-line p-2" data-testid="your-fonts">
+          <button className={chip(showMine) + " w-full"} aria-pressed={showMine} onClick={() => setShowMine(s => !s)}>Your fonts {mine ? <span className="opacity-60">{mine.length}</span> : null}</button>
+          <label className={`block w-full cursor-pointer rounded border border-line py-1 text-center text-xs hover:border-accent ${uploading ? "pointer-events-none opacity-50" : ""}`}>
+            {uploading ? "Checking the font…" : "Upload a font (TTF, OTF, WOFF)"}
+            <input type="file" aria-label="Upload a font" accept={UPLOAD_TYPES} className="sr-only" disabled={uploading}
+              onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; upload(f); }} /></label>
+          <p className="text-[10px] leading-snug text-mute">Only this workspace sees it. Make sure its licence lets you use it in videos.</p>
+        </div>}
         <select aria-label="Kind" className={`${inp} w-full`} value={filters.category} onChange={e => set({ category: e.target.value })}>
           {CATEGORIES.map(c => <option key={c.key} value={c.key}>{c.label}</option>)}
         </select>
@@ -148,8 +185,9 @@ export default function FontLibrary({ onPick, current }: { onPick?: (f: LibFont)
           </div>
         </div>
         <p className="mt-2 text-xs text-mute" aria-live="polite">
-          {busy && !page ? "Loading…" : page ? `${page.total.toLocaleString()} font${page.total === 1 ? "" : "s"}${selected ? ` in ${selected.label}` : ""}${filters.q ? ` matching “${filters.q}”` : ""}` : ""}
+          {showMine ? `${mine?.length ?? 0} uploaded font${mine?.length === 1 ? "" : "s"} in this workspace` : busy && !page ? "Loading…" : page ? `${page.total.toLocaleString()} font${page.total === 1 ? "" : "s"}${selected ? ` in ${selected.label}` : ""}${filters.q ? ` matching “${filters.q}”` : ""}` : ""}
           {selected?.kind === "effect" && " · this is a look DataYade draws as an effect; these fonts already have it built in"}
+          {note && !err && <span className="text-ok"> · {note}</span>}
           {err && <span className="text-accent"> · {err}</span>}
         </p>
 
@@ -161,7 +199,7 @@ export default function FontLibrary({ onPick, current }: { onPick?: (f: LibFont)
         </div>}
 
         <ul className={`mt-3 min-h-0 flex-1 overflow-y-auto ${view === "grid" ? "grid auto-rows-min grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3" : "space-y-1"}`}>
-          {page?.fonts.map(f => (
+          {(showMine ? mine ?? [] : page?.fonts ?? []).map(f => (
             <li key={f.id} className={`rounded-lg border bg-panel ${current === f.id ? "border-accent" : "border-line"} ${view === "grid" ? "p-3" : "flex items-center gap-3 px-3 py-2"}`}>
               <div className={view === "grid" ? "flex items-start justify-between gap-2" : "w-48 shrink-0"}>
                 <button className="min-w-0 text-left" onClick={() => setOpen(f.id)}>
@@ -172,16 +210,18 @@ export default function FontLibrary({ onPick, current }: { onPick?: (f: LibFont)
               </div>
               <div className={view === "grid" ? "mt-2 min-h-12" : "min-w-0 flex-1"}><Preview f={f} text={text} size={view === "grid" ? Math.min(size, 40) : size} /></div>
               <div className={`flex items-center gap-2 text-[11px] text-mute ${view === "grid" ? "mt-2" : "shrink-0"}`}>
-                <span title={licenceLine(f)} className="rounded border border-line px-1">{f.license === "Apache-2.0" ? "Apache" : f.license}</span>
+                <span title={licenceLine(f)} className="rounded border border-line px-1">{f.license === "Apache-2.0" ? "Apache" : f.license === "upload" ? "Yours" : f.license}</span>
                 <label className="flex items-center gap-1"><input type="checkbox" checked={compare.includes(f.id)} onChange={() => setCompare(c => toggleCompare(c, f.id))} />Compare</label>
                 {view === "list" && <button aria-label={f.favorite ? `Remove ${f.name} from favourites` : `Add ${f.name} to favourites`} className="text-base text-accent" onClick={() => fav(f)}>{f.favorite ? "★" : "☆"}</button>}
+                {showMine && <button className="text-[11px] underline hover:text-accent" onClick={() => remove(f)}>Delete</button>}
                 {pick && <button className="ml-auto rounded bg-accent px-2 py-0.5 font-medium text-black" onClick={() => pick(f)}>{current === f.id ? "In use" : "Use"}</button>}
               </div>
             </li>))}
-          {page && page.fonts.length < page.total && <li className={view === "grid" ? "col-span-full" : ""}>
+          {showMine && !mine?.length && <li className="text-sm text-mute">No uploaded fonts yet. Upload a TTF, OTF or WOFF file: its bold and italic files join the same font.</li>}
+          {!showMine && page && page.fonts.length < page.total && <li className={view === "grid" ? "col-span-full" : ""}>
             <button className="w-full rounded border border-line py-2 text-sm hover:border-accent disabled:opacity-50" disabled={busy} onClick={() => load(page.fonts.length)}>
               {busy ? "Loading…" : `Show ${Math.min(PAGE, page.total - page.fonts.length)} more`}</button></li>}
-          {page && !page.total && <li className="text-sm text-mute">No fonts match. Try fewer words or another class.</li>}
+          {!showMine && page && !page.total && <li className="text-sm text-mute">No fonts match. Try fewer words or another class.</li>}
         </ul>
       </section>
       {open && <Details id={open} text={text} onClose={() => setOpen(null)} onPick={pick} onFav={fav} />}

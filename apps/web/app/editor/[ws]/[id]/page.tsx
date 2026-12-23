@@ -641,7 +641,7 @@ export default function Editor() {
               <h2 className="text-base font-semibold">Choose a font for this title</h2>
               <button className="rounded border border-line px-2 py-1 text-sm" onClick={() => setLibPicker(null)}>Close</button>
             </div>
-            <FontLibrary current={T.findClip(h.present, libPicker)?.clip.text?.font} onPick={f => {
+            <FontLibrary workspace={ws} current={T.findClip(h.present, libPicker)?.clip.text?.font} onPick={f => {
               setLibFonts(m => ({ ...m, [f.id]: m[f.id] ?? null }));
               ensureFamily(f.id).then(x => setLibFonts(m => ({ ...m, [f.id]: x })));
               commit(T.setText(h.present, libPicker, { font: f.id }));
@@ -787,7 +787,7 @@ export default function Editor() {
                     <select aria-label="Font" className="min-w-0 flex-1 rounded border border-line bg-raised p-1" value={isLibrary(tx.font) || fontList.fonts.some(f => f.key === tx.font) ? tx.font : ""}
                       style={{ fontFamily: fontCss(fontList.fonts, tx.font) }} onChange={e => e.target.value === "__library" ? setLibPicker(id) : up({ font: e.target.value })}>
                       <option value="" style={{ fontFamily: DEFAULT_FONT_CSS }}>Default (Arial)</option>
-                      {isLibrary(tx.font) && <option value={tx.font} style={{ fontFamily: fontCss(fontList.fonts, tx.font) }}>{libFonts[tx.font]?.name ?? "Library font"}</option>}
+                      {isLibrary(tx.font) && <option value={tx.font} style={{ fontFamily: fontCss(fontList.fonts, tx.font) }}>{libFonts[tx.font]?.name ?? (tx.font.startsWith("up-") ? "Your font" : "Library font")}</option>}
                       <option value="__library">Browse the font library…</option>
                       {fontGroups(fontList).map(g => <optgroup key={g.category} label={g.category}>
                         {g.fonts.map(f => <option key={f.key} value={f.key} style={{ fontFamily: f.css }}>{f.name}</option>)}</optgroup>)}

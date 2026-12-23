@@ -43,7 +43,20 @@ export function libraryQuery(f: LibFilters, offset = 0, limit = PAGE): string {
 }
 
 /** True when a font key names a library family (the editor's own 27 system fonts have plain keys). */
-export const isLibrary = (key: string | undefined): key is string => !!key && key.startsWith("gf-");
+export const isLibrary = (key: string | undefined): key is string => !!key && (key.startsWith("gf-") || key.startsWith("up-"));
+/** A font this workspace uploaded (drawn like a library font, kept only in its workspace). */
+export const isUpload = (key: string | undefined): boolean => !!key && key.startsWith("up-");
+
+export const UPLOAD_TYPES = ".ttf,.otf,.woff";
+/** Why this file can't be uploaded as a font, before sending it ("" when it can be). The server checks the contents. */
+export function uploadProblem(name: string, size: number): string {
+  const ext = name.toLowerCase().split(".").pop() ?? "";
+  if (ext === "woff2") return "WOFF2 files can't be read here yet: convert the font to TTF or OTF and upload that";
+  if (!["ttf", "otf", "woff"].includes(ext)) return "Choose a TTF, OTF or WOFF font file";
+  if (size > 25 * 1024 * 1024) return "Font file is too large (25 MB at most)";
+  if (size < 100) return "That file is too small to be a font";
+  return "";
+}
 
 /** The name the browser knows a library family by: prefixed, so a family installed on this computer with the same
  *  name isn't used instead (the export always uses the library's file). */
@@ -65,6 +78,7 @@ export function classGroups(t: Taxonomy): { group: string; label: string; classe
 
 /** The licence in one line: what it is and whether it can be used commercially. */
 export function licenceLine(f: LibFont): string {
+  if (f.license === "upload") return "Your upload · make sure its licence lets you use it in videos";
   return `${f.license_name}${f.commercial ? " · free for commercial use" : " · personal use only"}`;
 }
 

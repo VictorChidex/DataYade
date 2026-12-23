@@ -2,16 +2,16 @@
 import re
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from .. import fontlib, ratelimit
+from .. import fontlib, fontupload, ratelimit
 from ..db import get_db
-from ..deps import current_user
+from ..deps import current_user, require_role
 from ..fonttaxonomy import BY_KEY, GROUPS, taxonomy
-from ..models import FontFamily, FontFavorite, FontUse, User
+from ..models import FontFamily, FontFavorite, FontUse, Membership, User
 
 router = APIRouter(prefix="/fonts", tags=["fonts"])
 files = APIRouter(prefix="/fontfiles", tags=["fonts"])
@@ -33,15 +33,26 @@ def _family_out(f: FontFamily, fav: bool = False, uses: int = 0) -> dict:
             "preview_file": f"/api/v1/fontfiles/{f.id}/{regular['filename']}" if regular else None}
 
 
+def _family(db: Session, user: User, family_id: str) -> FontFamily:
+    """A library family, or an uploaded one of a workspace this person is in (others' uploads don't exist for them)."""
+    f = db.get(FontFamily, family_id)
+    if f and f.source == "upload" and not db.scalar(select(Membership).where(Membership.user_id == user.id,
+                                                                                Membership.workspace_id == f.workspace_id)):
+        f = None
+    if not f:
+        raise HTTPException(404, "Font not found")
+    return f
+
+
 @router.get("/taxonomy")
 def get_taxonomy(user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Every class (A–K) with how many indexed families are in it; effect classes are styles, not font files."""
     counts: dict[str, int] = {}
-    for (classes,) in db.execute(select(FontFamily.classes)):
+    for (classes,) in db.execute(select(FontFamily.classes).where(FontFamily.source != "upload")):
         for k in classes or []:
             counts[k] = counts.get(k, 0) + 1
     return {"groups": GROUPS, "classes": [{**c, "count": counts.get(c["key"], 0)} for c in taxonomy()],
-            "families": db.scalar(select(func.count()).select_from(FontFamily)) or 0}
+            "families": db.scalar(select(func.count()).select_from(FontFamily).where(FontFamily.source != "upload")) or 0}
 
 
 @router.get("/library")
@@ -56,7 +67,7 @@ def search(q: str = Query("", max_length=80), cls: str = Query("", max_length=40
     if cls and cls not in BY_KEY:
         raise HTTPException(422, "Unknown class")
     F = FontFamily
-    query = select(F)
+    query = select(F).where(F.source != "upload")   # uploads are listed with their workspace's fonts
     for word in q.lower().split()[:8]:
         query = query.where(F.search.like(f"%{word.replace('%', '').replace('_', '')}%"))
     if cls:
@@ -93,9 +104,7 @@ def search(q: str = Query("", max_length=80), cls: str = Query("", max_length=40
 
 @router.get("/library/{family_id}")
 def family(family_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    f = db.get(FontFamily, family_id)
-    if not f:
-        raise HTTPException(404, "Font not found")
+    f = _family(db, user, family_id)
     fav = db.get(FontFavorite, (user.id, f.id)) is not None
     out = _family_out(f, fav)
     out["license_note"] = fontlib.LICENCE_INFO.get(f.license, {}).get("note", "")
@@ -106,9 +115,9 @@ def family(family_id: str, user: User = Depends(current_user), db: Session = Dep
 @router.post("/library/{family_id}/install")
 def install(family_id: str, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Download every style of this family (for exports and offline use)."""
-    f = db.get(FontFamily, family_id)
-    if not f:
-        raise HTTPException(404, "Font not found")
+    f = _family(db, user, family_id)
+    if f.source == "upload":
+        return {"installed": True, "files": [s["filename"] for s in f.styles]}
     ratelimit.hit(f"font-install:{user.id}", 30, 60, "That's a lot of fonts at once; give it a minute")
     try:
         got = fontlib.install(db, f)
@@ -121,8 +130,7 @@ def install(family_id: str, request: Request, user: User = Depends(current_user)
 
 @router.put("/favorites/{family_id}", status_code=204)
 def add_favorite(family_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    if not db.get(FontFamily, family_id):
-        raise HTTPException(404, "Font not found")
+    _family(db, user, family_id)
     if not db.get(FontFavorite, (user.id, family_id)):
         if db.scalar(select(func.count()).select_from(FontFavorite).where(FontFavorite.user_id == user.id)) >= 500:
             raise HTTPException(409, "You can keep up to 500 favourite fonts")
@@ -141,8 +149,7 @@ def remove_favorite(family_id: str, user: User = Depends(current_user), db: Sess
 @router.post("/library/{family_id}/used", status_code=204)
 def used(family_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """The editor reports a font being put on a title: feeds "recently used" and "most popular"."""
-    if not db.get(FontFamily, family_id):
-        raise HTTPException(404, "Font not found")
+    _family(db, user, family_id)
     row = db.get(FontUse, (user.id, family_id))
     if row:
         row.count += 1
@@ -158,9 +165,11 @@ def font_file(family_id: str, filename: str, request: Request, db: Session = Dep
     the font library the first time it's asked for. No sign-in: font files carry no one's data, and @font-face
     requests can't send one."""
     f = db.get(FontFamily, family_id)
-    if not f or f.source != "google" or not SAFE_FILE.match(filename) or filename not in {s["filename"] for s in f.styles}:
+    if not f or not SAFE_FILE.match(filename) or filename not in {s["filename"] for s in f.styles}:
         raise HTTPException(404, "Font file not found")
-    path = fontlib.library_dir() / "google" / f.dir / filename
+    path = fontlib.library_dir() / ("upload" if f.source == "upload" else "google") / f.dir / filename
+    if f.source == "upload" and not path.is_file():
+        raise HTTPException(404, "Font file not found")
     if not path.is_file():
         ip = request.client.host if request.client else "?"
         ratelimit.hit(f"font-file:{ip}", 120, 60, "Too many font downloads at once")
@@ -171,3 +180,39 @@ def font_file(family_id: str, filename: str, request: Request, db: Session = Dep
     media = "font/otf" if filename.endswith(".otf") else "font/collection" if filename.endswith(".ttc") else "font/ttf"
     return FileResponse(path, media_type=media, headers={"Cache-Control": "public, max-age=31536000, immutable",
                                                          "Access-Control-Allow-Origin": "*"})
+
+
+# ---------------------------------------------------------------- a workspace's own fonts
+@router.get("/workspaces/{workspace_id}/uploads")
+def uploads(workspace_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """The fonts this workspace uploaded, newest first."""
+    require_role(db, user, workspace_id, "viewer")
+    fams = db.scalars(select(FontFamily).where(FontFamily.source == "upload", FontFamily.workspace_id == workspace_id)
+                      .order_by(FontFamily.installed_at.desc()))
+    return {"fonts": [_family_out(f) for f in fams], "max_files": fontupload.MAX_FILES}
+
+
+@router.post("/workspaces/{workspace_id}/uploads", status_code=201)
+async def upload_font(workspace_id: str, file: UploadFile, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Add a TTF, OTF or WOFF file to the workspace's fonts. It's checked first (a real single font, its embedding
+    setting allows use); styles of one family (bold, italic) join that family."""
+    require_role(db, user, workspace_id, "editor")
+    ratelimit.hit(f"font-upload:{user.id}", 30, 600, "That's a lot of font uploads: give it a few minutes")
+    data = await file.read(fontlib.MAX_FONT_BYTES + 1)
+    if len(data) > fontlib.MAX_FONT_BYTES:
+        raise HTTPException(413, "Font file is too large (25 MB at most)")
+    try:
+        fam = fontupload.store(db, workspace_id, user.id, data, file.filename or "font")
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    return _family_out(fam)
+
+
+@router.delete("/workspaces/{workspace_id}/uploads/{family_id}", status_code=204)
+def delete_font(workspace_id: str, family_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Remove an uploaded font (every style of it). Titles that used it are drawn in the default font."""
+    require_role(db, user, workspace_id, "editor")
+    f = db.get(FontFamily, family_id)
+    if not f or f.source != "upload" or f.workspace_id != workspace_id:
+        raise HTTPException(404, "Font not found")
+    fontupload.delete(db, f)
