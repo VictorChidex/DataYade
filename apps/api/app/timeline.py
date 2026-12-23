@@ -5,6 +5,9 @@ from pydantic import BaseModel, Field, model_validator
 MAX_TIMELINE_SECONDS = 3600
 
 
+EXTRUDE_DIRS = {"down-right": (1, 1), "down-left": (-1, 1), "up-right": (1, -1), "up-left": (-1, -1), "down": (0, 1), "up": (0, -1)}
+
+
 class TextSpec(BaseModel):
     content: str = Field(min_length=1, max_length=500)
     size: int = Field(default=72, ge=8, le=400, description="Font size in px on a 1080-high canvas")
@@ -19,6 +22,12 @@ class TextSpec(BaseModel):
     font: str = Field(default="", max_length=40, pattern=r"^(gf-[a-z0-9_-]+|[a-z0-9]*)$", description="Font family key from GET /fonts, or a font library id (gf-...) from GET /fonts/library (empty: the default font)")
     bold: bool = False
     italic: bool = False
+    line_spacing: int = Field(default=0, ge=-60, le=200, description="Extra space between lines in px on a 1080-high canvas")
+    extrude: int = Field(default=0, ge=0, le=60, description="3D extrusion depth in px on a 1080-high canvas (0 = flat)")
+    extrude_color: str = Field(default="#7a1f0f", pattern=r"^#[0-9a-fA-F]{6}$", description="Colour of the 3D sides")
+    extrude_dir: Literal["down-right", "down-left", "up-right", "up-left", "down", "up"] = "down-right"
+    glow: int = Field(default=0, ge=0, le=60, description="Glow radius in px on a 1080-high canvas (0 = none); neon is a bright glow")
+    glow_color: str = Field(default="#00e5ff", pattern=r"^#[0-9a-fA-F]{6}$")
     words: list[tuple[float, float]] = Field(default_factory=list, max_length=200,
                                              description="When each word of content is spoken: [start, end] in the clip's own time (from in_point)")
 
@@ -28,6 +37,16 @@ class TextSpec(BaseModel):
         if self.font and not self.font.startswith("gf-") and self.font not in FAMILIES:
             raise ValueError(f"Unknown font: {self.font}")
         return self
+
+    def extrusion(self) -> list[tuple[float, float]]:
+        """The offsets of the 3D side layers, farthest first, in px on a 1080-high canvas: up to 16 copies of the text
+        stepped evenly to the full depth (the editor's preview draws the same ones)."""
+        if not self.extrude:
+            return []
+        dx, dy = EXTRUDE_DIRS[self.extrude_dir]
+        n = min(self.extrude, 16)
+        step = self.extrude / n
+        return [(dx * i * step, dy * i * step) for i in range(n, 0, -1)]
 
     def highlighted(self) -> bool:
         """Whether the spoken word is highlighted: a colour, and one timing per word of the text (an edit that changed the

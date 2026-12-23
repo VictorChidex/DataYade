@@ -51,6 +51,23 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Title effects: 3D, glow and neon, line spacing (v1.199.0, typography phase 3a)
+**3D extrusion:**
+- Settings: depth, side colour, and six directions.
+- The export draws up to 16 copies of the title, stepped evenly to the full depth in the side colour, under the letters (and under the box when there is one).
+- The preview draws the same offsets as text shadows.
+
+**Glow and neon:**
+- The export draws the title in the glow colour on its own clear layer, blurred (blur size = half the glow radius), made a little stronger, and laid under the letters only while the title is on screen.
+- The preview uses two soft text shadows of the same colour.
+- Neon is a ready-made look: pale letters with a strong glow.
+
+**Line spacing:** for titles with more than one line, in the export and the preview.
+
+**Checked:**
+- Tests on real exports: the sides are in their colour and lie in the chosen direction; the glow surrounds the letters, is wider at a bigger radius, and is absent before the title starts; line spacing moves the second line by exactly the amount set.
+- In the browser, Retro 3D on Impact and Neon pink were exported, and both frames match the preview (docs/guide/20–23).
+
 ## Font library, phase 2: the screen and the editor's picker (v1.198.0)
 **Font Library screen (`/fonts`, linked from the dashboard):**
 - Search as you type (every word must match), with the classes grouped A–K and their counts. Effect classes are marked as looks DataYade will draw.

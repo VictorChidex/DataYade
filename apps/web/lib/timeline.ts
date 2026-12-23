@@ -2,6 +2,8 @@
 export type TextSpec = { content: string; size: number; color: string; position: "top" | "center" | "bottom"; box: boolean; outline?: number; outline_color?: string; shadow?: number; offset_y?: number;
   /** Font family key from the server's list ("" or absent: the default font), and its style. */
   font?: string; bold?: boolean; italic?: boolean;
+  /** Effects (px on a 1080-high canvas): extra space between lines, 3D extrusion (depth, side colour, direction), glow. */
+  line_spacing?: number; extrude?: number; extrude_color?: string; extrude_dir?: ExtrudeDir; glow?: number; glow_color?: string;
   /** Colour of the word being spoken ("" or absent: no highlight). Needs `words`. */
   highlight?: string;
   /** When each word of `content` is spoken, [start, end] in the title's own time (in_point-based, so trims and splits keep it). */
@@ -72,7 +74,28 @@ export function nudgeLabel(v: number | undefined): string {
 }
 
 /** CSS text-shadow for the editor preview: an outline (ring of shadows around the letters) and/or a drop shadow, sizes in px on a 1080-high canvas converted with `unit(px)`. */
-export function textShadowCss(tx: Pick<TextSpec, "outline" | "outline_color" | "shadow">, unit: (px: number) => string): string | undefined {
+export type ExtrudeDir = "down-right" | "down-left" | "up-right" | "up-left" | "down" | "up";
+export const EXTRUDE_DIRS: Record<ExtrudeDir, [number, number]> = { "down-right": [1, 1], "down-left": [-1, 1], "up-right": [1, -1], "up-left": [-1, -1], down: [0, 1], up: [0, -1] };
+
+/** The 3D side layers, farthest first: up to 16 copies stepped evenly to the full depth (as the export draws them). */
+export function extrusion(tx: Pick<TextSpec, "extrude" | "extrude_dir">): [number, number][] {
+  const depth = tx.extrude ?? 0;
+  if (depth <= 0) return [];
+  const [dx, dy] = EXTRUDE_DIRS[tx.extrude_dir ?? "down-right"];
+  const n = Math.min(depth, 16), step = depth / n;
+  return Array.from({ length: n }, (_, k) => { const i = n - k; return [dx * i * step, dy * i * step] as [number, number]; });
+}
+
+/** Ready-made looks for the title panel: only the effect settings change. */
+export const TEXT_LOOKS: Record<string, { label: string; spec: Partial<TextSpec> }> = {
+  neon: { label: "Neon", spec: { color: "#f2fdff", glow: 28, glow_color: "#00e5ff", extrude: 0, box: false } },
+  "neon-pink": { label: "Neon pink", spec: { color: "#fff0fa", glow: 28, glow_color: "#ff2bd6", extrude: 0, box: false } },
+  "3d": { label: "3D", spec: { extrude: 18, extrude_color: "#7a1f0f", extrude_dir: "down-right", glow: 0, box: false } },
+  retro: { label: "Retro 3D", spec: { color: "#ffd23f", extrude: 24, extrude_color: "#d9480f", extrude_dir: "down-left", outline: 0, glow: 0, box: false } },
+  flat: { label: "No effects", spec: { extrude: 0, glow: 0 } },
+};
+
+export function textShadowCss(tx: Pick<TextSpec, "outline" | "outline_color" | "shadow" | "extrude" | "extrude_color" | "extrude_dir" | "glow" | "glow_color">, unit: (px: number) => string): string | undefined {
   const parts: string[] = [];
   const o = tx.outline ?? 0;
   if (o > 0) {
@@ -81,6 +104,10 @@ export function textShadowCss(tx: Pick<TextSpec, "outline" | "outline_color" | "
   }
   const d = tx.shadow ?? 0;
   if (d > 0) parts.push(`${unit(d)} ${unit(d)} 0 #000c`);
+  // CSS draws the first shadow on top: the 3D sides nearest first, then the glow under everything (as the export layers them)
+  for (const [x, y] of extrusion(tx).reverse()) parts.push(`${unit(x)} ${unit(y)} 0 ${tx.extrude_color ?? "#7a1f0f"}`);
+  const g = tx.glow ?? 0;
+  if (g > 0) { const c = tx.glow_color ?? "#00e5ff"; parts.push(`0 0 ${unit(g / 2)} ${c}`, `0 0 ${unit(g)} ${c}`); }
   return parts.length ? parts.join(", ") : undefined;
 }
 export type Keyframe = { t: number; opacity: number; scale: number; x: number; y: number; ease?: boolean };
@@ -669,8 +696,10 @@ export function setFitAll(tl: Timeline, fit: "contain" | "cover"): Timeline {
 export function restyleTrack(tl: Timeline, id: string): Timeline {
   const f = findClip(tl, id);
   if (!f || f.track.locked || f.track.kind !== "text" || !f.clip.text) return tl;
-  const { size, color, position, box, outline, outline_color, shadow, offset_y, highlight, font, bold, italic } = f.clip.text;
-  return { ...tl, tracks: tl.tracks.map(t => (t.id !== f.track.id ? t : { ...t, clips: t.clips.map(c => (c.text ? { ...c, text: { ...c.text, size, color, position, box, outline, outline_color, shadow, offset_y, highlight: highlight ?? "", font: font ?? "", bold: !!bold, italic: !!italic } } : c)) })) };
+  const { size, color, position, box, outline, outline_color, shadow, offset_y, highlight, font, bold, italic, line_spacing, extrude, extrude_color, extrude_dir, glow, glow_color } = f.clip.text;
+  const look = { size, color, position, box, outline, outline_color, shadow, offset_y, highlight: highlight ?? "", font: font ?? "", bold: !!bold, italic: !!italic,
+    line_spacing: line_spacing ?? 0, extrude: extrude ?? 0, extrude_color, extrude_dir, glow: glow ?? 0, glow_color };
+  return { ...tl, tracks: tl.tracks.map(t => (t.id !== f.track.id ? t : { ...t, clips: t.clips.map(c => (c.text ? { ...c, text: { ...c.text, ...look } } : c)) })) };
 }
 
 

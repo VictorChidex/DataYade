@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.199.0 — Title effects: 3D extrusion, glow and neon, line spacing
+- **3D extrusion:** depth (0–60), side colour and direction (down-right, down-left, up-right, up-left, down, up), drawn as solid sides under the letters.
+- **Glow:** a soft halo in any colour (0–60), drawn under the letters. Neon is a bright glow around pale letters.
+- **Line spacing** for titles with more than one line.
+- Ready-made looks in the title panel: Neon, Neon pink, 3D, Retro 3D, No effects.
+- The preview draws the same 3D steps and glow size as the export. "Apply this look to all titles" copies the effects too.
+
 ## 1.198.0 — Font library, phase 2: the Font Library screen and the editor's picker
 - New **Font library** screen (link on the dashboard):
   - search all 2,048 fonts as you type, and filter by the 11 class groups and their classes, kind, commercial use, variable, multilingual and favourites;

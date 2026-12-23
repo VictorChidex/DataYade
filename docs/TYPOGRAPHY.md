@@ -6,7 +6,7 @@ The professional typography brief is built in seven phases, and each phase is te
 |---|---|---|
 | 1 | Font catalogue: index, licences, classes, search API, fonts on demand | **done (v1.197.0)** |
 | 2 | Font Library screen: search, filters, live previews, compare, grid and list, favourites; picker in the editor | **done (v1.198.0)** |
-| 3 | Typography controls and effects: spacing, case, gradient, stroke, glow, 3D extrusion (depth, side colour, direction), neon, chrome and other effects; custom font upload (TTF, OTF, WOFF, WOFF2) | next |
+| 3 | Typography controls and effects: spacing, case, gradient, stroke, glow, 3D extrusion (depth, side colour, direction), neon, chrome and other effects; custom font upload (TTF, OTF, WOFF, WOFF2) | **3a done (v1.199.0)**: 3D, glow and neon, line spacing; 3b next |
 | 4 | Motion typography: rotation (handle, slider), rotation keyframes, entrance, exit and continuous animations | planned |
 | 5 | Recommendations and pairings, 25 curated collections, presets and templates | planned |
 | 6 | Integration: thumbnail maker, captions, brand kit, studio overlays | planned |
@@ -125,3 +125,41 @@ Phase 3, typography controls and effects:
 - 3D extrusion with depth, side colour and direction;
 - neon, chrome and other effects drawn in both the preview and the export;
 - uploading your own fonts (TTF, OTF, WOFF, WOFF2), checked before use.
+
+## Phase 3a: 3D extrusion, glow and neon, line spacing (v1.199.0)
+
+### What was implemented
+- **3D extrusion:**
+  - Settings: depth 0–60 (px on a 1080-high frame), side colour, and direction (down-right, down-left, up-right, up-left, down, up).
+  - The export draws up to 16 copies of the title in the side colour, stepped evenly to the full depth, farthest first, then the letters on top. An outline carries through the sides, and a background box goes under everything.
+- **Glow and neon:**
+  - Settings: radius 0–60 and colour.
+  - The export draws the letters in the glow colour on a clear layer *of that colour*, so only the transparency is blurred and the glow fades out instead of darkening. The blur size is half the radius, the layer is made a little stronger, and it's laid under the letters only for the title's time.
+  - Neon is a ready-made look: pale letters with a strong glow.
+- **Line spacing** for multi-line titles: −60 to 200.
+- **Looks** in the title panel: Neon, Neon pink, 3D, Retro 3D, No effects. Only the effect settings change.
+- **Preview:** the same 3D offsets and glow radius as CSS text shadows, with the nearest side on top and the glow under everything. "Apply this look to all titles" carries the effects.
+
+### Files
+- `apps/api/app/timeline.py`: the new title settings, the directions, and `TextSpec.extrusion()`.
+- `apps/api/app/renderer.py`: the box, glow, sides and letters as layers.
+- `apps/api/tests/test_text_effects.py`.
+- `apps/web/lib/timeline.ts`: `extrusion()`, `TEXT_LOOKS`, `textShadowCss` and apply-to-all; tests in `lib/timeline.test.ts`.
+- `apps/web/app/editor/[ws]/[id]/page.tsx`: the Effects section of the title panel.
+
+### Tests
+- **On real exports:**
+  - 3D sides: red sides appear, the letters stay on top, and the sides' centre lies down-right or up-left of the letters as set.
+  - Glow: cyan halo pixels outnumber the letters, a bigger radius glows wider (3,789 against 1,547 pixels), and nothing shows before the title starts.
+  - Line spacing: 120 at 1080 moves the second line by 40 px at 360.
+- **Web:** 286 tests.
+- **In the browser:** Retro 3D on Impact and Neon pink were exported, and the frames match the preview (`docs/guide/20`–`23`).
+
+### Outstanding issues
+- Solid 3D sides only (no shading); glow in one colour.
+- The preview glow is CSS shadows, close to but not exactly the export's blur.
+- Highlighted spoken-word captions don't get 3D, glow or line spacing yet.
+- Still to come in 3b: letter spacing, gradient fill, chrome and metallic, other effect classes, and uploading your own fonts.
+
+### Next phase
+Phase 3b: letter spacing, gradient fills, chrome and metallic looks, and uploading your own fonts (TTF, OTF, WOFF, WOFF2), checked before use. Rotation and rotation keyframes come with phase 4.

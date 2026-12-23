@@ -713,7 +713,7 @@ export default function Editor() {
               {T.activeTexts(tl, t).map(c => c.text && (
                 <div key={c.id} data-testid="preview-title" data-clip-id={c.id} title="Drag up or down to move this title"
                   onMouseDown={e => onTitleDown(e, c)}
-                  className={`pointer-events-auto absolute left-0 right-0 cursor-ns-resize select-none whitespace-pre-wrap text-center leading-tight ${sel === c.id ? "outline outline-1 outline-dashed outline-white/60" : ""}`} style={{ top: `${T.textCentre(c.text) * 100}%`, transform: "translateY(-50%)", fontSize: `${(c.text.size / 1080) * 100}cqh`, color: c.text.color, fontFamily: fontCss(fontList.fonts, c.text.font), fontWeight: c.text.bold ? 700 : 400, fontStyle: c.text.italic ? "italic" : "normal", textShadow: T.textShadowCss(c.text, px => `${(px / 1080) * 100}cqh`) }}>
+                  className={`pointer-events-auto absolute left-0 right-0 cursor-ns-resize select-none whitespace-pre-wrap text-center leading-tight ${sel === c.id ? "outline outline-1 outline-dashed outline-white/60" : ""}`} style={{ top: `${T.textCentre(c.text) * 100}%`, transform: "translateY(-50%)", fontSize: `${(c.text.size / 1080) * 100}cqh`, color: c.text.color, fontFamily: fontCss(fontList.fonts, c.text.font), fontWeight: c.text.bold ? 700 : 400, fontStyle: c.text.italic ? "italic" : "normal", textShadow: T.textShadowCss(c.text, px => `${(px / 1080) * 100}cqh`), ...(c.text.line_spacing ? { lineHeight: `calc(1.15em + ${(c.text.line_spacing / 1080) * 100}cqh)` } : {}) }}>
                   <span style={c.text.box ? { background: "#0008", padding: "0.1em 0.3em" } : undefined}>{T.highlightPieces(c, t).map(([s, hi], k) => hi
                     ? <span key={k} data-testid="spoken-word" style={{ color: c.text!.highlight }}>{s}</span> : s)}</span></div>))}
               {nudgeTip && <div data-testid="nudge-tip" className="absolute right-2 top-2 rounded bg-black/80 px-1.5 py-0.5 text-[11px] text-white">Nudge {nudgeTip}</div>}
@@ -814,6 +814,20 @@ export default function Editor() {
                       {!!tx.highlight && <input aria-label="Highlight colour" type="color" value={tx.highlight} onChange={e => up({ highlight: e.target.value })} />}</label>
                     {!!T.highlightProblem(tx) && <p role="status" className="text-[11px] text-amber-300">{T.highlightProblem(tx)}</p>}</div>}
                   <label className="block">Shadow {tx.shadow ?? 0}<input aria-label="Shadow offset" type="range" min={0} max={12} value={tx.shadow ?? 0} className="w-full" onChange={e => up({ shadow: +e.target.value })} /></label>
+                  <div className="space-y-1.5 rounded border border-line p-2" data-testid="title-effects">
+                    <div className="text-[11px] font-semibold uppercase tracking-wide text-mute">Effects</div>
+                    <div className="flex flex-wrap gap-1">{Object.entries(T.TEXT_LOOKS).map(([k, l]) =>
+                      <button key={k} className="rounded border border-line px-1.5 py-0.5 text-[11px] hover:border-accent" onClick={() => up(l.spec)}>{l.label}</button>)}</div>
+                    <label className="block">3D depth {tx.extrude ?? 0}<input aria-label="3D depth" type="range" min={0} max={60} value={tx.extrude ?? 0} className="w-full" onChange={e => up({ extrude: +e.target.value })} /></label>
+                    {!!tx.extrude && <div className="flex items-center gap-2">
+                      <input aria-label="3D side colour" type="color" value={tx.extrude_color ?? "#7a1f0f"} onChange={e => up({ extrude_color: e.target.value })} />
+                      <select aria-label="3D direction" className="min-w-0 flex-1 rounded border border-line bg-raised p-1" value={tx.extrude_dir ?? "down-right"} onChange={e => up({ extrude_dir: e.target.value as T.ExtrudeDir })}>
+                        {(Object.keys(T.EXTRUDE_DIRS) as T.ExtrudeDir[]).map(d => <option key={d} value={d}>{d.replace("-", " and ")}</option>)}</select></div>}
+                    <label className="block">Glow {tx.glow ?? 0}<input aria-label="Glow" type="range" min={0} max={60} value={tx.glow ?? 0} className="w-full" onChange={e => up({ glow: +e.target.value })} /></label>
+                    {!!tx.glow && <label className="flex items-center gap-2">Glow colour <input aria-label="Glow colour" type="color" value={tx.glow_color ?? "#00e5ff"} onChange={e => up({ glow_color: e.target.value })} /></label>}
+                    {tx.content.includes("\n") && <label className="block">Line spacing {tx.line_spacing ?? 0}<input aria-label="Line spacing" type="range" min={-60} max={200} value={tx.line_spacing ?? 0} className="w-full" onChange={e => up({ line_spacing: +e.target.value })} /></label>}
+                    {!!(tx.extrude || tx.glow) && !!tx.highlight && !!tx.words?.length && !T.highlightProblem(tx) && <p className="text-[11px] text-mute">3D and glow aren't drawn on captions with a highlighted spoken word yet.</p>}
+                  </div>
                   {selInfo.track.clips.length > 1 && <button className={btn + " w-full"} title="Gives every title on this track the same font, size, colour, position, box and word highlight as this one. The words stay as they are." onClick={() => { commit(T.restyleTrack(h.present, id)); setMsg(`Applied this look to ${selInfo.track.clips.length} titles`); }}>Apply this look to all {selInfo.track.clips.length} titles on the track</button>}
                 </div>); })()}
               {!selInfo.clip.text && <>

@@ -876,6 +876,26 @@ test("text nudge: centre, clamping, labels and restyle", () => {
   assert.deepEqual([fancy.tracks[0].clips[1].text!.font, fancy.tracks[0].clips[1].text!.bold, fancy.tracks[0].clips[1].text!.italic], ["georgia", true, true], "and the font");
 });
 
+test("3D extrusion, glow and looks", () => {
+  assert.deepEqual(T.extrusion({}), []);
+  const e = T.extrusion({ extrude: 24, extrude_dir: "down-left" });
+  assert.equal(e.length, 16);
+  assert.deepEqual(e[0], [-24, 24], "farthest first, at the full depth");
+  assert.deepEqual(e[15], [-1.5, 1.5], "even steps, as the export draws them");
+  assert.deepEqual(T.extrusion({ extrude: 3, extrude_dir: "up" }), [[0, -3], [0, -2], [0, -1]]);
+  const unit = (px: number) => `${px}px`;
+  const css = T.textShadowCss({ extrude: 2, extrude_color: "#ff0000", glow: 10, glow_color: "#00ffff" }, unit)!;
+  assert.equal(css, "1px 1px 0 #ff0000, 2px 2px 0 #ff0000, 0 0 5px #00ffff, 0 0 10px #00ffff", "nearest side on top, glow under everything");
+  assert.equal(T.textShadowCss({}, unit), undefined);
+  assert.equal(T.TEXT_LOOKS.neon.spec.glow, 28);
+  assert.equal(T.TEXT_LOOKS.flat.spec.extrude, 0);
+  const tl: T.Timeline = { width: 1920, height: 1080, fps: 30, tracks: [{ id: "T", kind: "text", clips: [
+    { id: "a", asset_id: "", start: 0, duration: 1, in_point: 0, speed: 1, volume: 1, text: { content: "A", size: 72, color: "#ffffff", position: "bottom", box: true, extrude: 20, extrude_color: "#123456", extrude_dir: "up-left", glow: 9, glow_color: "#abcdef", line_spacing: 30 } },
+    { id: "b", asset_id: "", start: 2, duration: 1, in_point: 0, speed: 1, volume: 1, text: { content: "B", size: 72, color: "#ffffff", position: "bottom", box: true } }] }] } as unknown as T.Timeline;
+  const b = T.restyleTrack(tl, "a").tracks[0].clips[1].text!;
+  assert.deepEqual([b.extrude, b.extrude_color, b.extrude_dir, b.glow, b.glow_color, b.line_spacing], [20, "#123456", "up-left", 9, "#abcdef", 30], "the look carries the effects");
+});
+
 test("dragging a title on the preview", () => {
   assert.equal(T.dragNudge("bottom", 0, -0.2), -0.2);
   assert.equal(T.dragNudge("bottom", -0.2, 0.19), 0, "snaps back onto the line within 1.5%");

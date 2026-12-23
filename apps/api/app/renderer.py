@@ -489,9 +489,30 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                 deco += f":shadowx={off:.1f}:shadowy={off:.1f}:shadowcolor=black@0.75"
             ff = fonts.path(sp.font, sp.bold, sp.italic) if sp.font else None
             ff = ff or font   # the default font when none was chosen, or the chosen one isn't installed here
-            f.append(f"[{last}]drawtext=fontfile='{_fpath(ff)}':textfile='{_fpath(tf)}':expansion=none:"
-                     f"fontsize={sp.size * H / 1080:.1f}:fontcolor=0x{sp.color[1:]}:x=(w-text_w)/2:y={y}-text_h/2:{'text_align=C:' if chr(10) in sp.content else ''}"
-                     f"enable='between(t,{c.start:.3f},{c.start + c.duration:.3f})'{box}{deco}[t{k}]")
+            px = H / 1080
+            on = f"enable='between(t,{c.start:.3f},{c.start + c.duration:.3f})'"
+            common = (f"fontfile='{_fpath(ff)}':textfile='{_fpath(tf)}':expansion=none:fontsize={sp.size * px:.1f}:"
+                      f"{'text_align=C:' if chr(10) in sp.content else ''}{f'line_spacing={sp.line_spacing * px:.1f}:' if sp.line_spacing else ''}")
+            at = lambda dx=0.0, dy=0.0: f"x=(w-text_w)/2{dx * px:+.1f}:y={y}-text_h/2{dy * px:+.1f}"   # noqa: E731
+            layered = bool(sp.glow or sp.extrude)
+            if layered and box:   # the box goes under the glow and the 3D sides: drawn first, with invisible letters
+                f.append(f"[{last}]drawtext={common}fontcolor=black@0:{at()}:{on}{box}[t{k}b]")
+                last, box = f"t{k}b", ""
+            if sp.glow:   # the letters in the glow colour on a clear layer, blurred, laid under the text
+                g = f"t{k}g"
+                # the clear layer is the glow colour (only its transparency is shaped), so blurring fades the glow out
+                # instead of darkening it towards black
+                f.append(f"color=c=0x{sp.glow_color[1:]}@0:s={W}x{H}:r={FPS}:d={c.duration:.3f},format=yuva420p,"
+                         f"drawtext={common}fontcolor=0x{sp.glow_color[1:]}:{at()}"
+                         f"{f':borderw={max(1.0, sp.outline * px):.1f}:bordercolor=0x{sp.glow_color[1:]}' if sp.outline else ''},"
+                         f"gblur=sigma={max(0.5, sp.glow * px / 2):.2f},lutyuv=a='clip(val*2,0,255)',setpts=PTS+{c.start:.3f}/TB[{g}]")
+                f.append(f"[{last}][{g}]overlay=0:0:eof_action=pass:{on}[t{k}gl]")
+                last = f"t{k}gl"
+            for j, (dx, dy) in enumerate(sp.extrusion()):   # the 3D sides, farthest first
+                side = f":borderw={max(1.0, sp.outline * px):.1f}:bordercolor=0x{sp.extrude_color[1:]}" if sp.outline else ""
+                f.append(f"[{last}]drawtext={common}fontcolor=0x{sp.extrude_color[1:]}:{at(dx, dy)}:{on}{side}[t{k}x{j}]")
+                last = f"t{k}x{j}"
+            f.append(f"[{last}]drawtext={common}fontcolor=0x{sp.color[1:]}:{at()}:{on}{box}{deco}[t{k}]")
             last = f"t{k}"
         if lit:  # spoken-word highlight: libass lays the line out once and colours one word at a time
             fontdir = os.path.join(workdir, "fonts")
