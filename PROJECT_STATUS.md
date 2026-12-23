@@ -63,6 +63,18 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Natural AI voices: Kokoro through sherpa-onnx (v1.213.0)
+- **Engine:** `aiaudio.KokoroEngine` runs `data/tools/sherpa/bin/sherpa-onnx-offline-tts.exe`, one run per voiceover, with the sherpa-onnx Kokoro v1.0 voice pack in `data/models/kokoro` (`model.onnx`, `voices.bin`, `tokens.txt`, and the US and UK word lists).
+  - `KOKORO` maps the 27 English voices to their speaker numbers, read from the model's own `id2speaker` list. Each voice has a description and "good for" uses. Speed is passed as `--kokoro-length-scale`.
+  - The kokoro-onnx path (`scripts/setup-gpu.ps1`) is still used when the sherpa files aren't there.
+- **Text:** `speechtext.prepare` turns the script into plain ASCII, writes numbers out as words, and splits or spells unknown words. A word still unknown gets sound symbols from its spelling (`sounds_like`), written to a per-job `more-words.txt` that is passed before the main word list. Without this, the program silently skips any word it doesn't know.
+- **Web:** a "Good for" select (`VOICE_USES`, `voicesFor`) narrows the Accent and Voice lists and sets the pace. The chosen voice's description is shown under the controls.
+- **Checked:**
+  - `test_speechtext.py`: numbers, punctuation, splitting, names, the program's arguments and the voice list. A web test covers `voicesFor`.
+  - One test line was made with all 27 voices and transcribed with Whisper base.en. Every word was right, except "you are" heard as "you're" for 3 voices.
+  - Speed on this laptop: about 2.2 s of work per second of speech.
+  - In the browser: chose Motivation, then Fenrir, then "Make and add". The voiceover (6.7 s) went into the project. Whisper heard every word, with "100%" spoken; the name Nkechi was heard as "and catchy" (a name Whisper doesn't know, but spoken).
+
 ## Text templates (v1.212.0)
 - **Editor:** a "Templates" button opens `TextTemplates.tsx`, with 35 templates from `lib/textTemplates.ts` in six groups. A pick adds the template at the playhead (`addFromTemplate`; each layer goes on its own free text track, a little later than the last, and they all end together). With a title selected, a pick restyles that title or its whole track instead (`applyTemplate`; only the main layer is used, and words and timing are kept).
 - **Title settings:** `letter_spacing`, `align`, `box_color`, `box_opacity` and `box_pad`, in `timeline.py` and `timeline.ts`, with the panel's "Line up", "Letter spacing" and box controls.

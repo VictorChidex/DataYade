@@ -9,6 +9,12 @@
 - Disk sweep (with the daily purge, or `python -m app.sweep`): leaves files younger than 60 minutes; checks only the media, cache and renders folders (not recordings or models); a cache above `DY_CACHE_LIMIT_MB` is trimmed oldest-first by file time, not by last use; proxies are never trimmed.
 - Render worker is in-process (1 at a time). Since v1.196.0 a server restart keeps waiting exports queued and starts a running one again from the beginning, once; a second interruption fails it. On Windows an FFmpeg left over from the stopped server can keep running (and keep the CPU busy) until it finishes; its half-made file is removed by the disk sweep if it was still open.
 - Export progress (v1.196.0): the percentage is FFmpeg's position in the output; the time left is a straight-line estimate from what this browser has seen, so it settles after the first few percent and is rough when parts of the edit are much heavier than others (titles, effects).
+- Kokoro voices (v1.213.0):
+  - They take about 2 seconds of work per second of speech on a laptop CPU (a one-minute voiceover takes about two minutes), slower than the Piper accent voices.
+  - Kokoro has only American and British English. The other accents are still Piper voices, which sound more robotic.
+  - Names and words outside Kokoro's word list are said from their spelling, so they can be a little off. Writing a name the way it sounds ("Shivon" for "Siobhan") fixes it.
+  - The "Good for" uses and descriptions are suggestions, not measurements.
+  - Kokoro can't shout or whisper on request; delivery comes from the voice you choose, the punctuation and the speed.
 - AI voice accents (v1.205.0):
   - There is no Nigerian, Ghanaian, Kenyan or other African accent apart from South African. There is also no Singaporean, Filipino or Caribbean accent. No free voice with those accents was found that runs on this PC and allows commercial use. Online voices weren't wanted.
   - Several accents have only one or two speakers (Welsh 1, New Zealand 1, Australian 2 men, Indian 3), and voice quality varies between speakers.

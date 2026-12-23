@@ -8,7 +8,21 @@ export type AiAudioStatus = {
 };
 
 /** A voice the server can speak with, and its English accent. Non-commercial voices are only listed when the server allows them. */
-export type Voice = { id: string; label: string; accent?: string; gender?: string; licence?: string; noncommercial?: boolean };
+export type Voice = { id: string; label: string; accent?: string; gender?: string; licence?: string; noncommercial?: boolean;
+  about?: string; good_for?: string[] };
+
+/** What a voiceover is for. A voice lists the uses it suits (`good_for`, from the server); `speed` is a starting pace for it. */
+export const VOICE_USES = [
+  { key: "motivation", label: "Motivation", speed: 0.95 },
+  { key: "story", label: "Stories and narration", speed: 0.95 },
+  { key: "calm", label: "Calm and soothing", speed: 0.9 },
+  { key: "ads", label: "Ads and promos", speed: 1.05 },
+  { key: "explainer", label: "Tutorials and explainers", speed: 1 },
+] as const;
+export type VoiceUse = (typeof VOICE_USES)[number]["key"];
+
+/** The voices that suit a use ("" = every voice), best first: the server lists them in order of quality. */
+export const voicesFor = (vs: Voice[], use: string) => (use ? vs.filter(v => v.good_for?.includes(use)) : vs);
 
 const ACCENT_ORDER = ["American", "Canadian", "English (UK)", "English (southern England)", "English (northern England)", "English (Manchester)",
   "English (Cumbria)", "Scottish", "Welsh", "Irish", "Northern Irish", "Australian", "New Zealand", "South African", "Indian"];

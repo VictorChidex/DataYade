@@ -55,3 +55,12 @@ test("voices are grouped by accent in a familiar order", () => {
   assert.deepEqual(g.map(x => x.accent), ["American", "Scottish", "Indian", "Arabic speaker", "Korean speaker", "Other"]);
   assert.deepEqual(g.find(x => x.accent === "Indian")!.voices.map(x => x.id), ["a", "d"]);
 });
+
+test("voices for a use: only those that suit it, in the server's order; any use lists them all", () => {
+  const v = (id: string, good_for?: string[]) => ({ id, label: id, good_for });
+  const vs = [v("onyx", ["motivation", "story"]), v("heart", ["story", "ads"]), v("old"), v("fenrir", ["motivation"])];
+  assert.deepEqual(A.voicesFor(vs, "motivation").map(x => x.id), ["onyx", "fenrir"]);
+  assert.deepEqual(A.voicesFor(vs, "").map(x => x.id), ["onyx", "heart", "old", "fenrir"]);
+  assert.deepEqual(A.voicesFor(vs, "calm"), []);
+  assert.ok(A.VOICE_USES.every(u => u.speed >= 0.5 && u.speed <= 2));
+});

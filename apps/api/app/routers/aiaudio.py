@@ -52,7 +52,7 @@ def status(workspace_id: str, user: User = Depends(current_user), db: Session = 
     c_ok, c_why = aiaudio.get_clean().status()
     jobs = db.scalars(select(AudioJob).where(AudioJob.workspace_id == workspace_id).order_by(AudioJob.created_at.desc()).limit(20)).all()
     return {"voice": {"ready": v_ok, "reason": v_why, "licence": aiaudio.VOICE_LICENCE,
-                      "voices": [{"id": k, "label": v, **{f: aiaudio.VOICE_INFO.get(k, {}).get(f) for f in ("accent", "gender", "licence", "noncommercial")}}
+                      "voices": [{"id": k, "label": v, **{f: aiaudio.VOICE_INFO.get(k, {}).get(f) for f in ("accent", "gender", "licence", "noncommercial", "about", "good_for")}}
                                  for k, v in aiaudio.VOICES.items() if k in aiaudio.get_voice().voices()],
                       "used_seconds": voice_seconds_used(db, workspace_id),
                       "limit_minutes": usage.limits(db, workspace_id).get("ai_voice_minutes", 0), "max_text": aiaudio.MAX_TEXT},

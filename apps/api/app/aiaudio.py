@@ -1,7 +1,9 @@
 """AI audio on this machine: a voice from text (Kokoro and Piper) and voice clean-up (DeepFilterNet). Nothing is sent anywhere.
 
-- Voice: Kokoro-82M through kokoro-onnx (Apache-2.0 model, MIT package): US and UK voices. Model files live in
-  data/models/kokoro and are put there once by scripts/setup-gpu.ps1. Runs on the CPU or the GPU.
+- Voice: Kokoro-82M (Apache-2.0 model): 27 natural-sounding US and UK voices. It runs through sherpa-onnx's own
+  program (Apache-2.0, data/tools/sherpa) with the sherpa-onnx voice pack in data/models/kokoro, both put there by
+  scripts/setup-voices.ps1; or through kokoro-onnx on a GPU PC set up with scripts/setup-gpu.ps1. Text is first made
+  ready for it by speechtext.py (numbers in words, names given a pronunciation).
 - Voice in many English accents: Piper (MIT program, run as data/tools/piper/piper.exe) with voices trained on VCTK
   (CC BY 4.0: American, Canadian, English, Scottish, Welsh, Irish, Northern Irish, Indian, South African, Australian,
   New Zealand speakers), CMU ARCTIC (free, commercial use allowed: Scottish, Canadian, Indian, US) and single-speaker
@@ -45,12 +47,39 @@ class VoiceEngine(Protocol):
         """Write a WAV file; returns its length in seconds."""
 
 
-# English voices from Kokoro v1.0, with a plain description (a = American, b = British; f = female, m = male)
-VOICES = {
-    "af_heart": "Heart (US, female)", "af_bella": "Bella (US, female)", "af_sarah": "Sarah (US, female)", "af_nicole": "Nicole (US, female)",
-    "am_michael": "Michael (US, male)", "am_adam": "Adam (US, male)", "am_eric": "Eric (US, male)",
-    "bf_emma": "Emma (UK, female)", "bf_isabella": "Isabella (UK, female)", "bm_george": "George (UK, male)", "bm_lewis": "Lewis (UK, male)",
+# English voices from Kokoro v1.0 (a = American, b = British; f = female, m = male), best-sounding first within each
+# accent, as ranked in Kokoro's own voice list. id -> (name, speaker number in the sherpa-onnx voice pack, what it
+# sounds like, what it suits). The "good for" tags are suggestions for picking a voice, not measurements.
+KOKORO = {
+    "af_heart": ("Heart", 3, "warm, clear and natural; the most lifelike voice", ["motivation", "story", "ads", "explainer"]),
+    "af_bella": ("Bella", 2, "bright and lively, with energy", ["ads", "motivation", "story"]),
+    "af_nicole": ("Nicole", 6, "soft and close, almost whispered; best on headphones", ["calm", "story"]),
+    "af_aoede": ("Aoede", 1, "gentle and smooth", ["calm", "story"]),
+    "af_kore": ("Kore", 5, "confident and steady", ["motivation", "explainer"]),
+    "af_sarah": ("Sarah", 9, "friendly and even, like a presenter", ["explainer", "ads"]),
+    "af_nova": ("Nova", 7, "crisp and modern", ["ads", "explainer"]),
+    "af_alloy": ("Alloy", 0, "neutral and clear", ["explainer"]),
+    "af_sky": ("Sky", 10, "light and young", ["ads"]),
+    "af_jessica": ("Jessica", 4, "casual and chatty", ["ads"]),
+    "af_river": ("River", 8, "relaxed and low-key", ["calm"]),
+    "am_fenrir": ("Fenrir", 14, "strong and deep, with drive", ["motivation", "story", "ads"]),
+    "am_michael": ("Michael", 16, "warm, grounded and trustworthy", ["motivation", "story", "explainer"]),
+    "am_puck": ("Puck", 18, "upbeat and expressive", ["ads", "motivation"]),
+    "am_onyx": ("Onyx", 17, "very deep and slow-burning", ["motivation", "story"]),
+    "am_echo": ("Echo", 12, "smooth and resonant", ["story", "calm"]),
+    "am_eric": ("Eric", 13, "clear and businesslike", ["explainer", "ads"]),
+    "am_liam": ("Liam", 15, "young and easy-going", ["explainer"]),
+    "am_adam": ("Adam", 11, "plain and direct", ["explainer"]),
+    "bf_emma": ("Emma", 21, "polished British, warm and composed", ["story", "motivation", "calm", "explainer"]),
+    "bf_isabella": ("Isabella", 22, "soft-spoken British", ["calm", "story"]),
+    "bf_alice": ("Alice", 20, "bright British", ["ads", "explainer"]),
+    "bf_lily": ("Lily", 23, "light British", ["calm"]),
+    "bm_george": ("George", 26, "rich, older British; a documentary voice", ["story", "motivation"]),
+    "bm_fable": ("Fable", 25, "storyteller British, with character", ["story"]),
+    "bm_lewis": ("Lewis", 27, "measured British", ["explainer", "story"]),
+    "bm_daniel": ("Daniel", 24, "calm, clear British", ["calm", "explainer"]),
 }
+VOICES = {k: f"{n} ({'US' if k[0] == 'a' else 'UK'}, {'female' if k[1] == 'f' else 'male'})" for k, (n, *_) in KOKORO.items()}
 
 
 # ---------------------------------------------------------------- accents (Kokoro and Piper voices)
@@ -112,7 +141,8 @@ def _label(vid: str, accent: str, gender: str, model: str, speaker: str) -> str:
 
 VOICE_INFO: dict[str, dict] = {   # every voice: accent, gender, engine, licence, whether it's for non-commercial use only
     **{k: {"accent": "American" if k[0] == "a" else "English (UK)", "gender": "female" if k[1] == "f" else "male",
-           "engine": "kokoro", "licence": "Kokoro-82M, Apache-2.0", "noncommercial": False} for k in VOICES},
+           "engine": "kokoro", "licence": "Kokoro-82M, Apache-2.0", "noncommercial": False,
+           "about": KOKORO[k][2][0].upper() + KOKORO[k][2][1:] + ".", "good_for": KOKORO[k][3]} for k in VOICES},
     **{k: {"accent": a, "gender": g, "engine": "piper", "model": m, "speaker": s, "licence": PIPER_MODELS[m][1],
            "noncommercial": m in NONCOMMERCIAL} for k, (a, g, m, s) in _P.items()},
 }
@@ -191,24 +221,42 @@ class VoiceRouter:
         return e.speak(text, voice, speed, out_wav)
 
 
+def sherpa_tts_bin() -> Path | None:
+    for p in (settings.tools_dir / "sherpa" / "bin" / "sherpa-onnx-offline-tts.exe", settings.tools_dir / "sherpa" / "bin" / "sherpa-onnx-offline-tts"):
+        if p.exists():
+            return p
+    return None
+
+
 class KokoroEngine:
+    """Kokoro-82M. On this PC it runs as sherpa-onnx's own program (data/tools/sherpa, with the voice pack in
+    data/models/kokoro: model.onnx, voices.bin, tokens.txt and the US and UK word lists), one run per voiceover, so it
+    needs no Python package. A GPU PC set up with scripts/setup-gpu.ps1 can use kokoro-onnx instead."""
     def __init__(self):
         self._k = None
         self._lock = threading.Lock()
         self.name = "kokoro-82m"
+
+    def _sherpa(self) -> dict[str, Path] | None:
+        d, exe = settings.voice_model_dir, sherpa_tts_bin()
+        f = {"exe": exe, "model": d / "model.onnx", "voices": d / "voices.bin", "tokens": d / "tokens.txt",
+             "us": d / "lexicon-us-en.txt", "gb": d / "lexicon-gb-en.txt"}
+        return f if exe and all(p.exists() for p in f.values()) else None
 
     def _files(self) -> tuple[Path, Path]:
         d = settings.voice_model_dir
         return d / "kokoro-v1.0.onnx", d / "voices-v1.0.bin"
 
     def status(self) -> tuple[bool, str]:
+        if self._sherpa():
+            return True, ""
         model, voices = self._files()
         if not (model.exists() and voices.exists()):
-            return False, "No voice model on this computer yet (run scripts/setup-gpu.ps1)"
+            return False, "No voice model on this computer yet (run scripts/setup-voices.ps1)"
         try:
             import kokoro_onnx  # noqa: F401
         except ImportError as e:
-            return False, f"The voice software is not installed ({e.name}); run scripts/setup-gpu.ps1"
+            return False, f"The voice software is not installed ({e.name}); run scripts/setup-voices.ps1"
         return True, ""
 
     def _load(self):
@@ -225,7 +273,31 @@ class KokoroEngine:
         return [k for k, v in VOICE_INFO.items() if v["engine"] == "kokoro"]
 
     def speak(self, text, voice, speed, out_wav):
+        import os
         import wave
+        if voice not in KOKORO:
+            raise EngineUnavailable("That voice isn't on this computer")
+        f = self._sherpa()
+        if f:
+            from . import speechtext
+            lex = f["us"] if voice[0] == "a" else f["gb"]
+            said, extra = speechtext.prepare(text, lex)
+            if not said.strip():
+                raise ValueError("There are no words to say")
+            lexicons = str(lex)
+            if extra:
+                more = out_wav.with_name("more-words.txt")
+                more.write_text(speechtext.extra_lexicon(extra), encoding="utf-8")
+                lexicons = f"{more},{lex}"
+            args = [str(f["exe"]), f"--kokoro-model={f['model']}", f"--kokoro-voices={f['voices']}", f"--kokoro-tokens={f['tokens']}",
+                    f"--kokoro-lexicon={lexicons}", f"--num-threads={max(1, min(8, (os.cpu_count() or 2) - 1))}",
+                    f"--sid={KOKORO[voice][1]}", f"--kokoro-length-scale={1 / max(0.5, min(2.0, speed)):.3f}",
+                    f"--output-filename={out_wav}", said]
+            r = subprocess.run(args, capture_output=True, timeout=1800, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            if r.returncode != 0 or not out_wav.exists():
+                raise RuntimeError(f"kokoro failed: {r.stderr.decode('utf-8', 'replace')[-300:]}")
+            with wave.open(str(out_wav), "rb") as w:
+                return w.getnframes() / float(w.getframerate())
         import numpy as np
         with self._lock:
             k = self._load()

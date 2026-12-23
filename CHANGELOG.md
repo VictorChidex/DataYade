@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.213.0 — Natural, human-sounding AI voices (Kokoro), picked by what they're for
+- **27 natural-sounding US and UK voices (Kokoro) now work on an ordinary PC, with no graphics card needed.** They are far less robotic than the accent voices. They run on this computer through sherpa-onnx's own program; nothing is sent anywhere.
+  - Each voice has a name and a short description, for example "Fenrir: strong and deep, with drive" or "George: rich, older British; a documentary voice".
+- **New "Good for" choice in the AI voice window:** Motivation, Stories and narration, Calm and soothing, Ads and promos, or Tutorials and explainers. It narrows the voices to those that suit the use and sets a fitting pace, for example 0.95× for motivation.
+- **Scripts are read properly:**
+  - Numbers, money, percentages, ordinals, years and times are said as words ("100%" is "one hundred percent", "$4.99" is "four dollars and ninety-nine cents", "7:30am" is "seven thirty a m").
+  - Curly quotes, dashes and accented letters no longer get garbled.
+  - Abbreviations in capitals are spelt out ("CEO").
+  - Names the voice doesn't know (Nkechi, Oluwaseun, Kwame) get a pronunciation from their spelling instead of being skipped.
+- `scripts/setup-voices.ps1` has a new step 4 that downloads Kokoro (about 384 MB) and checks each file's SHA-256.
+
 ## 1.212.0 — Text templates, with letter spacing, alignment and coloured boxes
 - **New "Templates" button next to "+ Text".** It opens a gallery of 35 ready-made, styled titles in six groups: Titles, Lower thirds, Subtitles, Quotes & intros, Social and Glow. Each card shows the template's look and how it comes in and goes out.
   - With nothing selected, a click adds the template at the playhead.

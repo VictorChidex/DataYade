@@ -3,6 +3,10 @@
 # New Zealand). No GPU needed: Piper runs on the CPU several times faster than real time. Nothing is sent anywhere
 # when voices are made; this script only downloads files.
 #
+#   4. Kokoro (the most natural-sounding voices: 27 US and UK voices) through sherpa-onnx (Apache-2.0, about 34 MB)
+#      and its Kokoro v1.0 voice pack (Apache-2.0, about 350 MB), from GitHub -> data\tools\sherpa, data\models\kokoro.
+#      Each download's SHA-256 is checked. Kokoro is slower than Piper: about 2 s of work per second of speech on a laptop.
+#
 #   1. Piper for Windows (MIT, about 22 MB) from GitHub -> data\tools\piper
 #   2. Eight voice files (about 560 MB) from Hugging Face (rhasspy/piper-voices) -> data\models\piper
 #      Each file's MD5 is checked against Piper's published list.
@@ -55,4 +59,23 @@ foreach ($v in $want) {
   Get-Checked "$base/$dir/$name.onnx" $onnx $m1
   Get-Checked "$base/$dir/$name.onnx.json" "$onnx.json" $m2
 }
-Write-Host "Done. Restart the DataYade API; the AI voice window lists the accents it found."
+# Step 4: Kokoro, the most natural-sounding voices (27 US and UK voices), run by sherpa-onnx's own program.
+function Get-Sha($url, $out, $sha) {
+  Invoke-WebRequest -Uri $url -OutFile $out -UseBasicParsing
+  $h = (Get-FileHash -Algorithm SHA256 $out).Hash.ToLower()
+  if ($h -ne $sha) { Remove-Item $out; throw "$out did not download correctly (SHA-256 $h, expected $sha)" }
+}
+if (Confirm-Step "Step 4: download Kokoro voices: sherpa-onnx for Windows (Apache-2.0, about 34 MB) and the Kokoro voice pack (Apache-2.0, about 350 MB), both from GitHub (k2-fsa/sherpa-onnx).") {
+  $rel = "https://github.com/k2-fsa/sherpa-onnx/releases/download"
+  $tmp = Join-Path $env:TEMP "dy-kokoro"; New-Item -ItemType Directory -Force $tmp | Out-Null
+  $sherpa = Join-Path $root "data\tools\sherpa"; $kokoro = Join-Path $root "data\models\kokoro"
+  New-Item -ItemType Directory -Force $sherpa, $kokoro | Out-Null
+  Write-Host "Downloading sherpa-onnx ..."
+  Get-Sha "$rel/v2.0.4/sherpa-onnx-v2.0.4-win-x64-shared-MT-Release.tar.bz2" "$tmp\sherpa.tar.bz2" "111d4a471e049b65137bef589837f4fdcab4d4732cc4e4a7f2412f16063d41bc"
+  tar -xjf "$tmp\sherpa.tar.bz2" -C $sherpa --strip-components=1
+  Write-Host "Downloading the Kokoro voice pack (this takes a while) ..."
+  Get-Sha "$rel/tts-models/kokoro-multi-lang-v1_0.tar.bz2" "$tmp\kokoro.tar.bz2" "60703707bc05ccd48d60e1eb723f38b07d6e474795a0b6a588d7220400e0f7a4"
+  tar -xjf "$tmp\kokoro.tar.bz2" -C $kokoro --strip-components=1
+  Remove-Item -Recurse $tmp
+}
+Write-Host "Done. Restart the DataYade API; the AI voice window lists the voices and accents it found."
