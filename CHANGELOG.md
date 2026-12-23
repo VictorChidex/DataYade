@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.217.0 — Try one template after another on a title
+- **Restyling a title again replaces the layers the last template gave it**, so you can try Executive, then Broadcast, then Atelier and end up with only Atelier's lines.
+  - Each layer a template adds now remembers its title, and the project saves that.
+  - Layers you copied, or made yourself, are left alone.
+  - Copying a whole lower third (title and layers together) gives a copy whose layers belong to the copied title.
+
 ## 1.216.0 — Restyle a title with a whole template, layers included
 - **Restyling a selected title with a multi-layer template now adds the template's other layers round it** (a role line, a small label or a gold rule). They come with sample words for you to change, and all of them start selected.
   - The title keeps its words, timing and turn. The layers sit where the restyled title sits, each on a text track of its own, and end with it.

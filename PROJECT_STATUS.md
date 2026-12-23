@@ -63,6 +63,15 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Try one template after another (v1.217.0)
+- **Timeline:** clips have an optional `group` (server `Clip.group`, at most 64 characters): the id of the title a template layer came with.
+  - `addLayers` sets it. `restyleWithLayers` removes the title's earlier layers (`layersOf`, unlocked tracks only) before adding the new ones.
+  - `duplicateClip` and `pasteClip` drop it. `pasteGroup` points pasted layers at the pasted title when the title came too, and drops it otherwise.
+- **Checked:**
+  - Web tests: two restyles leave one set; a single copy of a layer survives a restyle; a group copy's layers follow the copied title. 305 web tests pass.
+  - A server test: `group` is kept on save and limited in length.
+  - In the browser: a title restyled with Executive, then Broadcast, ended with only Broadcast's "Senior Correspondent" line, and the saved project held its link to the title.
+
 ## Restyle a title with a whole template (v1.216.0)
 - **Editor:** `restyleWithLayers` in `lib/textTemplates.ts` restyles one title (`applyTemplate`) and then adds the template's layers with `addLayers`, which `addFromTemplate` now shares. `layerLook` places a layer from the main title's final position, sideways place and lining up. `pickTemplate` selects the title and its new layers. Titles with word timings (subtitle lines) get the look only.
 - **Checked:**

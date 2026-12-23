@@ -231,3 +231,16 @@ def test_spacing_alignment_and_coloured_boxes(ctx):
         assert len(greens) > 2000, len(greens)                       # a solid green box round the letters
         gx = [x for x, _ in greens]
         assert min(gx) < W / 2 - 30 and max(gx) > W / 2 + 30
+
+
+def test_a_template_layer_keeps_the_title_it_came_with():
+    from app.timeline import Timeline
+    doc = {"tracks": [{"id": "t1", "kind": "text", "clips": [
+        {"id": "main", "start": 0, "duration": 3, "text": {"content": "Ada Obi"}},
+        {"id": "role", "group": "main", "start": 0.2, "duration": 2.8, "text": {"content": "CHIEF EXECUTIVE OFFICER"}}]}]}
+    tl = Timeline.model_validate(doc)
+    back = tl.model_dump()["tracks"][0]["clips"]
+    assert back[1]["group"] == "main" and back[0]["group"] == ""
+    import pytest
+    with pytest.raises(Exception):
+        Timeline.model_validate({"tracks": [{"id": "t1", "kind": "text", "clips": [{"id": "x", "group": "g" * 65, "start": 0, "duration": 1, "text": {"content": "a"}}]}]})

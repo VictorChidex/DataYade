@@ -238,7 +238,7 @@ export type Fx = { brightness: number; contrast: number; saturation: number; blu
 export const DEFAULT_FX: Fx = { brightness: 0, contrast: 1, saturation: 1, blur: 0, rotate: 0, flip_h: false, flip_v: false, crop_x: 0, crop_y: 0, crop_w: 1, crop_h: 1, key_color: "", key_similarity: 0.15, key_blend: 0.05, key_despill: 0, fit: "contain", focus_x: 0.5, focus_y: 0.5 };
 export const MAX_REVERSE_SECONDS = 600;   // the server reverses more than 10 s in pieces on disk
 export type VolKey = { t: number; gain: number };
-export type Clip = { vol_keys?: VolKey[]; fx?: Fx; keys?: Keyframe[]; reverse?: boolean; freeze?: boolean; enhance?: boolean; duck?: boolean; text?: TextSpec; id: string; asset_id: string; start: number; duration: number; in_point: number; speed: number; volume: number; muted: boolean; fade_in?: number; fade_out?: number; in_style?: InStyle; out_style?: OutStyle; wipe_color?: string };
+export type Clip = { group?: string; vol_keys?: VolKey[]; fx?: Fx; keys?: Keyframe[]; reverse?: boolean; freeze?: boolean; enhance?: boolean; duck?: boolean; text?: TextSpec; id: string; asset_id: string; start: number; duration: number; in_point: number; speed: number; volume: number; muted: boolean; fade_in?: number; fade_out?: number; in_style?: InStyle; out_style?: OutStyle; wipe_color?: string };
 export type Track = { id: string; kind: "video" | "audio" | "text"; clips: Clip[]; locked?: boolean; hidden?: boolean };
 export type Timeline = { version: 1; width: number; height: number; fps: number; tracks: Track[]; mark_in?: number | null; mark_out?: number | null; markers?: Marker[] };
 export type Marker = { t: number; label: string; color?: string };
@@ -719,7 +719,8 @@ export function fadeFactor(c: Clip, t: number): number {
 export const duplicateClip = (tl: Timeline, id: string): Timeline => {
   const f = findClip(tl, id);
   if (!f) return tl;
-  return addClip(tl, f.track.id, { ...f.clip, start: f.clip.start + f.clip.duration });
+  const { group: _g, ...clip } = f.clip;   // a copy is a title of its own, not one of the original's template layers
+  return addClip(tl, f.track.id, { ...clip, start: f.clip.start + f.clip.duration });
 };
 
 export const setClip = (tl: Timeline, id: string, patch: Partial<Pick<Clip, "volume" | "muted" | "enhance" | "duck" | "speed" | "fade_in" | "fade_out" | "in_style" | "out_style" | "wipe_color">>): Timeline => {
@@ -1008,7 +1009,7 @@ export function pasteClip(tl: Timeline, item: ClipboardItem, at: number, preferT
   const track = tl.tracks.find(t => t.id === preferTrackId && ok(t)) ?? tl.tracks.find(ok);
   if (!track) return null;
   const before = new Set(tl.tracks.flatMap(t => t.clips.map(c => c.id)));
-  const { id: _old, ...rest } = JSON.parse(JSON.stringify(item.clip)) as Clip;
+  const { id: _old, group: _g, ...rest } = JSON.parse(JSON.stringify(item.clip)) as Clip;
   const next = addClip(tl, track.id, { ...rest, start: at });
   const added = next.tracks.flatMap(t => t.clips).find(c => !before.has(c.id));
   return added ? { tl: next, id: added.id } : null;
@@ -1217,18 +1218,24 @@ export function copyGroup(tl: Timeline, ids: string[]): GroupClipboard | null {
  */
 export function pasteGroup(tl: Timeline, g: GroupClipboard, at: number): { tl: Timeline; ids: string[] } | null {
   let cur = tl; const ids: string[] = [];
+  const fresh = new Map<string, string>();   // old id -> new id, so pasted template layers follow their pasted title
+  const placed: { clip: string; group: string }[] = [];
   for (const it of [...g.items].sort((a, b) => a.clip.start - b.clip.start)) {
     const ok = (t: Track) => t.kind === it.kind && !t.locked;
     const track = cur.tracks.find(t => t.id === it.trackId && ok(t)) ?? cur.tracks.find(ok);
     if (!track) return null;
     const want = Math.max(0, Math.round((at + it.clip.start - g.origin) * 1000) / 1000);
     const before = new Set(cur.tracks.flatMap(t => t.clips.map(c => c.id)));
-    const { id: _old, ...rest } = JSON.parse(JSON.stringify(it.clip)) as Clip;
+    const { id: old, group, ...rest } = JSON.parse(JSON.stringify(it.clip)) as Clip;
     const next = addClip(cur, track.id, { ...rest, start: want });
     const added = next.tracks.flatMap(t => t.clips).find(c => !before.has(c.id));
     if (!added || Math.abs(added.start - want) > 0.0015) return null; // an audio clip got pushed: the group would no longer line up
-    cur = next; ids.push(added.id);
+    cur = next; ids.push(added.id); fresh.set(old, added.id);
+    if (group) placed.push({ clip: added.id, group });
   }
+  // a layer whose title was pasted with it belongs to the pasted title; one pasted without its title stands alone
+  const regroup = new Map(placed.filter(p => fresh.has(p.group)).map(p => [p.clip, fresh.get(p.group)!]));
+  if (regroup.size) cur = { ...cur, tracks: cur.tracks.map(t => ({ ...t, clips: t.clips.map(c => regroup.has(c.id) ? { ...c, group: regroup.get(c.id) } : c) })) };
   return { tl: cur, ids };
 }
 

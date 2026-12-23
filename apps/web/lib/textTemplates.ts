@@ -234,7 +234,7 @@ function addLayers(tl: T.Timeline, main: T.Clip, mainTrack: string, tpl: TextTem
     const tr = freeTextTrack(out, s, s + d, used);
     out = tr.tl; used.push(tr.id);
     const before = new Set(out.tracks.find(t => t.id === tr.id)!.clips.map(c => c.id));
-    out = T.addClip(out, tr.id, { asset_id: "", start: s, duration: d, in_point: 0, speed: 1, volume: 1, muted: false,
+    out = T.addClip(out, tr.id, { asset_id: "", group: main.id, start: s, duration: d, in_point: 0, speed: 1, volume: 1, muted: false,
       text: { ...(PLAIN as T.TextSpec), content: layer.content, size: 48, color: "#ffffff", position: "center", box: false, ...layerLook(main.text!, layer) }, ...fitMotion(layer.motion, d) });
     ids.push(out.tracks.find(t => t.id === tr.id)!.clips.find(c => !before.has(c.id))!.id);
   }
@@ -255,13 +255,20 @@ export function addFromTemplate(tl: T.Timeline, start: number, tpl: TextTemplate
   return { tl: more.tl, id: r.id, ids: [r.id, ...more.ids] };
 }
 
+/** The layers that came with title `id` from a template (their `group` is its id), on unlocked tracks. */
+export const layersOf = (tl: T.Timeline, id: string): string[] =>
+  tl.tracks.filter(t => !t.locked).flatMap(t => t.clips.filter(c => c.group === id).map(c => c.id));
+
 /** One title restyled by the template, with the template's other layers (a role line, a label, a rule) added around
- * it, with their sample words, to be changed. The title keeps its words, timing and turn. Subtitle lines (titles
+ * it, with their sample words, to be changed. Layers an earlier template gave this title are taken away first, so
+ * trying one template after another leaves just the last one's. The title keeps its words, timing and turn. Subtitle lines (titles
  * with word timings) get the main look only. `ids` lists the title first, then the new layers. */
 export function restyleWithLayers(tl: T.Timeline, id: string, tpl: TextTemplate): { tl: T.Timeline; ids: string[] } {
   const f = T.findClip(tl, id);
   if (!f || f.track.locked || f.track.kind !== "text" || !f.clip.text) return { tl, ids: [] };
-  const out = applyTemplate(tl, id, tpl, "one");
+  const old = new Set(layersOf(tl, id));
+  const cleared: T.Timeline = old.size ? { ...tl, tracks: tl.tracks.map(t => ({ ...t, clips: t.clips.filter(c => !old.has(c.id)) })) } : tl;
+  const out = applyTemplate(cleared, id, tpl, "one");
   if (f.clip.text.words?.length || !tpl.layers?.length) return { tl: out, ids: [id] };   // a subtitle line: the look only
   const main = T.findClip(out, id)!.clip;
   const more = addLayers(out, main, f.track.id, tpl);

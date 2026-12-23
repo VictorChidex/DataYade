@@ -36,7 +36,7 @@
 - Text templates (v1.212.0):
   - A title document saved through the API without a `box` field gets the server's default (a box), while the editor's preview treats a missing field as no box. Titles made in the editor always say which, so this only shows in hand-made documents.
   - The layers of a template are selected together when added, and move together while they stay selected (v1.214.0). They are not a lasting group: once you select something else, select them again (Shift-click) to move them as one.
-  - Restyling one title with a template adds its other layers (v1.216.0); restyling every subtitle on a track uses only the main layer. Restyling the same title again adds another set of layers, so delete the old ones first.
+  - Restyling one title with a template adds its other layers (v1.216.0); restyling every subtitle on a track uses only the main layer. Restyling the same title again replaces the layers the earlier template added (v1.217.0); layers saved before v1.217.0 aren't linked to their title, so delete those by hand.
   - Highlighting of the spoken word shows only on captions made from a transcript (those with word timings).
   - Spaced titles are drawn letter by letter, so a spaced title is limited to 120 letters, and kerning between letters is left out.
   - Automatic box padding is a little different in the preview (0.1 by 0.3 of the size) and the export (0.25 of the size).

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as T from "./timeline.ts";
-import { addFromTemplate, applyTemplate, restyleWithLayers, CATEGORIES, fitMotion, templateByKey, TEXT_TEMPLATES, templatesIn, type TextTemplate } from "./textTemplates.ts";
+import { addFromTemplate, applyTemplate, layersOf, restyleWithLayers, CATEGORIES, fitMotion, templateByKey, TEXT_TEMPLATES, templatesIn, type TextTemplate } from "./textTemplates.ts";
 
 // Fonts installed where exports run (GET /fonts); a template must not need a download.
 const INSTALLED = ["", "times", "georgia", "palatino", "cambria", "constantia", "arial", "segoe", "calibri", "verdana", "tahoma", "trebuchet", "candara", "corbel",
@@ -126,4 +126,26 @@ test("restyling one title with a layered template adds the other layers round it
   assert.equal(restyleWithLayers(tl, id, templateByKey("sub-clean")!).ids.length, 1);
   const locked = { ...tl, tracks: tl.tracks.map(t => ({ ...t, locked: t.id === tr })) };
   assert.deepEqual(restyleWithLayers(locked, id, exec), { tl: locked, ids: [] });
+});
+
+test("restyling again swaps the layers an earlier template gave the title; copies keep or drop the link sensibly", () => {
+  const made = addFromTemplate(T.emptyTimeline(), 0, templateByKey("lt-executive")!);
+  assert.deepEqual(new Set(layersOf(made.tl, made.id)), new Set(made.ids.slice(1)), "a template's own layers know their title");
+  const editorial = TEXT_TEMPLATES.find(t => t.key !== "lt-executive" && (t.layers?.length ?? 0) >= 2)!;
+  const once = restyleWithLayers(made.tl, made.id, editorial);
+  const twice = restyleWithLayers(once.tl, made.id, editorial);
+  const count = (tl: T.Timeline) => tl.tracks.flatMap(t => t.clips).length;
+  assert.equal(count(once.tl), 1 + editorial.layers!.length, "the Executive layers went");
+  assert.equal(count(twice.tl), count(once.tl), "no second set");
+  assert.deepEqual(new Set(layersOf(twice.tl, made.id)), new Set(twice.ids.slice(1)));
+  for (const id of made.ids.slice(1)) assert.equal(T.findClip(once.tl, id), null);
+  // a single copy of a layer stands alone, so restyling the title leaves it
+  const lone = T.duplicateClip(once.tl, once.ids[1]);
+  const copy = lone.tracks.flatMap(t => t.clips).find(c => !once.tl.tracks.some(t => t.clips.some(x => x.id === c.id)))!;
+  assert.equal(copy.group, undefined);
+  assert.ok(T.findClip(restyleWithLayers(lone, made.id, editorial).tl, copy.id));
+  // a group copy with its title: the copied layers follow the copied title
+  const dup = T.duplicateGroup(once.tl, once.ids)!;
+  assert.deepEqual(new Set(layersOf(dup.tl, dup.ids.find(i => T.findClip(dup.tl, i)!.clip.text!.content === T.findClip(once.tl, made.id)!.clip.text!.content)!)), new Set(dup.ids.filter(i => T.findClip(dup.tl, i)!.clip.group)));
+  assert.equal(layersOf(dup.tl, made.id).length, editorial.layers!.length, "the original keeps only its own");
 });

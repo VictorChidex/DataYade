@@ -151,6 +151,7 @@ class Clip(BaseModel):
     id: str = Field(max_length=64)
     asset_id: str = ""
     text: TextSpec | None = None  # only on text tracks
+    group: str = Field(default="", max_length=64, description="Text tracks: the id of the title this layer came with from a template (a role line, a label, a rule); restyling that title replaces them")
     start: float = Field(ge=0, description="Position on the timeline, seconds")
     duration: float = Field(gt=0, le=MAX_TIMELINE_SECONDS, description="Length on the timeline, seconds")
     in_point: float = Field(default=0, ge=0, description="Offset into the source, seconds")
