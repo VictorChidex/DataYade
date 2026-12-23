@@ -823,11 +823,18 @@ def caption_motion(c, local: float) -> tuple[float, float, float, float, float]:
     return op, dx, dy, scale, 0.25 * blur
 
 
+# libass blur per px of glow, and border per square root of it: measured against drawtext's glow on the same title
+# (glow 10, 30 and 60 on a 640x360 export: the glow's total brightness within about 20%; see test_highlight)
+GLOW_ASS_BLUR, GLOW_ASS_GROW = 0.5, 0.4
+
+
 def highlight_ass(clips, W: int, H: int, family: str, cell: float, shift: float = 0.0, metrics=None, fps: int = 30) -> str:
     """Captions with the spoken word highlighted, as an ASS subtitle file for libass. Each clip gets its own style
     (size, colour, box or outline and shadow, as drawtext would draw it) and one event per stretch of time: the line
     with one word coloured while it is said, the plain line between words. While a caption comes in or goes out, its
-    events are cut into one per frame, each with that frame's place, size, see-through-ness and blur (caption_motion)."""
+    events are cut into one per frame, each with that frame's place, size, see-through-ness and blur (caption_motion).
+    A glowing caption (without a box) has each event copied onto a layer under it: the line all in the glow colour,
+    thickened and blurred as drawtext's glow is; an outer glow colour adds a wider halo under that."""
     styles, events = [], []
     for k, c in enumerate(clips):
         sp = c.text
@@ -878,6 +885,10 @@ def highlight_ass(clips, W: int, H: int, family: str, cell: float, shift: float 
         if c.fade_out > 0:
             cuts += [end - c.fade_out + j * step for j in range(0, int(c.fade_out / step) + 1)]
         base = {"1": 0, "3": 0xFF if sp.box else 0, "4": int(back[2:4], 16)}
+        # glow layers (layer, colour, blur), under the caption's own (3k+2): the outer halo lowest
+        g = sp.glow * H / 1080 if sp.glow and not sp.box else 0.0
+        glows = ([(3 * k, sp.glow_outer, g * GLOW_ASS_BLUR * 2)] if g and sp.glow_outer else []) + ([(3 * k + 1, sp.glow_color, g * GLOW_ASS_BLUR)] if g else [])
+        grow = (sp.outline * H / 1080 if sp.outline else 0.0) + GLOW_ASS_GROW * g ** 0.5
         for a, b, txt in mine:
             edges = [a, *sorted(x for x in cuts if a + 1e-6 < x < b - 1e-6), b]
             for pa, pb in zip(edges, edges[1:]):
@@ -889,16 +900,20 @@ def highlight_ass(clips, W: int, H: int, family: str, cell: float, shift: float 
                     tags += "".join(f"\\{n}a&H{round(255 - (255 - v) * op):02X}&" for n, v in base.items())
                 if abs(sc - 1) > 0.001:
                     tags += f"\\fscx{sc * 100:.1f}\\fscy{sc * 100:.1f}"
+                for gl, gcol, sigma in glows:   # the glow under the caption: the whole line in its colour, blurred
+                    gc = _ass_color(gcol)
+                    gtxt = re.sub(r"\\c&H[0-9A-F]{8}&", f"\\\\c{gc}&", txt)
+                    events.append((pa, pb, gl, k, "{" + tags + f"\\1c{gc}&\\3c{gc}&\\bord{grow:.2f}\\shad0\\blur{max(bl * px, sigma):.2f}" + "}" + gtxt))
                 if bl > 0.0005:
                     tags += f"\\blur{bl * px:.2f}"
-                events.append((pa, pb, k, "{" + tags + "}" + txt))
+                events.append((pa, pb, 3 * k + 2, k, "{" + tags + "}" + txt))
     return "\n".join([
         "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {W}", f"PlayResY: {H}", "WrapStyle: 2", "ScaledBorderAndShadow: yes", "",
         "[V4+ Styles]",
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, "
         "StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
         *styles, "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
-        *(f"Dialogue: {k},{_ass_time(a)},{_ass_time(b)},c{k},,0,0,0,,{txt}" for a, b, k, txt in events), ""])
+        *(f"Dialogue: {layer},{_ass_time(a)},{_ass_time(b)},c{k},,0,0,0,,{txt}" for a, b, layer, k, txt in sorted(events, key=lambda e: (e[0], e[2]))), ""])
 
 
 JOIN_FADE = 0.012  # seconds: tiny fade either side of a cut so the waveform jump does not click

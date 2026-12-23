@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.241.0 — Glowing spoken-word captions
+- Captions that highlight the spoken word now glow in the export too, outer colour included, like the preview already showed. Before, the export left their glow out. With a box on, the box covers the glow, and the panel says so.
+
 ## 1.240.0 — Two-colour glow
 - A glowing title can have an **outer colour**: a wider halo in a second colour under the glow ("+ Outer colour" under Glow colour). A new **Neon duo** look uses it: white letters, a pale pink glow and a purple halo. The preview and the export match.
 

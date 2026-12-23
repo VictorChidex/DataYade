@@ -106,7 +106,7 @@ def test_captions_animate_frame_by_frame_with_the_caption_styles():
     assert "\\1a&H" in ev[0] and "\\1a" not in ev[3], "see-through while coming in, solid once in"
     # a box keeps its own see-through-ness, scaled by the fade
     boxed = highlight_ass([cap(fade_in=0.4, text={"box": True, "box_color": "#112233", "box_opacity": 0.5})], 1920, 1080, "Arial", 1.117, fps=10)
-    half = next(l for l in boxed.splitlines() if l.startswith("Dialogue: 0,0:00:01.20,"))
+    half = next(l for l in boxed.splitlines() if l.startswith("Dialogue: 2,0:00:01.20,"))   # the caption sits on layer 2, over room for a glow
     assert "\\1a&H80&" in half and "\\3a&HFF&" in half and "\\4a&HC0&" in half   # letters 50%, invisible outline stays, box 25%
     # styles captions don't have fade instead; flicker leaves out the frames it is off
     assert caption_motion(cap(fade_in=1, in_style="typewriter"), 0.5) == caption_motion(cap(fade_in=1, in_style="fade"), 0.5)
@@ -141,3 +141,42 @@ def test_real_export_slides_a_caption_in_and_fades_it_out(tmp_path):
     assert y_rest == pytest.approx(0.88 * 360, abs=14)
     assert y_mid > y_rest + 20, "still coming up from below a third of the way in"
     assert b_mid < b_rest - 30 and b_out < b_rest - 60, "see-through while coming in and going out"
+
+
+def test_glowing_captions_get_a_glow_layer_under_each_event():
+    lines = lambda spec: [l for l in highlight_ass([cap(text=spec)], 1920, 1080, "Arial", 1.117).splitlines() if l.startswith("Dialogue:")]  # noqa: E731
+    plain, glow = lines({}), lines({"glow": 20, "glow_color": "#00e5ff"})
+    assert len(glow) == 2 * len(plain), "one glow event per caption event"
+    under = [l for l in glow if l.startswith("Dialogue: 1,")]
+    assert under and all("\\1c&H00FFE500&" in l and "\\blur10.00" in l and "\\shad0" in l for l in under)
+    assert all("FFE6" not in l.split("}", 1)[1] for l in under), "the spoken word glows in the glow colour, not its highlight"
+    duo = lines({"glow": 20, "glow_color": "#00e5ff", "glow_outer": "#ff0000"})
+    assert len(duo) == 3 * len(plain) and all("\\blur20.00" in l for l in duo if l.startswith("Dialogue: 0,"))
+    assert len(lines({"glow": 20, "box": True})) == len(plain), "a box hides a glow, so none is drawn"
+    assert [l.split(",")[0] for l in duo[:3]] == ["Dialogue: 0", "Dialogue: 1", "Dialogue: 2"], "lowest layer first"
+
+
+@pytest.mark.skipif(not mediatools.available(), reason="FFmpeg not installed")
+def test_real_export_glows_a_highlighted_caption_like_a_title(tmp_path):
+    ff = mediatools.find_bin("ffmpeg")
+
+    def frame(text, name):
+        (tmp_path / name).mkdir()
+        tl = Timeline(width=640, height=360, tracks=[Track(id="T1", kind="text", clips=[Clip(id="t", start=0, duration=2, text=text)])])
+        out = tmp_path / f"{name}.mp4"
+        cmd, _ = build_command(tl, {}, str(out), "libx264", ["-preset", "ultrafast"], ffmpeg=ff, font=mediatools.find_font(),
+                               workdir=str(tmp_path / name), chapters=False)
+        subprocess.run(cmd, check=True, capture_output=True, timeout=120)
+        raw = subprocess.run([ff, "-v", "error", "-ss", "1.5", "-i", str(out), "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                             capture_output=True, check=True).stdout
+        return np.frombuffer(raw, np.uint8).reshape(360, 640, 3).astype(int)
+
+    look = {"content": "Local first", "size": 90, "color": "#ffffff", "box": False, "outline": 0, "shadow": 0, "glow": 30, "glow_color": "#00e5ff"}
+    words = {"highlight": "#ffe600", "words": [(0.0, 0.9), (1.0, 1.9)]}
+    title, caption, bare = frame(look, "title"), frame(look | words, "caption"), frame(look | words | {"glow": 0}, "bare")
+    cyan = lambda img: int(((img[..., 2] > 60) & (img[..., 1] > 60) & (img[..., 0] < 0.6 * img[..., 2])).sum())   # noqa: E731
+    print("cyan pixels: title", cyan(title), "caption", cyan(caption), "no glow", cyan(bare))
+    assert cyan(bare) == 0 and cyan(caption) > 1000
+    assert 0.7 < cyan(caption) / cyan(title) < 1.4, "about as much glow as the same title drawn by drawtext (measured 1700 / 1606)"
+    yellow = (caption[..., 0] > 180) & (caption[..., 1] > 170) & (caption[..., 2] < 110)
+    assert yellow.sum() > 200, "the spoken word is still coloured on top"
