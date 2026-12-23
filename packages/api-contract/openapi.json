@@ -2357,10 +2357,23 @@
       "title": "At",
       "type": "number"
      },
+     "bold": {
+      "default": false,
+      "title": "Bold",
+      "type": "boolean"
+     },
      "color": {
       "default": "#ffffff",
       "pattern": "^#[0-9a-fA-F]{6}$",
       "title": "Color",
+      "type": "string"
+     },
+     "font": {
+      "default": "",
+      "description": "The title's font, as a title's font (GET /fonts, the font library or an uploaded font); empty: the default font",
+      "maxLength": 40,
+      "pattern": "^((gf|up)-[a-z0-9_-]+|[a-z0-9]*)$",
+      "title": "Font",
       "type": "string"
      },
      "position": {
