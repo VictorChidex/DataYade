@@ -512,8 +512,20 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                 side = f":borderw={max(1.0, sp.outline * px):.1f}:bordercolor=0x{sp.extrude_color[1:]}" if sp.outline else ""
                 f.append(f"[{last}]drawtext={common}fontcolor=0x{sp.extrude_color[1:]}:{at(dx, dy)}:{on}{side}[t{k}x{j}]")
                 last = f"t{k}x{j}"
-            f.append(f"[{last}]drawtext={common}fontcolor=0x{sp.color[1:]}:{at()}:{on}{box}{deco}[t{k}]")
+            f.append(f"[{last}]drawtext={common}fontcolor={'black@0' if sp.gradient else '0x' + sp.color[1:]}:{at()}:{on}{box}{deco}[t{k}]")
             last = f"t{k}"
+            if sp.gradient:   # the gradient, cut to the letters' shape (a white-on-black mask of them), laid over the letters
+                lines = sp.content.count("\n") + 1
+                tall = (sp.size * 1.15 * lines + sp.line_spacing * (lines - 1)) * px   # the block's height, as the preview's lines
+                mid = H * ({'top': 0.12, 'center': 0.5, 'bottom': 0.88}[sp.position] + sp.offset_y)
+                top, bot = int(round(mid - tall / 2)), int(round(mid + tall / 2))
+                cols = ":".join(f"c{i}=0x{c[1:]}" for i, c in enumerate(sp.gradient))
+                clip = f"s={W}x{H}:r={FPS}:d={c.duration:.3f}"
+                f.append(f"gradients={clip}:{cols}:n={len(sp.gradient)}:x0={W // 2}:y0={top}:x1={W // 2}:y1={bot}:speed=0,format=rgba[t{k}gr]")
+                f.append(f"color=c=black:{clip},drawtext={common}fontcolor=white:{at()},format=gray[t{k}m]")
+                f.append(f"[t{k}gr][t{k}m]alphamerge,setpts=PTS+{c.start:.3f}/TB[t{k}gf]")
+                f.append(f"[{last}][t{k}gf]overlay=0:0:eof_action=pass:{on}[t{k}g2]")
+                last = f"t{k}g2"
         if lit:  # spoken-word highlight: libass lays the line out once and colours one word at a time
             fontdir = os.path.join(workdir, "fonts")
             os.makedirs(fontdir, exist_ok=True)

@@ -100,3 +100,21 @@ def test_line_spacing_moves_the_second_line(ctx):
         ys = [(i // 3) // W for i in range(0, len(px), 3) if px[i] > 200]
         return max(ys) - min(ys)
     assert 34 < span(loose) - span(tight) < 46, (span(tight), span(loose))   # 120 px at 1080 = 40 px at 360
+
+
+def test_gradient_fills_the_letters_top_to_bottom(ctx):
+    (frame,) = _frames(ctx, {"gradient": ["#ff0000", "#0000ff"]}, at=(0.5,))
+    red = _where(frame, RED)
+    blue = _where(frame, lambda r, g, b: b > 150 and r < 90 and g < 90)
+    assert red[0] > 100 and blue[0] > 100, (red, blue)
+    assert red[2] < blue[2] - 5, (red, blue)                                   # red on top, blue below
+    assert _where(frame, WHITE)[0] == 0                                        # the letters are all gradient
+
+
+def test_gradient_needs_two_to_four_colours():
+    from app.timeline import TextSpec
+    import pytest as _p
+    for bad in (["#ff0000"], ["red", "#00ff00"], ["#000000"] * 5):
+        with _p.raises(Exception):
+            TextSpec(content="x", gradient=bad)
+    assert TextSpec(content="x", gradient=["#000000", "#ffffff"]).gradient == ["#000000", "#ffffff"]

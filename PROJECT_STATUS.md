@@ -51,6 +51,13 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Gradient titles: chrome, gold, sunset (v1.200.0, typography phase 3b)
+- **How the export draws it:** FFmpeg makes a gradient picture from the top to the bottom of the title's lines, then cuts it to the shape of the letters (a white-on-black copy of them). The letters underneath are drawn invisibly, so their outline, shadow and box still show but no plain-colour edge does.
+- **How the preview draws it:** a copy of the title with the gradient clipped to its letters, laid over the shadowed letters (CSS shadows would otherwise cover it).
+- **Checked:**
+  - A test on a real export: red is above blue, with no plain letters left showing. Titles with 1 or 5 colours, or colour names instead of hex codes, are rejected.
+  - In the browser, Gold was exported and the frame matches the preview (docs/guide/24–25).
+
 ## Title effects: 3D, glow and neon, line spacing (v1.199.0, typography phase 3a)
 **3D extrusion:**
 - Settings: depth, side colour, and six directions.

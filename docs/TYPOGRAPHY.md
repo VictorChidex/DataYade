@@ -6,7 +6,7 @@ The professional typography brief is built in seven phases, and each phase is te
 |---|---|---|
 | 1 | Font catalogue: index, licences, classes, search API, fonts on demand | **done (v1.197.0)** |
 | 2 | Font Library screen: search, filters, live previews, compare, grid and list, favourites; picker in the editor | **done (v1.198.0)** |
-| 3 | Typography controls and effects: spacing, case, gradient, stroke, glow, 3D extrusion (depth, side colour, direction), neon, chrome and other effects; custom font upload (TTF, OTF, WOFF, WOFF2) | **3a done (v1.199.0)**: 3D, glow and neon, line spacing; 3b next |
+| 3 | Typography controls and effects: spacing, case, gradient, stroke, glow, 3D extrusion (depth, side colour, direction), neon, chrome and other effects; custom font upload (TTF, OTF, WOFF, WOFF2) | **3a done (v1.199.0)**: 3D, glow and neon, line spacing; **3b done (v1.200.0)**: gradients, chrome, gold; 3c next |
 | 4 | Motion typography: rotation (handle, slider), rotation keyframes, entrance, exit and continuous animations | planned |
 | 5 | Recommendations and pairings, 25 curated collections, presets and templates | planned |
 | 6 | Integration: thumbnail maker, captions, brand kit, studio overlays | planned |
@@ -163,3 +163,41 @@ Phase 3, typography controls and effects:
 
 ### Next phase
 Phase 3b: letter spacing, gradient fills, chrome and metallic looks, and uploading your own fonts (TTF, OTF, WOFF, WOFF2), checked before use. Rotation and rotation keyframes come with phase 4.
+
+## Phase 3b: gradient fills, chrome and gold (v1.200.0)
+
+### What was implemented
+- **The `gradient` setting:** 2–4 colours, top to bottom.
+- **In the export:**
+  - The FFmpeg `gradients` source runs from the top to the bottom of the title's lines.
+  - It is cut to the letters with `alphamerge`, using a white-on-black drawtext mask of the same text, font, size and spacing.
+  - It is laid over the letters only for the title's time.
+  - The letters underneath are drawn invisibly, so their outline, shadow and box still show without a plain-colour edge.
+- **In the preview:** a copy of the title with the gradient clipped to its letters (`background-clip: text`), above the shadowed letters.
+- **Looks:**
+  - Chrome: white, grey, white, dark grey, with a dark outline.
+  - Gold: pale, amber, pale, brown, with a dark brown outline.
+  - Sunset: yellow, coral, violet.
+  - "No effects" now removes the gradient too.
+
+### Files
+- `apps/api/app/timeline.py` and `apps/api/app/renderer.py`
+- `apps/api/tests/test_text_effects.py`
+- `apps/web/lib/timeline.ts` (`gradientCss`, `TEXT_LOOKS`) and `lib/timeline.test.ts`
+- The editor's Effects section
+
+### Tests
+- **On a real export:** red is above blue, with no white letters left showing.
+- **Validation:** 1 colour, 5 colours and colour names are refused.
+- **Web:** 286 tests.
+- **In the browser:** Gold was exported, and the frame matches the preview (`docs/guide/24`–`25`).
+
+### Outstanding issues
+- Top-to-bottom only.
+- The gradient spans the lines' box, not each letter's exact height.
+- Not drawn on highlighted spoken-word captions.
+
+### Next phase
+Phase 3c covers:
+- uploading your own fonts (TTF, OTF, WOFF, WOFF2), checked before use and kept per workspace;
+- letter spacing, which needs drawing each character on its own, since FFmpeg's drawtext has no tracking setting.

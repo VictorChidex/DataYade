@@ -4,6 +4,8 @@ export type TextSpec = { content: string; size: number; color: string; position:
   font?: string; bold?: boolean; italic?: boolean;
   /** Effects (px on a 1080-high canvas): extra space between lines, 3D extrusion (depth, side colour, direction), glow. */
   line_spacing?: number; extrude?: number; extrude_color?: string; extrude_dir?: ExtrudeDir; glow?: number; glow_color?: string;
+  /** Fill the letters top to bottom with 2–4 colours (empty: the plain colour). */
+  gradient?: string[];
   /** Colour of the word being spoken ("" or absent: no highlight). Needs `words`. */
   highlight?: string;
   /** When each word of `content` is spoken, [start, end] in the title's own time (in_point-based, so trims and splits keep it). */
@@ -86,13 +88,23 @@ export function extrusion(tx: Pick<TextSpec, "extrude" | "extrude_dir">): [numbe
   return Array.from({ length: n }, (_, k) => { const i = n - k; return [dx * i * step, dy * i * step] as [number, number]; });
 }
 
+/** CSS for a gradient fill of the letters (the export spreads the colours evenly from the top to the bottom of the lines). */
+export function gradientCss(tx: Pick<TextSpec, "gradient">): Record<string, string> | undefined {
+  const g = tx.gradient ?? [];
+  if (g.length < 2) return undefined;
+  return { backgroundImage: `linear-gradient(to bottom, ${g.join(", ")})`, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" };
+}
+
 /** Ready-made looks for the title panel: only the effect settings change. */
 export const TEXT_LOOKS: Record<string, { label: string; spec: Partial<TextSpec> }> = {
   neon: { label: "Neon", spec: { color: "#f2fdff", glow: 28, glow_color: "#00e5ff", extrude: 0, box: false } },
   "neon-pink": { label: "Neon pink", spec: { color: "#fff0fa", glow: 28, glow_color: "#ff2bd6", extrude: 0, box: false } },
   "3d": { label: "3D", spec: { extrude: 18, extrude_color: "#7a1f0f", extrude_dir: "down-right", glow: 0, box: false } },
   retro: { label: "Retro 3D", spec: { color: "#ffd23f", extrude: 24, extrude_color: "#d9480f", extrude_dir: "down-left", outline: 0, glow: 0, box: false } },
-  flat: { label: "No effects", spec: { extrude: 0, glow: 0 } },
+  chrome: { label: "Chrome", spec: { gradient: ["#ffffff", "#8d96a0", "#f4f6f8", "#4f5660"], outline: 2, outline_color: "#22262c", glow: 0, box: false } },
+  gold: { label: "Gold", spec: { gradient: ["#fff4b8", "#e0a526", "#fff1a6", "#8f5a0b"], outline: 2, outline_color: "#3d2400", glow: 0, box: false } },
+  sunset: { label: "Sunset", spec: { gradient: ["#ffd23f", "#ff5e62", "#8e2de2"], extrude: 0, glow: 0, box: false } },
+  flat: { label: "No effects", spec: { extrude: 0, glow: 0, gradient: [] } },
 };
 
 export function textShadowCss(tx: Pick<TextSpec, "outline" | "outline_color" | "shadow" | "extrude" | "extrude_color" | "extrude_dir" | "glow" | "glow_color">, unit: (px: number) => string): string | undefined {
@@ -696,9 +708,9 @@ export function setFitAll(tl: Timeline, fit: "contain" | "cover"): Timeline {
 export function restyleTrack(tl: Timeline, id: string): Timeline {
   const f = findClip(tl, id);
   if (!f || f.track.locked || f.track.kind !== "text" || !f.clip.text) return tl;
-  const { size, color, position, box, outline, outline_color, shadow, offset_y, highlight, font, bold, italic, line_spacing, extrude, extrude_color, extrude_dir, glow, glow_color } = f.clip.text;
+  const { size, color, position, box, outline, outline_color, shadow, offset_y, highlight, font, bold, italic, line_spacing, extrude, extrude_color, extrude_dir, glow, glow_color, gradient } = f.clip.text;
   const look = { size, color, position, box, outline, outline_color, shadow, offset_y, highlight: highlight ?? "", font: font ?? "", bold: !!bold, italic: !!italic,
-    line_spacing: line_spacing ?? 0, extrude: extrude ?? 0, extrude_color, extrude_dir, glow: glow ?? 0, glow_color };
+    line_spacing: line_spacing ?? 0, extrude: extrude ?? 0, extrude_color, extrude_dir, glow: glow ?? 0, glow_color, gradient: gradient ?? [] };
   return { ...tl, tracks: tl.tracks.map(t => (t.id !== f.track.id ? t : { ...t, clips: t.clips.map(c => (c.text ? { ...c, text: { ...c.text, ...look } } : c)) })) };
 }
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.200.0 — Gradient titles: chrome, gold, sunset
+- **Gradient fill:** 2–4 colours running from the top of the letters to the bottom. The outline, shadow and box keep their own colours. In the title panel, **+** adds a colour and **None** removes the gradient.
+- New ready-made looks: Chrome, Gold and Sunset. "No effects" also removes the gradient.
+- The preview and the export spread the colours the same way. "Apply this look to all titles" copies the gradient too.
+
 ## 1.199.0 — Title effects: 3D extrusion, glow and neon, line spacing
 - **3D extrusion:** depth (0–60), side colour and direction (down-right, down-left, up-right, up-left, down, up), drawn as solid sides under the letters.
 - **Glow:** a soft halo in any colour (0–60), drawn under the letters. Neon is a bright glow around pale letters.

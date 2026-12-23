@@ -894,6 +894,14 @@ test("3D extrusion, glow and looks", () => {
     { id: "b", asset_id: "", start: 2, duration: 1, in_point: 0, speed: 1, volume: 1, text: { content: "B", size: 72, color: "#ffffff", position: "bottom", box: true } }] }] } as unknown as T.Timeline;
   const b = T.restyleTrack(tl, "a").tracks[0].clips[1].text!;
   assert.deepEqual([b.extrude, b.extrude_color, b.extrude_dir, b.glow, b.glow_color, b.line_spacing], [20, "#123456", "up-left", 9, "#abcdef", 30], "the look carries the effects");
+  assert.deepEqual(b.gradient, [], "no gradient copied as none");
+  const g = T.restyleTrack(T.setText(tl, "a", { gradient: ["#ff0000", "#0000ff"] }), "a").tracks[0].clips[1].text!;
+  assert.deepEqual(g.gradient, ["#ff0000", "#0000ff"]);
+  assert.equal(T.gradientCss({}), undefined);
+  assert.equal(T.gradientCss({ gradient: ["#ff0000"] }), undefined, "one colour is no gradient");
+  assert.equal(T.gradientCss({ gradient: ["#ff0000", "#0000ff"] })!.backgroundImage, "linear-gradient(to bottom, #ff0000, #0000ff)");
+  assert.equal(T.TEXT_LOOKS.chrome.spec.gradient!.length, 4);
+  assert.deepEqual(T.TEXT_LOOKS.flat.spec.gradient, []);
 });
 
 test("dragging a title on the preview", () => {

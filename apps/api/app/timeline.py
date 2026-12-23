@@ -1,4 +1,5 @@
 """Timeline document schema (versioned). Single source of truth consumed by every renderer."""
+import re
 from typing import Literal
 from pydantic import BaseModel, Field, model_validator
 
@@ -28,8 +29,16 @@ class TextSpec(BaseModel):
     extrude_dir: Literal["down-right", "down-left", "up-right", "up-left", "down", "up"] = "down-right"
     glow: int = Field(default=0, ge=0, le=60, description="Glow radius in px on a 1080-high canvas (0 = none); neon is a bright glow")
     glow_color: str = Field(default="#00e5ff", pattern=r"^#[0-9a-fA-F]{6}$")
+    gradient: list[str] = Field(default_factory=list, max_length=4,
+                                description="Fill the letters top to bottom with 2-4 colours (empty: the plain colour); chrome and gold are gradients")
     words: list[tuple[float, float]] = Field(default_factory=list, max_length=200,
                                              description="When each word of content is spoken: [start, end] in the clip's own time (from in_point)")
+
+    @model_validator(mode="after")
+    def _gradient(self):
+        if len(self.gradient) == 1 or any(not re.fullmatch(r"#[0-9a-fA-F]{6}", c) for c in self.gradient):
+            raise ValueError("A gradient needs 2 to 4 colours like #ff8800")
+        return self
 
     @model_validator(mode="after")
     def _known_font(self):

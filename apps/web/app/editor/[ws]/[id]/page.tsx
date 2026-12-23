@@ -715,7 +715,9 @@ export default function Editor() {
                   onMouseDown={e => onTitleDown(e, c)}
                   className={`pointer-events-auto absolute left-0 right-0 cursor-ns-resize select-none whitespace-pre-wrap text-center leading-tight ${sel === c.id ? "outline outline-1 outline-dashed outline-white/60" : ""}`} style={{ top: `${T.textCentre(c.text) * 100}%`, transform: "translateY(-50%)", fontSize: `${(c.text.size / 1080) * 100}cqh`, color: c.text.color, fontFamily: fontCss(fontList.fonts, c.text.font), fontWeight: c.text.bold ? 700 : 400, fontStyle: c.text.italic ? "italic" : "normal", textShadow: T.textShadowCss(c.text, px => `${(px / 1080) * 100}cqh`), ...(c.text.line_spacing ? { lineHeight: `calc(1.15em + ${(c.text.line_spacing / 1080) * 100}cqh)` } : {}) }}>
                   <span style={c.text.box ? { background: "#0008", padding: "0.1em 0.3em" } : undefined}>{T.highlightPieces(c, t).map(([s, hi], k) => hi
-                    ? <span key={k} data-testid="spoken-word" style={{ color: c.text!.highlight }}>{s}</span> : s)}</span></div>))}
+                    ? <span key={k} data-testid="spoken-word" style={{ color: c.text!.highlight }}>{s}</span> : s)}</span>
+                  {T.gradientCss(c.text) && <div aria-hidden data-testid="gradient-letters" className="pointer-events-none absolute inset-0" style={{ textShadow: "none" }}>
+                    <span style={{ ...T.gradientCss(c.text), ...(c.text.box ? { padding: "0.1em 0.3em" } : {}) }}>{c.text.content}</span></div>}</div>))}
               {nudgeTip && <div data-testid="nudge-tip" className="absolute right-2 top-2 rounded bg-black/80 px-1.5 py-0.5 text-[11px] text-white">Nudge {nudgeTip}</div>}
             </div>
           </div>
@@ -823,6 +825,11 @@ export default function Editor() {
                       <input aria-label="3D side colour" type="color" value={tx.extrude_color ?? "#7a1f0f"} onChange={e => up({ extrude_color: e.target.value })} />
                       <select aria-label="3D direction" className="min-w-0 flex-1 rounded border border-line bg-raised p-1" value={tx.extrude_dir ?? "down-right"} onChange={e => up({ extrude_dir: e.target.value as T.ExtrudeDir })}>
                         {(Object.keys(T.EXTRUDE_DIRS) as T.ExtrudeDir[]).map(d => <option key={d} value={d}>{d.replace("-", " and ")}</option>)}</select></div>}
+                    <div className="flex items-center gap-1.5"><span className="mr-auto">Gradient</span>
+                      {(tx.gradient ?? []).map((g, i) => <input key={i} aria-label={`Gradient colour ${i + 1}`} type="color" value={g} onChange={e => up({ gradient: (tx.gradient ?? []).map((x, j) => (j === i ? e.target.value : x)) })} />)}
+                      {(tx.gradient?.length ?? 0) < 4 && <button className="rounded border border-line px-1.5 text-[11px] hover:border-accent" title="Add a colour to the gradient"
+                        onClick={() => up({ gradient: tx.gradient?.length ? [...tx.gradient, "#ffffff"] : [tx.color, "#ff5e62"] })}>+</button>}
+                      {!!tx.gradient?.length && <button className="text-[10px] text-mute hover:text-fg" onClick={() => up({ gradient: [] })}>None</button>}</div>
                     <label className="block">Glow {tx.glow ?? 0}<input aria-label="Glow" type="range" min={0} max={60} value={tx.glow ?? 0} className="w-full" onChange={e => up({ glow: +e.target.value })} /></label>
                     {!!tx.glow && <label className="flex items-center gap-2">Glow colour <input aria-label="Glow colour" type="color" value={tx.glow_color ?? "#00e5ff"} onChange={e => up({ glow_color: e.target.value })} /></label>}
                     {tx.content.includes("\n") && <label className="block">Line spacing {tx.line_spacing ?? 0}<input aria-label="Line spacing" type="range" min={-60} max={200} value={tx.line_spacing ?? 0} className="w-full" onChange={e => up({ line_spacing: +e.target.value })} /></label>}
