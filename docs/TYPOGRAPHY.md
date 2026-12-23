@@ -5,8 +5,8 @@ The professional typography brief is built in seven phases, and each phase is te
 | Phase | Scope | State |
 |---|---|---|
 | 1 | Font catalogue: index, licences, classes, search API, fonts on demand | **done (v1.197.0)** |
-| 2 | Font Library screen: search, filters, live previews, compare, grid and list, favourites; picker in the editor | next |
-| 3 | Typography controls and effects: spacing, case, gradient, stroke, glow, 3D extrusion (depth, side colour, direction), neon, chrome and other effects; custom font upload (TTF, OTF, WOFF, WOFF2) | planned |
+| 2 | Font Library screen: search, filters, live previews, compare, grid and list, favourites; picker in the editor | **done (v1.198.0)** |
+| 3 | Typography controls and effects: spacing, case, gradient, stroke, glow, 3D extrusion (depth, side colour, direction), neon, chrome and other effects; custom font upload (TTF, OTF, WOFF, WOFF2) | next |
 | 4 | Motion typography: rotation (handle, slider), rotation keyframes, entrance, exit and continuous animations | planned |
 | 5 | Recommendations and pairings, 25 curated collections, presets and templates | planned |
 | 6 | Integration: thumbnail maker, captions, brand kit, studio overlays | planned |
@@ -75,3 +75,53 @@ Phase 2, the Font Library screen:
 - filters by class group and the other filters above, favourites, and side-by-side comparison;
 - each font's licence panel;
 - the editor's font picker switched to the library, with recently used and favourites at the top.
+
+## Phase 2: the Font Library screen and the editor's picker (v1.198.0)
+
+### What was implemented
+- **The Font Library screen** at `/fonts`, linked from the dashboard:
+  - **Search** as you type (debounced; every word must match the name, designer, class, style tag or language). Out-of-order answers are ignored, so a slow search can't replace a newer one.
+  - **Classes** in their groups A–K with counts, plus kind, commercial use, variable, multilingual and favourites filters. Choosing an effect class says it's a look DataYade will draw, and lists the fonts already drawn that way.
+  - **Sorting** by most used, recently used by you, A–Z and newest.
+  - **Previews** in your own words at your size, as a grid or list, 48 at a time. Each preview downloads its font only when it scrolls into view, and each file is loaded once per page.
+  - **Compare** up to four fonts in your text. The list keeps fonts from earlier searches.
+  - **Details** for each font: every style drawn from its own file, the licence and what it allows, the copyright line, licence and source links, languages and classes.
+  - **Favourites** (★).
+- **The editor:**
+  - The title's font menu shows its library font by name and has "Browse the font library…" (also a link under the menu). This opens the same screen as a picker with a Use button; the font in use is outlined.
+  - Picking a font records it as used, which feeds "most used" and "recently used".
+  - Titles in library fonts are drawn in the preview from the real files, every style, so bold and italic match the export.
+  - Notes say when a font has no real bold or italic, or is a variable font, which exports at its regular weight.
+
+### Files
+- `apps/web/lib/fontLibrary.ts` (+ tests): API shapes, the query, names, class groups, licence, style and language lines, compare, style notes.
+- `apps/web/lib/fontLoader.ts`: loads font files into the page with the FontFace API, once each.
+- `apps/web/components/FontLibrary.tsx`: the screen, used both as a page and as the editor's picker.
+- `apps/web/app/fonts/page.tsx`, `apps/web/app/dashboard/page.tsx` (link), `apps/web/app/editor/[ws]/[id]/page.tsx` (menu, picker, preview loading).
+- `apps/web/lib/fonts.ts`: library keys draw as `"dy-gf-…"`.
+
+### Architecture
+- Library families are added to the page under prefixed names (`dy-gf-lobster`), so a font installed on the viewer's computer with the same name is never used instead. The preview always matches the file the export uses.
+- One component serves both the page and the picker; the picker passes `onPick` and the current font.
+- No new packages.
+
+### Tests
+- **Automated:** 285 web tests (7 new for the library helpers and library CSS names); type check clean.
+- **In the browser:**
+  - the screen lists 2,048 fonts with previews, and the Horror filter shows 11, each drawn in itself;
+  - compare and Butcherman's details (licence, copyright, classes) work;
+  - in the editor, "elegant script" found 38 fonts; Tangerine was picked, made bold and exported, and the exported frame matches the preview.
+
+  Screenshots: `docs/guide/14`–`19`.
+
+### Outstanding issues
+- The details panel has no dimmed background.
+- The first preview of each font needs internet access, through the API.
+- Thumbnails, captions and studio overlays still use the system fonts (phase 6).
+
+### Next phase
+Phase 3, typography controls and effects:
+- letter and line spacing, case, gradient fill, stroke, glow;
+- 3D extrusion with depth, side colour and direction;
+- neon, chrome and other effects drawn in both the preview and the export;
+- uploading your own fonts (TTF, OTF, WOFF, WOFF2), checked before use.

@@ -1,5 +1,7 @@
 // Fonts for titles: the list comes from the server (GET /workspaces/{id}/fonts: the families installed where exports
-// are made). The preview draws with the same family by name, falling back to a generic one where it isn't installed.
+// are made). Library families (keys "gf-…", see lib/fontLibrary.ts) are loaded from the API. The preview draws with the same family by name, falling back to a generic one where it isn't installed.
+
+import { isLibrary, libraryCss } from "./fontLibrary.ts";
 
 export type FontInfo = { key: string; name: string; category: string; css: string; bold: boolean; italic: boolean; bold_italic: boolean };
 export type FontList = { categories: string[]; fonts: FontInfo[] };
@@ -9,6 +11,7 @@ export const DEFAULT_FONT_CSS = "Arial, sans-serif";
 
 /** The CSS font-family for a title's font key ("" or unknown: the default). */
 export function fontCss(list: FontInfo[], key: string | undefined): string {
+  if (isLibrary(key)) return libraryCss(key);
   return (key && list.find(f => f.key === key)?.css) || DEFAULT_FONT_CSS;
 }
 

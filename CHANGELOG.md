@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.198.0 — Font library, phase 2: the Font Library screen and the editor's picker
+- New **Font library** screen (link on the dashboard):
+  - search all 2,048 fonts as you type, and filter by the 11 class groups and their classes, kind, commercial use, variable, multilingual and favourites;
+  - sort by most used, recently used by you, A–Z or newest;
+  - your own preview text and size, grid or list;
+  - compare up to four fonts;
+  - a details panel per font with every style, the licence, copyright line, languages and classes.
+- Previews download each font only when it scrolls into view, and each file only once.
+- In the editor, the title's font menu has **Browse the font library…**, which opens the same library with a **Use** button on each font. The title shows in that font in the preview (bold and italic from the font's real files) and in the export.
+- A note says when a library font has no real bold or italic, or is a variable font, which exports at its regular weight.
+
 ## 1.197.0 — Font library, phase 1: the catalogue
 - An index of Google Fonts' open-licence families (2,048 families, 3,796 styles, 600 variable), each with its licence (OFL 2,001, Apache 2.0 42, UFL 5), designer, copyright line, languages, styles and source address.
 - Every family is sorted into the typography classes from the brief: 159 classes in groups A–K, 140 for typefaces and 19 for effects (neon, chrome, 3D and so on, which are drawn as effects, not sold as fonts). Every family is in at least one class, and every typeface class has fonts.

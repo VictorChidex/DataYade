@@ -11,6 +11,7 @@ test("css for a font key", () => {
   assert.equal(fontCss(list, ""), DEFAULT_FONT_CSS);
   assert.equal(fontCss(list, "gone"), DEFAULT_FONT_CSS);
   assert.equal(fontCss([], undefined), DEFAULT_FONT_CSS);
+  assert.equal(fontCss(list, "gf-lobster"), '"dy-gf-lobster", Arial, sans-serif');   // a library family, loaded from the API
 });
 
 test("grouped by kind, empty kinds left out", () => {

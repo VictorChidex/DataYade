@@ -25,6 +25,9 @@ import * as T from "@/lib/timeline";
 import { exportNotice, notify } from "@/lib/native";
 import { exportLabel, nextSeen, type Seen } from "@/lib/exportProgress";
 import { DEFAULT_FONT_CSS, fontCss, fontGroups, styleNote, type FontList } from "@/lib/fonts";
+import { isLibrary, libStyleNote, type LibFont } from "@/lib/fontLibrary";
+import { ensureFamily } from "@/lib/fontLoader";
+import FontLibrary from "@/components/FontLibrary";
 
 type Job = { id: string; status: string; progress: number; error: string; result_asset_id: string | null; ahead?: number };
 type Drag = { mode: "move" | "left" | "right"; id: string; x0: number; sx0: number; start0: number; base: T.Timeline; group?: string[]; moved?: boolean };
@@ -64,7 +67,16 @@ export default function Editor() {
   const exportSeen = useRef<Seen | null>(null);   // where the time-left estimate starts
   const [fontList, setFontList] = useState<FontList>({ categories: [], fonts: [] });
   useEffect(() => { api<FontList>(`/workspaces/${ws}/fonts`).then(setFontList).catch(() => {}); }, [ws]);
+  const [libFonts, setLibFonts] = useState<Record<string, LibFont | null>>({});   // library families the titles use, loaded for the preview
+  const [libPicker, setLibPicker] = useState<string | null>(null);                 // the title clip the font library is choosing for
   const clipboard = useRef<T.ClipboardItem | T.GroupClipboard | null>(null);
+  const libKeys = [...new Set((h.present?.tracks ?? []).flatMap(t => t.clips.map(c => c.text?.font)).filter(isLibrary))].sort().join(",");
+  useEffect(() => {   // load every library family a title uses, so the preview draws it (bold and italic from their real files)
+    for (const id of libKeys ? libKeys.split(",") : []) if (!(id in libFonts)) {
+      setLibFonts(m => ({ ...m, [id]: null }));
+      ensureFamily(id).then(f => setLibFonts(m => ({ ...m, [id]: f })));
+    }
+  }, [libKeys, libFonts]);
   const [withChapters, setWithChapters] = useState(true);
   const [loudness, setLoudness] = useState("");   // export loudness target, remembered in this browser
   const [artist, setArtist] = useState(""); const [cover, setCover] = useState("");   // MP3 tags: artist (remembered) and cover art (this visit)
@@ -622,6 +634,23 @@ export default function Editor() {
         </div>
       )}
 
+      {libPicker && (
+        <div role="dialog" aria-label="Font library" className="fixed inset-0 z-50 flex bg-black/70 p-6" onKeyDown={e => { if (e.key === "Escape") setLibPicker(null); e.stopPropagation(); }}>
+          <div className="flex min-h-0 w-full flex-col rounded-lg border border-line bg-bg p-4">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-base font-semibold">Choose a font for this title</h2>
+              <button className="rounded border border-line px-2 py-1 text-sm" onClick={() => setLibPicker(null)}>Close</button>
+            </div>
+            <FontLibrary current={T.findClip(h.present, libPicker)?.clip.text?.font} onPick={f => {
+              setLibFonts(m => ({ ...m, [f.id]: m[f.id] ?? null }));
+              ensureFamily(f.id).then(x => setLibFonts(m => ({ ...m, [f.id]: x })));
+              commit(T.setText(h.present, libPicker, { font: f.id }));
+              setLibPicker(null);
+            }} />
+          </div>
+        </div>
+      )}
+
       {keysOpen && (
         <div role="dialog" aria-label="Keyboard shortcuts" data-testid="keys-help" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setKeysOpen(false)}>
           <div className="max-h-full w-full max-w-xl overflow-y-auto rounded-lg border border-line bg-panel p-5 text-sm" onClick={e => e.stopPropagation()}>
@@ -753,9 +782,11 @@ export default function Editor() {
                 <div className="space-y-2">
                   <textarea aria-label="Title text" className="w-full rounded border border-line bg-raised p-1" rows={3} maxLength={500} value={tx.content} onChange={e => up({ content: e.target.value || " " })} />
                   <div className="flex items-center gap-1" data-testid="title-font">
-                    <select aria-label="Font" className="min-w-0 flex-1 rounded border border-line bg-raised p-1" value={fontList.fonts.some(f => f.key === tx.font) ? tx.font : ""}
-                      style={{ fontFamily: fontCss(fontList.fonts, tx.font) }} onChange={e => up({ font: e.target.value })}>
+                    <select aria-label="Font" className="min-w-0 flex-1 rounded border border-line bg-raised p-1" value={isLibrary(tx.font) || fontList.fonts.some(f => f.key === tx.font) ? tx.font : ""}
+                      style={{ fontFamily: fontCss(fontList.fonts, tx.font) }} onChange={e => e.target.value === "__library" ? setLibPicker(id) : up({ font: e.target.value })}>
                       <option value="" style={{ fontFamily: DEFAULT_FONT_CSS }}>Default (Arial)</option>
+                      {isLibrary(tx.font) && <option value={tx.font} style={{ fontFamily: fontCss(fontList.fonts, tx.font) }}>{libFonts[tx.font]?.name ?? "Library font"}</option>}
+                      <option value="__library">Browse the font library…</option>
                       {fontGroups(fontList).map(g => <optgroup key={g.category} label={g.category}>
                         {g.fonts.map(f => <option key={f.key} value={f.key} style={{ fontFamily: f.css }}>{f.name}</option>)}</optgroup>)}
                     </select>
@@ -763,6 +794,8 @@ export default function Editor() {
                     <button aria-label="Italic" aria-pressed={!!tx.italic} title="Italic" className={`w-7 rounded border border-line py-1 italic ${tx.italic ? "bg-accent text-black" : "bg-raised"}`} onClick={() => up({ italic: !tx.italic })}>I</button>
                   </div>
                   {!!styleNote(fontList.fonts.find(f => f.key === tx.font), !!tx.bold, !!tx.italic) && <p className="text-[11px] text-mute">{styleNote(fontList.fonts.find(f => f.key === tx.font), !!tx.bold, !!tx.italic)}</p>}
+                  {isLibrary(tx.font) && !!libStyleNote(libFonts[tx.font], !!tx.bold, !!tx.italic) && <p className="text-[11px] text-mute">{libStyleNote(libFonts[tx.font], !!tx.bold, !!tx.italic)}</p>}
+                  <button className="text-[11px] text-mute underline hover:text-ink" onClick={() => setLibPicker(id)}>Browse 2,000+ fonts in the font library</button>
                   <label className="block">Size {tx.size}<input type="range" min={20} max={200} value={tx.size} className="w-full" onChange={e => up({ size: +e.target.value })} /></label>
                   <label className="flex items-center gap-2">Color <input type="color" value={tx.color} onChange={e => up({ color: e.target.value })} /></label>
                   <select aria-label="Position" className="w-full rounded border border-line bg-raised p-1" value={tx.position} onChange={e => up({ position: e.target.value as T.TextSpec["position"] })}>

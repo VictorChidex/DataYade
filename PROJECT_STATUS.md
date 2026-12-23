@@ -51,6 +51,21 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Font library, phase 2: the screen and the editor's picker (v1.198.0)
+**Font Library screen (`/fonts`, linked from the dashboard):**
+- Search as you type (every word must match), with the classes grouped A–K and their counts. Effect classes are marked as looks DataYade will draw.
+- Filters: kind, free for commercial use, variable, multilingual, favourites. Sorts: most used, recently used by you, A–Z, newest.
+- Your own preview text and size, grid or list, 48 at a time with "Show more".
+- Compare up to four fonts; the list keeps fonts from earlier searches.
+- Details: every style drawn from its own file, the licence and its note, the copyright line, the licence and source links, languages and classes.
+
+**Editor:** the font menu lists the title's library font by name and has "Browse the font library…" (also a link under it). The picker is the same screen with a Use button. Library fonts in titles are loaded for the preview with all their styles.
+
+**Checked in the browser:**
+- 2,048 fonts listed with live previews. The Horror class shows its 11 fonts, each drawn in itself.
+- Compare and the details panel (Butcherman's licence and copyright) work.
+- In the editor, "elegant script" found 38 fonts. Tangerine was chosen, made bold and exported, and the video frame matches the preview (docs/guide/17–19).
+
 ## Font library, phase 1: the catalogue (v1.197.0)
 **What it is:** the start of the professional typography system. This phase is the catalogue and the API; the Font Library screen is phase 2.
 
