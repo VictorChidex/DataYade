@@ -63,6 +63,10 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Multi-line gradients in the preview (v1.220.0)
+- **Editor:** the gradient overlay (`gradient-letters` in the editor page) is one inline block for titles without a box, so CSS lays one gradient over every line, as FFmpeg's `gradients` does over the block. Boxed titles keep the inline overlay, because the box's padding places their first and last lines.
+- **Checked in the browser:** two-line titles running across, down and diagonally looked the same in the preview and the export. Measured with ranges, each line of the overlay sits on exactly the same pixels as the title's own letters. 307 web tests pass.
+
 ## Gradients across and diagonally (v1.219.0)
 - **Timeline:** `TextSpec.gradient_dir` is `down` (the default), `across` or `diagonal`. It's in the editor's `TEXT_DEFAULTS`, and the server test that compares the two lists covers it.
 - **Export:** `gradient_line` in `renderer.py` gives the start and end of FFmpeg's `gradients` over the text block: its width from the layout, its height from the lines. The diagonal follows CSS's "to bottom right" (through the middle, square to the bottom-left to top-right diagonal, 2wh/√(w²+h²) long).

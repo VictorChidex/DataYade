@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.220.0 — Gradients on titles of several lines look the same in the preview
+- On a gradient title of two or more lines, the preview now spreads the gradient over the whole block, as the export does. Before, each line got its own gradient (top to bottom), or carried on from where the line before ended (left to right).
+
 ## 1.219.0 — Gradient titles can run across or diagonally
 - A gradient title can now run **top to bottom** (as before), **left to right** or **diagonally** (top left to bottom right). Pick it with the arrows under the gradient's colours in the title panel.
 - The export lays the gradient out exactly as the preview does, including CSS's rule for the diagonal (both other corners sit on the middle colour).
