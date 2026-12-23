@@ -63,6 +63,17 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## A template's layers stay one group (v1.223.0)
+- **Editor:** `groupOf` in `lib/timeline.ts` gives a title and the layers whose `group` is its id (title first, unlocked tracks only). The preview's `onTitleDown` and the timeline's `onClipDown` select that set on a plain click and drag it as one.
+  - A set picked up by that click isn't narrowed when the mouse comes up. The next click on a member narrows to it. A title already selected on its own stays so, so a third click edits its words.
+  - Alt-click skips the group. The shortcut list says so.
+- **Checked:**
+  - A web test of `groupOf`: from the title or any layer; a plain title alone; a locked layer left out; a layer whose title was deleted stands alone. 309 web tests pass.
+  - In the browser, on a Broadcast lower third:
+    - one click on the role line selected 2 clips, the second narrowed to it, the third opened its words;
+    - a fresh drag moved the title and role line by the same 119 px, leaving the caption alone;
+    - on the timeline, a click selected both and Alt-click the role line alone.
+
 ## Template cards show the export's box (v1.222.0)
 - **Editor:** the ink measuring moved into a shared hook, `useInk` in `lib/useInk.ts`, used by the editor's preview and the gallery's cards (`Preview` in `components/TextTemplates.tsx`). Cards draw their box with `boxBlockCss`, and a gradient on an inner block of its own, so the box isn't clipped to the letters.
 - **Checked:** in the browser, every boxed card in Titles, Lower thirds and Subtitles drew a clean box (Boxed headline, Special report, Broadcast's navy and gold tabs, Frosted, Soft box, Pastel, Typed). 308 web tests pass.

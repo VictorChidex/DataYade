@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.223.0 — A template's layers stay one group
+- **Clicking any part of a lower third or other layered template, in the preview or on the timeline, picks up the whole set**: the title and all its layers. Drag to move them together.
+  - Click again to pick out the one you clicked; click a third time to change its words.
+  - Alt-click picks out one layer straight away.
+  - This works whenever the layers came from a template (since v1.217.0 they remember their title), not only right after adding them.
+
 ## 1.222.0 — Template cards show the box you'll get
 - The text template gallery's cards now draw boxes the way the editor and the export do: the letters' real height plus the padding, one box round several lines. A card's box is the shape the title will have.
 

@@ -149,3 +149,22 @@ test("restyling again swaps the layers an earlier template gave the title; copie
   assert.deepEqual(new Set(layersOf(dup.tl, dup.ids.find(i => T.findClip(dup.tl, i)!.clip.text!.content === T.findClip(once.tl, made.id)!.clip.text!.content)!)), new Set(dup.ids.filter(i => T.findClip(dup.tl, i)!.clip.group)));
   assert.equal(layersOf(dup.tl, made.id).length, editorial.layers!.length, "the original keeps only its own");
 });
+
+test("a click on a template's title or any of its layers picks up the whole set, title first", () => {
+  const made = addFromTemplate(T.emptyTimeline(), 0, templateByKey("lt-executive")!);
+  const [head, ...layers] = made.ids;
+  assert.deepEqual(T.groupOf(made.tl, head), made.ids);
+  for (const l of layers) assert.deepEqual(new Set(T.groupOf(made.tl, l)), new Set(made.ids));
+  assert.equal(T.groupOf(made.tl, layers[0])[0], head, "the title leads");
+  // a plain title is on its own; a missing id gives nothing
+  let tl = T.addTrack(made.tl, "text");
+  const plain = T.addText(tl, 30); tl = plain.tl;
+  assert.deepEqual(T.groupOf(tl, plain.id), [plain.id]);
+  assert.deepEqual(T.groupOf(tl, "nope"), []);
+  // a layer on a locked track drops out; a layer whose title was deleted stands alone
+  const lockLayer = T.findClip(made.tl, layers[0])!.track.id;
+  const locked = { ...made.tl, tracks: made.tl.tracks.map(t => ({ ...t, locked: t.id === lockLayer })) };
+  assert.deepEqual(T.groupOf(locked, head), [head, ...layers.slice(1)]);
+  const orphan = { ...made.tl, tracks: made.tl.tracks.map(t => ({ ...t, clips: t.clips.filter(c => c.id !== head) })) };
+  assert.deepEqual(T.groupOf(orphan, layers[0]), [layers[0]]);
+});

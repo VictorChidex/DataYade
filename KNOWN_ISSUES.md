@@ -34,7 +34,7 @@
   - A keyframed clip keeps its own size: zoom only fades it.
   - A title's box is the export's size in the preview to within a few pixels since v1.221.0 (the preview measures the letters in the browser's copy of the font, which can differ slightly from the server's). The template gallery's cards use the same box since v1.222.0.
 - Text templates (v1.212.0):
-  - The layers of a template are selected together when added, and move together while they stay selected (v1.214.0). They are not a lasting group: once you select something else, select them again (Shift-click) to move them as one.
+  - A template's layers are one group since v1.223.0: a click on any of them picks up the set (Alt-click: one layer). Layers saved before v1.217.0 aren't linked to their title, so they stay separate. Groups can't be made by hand from titles that didn't come from a template.
   - Restyling one title with a template adds its other layers (v1.216.0); restyling every subtitle on a track uses only the main layer. Restyling the same title again replaces the layers the earlier template added (v1.217.0); layers saved before v1.217.0 aren't linked to their title, so delete those by hand.
   - Highlighting of the spoken word shows only on captions made from a transcript (those with word timings).
   - Spaced titles are drawn letter by letter, so a spaced title is limited to 120 letters, and kerning between letters is left out.

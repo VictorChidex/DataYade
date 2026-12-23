@@ -1107,6 +1107,20 @@ export function restyleTrack(tl: Timeline, id: string): Timeline {
 
 // ---- multi-select ----
 /** Toggle `id` in a selection list (Shift/Ctrl+click). The list keeps click order; the first entry is the "primary" clip shown in the panel. */
+/** The title a template made and the layers that came with it (their `group` is its id), the title first: what a click
+ * on any of them selects. Locked tracks are left out; a clip in no group is on its own. */
+export function groupOf(tl: Timeline, id: string): string[] {
+  const f = findClip(tl, id);
+  if (!f) return [];
+  const head = f.clip.group && findClip(tl, f.clip.group) ? f.clip.group : id;
+  const open = tl.tracks.filter(t => !t.locked);
+  const members = open.flatMap(t => t.clips.filter(c => c.group === head).map(c => c.id));
+  if (!members.length) return [id];
+  const lead = open.some(t => t.clips.some(c => c.id === head)) ? [head] : [];
+  const ids = [...lead, ...members];
+  return ids.includes(id) ? ids : [id];
+}
+
 export function toggleSel(sel: string[], id: string): string[] { return sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id]; }
 
 /** Every unlocked clip on the timeline (Ctrl+A). */

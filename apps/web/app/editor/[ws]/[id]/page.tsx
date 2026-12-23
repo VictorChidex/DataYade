@@ -33,7 +33,7 @@ import { ensureFamily } from "@/lib/fontLoader";
 import FontLibrary from "@/components/FontLibrary";
 
 type Job = { id: string; status: string; progress: number; error: string; result_asset_id: string | null; ahead?: number };
-type Drag = { mode: "move" | "left" | "right"; id: string; x0: number; sx0: number; start0: number; base: T.Timeline; group?: string[]; moved?: boolean };
+type Drag = { mode: "move" | "left" | "right"; id: string; x0: number; sx0: number; start0: number; base: T.Timeline; group?: string[]; moved?: boolean; fresh?: boolean };
 const CANVAS: Record<string, [number, number]> = { "16:9 · 1080p": [1920, 1080], "16:9 · 720p": [1280, 720], "9:16 · vertical": [1080, 1920], "1:1 · square": [1080, 1080], "4:5 · portrait": [1080, 1350] };
 const LABEL_W = 56;
 const RULER_H = 24;   // the time ruler (h-6) stays at the top of the timeline while it scrolls
@@ -425,9 +425,14 @@ export default function Editor() {
   const onClipDown = (e: React.MouseEvent, c: T.Clip, mode: Drag["mode"]) => {
     e.stopPropagation(); setPlaying(false);
     if (mode === "move" && (e.shiftKey || e.ctrlKey || e.metaKey)) { const nx = T.toggleSel(selIds, c.id); setSel(nx[0] ?? null); setMore(nx.slice(1)); return; }
-    const group = mode === "move" && selIds.length > 1 && selIds.includes(c.id) ? selIds : undefined;
+    let group = mode === "move" && selIds.length > 1 && selIds.includes(c.id) ? selIds : undefined;
+    // a click on a template's title or one of its layers picks up the whole set (Alt: just this one)
+    const alone = sel === c.id && !more.length;   // already picked out on its own: stays so
+    const set = mode === "move" && !group && !e.altKey && !alone ? T.groupOf(h.present, c.id) : [];
+    const fresh = set.length > 1;
+    if (fresh) { group = set; setSel(c.id); setMore(set.filter(x => x !== c.id)); }
     if (!group) { setSel(c.id); setMore([]); }
-    drag.current = { mode, id: c.id, x0: e.clientX, sx0: tlBox()?.scrollLeft ?? 0, start0: c.start, base: h.present, group };
+    drag.current = { mode, id: c.id, x0: e.clientX, sx0: tlBox()?.scrollLeft ?? 0, start0: c.start, base: h.present, group, fresh };
     const move = (ev: MouseEvent) => {
       const d = drag.current; if (!d) return;
       const dt = (ev.clientX - d.x0 + ((tlBox()?.scrollLeft ?? 0) - d.sx0)) / pps, tol = snapPxRef.current / pps, f = T.findClip(d.base, d.id)!; // scrolling during the drag counts as movement
@@ -455,7 +460,7 @@ export default function Editor() {
     const up = () => {
       es.stop(); window.removeEventListener("mousemove", mvTrack); window.removeEventListener("mouseup", up);
       const d = drag.current; drag.current = null; setGuide(null);
-      if (d?.group && !d.moved) { setSel(c.id); setMore([]); } // a plain click on a group member narrows the selection to it
+      if (d?.group && !d.moved && !d.fresh) { setSel(c.id); setMore([]); } // a plain click on a group member narrows the selection to it
       setDraft(cur => { if (cur) commit(cur); return null; });
     };
     window.addEventListener("mousemove", mvTrack); window.addEventListener("mouseup", up);
@@ -526,10 +531,16 @@ export default function Editor() {
     if (editing?.id === c.id) return;
     const wasSel = sel === c.id && !more.length;
     // a title that is one of several selected titles drags them all; a click without moving selects just it
-    const group = more.length && (sel === c.id || more.includes(c.id))
+    let group = more.length && (sel === c.id || more.includes(c.id))
       ? [sel!, ...more].filter(id => { const g = T.findClip(h.present, id); return !!g?.clip.text && !g.track.locked; }) : [];
+    // a click on a template's title or one of its layers picks up the whole set (Alt: just this one); a second click
+    // narrows to the one clicked, a third edits its words
+    const set = group.length < 2 && !e.altKey && !wasSel ? T.groupOf(h.present, c.id) : [];
+    const fresh = set.length > 1;
+    if (fresh) group = set;
     e.preventDefault(); e.stopPropagation(); setPlaying(false);
-    if (group.length < 2) { setSel(c.id); setMore([]); }
+    if (fresh) { setSel(c.id); setMore(set.filter(x => x !== c.id)); }
+    else if (group.length < 2) { setSel(c.id); setMore([]); }
     const box = (e.currentTarget as HTMLElement).parentElement!.getBoundingClientRect();
     const base = h.present, x0 = e.clientX, y0 = e.clientY, tx = c.text;
     let moved = false;
@@ -544,7 +555,7 @@ export default function Editor() {
     const up = () => {
       window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up); setNudgeTip(null);
       setDraft(cur => { if (cur && moved) commit(cur); return null; });
-      if (!moved && group.length > 1) { setSel(c.id); setMore([]); }
+      if (!moved && group.length > 1 && !fresh) { setSel(c.id); setMore([]); }
       if (!moved && wasSel) editTitle(c);   // a click on the selected title: edit its words
     };
     window.addEventListener("mousemove", move); window.addEventListener("mouseup", up);
