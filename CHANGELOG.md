@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.211.0 — Change a title's words right on the preview
+- **Click a selected title again, or double-click any title, to change its words where they are.** The words open selected, in the title's own font and size, so you can type straight over them.
+  - Ctrl+Enter, or clicking anywhere else, keeps the new words as one undo step. Escape throws the change away. Enter starts a new line.
+  - Dragging a title still moves it: the words open only on a click that doesn't move.
+
 ## 1.210.0 — Resize titles by their corners
 - **A selected title has a small square on each corner of its box.** Drag one away from the title to make it bigger, or towards it to make it smaller. The title grows or shrinks about its centre, turned titles too, and the corner shows the size ("Size 146").
   - It changes the title's font size (8 to 400), as one undo step.

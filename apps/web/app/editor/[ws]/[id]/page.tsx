@@ -498,6 +498,8 @@ export default function Editor() {
   const onTitleDown = (e: React.MouseEvent, c: T.Clip) => {
     if (!c.text || e.button !== 0) return;
     const f = T.findClip(h.present, c.id); if (!f || f.track.locked) { setSel(c.id); setMore([]); return; }
+    if (editing?.id === c.id) return;
+    const wasSel = sel === c.id && !more.length;
     e.preventDefault(); e.stopPropagation(); setPlaying(false); setSel(c.id); setMore([]);
     const box = (e.currentTarget as HTMLElement).parentElement!.getBoundingClientRect();
     const base = h.present, x0 = e.clientX, y0 = e.clientY, tx = c.text;
@@ -512,10 +514,19 @@ export default function Editor() {
     const up = () => {
       window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up); setNudgeTip(null);
       setDraft(cur => { if (cur && moved) commit(cur); return null; });
+      if (!moved && wasSel) editTitle(c);   // a click on the selected title: edit its words
     };
     window.addEventListener("mousemove", move); window.addEventListener("mouseup", up);
   };
   const [nudgeTip, setNudgeTip] = useState<string | null>(null);
+  // Editing a title's words right on the preview: a click on the selected title (or a double-click) opens it.
+  const [editing, setEditing] = useState<{ id: string; text: string; was: string } | null>(null);
+  const editTitle = (c: T.Clip) => { if (c.text && !T.findClip(h.present, c.id)?.track.locked) { setPlaying(false); setSel(c.id); setMore([]); setEditing({ id: c.id, text: c.text.content, was: c.text.content }); } };
+  const finishEdit = (keep: boolean) => setEditing(ed => {
+    if (ed && keep && ed.text !== ed.was) commit(T.setText(h.present, ed.id, { content: T.cleanTitleText(ed.text) }));
+    return null;
+  });
+  useEffect(() => { if (editing && sel !== editing.id) finishEdit(true); }, [sel]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // Keep the playhead in view while it moves (playback, shuttle, step keys); a manual scroll while paused is left alone because t does not change.
   // Follow cycles page (jump a page when the playhead nears the edge) → centre (the timeline glides under a centred playhead) → off.
@@ -759,14 +770,22 @@ export default function Editor() {
                 const blur = moving ? T.blurAt(c, t) : 0;
                 const fading = moving && !rising ? T.letterFades(c, t - c.start) : null;
                 return (
-                <div key={c.id} data-testid="preview-title" data-clip-id={c.id} title="Drag to move this title (Shift: straight across or straight up and down)"
-                  onMouseDown={e => onTitleDown(e, c)}
-                  className={`pointer-events-auto absolute left-1/2 w-max max-w-full cursor-move select-none whitespace-pre-wrap text-center leading-tight ${sel === c.id ? "outline outline-1 outline-dashed outline-white/60" : ""}`} style={{ top: `${T.textCentre(c.text) * 100}%`, transform: `translate(-50%, -50%) translate(${(m.dx + T.textShiftX(c.text)) * 100}cqw, ${m.dy * 100}cqh) scale(${m.scale}) rotate(${m.angle}deg)`, opacity: m.opacity, ...(blur > 0.001 ? { filter: `blur(${blur.toFixed(3)}em)` } : {}), fontSize: `${(c.text.size / 1080) * 100}cqh`, color: c.text.color, fontFamily: fontCss(fontList.fonts, c.text.font), fontWeight: c.text.bold ? 700 : 400, fontStyle: c.text.italic ? "italic" : "normal", textShadow: T.textShadowCss(c.text, px => `${(px / 1080) * 100}cqh`), ...(c.text.line_spacing ? { lineHeight: `calc(1.15em + ${(c.text.line_spacing / 1080) * 100}cqh)` } : {}) }}>
+                <div key={c.id} data-testid="preview-title" data-clip-id={c.id} title={editing?.id === c.id ? undefined : "Drag to move this title (Shift: straight across or straight up and down). Click it again, or double-click, to change the words."}
+                  onMouseDown={e => onTitleDown(e, c)} onDoubleClick={e => { e.stopPropagation(); editTitle(c); }}
+                  className={`pointer-events-auto absolute left-1/2 w-max max-w-full cursor-move select-none whitespace-pre-wrap text-center leading-tight ${sel === c.id ? "outline outline-1 outline-dashed outline-white/60" : ""}`} style={{ top: `${T.textCentre(c.text) * 100}%`, transform: `translate(-50%, -50%) translate(${(m.dx + T.textShiftX(c.text)) * 100}cqw, ${m.dy * 100}cqh) scale(${m.scale}) rotate(${m.angle}deg)`, opacity: editing?.id === c.id ? 1 : m.opacity, ...(blur > 0.001 && editing?.id !== c.id ? { filter: `blur(${blur.toFixed(3)}em)` } : {}), fontSize: `${(c.text.size / 1080) * 100}cqh`, color: c.text.color, fontFamily: fontCss(fontList.fonts, c.text.font), fontWeight: c.text.bold ? 700 : 400, fontStyle: c.text.italic ? "italic" : "normal", textShadow: T.textShadowCss(c.text, px => `${(px / 1080) * 100}cqh`), ...(c.text.line_spacing ? { lineHeight: `calc(1.15em + ${(c.text.line_spacing / 1080) * 100}cqh)` } : {}) }}>
                   {sel === c.id && ([["-left-1.5 -top-1.5", "nwse"], ["-right-1.5 -top-1.5", "nesw"], ["-left-1.5 -bottom-1.5", "nesw"], ["-right-1.5 -bottom-1.5", "nwse"]] as const).map(([at, cur]) =>
                     <span key={at} data-testid="resize-handle" title="Drag to make the title bigger or smaller" onMouseDown={e => onResizeDown(e, c)}
                       className={`pointer-events-auto absolute ${at} h-2.5 w-2.5 border border-accent bg-white`} style={{ cursor: `${cur}-resize` }} />)}
                   {sel === c.id && moving && <span data-testid="turn-handle" title="Drag to turn the title (Shift: 15° steps)" onMouseDown={e => onTurnDown(e, c)}
                     className="pointer-events-auto absolute left-1/2 top-0 h-3 w-3 -translate-x-1/2 -translate-y-[170%] cursor-grab rounded-full border border-white bg-accent" />}
+                  {editing?.id === c.id ? <textarea data-testid="title-editor" aria-label="Edit the title's words" autoFocus maxLength={500} value={editing.text}
+                    onFocus={e => e.currentTarget.select()} onMouseDown={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}
+                    onChange={e => { const text = e.target.value; setEditing(ed => (ed ? { ...ed, text } : ed)); }}
+                    onBlur={() => finishEdit(true)}
+                    onKeyDown={e => { e.stopPropagation(); if (e.key === "Escape") { e.preventDefault(); finishEdit(false); } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); finishEdit(true); } }}
+                    rows={editing.text.split("\n").length} className="block select-text resize-none rounded-sm border-0 bg-black/60 text-center outline outline-2 outline-accent"
+                    style={{ font: "inherit", color: "inherit", lineHeight: "inherit", padding: "0.05em 0.25em", minWidth: "3ch", fieldSizing: "content" } as React.CSSProperties} />
+                  : <>
                   <span data-testid={w ? "wiping" : undefined} className={w ? "relative inline-block" : undefined}>
                   <span style={{ ...(c.text.box ? { background: "#0008", padding: "0.1em 0.3em" } : {}), ...(w ? { display: "inline-block", clipPath: w.show } : {}) }}>{fading
                     ? [...c.text.content].map((ch, k) => ch === "\n" ? ch : <span key={k} data-testid="fading-letter" style={{ opacity: fading[k] }}>{ch}</span>)
@@ -776,8 +795,8 @@ export default function Editor() {
                     ? <>{c.text.content.slice(0, typed)}<span data-testid="untyped" style={{ visibility: "hidden" }}>{c.text.content.slice(typed)}</span></>
                     : T.highlightPieces(c, t).map(([s, hi], k) => hi
                     ? <span key={k} data-testid="spoken-word" style={{ color: c.text!.highlight }}>{s}</span> : s)}</span>
-                  {w?.band && <span aria-hidden data-testid="wipe-band" className="absolute inset-0" style={{ background: w.color, clipPath: w.band }} />}</span>
-                  {T.gradientCss(c.text) && !w && !rising && !fading && <div aria-hidden data-testid="gradient-letters" className="pointer-events-none absolute inset-0" style={{ textShadow: "none" }}>
+                  {w?.band && <span aria-hidden data-testid="wipe-band" className="absolute inset-0" style={{ background: w.color, clipPath: w.band }} />}</span></>}
+                  {T.gradientCss(c.text) && !w && !rising && !fading && editing?.id !== c.id && <div aria-hidden data-testid="gradient-letters" className="pointer-events-none absolute inset-0" style={{ textShadow: "none" }}>
                     <span style={{ ...T.gradientCss(c.text), ...(c.text.box ? { padding: "0.1em 0.3em" } : {}) }}>{c.text.content.slice(0, typed)}<span style={{ visibility: "hidden" }}>{c.text.content.slice(typed)}</span></span></div>}</div>); })())}
               {nudgeTip && <div data-testid="nudge-tip" className="absolute right-2 top-2 rounded bg-black/80 px-1.5 py-0.5 text-[11px] text-white">{nudgeTip}</div>}
             </div>

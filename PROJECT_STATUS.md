@@ -63,6 +63,12 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Change a title's words on the preview (v1.211.0)
+- **Editor:** `editing` state holds the title being changed. A click without moving on the already-selected title, or a double-click, calls `editTitle`. The title then shows a `title-editor` textarea in its place, in its own font, size, colour and turn, at full opacity and without blur so it can be read mid-animation. `finishEdit` commits `cleanTitleText(text)` once (plain line breaks, at most 500 characters, a blank title kept as one space). Ctrl+Enter, blur or selecting another clip keep the words; Escape cancels. Locked tracks don't open.
+- **Checked:**
+  - A web test for `cleanTitleText` (295 web tests pass).
+  - In the browser, on "Transition test": a second click opened the words selected, and typing then Ctrl+Enter changed the title and the panel. A double-click then typing then clicking away kept the words. Escape threw away a change. The saved project held the right words, and the title was put back to "Fade in".
+
 ## Resize titles by their corners (v1.210.0)
 - **Editor:** four `resize-handle` squares on the selected title's box (inside the turned box, so they turn with it). `onResizeDown` measures the pointer's distance from the title's centre, and `cornerSize` scales the size by the ratio of the new distance to the starting one, rounded and kept within 8 to 400. It is a draft while dragging and one change on release. No API change: `size` was already 8 to 400.
 - **Checked:**

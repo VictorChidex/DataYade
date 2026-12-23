@@ -1229,3 +1229,9 @@ test("dragging a title's corner grows or shrinks it about its centre", () => {
   assert.equal(T.cornerSize(100, 50, 500), 400, "nor bigger");
   assert.equal(T.cornerSize(72, 0, 30), 72, "a click right on the centre changes nothing");
 });
+
+test("words typed into a title on the preview are kept as typed", () => {
+  assert.equal(T.cleanTitleText("Hello\r\nthere"), "Hello\nthere");
+  assert.equal(T.cleanTitleText("   "), " ", "a title can't be empty");
+  assert.equal(T.cleanTitleText("x".repeat(600)).length, 500);
+});

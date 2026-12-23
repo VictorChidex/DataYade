@@ -106,6 +106,10 @@ export function dragTitle(tx: TextSpec, dx: number, dy: number, axis: "x" | "y" 
   return { ...p, offset_x: clampNudge(x) };
 }
 
+/** The words to keep after editing a title: as typed (Windows line breaks made plain), up to 500 characters; a blank
+ * title keeps one space, as the panel's text box does (a title can't be empty). */
+export const cleanTitleText = (text: string) => { const t = text.replace(/\r\n?/g, "\n").slice(0, 500); return t.trim() ? t : " "; };
+
 /** Smallest and largest title sizes the server takes (px on a 1080-high picture). */
 export const TEXT_SIZE: [number, number] = [8, 400];
 
