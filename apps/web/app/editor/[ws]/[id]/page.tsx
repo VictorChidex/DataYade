@@ -1131,7 +1131,10 @@ export default function Editor() {
                         <button key={v} role="radio" aria-checked={(tx.gradient_dir ?? "down") === v} aria-label={label} title={label} onClick={() => up({ gradient_dir: v })}
                           className={`rounded border px-1.5 ${(tx.gradient_dir ?? "down") === v ? "border-accent text-fg" : "border-line text-mute hover:border-accent"}`}>{icon}</button>)}</div>}
                     <label className="block">Glow {tx.glow ?? 0}<input aria-label="Glow" type="range" min={0} max={60} value={tx.glow ?? 0} className="w-full" onChange={e => up({ glow: +e.target.value })} /></label>
-                    {!!tx.glow && <label className="flex items-center gap-2">Glow colour <input aria-label="Glow colour" type="color" value={tx.glow_color ?? "#00e5ff"} onChange={e => up({ glow_color: e.target.value })} /></label>}
+                    {!!tx.glow && <div className="flex items-center gap-2"><label className="flex items-center gap-2">Glow colour <input aria-label="Glow colour" type="color" value={tx.glow_color ?? "#00e5ff"} onChange={e => up({ glow_color: e.target.value })} /></label>
+                      {tx.glow_outer ? <><label className="flex items-center gap-1" title="A wider halo in a second colour, under the glow">Outer <input aria-label="Outer glow colour" type="color" value={tx.glow_outer} onChange={e => up({ glow_outer: e.target.value })} /></label>
+                        <button className="text-[10px] text-mute hover:text-fg" onClick={() => up({ glow_outer: "" })}>None</button></>
+                        : <button className="rounded border border-line px-1.5 text-[11px] hover:border-accent" title="Add a wider halo in a second colour, under the glow" onClick={() => up({ glow_outer: "#c026d3" })}>+ Outer colour</button>}</div>}
                     {tx.content.includes("\n") && <label className="block">Line spacing {tx.line_spacing ?? 0}<input aria-label="Line spacing" type="range" min={-60} max={200} value={tx.line_spacing ?? 0} className="w-full" onChange={e => up({ line_spacing: +e.target.value })} /></label>}
                     {!!(tx.extrude || tx.glow) && !!tx.highlight && !!tx.words?.length && !T.highlightProblem(tx) && <p className="text-[11px] text-mute">3D and glow aren't drawn on captions with a highlighted spoken word yet.</p>}
                   </div>

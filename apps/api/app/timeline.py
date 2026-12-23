@@ -43,6 +43,7 @@ class TextSpec(BaseModel):
     extrude_shade: float = Field(default=0, ge=0, le=1, description="How much the 3D sides darken towards the back: 0 = one flat colour, 1 = black at the far end")
     glow: int = Field(default=0, ge=0, le=60, description="Glow radius in px on a 1080-high canvas (0 = none); neon is a bright glow")
     glow_color: str = Field(default="#00e5ff", pattern=r"^#[0-9a-fA-F]{6}$")
+    glow_outer: str = Field(default="", pattern=r"^(#[0-9a-fA-F]{6})?$", description="A second glow colour: a wider halo under the glow (empty = none)")
     gradient: list[str] = Field(default_factory=list, max_length=4,
                                 description="Fill the letters with 2-4 colours (empty: the plain colour); chrome and gold are gradients")
     gradient_dir: Literal["down", "across", "diagonal", "radial"] = Field(

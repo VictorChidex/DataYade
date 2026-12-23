@@ -961,6 +961,9 @@ test("3D extrusion, glow and looks", () => {
   assert.equal(css, "1px 1px 0 #ff0000, 2px 2px 0 #ff0000, 0 0 5px #00ffff, 0 0 10px #00ffff", "nearest side on top, glow under everything");
   assert.equal(T.textShadowCss({}, unit), undefined);
   assert.equal(T.TEXT_LOOKS.neon.spec.glow, 28);
+  assert.equal(T.textShadowCss({ glow: 10, glow_color: "#00ffff", glow_outer: "#ff0000" }, unit), "0 0 5px #00ffff, 0 0 10px #00ffff, 0 0 20px #ff0000, 0 0 20px #ff0000", "an outer colour adds a halo twice as wide, underneath");
+  assert.equal(T.textShadowCss({ glow: 0, glow_outer: "#ff0000" }, unit), undefined, "no glow, no halo");
+  assert.equal(T.TEXT_LOOKS["neon-duo"].spec.glow_outer, "#c026d3"); assert.equal(T.TEXT_LOOKS.neon.spec.glow_outer, "", "plain neon clears it");
   assert.equal(T.TEXT_LOOKS.flat.spec.extrude, 0);
   const tl: T.Timeline = { width: 1920, height: 1080, fps: 30, tracks: [{ id: "T", kind: "text", clips: [
     { id: "a", asset_id: "", start: 0, duration: 1, in_point: 0, speed: 1, volume: 1, text: { content: "A", size: 72, color: "#ffffff", position: "bottom", box: true, extrude: 20, extrude_color: "#123456", extrude_dir: "up-left", glow: 9, glow_color: "#abcdef", line_spacing: 30 } },

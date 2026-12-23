@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.240.0 — Two-colour glow
+- A glowing title can have an **outer colour**: a wider halo in a second colour under the glow ("+ Outer colour" under Glow colour). A new **Neon duo** look uses it: white letters, a pale pink glow and a purple halo. The preview and the export match.
+
 ## 1.239.0 — Drag pictures and video on the preview
 - Select a video or picture clip, then drag it on the preview to move it across the frame. Its group, or the other selected clips, come along: titles shift with it, and audio stays put. Shift keeps the move straight across or up and down. A clip that already moves keeps its motion, shifted.
 

@@ -5,7 +5,7 @@ export type TextSpec = { content: string; size: number; color: string; position:
   /** Font family key from the server's list ("" or absent: the default font), and its style. */
   font?: string; bold?: boolean; italic?: boolean;
   /** Effects (px on a 1080-high canvas): extra space between lines, 3D extrusion (depth, side colour, direction), glow. */
-  line_spacing?: number; extrude?: number; extrude_color?: string; extrude_dir?: ExtrudeDir; extrude_shade?: number; glow?: number; glow_color?: string;
+  line_spacing?: number; extrude?: number; extrude_color?: string; extrude_dir?: ExtrudeDir; extrude_shade?: number; glow?: number; glow_color?: string; glow_outer?: string;
   /** Fill the letters top to bottom with 2–4 colours (empty: the plain colour). */
   gradient?: string[]; gradient_dir?: "down" | "across" | "diagonal" | "radial";
   /** Colour of the word being spoken ("" or absent: no highlight). Needs `words`. */
@@ -295,17 +295,18 @@ export function gradientCss(tx: Pick<TextSpec, "gradient" | "gradient_dir">): Re
 
 /** Ready-made looks for the title panel: only the effect settings change. */
 export const TEXT_LOOKS: Record<string, { label: string; spec: Partial<TextSpec> }> = {
-  neon: { label: "Neon", spec: { color: "#f2fdff", glow: 28, glow_color: "#00e5ff", extrude: 0, box: false } },
-  "neon-pink": { label: "Neon pink", spec: { color: "#fff0fa", glow: 28, glow_color: "#ff2bd6", extrude: 0, box: false } },
+  neon: { label: "Neon", spec: { color: "#f2fdff", glow: 28, glow_color: "#00e5ff", glow_outer: "", extrude: 0, box: false } },
+  "neon-pink": { label: "Neon pink", spec: { color: "#fff0fa", glow: 28, glow_color: "#ff2bd6", glow_outer: "", extrude: 0, box: false } },
+  "neon-duo": { label: "Neon duo", spec: { color: "#ffffff", glow: 24, glow_color: "#ffd1f5", glow_outer: "#c026d3", extrude: 0, box: false } },
   "3d": { label: "3D", spec: { extrude: 18, extrude_color: "#7a1f0f", extrude_dir: "down-right", glow: 0, box: false } },
   retro: { label: "Retro 3D", spec: { color: "#ffd23f", extrude: 24, extrude_color: "#d9480f", extrude_dir: "down-left", outline: 0, glow: 0, box: false } },
   chrome: { label: "Chrome", spec: { gradient: ["#ffffff", "#8d96a0", "#f4f6f8", "#4f5660"], outline: 2, outline_color: "#22262c", glow: 0, box: false } },
   gold: { label: "Gold", spec: { gradient: ["#fff4b8", "#e0a526", "#fff1a6", "#8f5a0b"], outline: 2, outline_color: "#3d2400", glow: 0, box: false } },
   sunset: { label: "Sunset", spec: { gradient: ["#ffd23f", "#ff5e62", "#8e2de2"], extrude: 0, glow: 0, box: false } },
-  flat: { label: "No effects", spec: { extrude: 0, glow: 0, gradient: [] } },
+  flat: { label: "No effects", spec: { extrude: 0, glow: 0, glow_outer: "", gradient: [] } },
 };
 
-export function textShadowCss(tx: Pick<TextSpec, "outline" | "outline_color" | "shadow" | "extrude" | "extrude_color" | "extrude_dir" | "extrude_shade" | "glow" | "glow_color">, unit: (px: number) => string): string | undefined {
+export function textShadowCss(tx: Pick<TextSpec, "outline" | "outline_color" | "shadow" | "extrude" | "extrude_color" | "extrude_dir" | "extrude_shade" | "glow" | "glow_color" | "glow_outer">, unit: (px: number) => string): string | undefined {
   const parts: string[] = [];
   const o = tx.outline ?? 0;
   if (o > 0) {
@@ -319,6 +320,8 @@ export function textShadowCss(tx: Pick<TextSpec, "outline" | "outline_color" | "
   for (const [[x, y], col] of extrusion(tx).map((o, j) => [o, cols[j]] as const).reverse()) parts.push(`${unit(x)} ${unit(y)} 0 ${col}`);
   const g = tx.glow ?? 0;
   if (g > 0) { const c = tx.glow_color ?? "#00e5ff"; parts.push(`0 0 ${unit(g / 2)} ${c}`, `0 0 ${unit(g)} ${c}`); }
+  // an outer colour: a halo twice as wide under the glow (the export blurs it twice as much), laid twice to be as strong
+  if (g > 0 && tx.glow_outer) parts.push(`0 0 ${unit(2 * g)} ${tx.glow_outer}`, `0 0 ${unit(2 * g)} ${tx.glow_outer}`);
   return parts.length ? parts.join(", ") : undefined;
 }
 export type Keyframe = { t: number; opacity: number; scale: number; x: number; y: number; ease?: boolean };
@@ -1214,10 +1217,10 @@ export function setFitAll(tl: Timeline, fit: "contain" | "cover"): Timeline {
 export function restyleTrack(tl: Timeline, id: string): Timeline {
   const f = findClip(tl, id);
   if (!f || f.track.locked || f.track.kind !== "text" || !f.clip.text) return tl;
-  const { size, color, position, box, outline, outline_color, shadow, offset_y, offset_x, highlight, font, bold, italic, line_spacing, extrude, extrude_color, extrude_dir, extrude_shade, glow, glow_color, gradient,
+  const { size, color, position, box, outline, outline_color, shadow, offset_y, offset_x, highlight, font, bold, italic, line_spacing, extrude, extrude_color, extrude_dir, extrude_shade, glow, glow_color, glow_outer, gradient,
     letter_spacing, align, box_color, box_opacity, box_pad } = f.clip.text;
   const look = { size, color, position, box, outline, outline_color, shadow, offset_y, offset_x: offset_x ?? 0, highlight: highlight ?? "", font: font ?? "", bold: !!bold, italic: !!italic,
-    line_spacing: line_spacing ?? 0, extrude: extrude ?? 0, extrude_color, extrude_dir, extrude_shade: extrude_shade ?? 0, glow: glow ?? 0, glow_color, gradient: gradient ?? [],
+    line_spacing: line_spacing ?? 0, extrude: extrude ?? 0, extrude_color, extrude_dir, extrude_shade: extrude_shade ?? 0, glow: glow ?? 0, glow_color, glow_outer: glow_outer ?? "", gradient: gradient ?? [],
     letter_spacing: letter_spacing ?? 0, align: align ?? "center", box_color: box_color ?? "#000000", box_opacity: box_opacity ?? 0.55, box_pad: box_pad ?? null };
   return { ...tl, tracks: tl.tracks.map(t => (t.id !== f.track.id ? t : { ...t, clips: t.clips.map(c => (c.text ? { ...c, text: { ...c.text, ...look } } : c)) })) };
 }

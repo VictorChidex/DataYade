@@ -183,7 +183,7 @@ def title_bounds(sp, font_file: str, W: int, H: int) -> tuple[float, float, floa
     px = H / 1080
     lay = TextLayout(sp, font_file, W, H)
     tall = len(lay.lines) * lay.pitch - sp.line_spacing * px
-    pad = (box_pad(sp, H) if sp.box else 0) + (sp.outline + sp.extrude + sp.glow) * px + 2
+    pad = (box_pad(sp, H) if sp.box else 0) + (sp.outline + sp.extrude + sp.glow * (2 if sp.glow_outer else 1)) * px + 2
     mid = (lay.centres[0] + lay.centres[-1]) / 2
     return W / 2 - lay.block / 2 - pad, mid - tall / 2 - pad, W / 2 + lay.block / 2 + pad, mid + tall / 2 + pad
 
@@ -1266,15 +1266,19 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
             elif layered and box:   # the box goes under the glow and the 3D sides: drawn first, with invisible letters
                 f.append(f"[{last}]{draw('black@0', extra=':' + on + box)}[t{k}b]")
                 last, box = f"t{k}b", ""
-            if sp.glow:   # the letters in the glow colour on a clear layer, blurred, laid under the text
-                g = f"t{k}g"
+            # the glow: the letters in the glow colour on a clear layer, blurred, laid under the text; with an outer
+            # colour, first a halo twice as wide in that colour, under the glow
+            # (strengthened 4x rather than 2x: spread twice as wide, it would otherwise fade to almost nothing)
+            halos = [(sp.glow_outer, sp.glow, 4, "o"), (sp.glow_color, sp.glow / 2, 2, "")] if sp.glow_outer else [(sp.glow_color, sp.glow / 2, 2, "")]
+            for col, sigma, gain, tag in halos if sp.glow else []:
+                g = f"t{k}g{tag}"
                 # the clear layer is the glow colour (only its transparency is shaped), so blurring fades the glow out
                 # instead of darkening it towards black
-                f.append(f"color=c=0x{sp.glow_color[1:]}@0:s={W}x{H}:r={FPS}:d={c.duration:.3f},format=yuva420p,"
-                         + draw(f"0x{sp.glow_color[1:]}", extra=f':borderw={max(1.0, sp.outline * px):.1f}:bordercolor=0x{sp.glow_color[1:]}' if sp.outline else '')
-                         + f",gblur=sigma={max(0.5, sp.glow * px / 2):.2f},lutyuv=a='clip(val*2,0,255)',setpts=PTS+{t0:.3f}/TB[{g}]")
-                f.append(f"[{last}][{g}]overlay=0:0:eof_action=pass:{on}[t{k}gl]")
-                last = f"t{k}gl"
+                f.append(f"color=c=0x{col[1:]}@0:s={W}x{H}:r={FPS}:d={c.duration:.3f},format=yuva420p,"
+                         + draw(f"0x{col[1:]}", extra=f':borderw={max(1.0, sp.outline * px):.1f}:bordercolor=0x{col[1:]}' if sp.outline else '')
+                         + f",gblur=sigma={max(0.5, sigma * px):.2f},lutyuv=a='clip(val*{gain},0,255)',setpts=PTS+{t0:.3f}/TB[{g}]")
+                f.append(f"[{last}][{g}]overlay=0:0:eof_action=pass:{on}[t{k}gl{tag}]")
+                last = f"t{k}gl{tag}"
             for j, ((dx, dy), col) in enumerate(zip(sp.extrusion(), sp.extrusion_colors())):   # the 3D sides, farthest first
                 side = f":borderw={max(1.0, sp.outline * px):.1f}:bordercolor=0x{col[1:]}" if sp.outline else ""
                 f.append(f"[{last}]{draw(f'0x{col[1:]}', dx, dy, ':' + on + side)}[t{k}x{j}]")

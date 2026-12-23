@@ -63,6 +63,14 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Two-colour glow (v1.240.0)
+- **Timeline:** `glow_outer` on titles (empty = none).
+- **Export:** a second blurred layer in that colour, twice the glow's blur, under the glow. It is strengthened 4× rather than 2×, because spread that wide it was measured at only about 8 of 255.
+- **Preview:** `textShadowCss` adds the halo as a shadow twice as wide, laid twice to match. The panel has "+ Outer colour" and a "Neon duo" look; the other neon looks clear it, and so do templates.
+- **Checked:**
+  - Tests: an export where the red outer halo lies further from the letters than the cyan glow (mean distance 64 against 54 px), and colour validation. The CSS and the looks are tested too; 317 web tests pass.
+  - In the browser: "NEON DUO" in the preview matched its export frame, and the panel showed the outer colour control.
+
 ## Drag pictures and video on the preview (v1.239.0)
 - **Web:**
   - `placeBox` gives where a clip's frame is from its keyframes.

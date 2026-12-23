@@ -119,6 +119,25 @@ def test_shaded_3d_sides_darken_towards_the_back(ctx_shade):
     assert len(shaded) >= len(flat) - 8                  # the sides reach about as far (the blackest rows aren't counted)
 
 
+def test_outer_glow_colour_is_a_wider_halo_around_the_glow(ctx_shade):
+    px, = _frames(ctx_shade, {"glow": 36, "glow_color": "#00e5ff", "glow_outer": "#ff0000"})
+    _, cx, cy = _where(px, WHITE)
+
+    def spread(test):   # how many pixels pass, and their mean distance from the middle of the letters
+        n = d = 0
+        for i in range(0, len(px), 3):
+            if test(px[i], px[i + 1], px[i + 2]):
+                n += 1; d += abs((i // 3) % W - cx) + abs((i // 3) // W - cy)
+        return n, d / max(1, n)
+    n_red, d_red = spread(lambda r, g, b: r > 40 and r > g + 25 and r > b + 25)   # reddish: the halo is soft
+    n_cyan, d_cyan = spread(CYAN)
+    print("outer:", n_red, round(d_red), "inner:", n_cyan, round(d_cyan))
+    assert n_red > 2000 and n_cyan > 150, (n_red, n_cyan)       # both colours show (the inner glow mixes with the red under it)
+    assert d_red > d_cyan + 3, (d_red, d_cyan)                  # the outer colour lies further out
+    with pytest.raises(ValueError):
+        TextSpec(content="Hi", glow=10, glow_outer="red")
+
+
 def test_glow_surrounds_the_letters_only_while_the_title_shows(ctx):
     before, during = _frames(ctx, {"glow": 40, "glow_color": "#00e5ff"}, start=0.4, at=(0.2, 0.7))
     small, = _frames(ctx, {"glow": 12, "glow_color": "#00e5ff"}, start=0.4, at=(0.7,))
