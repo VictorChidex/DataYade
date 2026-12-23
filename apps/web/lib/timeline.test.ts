@@ -1124,6 +1124,11 @@ test("transitions and title animations follow the export's curves", () => {
   near(T.clipMotion(z, 11.5).scale, 1);
   assert.equal(T.clipMotion(clip({ fade_in: 1, in_style: "zoom", keys: [{ t: 0, opacity: 1, scale: 1, x: 0, y: 0 }] }), 10.2).scale, 1, "keyframed clips keep their own size");
   assert.ok(!T.coversFrame(sl, 10.5) && T.coversFrame(sl, 11), "a sliding clip doesn't hide what's under it");
+  const ts = clip({ fade_in: 1, in_style: "slide-up", fade_out: 1, out_style: "slide-left", text: { content: "Hi", size: 72, color: "#fff", position: "bottom", box: false } });
+  near(T.clipMotion(ts, 10.3).dy, 0.343 * 0.25, "titles slide a quarter of the frame");
+  near(T.clipMotion(ts, 10.3).opacity, 0.3, "fading in as they go");
+  near(T.clipMotion(ts, 11.5).dx, -0.125 * 0.25);
+  near(T.clipMotion(ts, 11.5).opacity, 0.5);
   const tw = clip({ fade_in: 1, in_style: "typewriter", text: { content: "HELLO", size: 72, color: "#fff", position: "bottom", box: false } });
   assert.deepEqual([0, 0.1, 0.2, 0.5, 0.99, 1].map(l => T.typedChars(tw, l)), [1, 1, 2, 3, 5, 5], "a letter every 0.2 s, H first");
   const wd = clip({ fade_in: 0.9, in_style: "words", text: { content: "A BB\nCCC", size: 72, color: "#fff", position: "bottom", box: false } });

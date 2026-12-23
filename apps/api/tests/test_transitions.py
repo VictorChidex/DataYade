@@ -101,21 +101,22 @@ def _title(content, **clip):
                                                   "text": {"content": content, "size": 200, "position": "center", "box": False}, **clip}]}]
 
 
-def _white(frame):
+def _white(frame, lo=140):
     """Bounding box (x0, x1, y0, y1) and count of the bright pixels."""
     xs, ys = [], []
     for i in range(0, len(frame), 3):
-        if frame[i] > 140 and frame[i + 1] > 140 and frame[i + 2] > 140:
+        if frame[i] > lo and frame[i + 1] > lo and frame[i + 2] > lo:
             xs.append((i // 3) % W); ys.append((i // 3) // W)
     return (min(xs), max(xs), min(ys), max(ys), len(xs)) if xs else (0, 0, 0, 0, 0)
 
 
 def test_title_fades_and_slides_in(ctx):
-    f = _export(ctx, _title("HI", fade_in=1, in_style="slide-up", fade_out=0.5, out_style="fade"), at=(0.3, 1.2, 1.9))
-    early, settled, leaving = (_white(x) for x in f)
+    f = _export(ctx, _title("HI", fade_in=1, in_style="slide-up", fade_out=0.5, out_style="fade"), at=(0.5, 1.2, 1.9))
+    early, settled, leaving = _white(f[0], lo=50), _white(f[1], lo=50), _white(f[2])
     assert settled[4] > 100
-    # coming up from below, slowing down: (1-0.3)^3 = 34% of the height still to go at 0.3 s
-    assert abs((early[2] - settled[2]) - 0.343 * H) < 6, (early, settled)
+    # coming up from a quarter of the frame below, slowing down: (1-0.5)^3 of that still to go at 0.5 s, fading in
+    assert abs((early[2] - settled[2]) - 0.125 * 0.25 * H) < 4, (early, settled)
+    assert 0 < early[4] < settled[4]
     assert leaving[4] < settled[4] * 0.5, leaving                           # fading out at the end
 
 

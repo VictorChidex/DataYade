@@ -68,7 +68,9 @@ export default function Editor() {
   const [fontList, setFontList] = useState<FontList>({ categories: [], fonts: [] });
   useEffect(() => { api<FontList>(`/workspaces/${ws}/fonts`).then(setFontList).catch(() => {}); }, [ws]);
   const [libFonts, setLibFonts] = useState<Record<string, LibFont | null>>({});   // library families the titles use, loaded for the preview
-  const [libPicker, setLibPicker] = useState<string | null>(null);                 // the title clip the font library is choosing for
+  const [libPicker, setLibPicker] = useState<string | null>(null);
+  const transRef = useRef<HTMLDivElement>(null);   // the clip panel's Transitions section: the timeline's edge markers jump to it
+  const showTransitions = (id: string) => { setSel(id); setMore([]); setTimeout(() => transRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); };                 // the title clip the font library is choosing for
   const clipboard = useRef<T.ClipboardItem | T.GroupClipboard | null>(null);
   const libKeys = [...new Set((h.present?.tracks ?? []).flatMap(t => t.clips.map(c => c.text?.font)).filter(isLibrary))].sort().join(",");
   useEffect(() => {   // load every library family a title uses, so the preview draws it (bold and italic from their real files)
@@ -786,6 +788,9 @@ export default function Editor() {
             <div className="space-y-3">
               <div className="truncate text-sm">{selInfo.clip.text ? "Title" : assetMap.get(selInfo.clip.asset_id)?.filename}</div>
               <div className="text-mute">start {T.fmt(selInfo.clip.start)} · len {T.fmt(selInfo.clip.duration)}<br />source in {T.fmt(selInfo.clip.in_point)}</div>
+              {selInfo.track.kind !== "audio" && <Transitions clip={selInfo.clip} title={!!selInfo.clip.text} boxRef={transRef}
+                set={patch => commit(T.setClip(h.present, selInfo.clip.id, patch))}
+                crossfade={selInfo.track.kind === "video" ? () => commit(T.crossfadeWithPrevious(h.present, selInfo.clip.id, 1)) : undefined} />}
               {selInfo.clip.text && (() => { const tx = selInfo.clip.text, id = selInfo.clip.id; const up = (p: Partial<T.TextSpec>) => commit(T.setText(h.present, id, p)); return (
                 <div className="space-y-2">
                   <textarea aria-label="Title text" className="w-full rounded border border-line bg-raised p-1" rows={3} maxLength={500} value={tx.content} onChange={e => up({ content: e.target.value || " " })} />
@@ -841,20 +846,6 @@ export default function Editor() {
                     {tx.content.includes("\n") && <label className="block">Line spacing {tx.line_spacing ?? 0}<input aria-label="Line spacing" type="range" min={-60} max={200} value={tx.line_spacing ?? 0} className="w-full" onChange={e => up({ line_spacing: +e.target.value })} /></label>}
                     {!!(tx.extrude || tx.glow) && !!tx.highlight && !!tx.words?.length && !T.highlightProblem(tx) && <p className="text-[11px] text-mute">3D and glow aren't drawn on captions with a highlighted spoken word yet.</p>}
                   </div>
-                  <div className="space-y-1.5 rounded border border-line p-2" data-testid="title-motion">
-                    <div className="text-[11px] font-semibold uppercase tracking-wide text-mute">Animation</div>
-                    {([["in", "fade_in", "in_style", T.TITLE_IN_STYLES, "Comes in"], ["out", "fade_out", "out_style", T.OUT_STYLES, "Goes out"]] as const).map(([k, durKey, styleKey, styles, label]) => {
-                      const c = selInfo.clip, dur = c[durKey] ?? 0;
-                      return <div key={k} className="space-y-1">
-                        <label className="flex items-center gap-2">{label}
-                          <select aria-label={`Title ${label.toLowerCase()}`} className="min-w-0 flex-1 rounded border border-line bg-raised p-1" value={dur > 0 ? (c[styleKey] ?? "fade") : "none"}
-                            onChange={e => commit(e.target.value === "none" ? T.setClip(h.present, c.id, { [durKey]: 0 }) :
-                              T.setClip(h.present, c.id, { [styleKey]: e.target.value, [durKey]: dur > 0 ? dur : Math.min(k === "in" && ["typewriter", "words"].includes(e.target.value) ? 1.5 : 0.6, c.duration / 2) }))}>
-                            <option value="none">None</option>{Object.entries(styles).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-                        {dur > 0 && <label className="block text-[11px] text-mute">{dur.toFixed(1)}s<input aria-label={`Title ${label.toLowerCase()} time`} type="range" min={0.1} max={Math.max(0.1, c.duration)} step={0.1} value={dur} className="w-full" onChange={e => commit(T.setClip(h.present, c.id, { [durKey]: +e.target.value }))} /></label>}
-                      </div>; })}
-                    {!!tx.words?.length && !!tx.highlight && <p className="text-[11px] text-mute">Captions that highlight the spoken word don't animate yet.</p>}
-                  </div>
                   {selInfo.track.clips.length > 1 && <button className={btn + " w-full"} title="Gives every title on this track the same font, size, colour, position, box and word highlight as this one. The words stay as they are." onClick={() => { commit(T.restyleTrack(h.present, id)); setMsg(`Applied this look to ${selInfo.track.clips.length} titles`); }}>Apply this look to all {selInfo.track.clips.length} titles on the track</button>}
                 </div>); })()}
               {!selInfo.clip.text && <>
@@ -890,19 +881,10 @@ export default function Editor() {
                   </div>))}
                 {!!selInfo.clip.vol_keys?.length && <div className="text-mute">Levels multiply the Volume slider; the playhead preview follows them (preview caps at 100%).</div>}
               </div>
-              <label className="block">Fade in {(selInfo.clip.fade_in ?? 0).toFixed(1)}s
+              {selInfo.track.kind === "audio" && <><label className="block">Fade in {(selInfo.clip.fade_in ?? 0).toFixed(1)}s
                 <input type="range" min={0} max={selInfo.clip.duration} step={0.1} value={selInfo.clip.fade_in ?? 0} className="w-full" onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { fade_in: +e.target.value }))} /></label>
               <label className="block">Fade out {(selInfo.clip.fade_out ?? 0).toFixed(1)}s
-                <input type="range" min={0} max={selInfo.clip.duration} step={0.1} value={selInfo.clip.fade_out ?? 0} className="w-full" onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { fade_out: +e.target.value }))} /></label>
-              {selInfo.track.kind === "video" && <div className="grid grid-cols-2 gap-2" data-testid="video-transitions">
-                <label className="block">Comes in<select aria-label="Transition in" className="mt-1 w-full rounded border border-line bg-raised p-1" value={selInfo.clip.in_style ?? "fade"}
-                  onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { in_style: e.target.value as T.InStyle, ...(selInfo.clip.fade_in ? {} : { fade_in: Math.min(1, selInfo.clip.duration / 2) }) }))}>
-                  {Object.entries(T.OUT_STYLES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-                <label className="block">Goes out<select aria-label="Transition out" className="mt-1 w-full rounded border border-line bg-raised p-1" value={selInfo.clip.out_style ?? "fade"}
-                  onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { out_style: e.target.value as T.OutStyle, ...(selInfo.clip.fade_out ? {} : { fade_out: Math.min(1, selInfo.clip.duration / 2) }) }))}>
-                  {Object.entries(T.OUT_STYLES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-                <p className="col-span-2 text-[11px] text-mute">Over the fade times above. Slides move the picture off or on; zoom pops it in and grows it out.</p></div>}
-              {selInfo.track.kind === "video" && <button className={btn + " w-full"} title="Overlap the previous clip by 1s and fade this one in" onClick={() => commit(T.crossfadeWithPrevious(h.present, selInfo.clip.id, 1))}>Crossfade with previous</button>}
+                <input type="range" min={0} max={selInfo.clip.duration} step={0.1} value={selInfo.clip.fade_out ?? 0} className="w-full" onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { fade_out: +e.target.value }))} /></label></>}
               <label className="flex items-center gap-2"><input type="checkbox" checked={selInfo.clip.muted} onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { muted: e.target.checked }))} />Mute</label>
               <label className="flex items-start gap-2" title="Removes rumble, reduces steady background noise and evens out loudness to about -16 LUFS. The preview applies the rumble filter and levelling; noise reduction is heard only in the export."><input type="checkbox" aria-label="Enhance audio" className="mt-0.5" checked={!!selInfo.clip.enhance} onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { enhance: e.target.checked }))} /><span>Enhance audio <span className="text-mute">(noise reduction on export)</span></span></label>
               {selInfo.track.kind === "audio" && <label className="flex items-start gap-2" title="For music: it dips by about 12 dB while any other audio (the voice) is playing, then comes back. Applied when you export."><input type="checkbox" aria-label="Lower under speech" className="mt-0.5" checked={!!selInfo.clip.duck} onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { duck: e.target.checked }))} /><span>Lower under speech <span className="text-mute">(on export)</span></span></label>}</>}
@@ -926,7 +908,7 @@ export default function Editor() {
                 onKeyEdit={(i, p) => commit(T.updateKeyframe(h.present, selInfo.clip.id, i, p))} onKeyDel={i => commit(T.deleteKeyframe(h.present, selInfo.clip.id, i))}
                 onPreset={p => commit(T.applyPreset(h.present, selInfo.clip.id, p))}
                 onFreeze={() => commit(T.freezeAt(h.present, selInfo.clip.id, t))} />}
-            </div>) : <p className="text-mute">Select a clip.<br /><br />Press <b>?</b> (or the Keys button) for every keyboard shortcut.</p>}
+            </div>) : <p className="text-mute">Select a clip to change it: its <b>transitions</b> (how it comes in and goes out), effects and title animation are at the top of this panel. Selected clips also show <b>+</b> at both ends on the timeline for adding a transition.<br /><br />Press <b>?</b> (or the Keys button) for every keyboard shortcut.</p>}
             {pasteOpen && <div className="mt-4 space-y-1 text-xs" data-testid="paste-chapters">
               <div className="uppercase tracking-wide text-mute">Paste chapters</div>
               <textarea aria-label="Chapter list to paste" rows={6} value={pasted} onChange={e => setPasted(e.target.value)} autoFocus
@@ -1029,6 +1011,12 @@ export default function Editor() {
                         {a && peaks[a.id] && (tr.kind === "audio" || a.media_type === "video") && <Wave peaks={peaks[a.id]} c={c} pps={pps} />}
                         {!!c.fade_in && <div className="pointer-events-none absolute left-0 top-0 h-full bg-gradient-to-r from-black/70 to-transparent" style={{ width: c.fade_in * pps }} />}
                         {!!c.fade_out && <div className="pointer-events-none absolute right-0 top-0 h-full bg-gradient-to-l from-black/70 to-transparent" style={{ width: c.fade_out * pps }} />}
+                        {tr.kind !== "audio" && (["in", "out"] as const).map(edge => { const d = edge === "in" ? c.fade_in ?? 0 : c.fade_out ?? 0; if (!d && sel !== c.id) return null;
+                          const st = edge === "in" ? c.in_style ?? "fade" : c.out_style ?? "fade", name = (c.text ? T.TITLE_IN_STYLES : { ...T.TITLE_IN_STYLES, ...T.OUT_STYLES })[st];
+                          return <button key={edge} data-testid={`transition-${edge}`} aria-label={d ? `Transition ${edge}: ${name}, ${d.toFixed(1)} s` : `Add a transition ${edge}`}
+                            title={d ? `${edge === "in" ? "Comes in" : "Goes out"}: ${name} (${d.toFixed(1)} s). Click to change.` : `Add a transition ${edge === "in" ? "at the start" : "at the end"}`}
+                            className={`absolute bottom-0.5 z-10 rounded px-1 text-[10px] leading-4 ${d ? "bg-black/70 text-white" : "border border-dashed border-white/70 bg-black/40 text-white"} hover:bg-accent hover:text-black ${edge === "in" ? "left-2" : "right-2"}`}
+                            onMouseDown={e => e.stopPropagation()} onClick={() => showTransitions(c.id)}>{d ? TRANSITION_ICONS[st] : "+"}</button>; })}
                         <div className="absolute left-0 top-0 h-full w-1.5 cursor-ew-resize bg-black/40" onMouseDown={e => !tr.locked && onClipDown(e, c, "left")} />
                         <div className="relative truncate px-2 py-0.5 font-medium drop-shadow">{c.text ? `T  ${c.text.content}` : a?.filename ?? c.asset_id}{c.speed !== 1 ? ` · ${c.speed}×` : ""}{c.fx ? " · FX" : ""}{c.reverse ? " · ⇄" : ""}{c.freeze ? " · ❄" : ""}</div>
                         {!c.text && (() => { const w = Math.max(4, c.duration * pps), pts = T.volEnvelopePoints(c.vol_keys, c.duration, w, 40); if (!pts) return null;
@@ -1357,6 +1345,31 @@ function FxPanel(p: { clip: T.Clip; playheadLocal: number; btn: string; onFx: (x
                 <input aria-label={`Keyframe ${i + 1} ${f}`} type="number" step={0.05} className={num} value={Number(k[f].toFixed(3))} onChange={e => p.onKeyEdit(i, { [f]: +e.target.value })} /></label>))}
           </div>
         </div>))}
+    </div>
+  );
+}
+
+const TRANSITION_ICONS: Record<T.InStyle, string> = { fade: "◐", "slide-left": "←", "slide-right": "→", "slide-up": "↑", "slide-down": "↓", zoom: "⤢", typewriter: "⌨", words: "¶" };
+
+/** The clip panel's Transitions section, for video clips and titles: how it comes in and goes out, and for how long. */
+function Transitions({ clip, title, set, crossfade, boxRef }: { clip: T.Clip; title: boolean; set: (p: Partial<T.Clip>) => void; crossfade?: () => void; boxRef: React.RefObject<HTMLDivElement | null> }) {
+  const sides = [["in", "fade_in", "in_style", title ? T.TITLE_IN_STYLES : T.OUT_STYLES, "Comes in"], ["out", "fade_out", "out_style", T.OUT_STYLES, "Goes out"]] as const;
+  return (
+    <div ref={boxRef} className="scroll-mt-2 space-y-2 rounded border border-accent/50 bg-accent/5 p-2" data-testid="transitions">
+      <div className="text-[11px] font-semibold uppercase tracking-wide text-accent">Transitions{title ? " and animation" : ""}</div>
+      {sides.map(([k, durKey, styleKey, styles, label]) => {
+        const dur = clip[durKey] ?? 0;
+        return <div key={k} className="space-y-1">
+          <label className="flex items-center gap-2"><span className="w-16 shrink-0">{label}</span>
+            <select aria-label={`${title ? "Title" : "Clip"} ${label.toLowerCase()}`} className="min-w-0 flex-1 rounded border border-line bg-raised p-1" value={dur > 0 ? (clip[styleKey] ?? "fade") : "none"}
+              onChange={e => set(e.target.value === "none" ? { [durKey]: 0 } :
+                { [styleKey]: e.target.value, [durKey]: dur > 0 ? dur : Math.min(k === "in" && ["typewriter", "words"].includes(e.target.value) ? 1.5 : title ? 0.6 : 1, clip.duration / 2) })}>
+              <option value="none">None (cut)</option>{Object.entries(styles).map(([v, l]) => <option key={v} value={v}>{TRANSITION_ICONS[v as T.InStyle]} {l}</option>)}</select></label>
+          {dur > 0 && <label className="flex items-center gap-2 text-[11px] text-mute"><span className="w-16 shrink-0 text-right">{dur.toFixed(1)} s</span>
+            <input aria-label={`${title ? "Title" : "Clip"} ${label.toLowerCase()} time`} type="range" min={0.1} max={Math.max(0.1, clip.duration)} step={0.1} value={dur} className="min-w-0 flex-1" onChange={e => set({ [durKey]: +e.target.value })} /></label>}
+        </div>; })}
+      {crossfade && <button className="w-full rounded border border-line px-2 py-1 text-xs hover:border-accent" title="Overlap the previous clip by 1 s and fade this one in" onClick={crossfade}>Crossfade with previous clip</button>}
+      {title && !!clip.text?.words?.length && !!clip.text?.highlight && <p className="text-[11px] text-mute">Captions that highlight the spoken word don't animate yet.</p>}
     </div>
   );
 }

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.203.0 — Transitions you can find, shorter title slides
+- **Transitions are at the top of the clip panel:** an outlined "Transitions" section (video) or "Transitions and animation" section (titles), right under the clip's start and length.
+  - "Comes in" and "Goes out" each have a style with an icon and a time slider. "None (cut)" turns one off.
+  - "Crossfade with previous clip" sits here too.
+  - Audio clips keep their plain fade sliders.
+- **Markers on the timeline:** a clip with a transition shows its icon at that end (◐ fade, ← → ↑ ↓ slides, ⤢ zoom/pop, ⌨ typewriter, ¶ word by word). The selected clip shows a dashed **+** at an end without one. Clicking a marker opens the clip's Transitions section.
+- **Shorter title slides:** titles slide a quarter of the frame and fade as they go, so they show from the first moment. Video clips still slide all the way.
+
 ## 1.202.0 — Transitions for video and titles, title animations
 - **Video transitions:** each clip can come in and go out with a fade, a slide (left, right, up, down) or a zoom (pops in from 60%, grows to 130% as it leaves), over its fade-in and fade-out times. Choose them under "Comes in" and "Goes out" in the clip panel.
 - **Title animations:** a new Animation section on titles.

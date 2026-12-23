@@ -48,9 +48,9 @@ def _title_motion(f: list[str], k: int, c, layer: str, under: str, font_file: st
     sp, chain = c.text, []
     if c.fade_in > 0 and c.in_style in ("typewriter", "words"):
         layer = _reveal(f, k, c, layer, font_file, W, H, FPS)
-    if c.fade_in > 0 and c.in_style in ("fade", "zoom"):   # a pop shows itself within the first 30% and grows on
+    if c.fade_in > 0 and (c.in_style in ("fade", "zoom") or c.in_style in SLIDES):   # a pop shows itself within the first 30%
         chain.append(f"fade=t=in:st=0:d={c.fade_in * (0.3 if c.in_style == 'zoom' else 1):.3f}:alpha=1")
-    if c.fade_out > 0 and c.out_style in ("fade", "zoom"):
+    if c.fade_out > 0 and (c.out_style in ("fade", "zoom") or c.out_style in SLIDES):
         chain.append(f"fade=t=out:st={max(0.0, c.duration - c.fade_out):.3f}:d={c.fade_out:.3f}:alpha=1")
     zoom = (c.fade_in > 0 and c.in_style == "zoom") or (c.fade_out > 0 and c.out_style == "zoom")
     if zoom:   # scaled about the title's own centre: the layer grows from the title's height on the frame
@@ -59,7 +59,7 @@ def _title_motion(f: list[str], k: int, c, layer: str, under: str, font_file: st
     chain.append(f"setpts=PTS+{c.start:.3f}/TB")
     f.append(f"[{layer}]{','.join(chain)}[t{k}a]")
     yc = {"top": 0.12, "center": 0.5, "bottom": 0.88}[sp.position] + sp.offset_y
-    sx, sy = _slide_exprs(c)
+    sx, sy = _slide_exprs(c, dist=TITLE_SLIDE)
     ox = "(main_w-overlay_w)/2" + sx.replace("{S}", "main_w")
     oy = f"{yc:.4f}*(main_h-overlay_h)" + sy.replace("{S}", "main_h")
     f.append(f"[{under}][t{k}a]overlay=x='{ox}':y='{oy}':eof_action=pass:repeatlast=0[t{k}m2]")
@@ -177,10 +177,14 @@ def advances(path: str) -> tuple[dict[int, int], int, int]:
 SLIDES = {"slide-left": (-1, 0), "slide-right": (1, 0), "slide-up": (0, -1), "slide-down": (0, 1)}
 
 
-def _slide_exprs(c, t: str = "t", start: float | None = None) -> tuple[str, str]:
+TITLE_SLIDE = 0.25   # titles slide a quarter of the frame (fading as they go), so they show from the first moment
+
+
+def _slide_exprs(c, t: str = "t", start: float | None = None, dist: float = 1.0) -> tuple[str, str]:
     """Extra x and y (as "+(...)*{S}", {S} being the frame width or height) for a clip sliding in or out: it comes in
     from the side opposite its direction, slowing down as it arrives (ease-out), and leaves speeding up (ease-in), over
-    fade_in / fade_out seconds. `t` is the timeline time; empty strings when the clip doesn't slide. The editor's preview
+    fade_in / fade_out seconds, over `dist` of the frame (video: all of it; titles: TITLE_SLIDE). `t` is the timeline
+    time; empty strings when the clip doesn't slide. The editor's preview
     uses the same curves (lib/timeline.ts clipMotion)."""
     s0 = c.start if start is None else start
     xs, ys = [], []
@@ -194,7 +198,7 @@ def _slide_exprs(c, t: str = "t", start: float | None = None) -> tuple[str, str]
         e = f"pow(clip(({t}-{s0 + c.duration - c.fade_out:.3f})/{c.fade_out:.3f},0,1),3)"   # 0 → 1
         if dx: xs.append(f"{dx}*{e}")
         if dy: ys.append(f"{dy}*{e}")
-    return (f"+({'+'.join(xs)})*{{S}}" if xs else ""), (f"+({'+'.join(ys)})*{{S}}" if ys else "")
+    return (f"+({'+'.join(xs)})*{dist}*{{S}}" if xs else ""), (f"+({'+'.join(ys)})*{dist}*{{S}}" if ys else "")
 
 
 def _zoom_expr(c, t: str = "t") -> str:

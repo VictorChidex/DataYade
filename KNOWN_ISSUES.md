@@ -14,7 +14,6 @@
   - Typewriter widths leave out kerning (as drawtext does for fonts with GPOS-only kerning), so a letter can be revealed a pixel or two early or late.
   - Lines are separated by the font's line height, so very tight line spacing can show part of the next line early.
   - A keyframed clip keeps its own size: zoom only fades it.
-  - Titles sliding up or down travel a full frame height, so a title at the bottom stays out of sight for the first ~40% of its time.
   - A title's box is a little larger in the preview than in the export (CSS padding against drawtext's box border; this was already so before transitions).
   - No rotation, bounce or per-letter motion yet.
 - Uploaded fonts (v1.201.0):

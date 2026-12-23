@@ -385,17 +385,18 @@ export function clipMotion(c: Clip, t: number): { opacity: number; dx: number; d
   const fi = c.fade_in ?? 0, fo = c.fade_out ?? 0, local = t - c.start;
   const m = { opacity: 1, dx: 0, dy: 0, scale: 1 };
   const zoomable = !(c.keys?.length);
+  const dist = c.text ? 0.25 : 1;   // titles slide a quarter of the frame and fade as they go; video slides all the way
   if (fi > 0) {
     const u = clamp01(local / fi), st = c.in_style ?? "fade";
     if (st === "fade") m.opacity *= u;
     else if (st === "zoom") { m.opacity *= clamp01(local / (0.3 * fi)); const v = u - 1; if (zoomable) m.scale *= 0.6 + 0.4 * (1 + 2.70158 * v ** 3 + 1.70158 * v ** 2); }
-    else if (SLIDES[st]) { const e = (1 - u) ** 3; m.dx -= SLIDES[st][0] * e; m.dy -= SLIDES[st][1] * e; }
+    else if (SLIDES[st]) { const e = (1 - u) ** 3 * dist; m.dx -= SLIDES[st][0] * e; m.dy -= SLIDES[st][1] * e; if (c.text) m.opacity *= u; }
   }
   if (fo > 0) {
     const v = clamp01((local - (c.duration - fo)) / fo), st = c.out_style ?? "fade";
-    if (st === "fade" || st === "zoom") m.opacity *= 1 - v;
+    if (st === "fade" || st === "zoom" || (c.text && SLIDES[st])) m.opacity *= 1 - v;
     if (st === "zoom" && zoomable) m.scale *= 1 + 0.3 * v ** 2;
-    if (SLIDES[st]) { m.dx += SLIDES[st][0] * v ** 3; m.dy += SLIDES[st][1] * v ** 3; }
+    if (SLIDES[st]) { m.dx += SLIDES[st][0] * v ** 3 * dist; m.dy += SLIDES[st][1] * v ** 3 * dist; }
   }
   return m;
 }

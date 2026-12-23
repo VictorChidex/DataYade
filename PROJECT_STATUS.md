@@ -60,6 +60,7 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Titles in the export:**
   - a moving title is drawn whole on a clear layer in its own time, then faded, scaled about its centre, slid, and laid over the picture;
   - typing is a mask with one band per line, white up to the width of the letters or words typed so far. Widths come from the font's own hmtx and cmap tables (`renderer.advances`), timed evenly over the fade-in.
+- **v1.203.0:** titles slide a quarter of the frame (`renderer.TITLE_SLIDE`) and fade as they go. The clip panel's Transitions section sits at the top, and timeline clips show transition markers that open it (`docs/guide/31`).
 - **Preview:** `clipMotion` and `typedChars` in `lib/timeline.ts` use the same maths. A sliding or zooming clip no longer counts as covering what's beneath it.
 - **Checked:**
   - 7 export tests at 320×180: a slide-left 51% then 12.5% short at 0.2 s and 0.5 s, a slide-up out, a zoom; a title sliding up (34% of the height to go at 0.3 s) and fading out; a pop at 88% about its own centre; typewriter "H" then "HEL"; words "A", "A BB", then line two.
