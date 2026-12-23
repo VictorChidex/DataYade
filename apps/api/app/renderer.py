@@ -680,10 +680,78 @@ def _ass_text(s: str) -> str:
     return s.replace("\\", "\u2216").replace("{", "(").replace("}", ")").replace("\n", "\\N")
 
 
-def highlight_ass(clips, W: int, H: int, family: str, cell: float, shift: float = 0.0, metrics=None) -> str:
+# Spoken-word captions come in and go out with these (any other style fades); they don't turn or move while they show.
+CAPTION_IN = ("fade", "slide-left", "slide-right", "slide-up", "slide-down", "zoom", "stomp", "bounce", "flicker", "blur")
+CAPTION_OUT = ("fade", "slide-left", "slide-right", "slide-up", "slide-down", "zoom", "flicker", "blur")
+
+
+def _bounce_out(u: float) -> float:
+    n, d = 7.5625, 2.75
+    if u < 1 / d:
+        return n * u * u
+    if u < 2 / d:
+        return n * (u - 1.5 / d) ** 2 + 0.75
+    if u < 2.5 / d:
+        return n * (u - 2.25 / d) ** 2 + 0.9375
+    return n * (u - 2.625 / d) ** 2 + 0.984375
+
+
+def caption_motion(c, local: float) -> tuple[float, float, float, float, float]:
+    """How a spoken-word caption looks at clip time `local` while it comes in or goes out: (opacity, dx, dy as fractions
+    of the frame, size, blur in em). The editor's clipMotion and blurAt on asCaption(c), point for point."""
+    fi, fo = c.fade_in or 0, c.fade_out or 0
+    ins = c.in_style if c.in_style in CAPTION_IN else "fade"
+    outs = c.out_style if c.out_style in CAPTION_OUT else "fade"
+    op, dx, dy, scale, blur = 1.0, 0.0, 0.0, 1.0, 0.0
+    clamp = lambda v: max(0.0, min(1.0, v))   # noqa: E731
+    on = lambda u: any(a <= u <= b for a, b in FLICKER)   # noqa: E731
+    if fi > 0:
+        u = clamp(local / fi)
+        if ins == "fade":
+            op *= u
+        elif ins == "zoom":
+            op *= clamp(local / (0.3 * fi))
+            v = u - 1
+            if not c.keys:
+                scale *= 0.6 + 0.4 * (1 + 2.70158 * v ** 3 + 1.70158 * v ** 2)
+        elif ins in SLIDES:
+            e = (1 - u) ** 3 * 0.25
+            dx -= SLIDES[ins][0] * e
+            dy -= SLIDES[ins][1] * e
+            op *= u
+        elif ins == "stomp":
+            op *= clamp(local / (0.3 * fi))
+            scale *= 1 + 1.5 * (1 - u * u)
+        elif ins == "bounce":
+            op *= clamp(local / (0.25 * fi))
+            dy -= 0.3 * (1 - _bounce_out(u))
+        elif ins == "blur":
+            op *= u
+        if ins == "flicker" and local < fi and not on(local / fi):
+            op = 0.0
+        if ins == "blur" and local < fi:
+            blur = max(blur, (1 - max(0.0, local) / fi) ** 2)
+    if fo > 0:
+        v = clamp((local - (c.duration - fo)) / fo)
+        if outs in ("fade", "zoom", "blur") or outs in SLIDES:
+            op *= 1 - v
+        if outs == "zoom" and not c.keys:
+            scale *= 1 + 0.3 * v ** 2
+        if outs in SLIDES:
+            dx += SLIDES[outs][0] * v ** 3 * 0.25
+            dy += SLIDES[outs][1] * v ** 3 * 0.25
+        if outs == "flicker" and local >= c.duration - fo and not on(1 - (local - (c.duration - fo)) / fo):
+            op = 0.0
+        if outs == "blur" and local > c.duration - fo:
+            blur = max(blur, min(1.0, (local - (c.duration - fo)) / fo) ** 2)
+    return op, dx, dy, scale, 0.25 * blur
+
+
+def highlight_ass(clips, W: int, H: int, family: str, cell: float, shift: float = 0.0, metrics=None, fps: int = 30) -> str:
     """Captions with the spoken word highlighted, as an ASS subtitle file for libass. Each clip gets its own style
     (size, colour, box or outline and shadow, as drawtext would draw it) and one event per stretch of time: the line
-    with one word coloured while it is said, the plain line between words."""
+    with one word coloured while it is said, the plain line between words. While a caption comes in or goes out, its
+    events are cut into one per frame, each with that frame's place, size, see-through-ness and blur (caption_motion)."""
     styles, events = [], []
     for k, c in enumerate(clips):
         sp = c.text
@@ -713,19 +781,41 @@ def highlight_ass(clips, W: int, H: int, family: str, cell: float, shift: float 
                     continue
                 out.append(f"{{\\c{_ass_color(sp.highlight)}&}}{_ass_text(p)}{{\\c{_ass_color(sp.color)}&}}" if k_word == on else _ass_text(p))
                 k_word += 1
-            return f"{{\\an5\\pos({W / 2:.1f},{y:.1f})}}" + "".join(out)
+            return "".join(out)
 
+        mine: list[tuple[float, float, str]] = []
         cur = c.start
         for i, (a, b) in enumerate(sp.words):
             ta = min(max(c.start + (a - c.in_point) / speed, c.start), end)
             tb = min(max(c.start + (b - c.in_point) / speed, c.start), end)
             if ta > cur + 0.005:
-                events.append((cur, ta, k, line(-1)))
+                mine.append((cur, ta, line(-1)))
             if tb > max(ta, cur) + 0.005:
-                events.append((max(ta, cur), tb, k, line(i)))
+                mine.append((max(ta, cur), tb, line(i)))
             cur = max(cur, tb)
         if end > cur + 0.005:
-            events.append((cur, end, k, line(-1)))
+            mine.append((cur, end, line(-1)))
+        # moments the look changes: every frame while it comes in or goes out
+        step, cuts = 1.0 / max(1, fps), []
+        if c.fade_in > 0:
+            cuts += [c.start + j * step for j in range(1, int(c.fade_in / step) + 2)]
+        if c.fade_out > 0:
+            cuts += [end - c.fade_out + j * step for j in range(0, int(c.fade_out / step) + 1)]
+        base = {"1": 0, "3": 0xFF if sp.box else 0, "4": int(back[2:4], 16)}
+        for a, b, txt in mine:
+            edges = [a, *sorted(x for x in cuts if a + 1e-6 < x < b - 1e-6), b]
+            for pa, pb in zip(edges, edges[1:]):
+                op, dx, dy, sc, bl = caption_motion(c, pa - c.start)
+                if op <= 0.002 or _ass_time(pa) == _ass_time(pb):
+                    continue
+                tags = f"\\an5\\pos({W / 2 + dx * W:.1f},{y + dy * H:.1f})"
+                if op < 0.998:
+                    tags += "".join(f"\\{n}a&H{round(255 - (255 - v) * op):02X}&" for n, v in base.items())
+                if abs(sc - 1) > 0.001:
+                    tags += f"\\fscx{sc * 100:.1f}\\fscy{sc * 100:.1f}"
+                if bl > 0.0005:
+                    tags += f"\\blur{bl * px:.2f}"
+                events.append((pa, pb, k, "{" + tags + "}" + txt))
     return "\n".join([
         "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {W}", f"PlayResY: {H}", "WrapStyle: 2", "ScaledBorderAndShadow: yes", "",
         "[V4+ Styles]",
@@ -1142,7 +1232,7 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                     shutil.copy(reg, os.path.join(fontdir, os.path.basename(reg)))
             af = os.path.join(workdir, "highlight.ass")
             with open(af, "w", encoding="utf-8", newline="\n") as fh:
-                fh.write(highlight_ass(lit, W, H, *font_metrics(font), metrics=lambda c: font_metrics(files[c.id])))
+                fh.write(highlight_ass(lit, W, H, *font_metrics(font), metrics=lambda c: font_metrics(files[c.id]), fps=FPS))
             f.append(f"[{last}]subtitles=filename='{_fpath(af)}':fontsdir='{_fpath(fontdir)}'[hl]")
             last = "hl"
     # A silent bed guarantees the audio stream spans the full duration.

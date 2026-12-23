@@ -496,6 +496,20 @@ export const OUT_STYLES: Partial<Record<InStyle, string>> = { fade: "Fade", ...S
 export const TITLE_IN_STYLES: Partial<Record<InStyle, string>> = { fade: "Fade", ...SLIDE_NAMES, zoom: "Pop", stomp: "Stomp", bounce: "Bounce", tumble: "Tumble",
   flicker: "Neon flicker", blur: "Blur (into focus)", typewriter: "Typewriter", words: "Word by word", lines: "Line by line", rise: "Rise word by word", letters: "Letter by letter (fade)", ...WIPE_NAMES };
 export const TITLE_OUT_STYLES: Partial<Record<InStyle, string>> = { fade: "Fade", ...SLIDE_NAMES, zoom: "Zoom", tumble: "Tumble", flicker: "Neon flicker", blur: "Blur (out of focus)", letters: "Letter by letter (fade)", ...WIPE_NAMES };
+/** Spoken-word captions (a highlighted word follows the speech) come in and go out with these styles; the others,
+ * which cut up or reveal the words, would fight the highlight. They don't turn or move while they show. */
+export const CAPTION_IN: InStyle[] = ["fade", "slide-left", "slide-right", "slide-up", "slide-down", "zoom", "stomp", "bounce", "flicker", "blur"];
+export const CAPTION_OUT: InStyle[] = ["fade", "slide-left", "slide-right", "slide-up", "slide-down", "zoom", "flicker", "blur"];
+export const isSpokenCaption = (c: Clip) => !!c.text?.highlight && !!c.text?.words?.length;
+/** A spoken-word caption as it animates (the export's caption_motion): a style captions don't have fades instead, and
+ * it doesn't turn, breathe, sway or float. */
+export function asCaption(c: Clip): Clip {
+  if (!c.text) return c;
+  const pick = (s: InStyle | undefined, ok: InStyle[]) => (s && ok.includes(s) ? s : "fade");
+  return { ...c, in_style: pick(c.in_style, CAPTION_IN), out_style: pick(c.out_style, CAPTION_OUT) as Clip["out_style"],
+    text: { ...c.text, loop: "none", rotate: 0, spin: [] } };
+}
+
 export const STYLE_NAMES: Record<InStyle, string> = { ...OUT_STYLES, ...TITLE_OUT_STYLES, ...TITLE_IN_STYLES } as Record<InStyle, string>;
 export const LOOPS = { none: "Nothing", breathe: "Breathe (grow and shrink)", sway: "Sway (rock side to side)", float: "Float (bob up and down)" } as const;
 const WIPE_DIRS: Record<string, [number, number]> = { "wipe-left": [-1, 0], "wipe-right": [1, 0], "wipe-up": [0, -1], "wipe-down": [0, 1],

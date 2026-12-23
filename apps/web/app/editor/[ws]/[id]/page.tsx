@@ -789,12 +789,14 @@ export default function Editor() {
             <Player tl={tl} t={t} playing={playing && rate > 0} rate={Math.max(1, rate)} url={mediaUrl} assets={assetMap} ready={!!mtoken} />
             <div className="pointer-events-none absolute inset-0">
               {T.activeTexts(tl, t).map(c => c.text && (() => {
-                const moving = !c.text.words?.length || !c.text.highlight;   // spoken-word captions don't move (as in the export)
-                const m = moving ? T.clipMotion(c, t) : { opacity: 1, dx: 0, dy: 0, scale: 1, angle: 0 };
+                // spoken-word captions come in and go out (fade, slide, pop, stomp, bounce, flicker, blur) but don't turn,
+                // wipe or reveal their words, as in the export
+                const moving = !T.isSpokenCaption(c), cap = moving ? c : T.asCaption(c);
+                const m = T.clipMotion(cap, t);
                 const w = moving ? T.clipWipe(c, t) : null;
                 const typed = moving ? T.typedChars(c, t - c.start) : c.text.content.length;
                 const rising = moving ? T.riseWords(c, t - c.start) : null;
-                const blur = moving ? T.blurAt(c, t) : 0;
+                const blur = T.blurAt(cap, t);
                 const fading = moving && !rising ? T.letterFades(c, t - c.start) : null;
                 return (
                 <div key={c.id} data-testid="preview-title" data-clip-id={c.id} title={editing?.id === c.id ? undefined : "Drag to move this title (Shift: straight across or straight up and down). Click it again, or double-click, to change the words."}
@@ -1479,7 +1481,10 @@ type Turn = { local: number; setAngle: (a: number) => void; addKey: () => void; 
 /** The clip panel's Transitions section, for video clips and titles: how it comes in and goes out, and for how long;
  * for titles also motion while it shows and turning (angle and angle keyframes). */
 function Transitions({ clip, title, set, crossfade, boxRef, turn }: { clip: T.Clip; title: boolean; set: (p: Partial<T.Clip>) => void; crossfade?: () => void; boxRef: React.RefObject<HTMLDivElement | null>; turn?: Turn }) {
-  const sides = [["in", "fade_in", "in_style", title ? T.TITLE_IN_STYLES : T.OUT_STYLES, "Comes in"], ["out", "fade_out", "out_style", title ? T.TITLE_OUT_STYLES : T.OUT_STYLES, "Goes out"]] as const;
+  const spoken = T.isSpokenCaption(clip), only = (all: Partial<Record<T.InStyle, string>>, ok: T.InStyle[]) =>
+    spoken ? Object.fromEntries(Object.entries(all).filter(([k]) => ok.includes(k as T.InStyle))) as Partial<Record<T.InStyle, string>> : all;
+  const sides = [["in", "fade_in", "in_style", title ? only(T.TITLE_IN_STYLES, T.CAPTION_IN) : T.OUT_STYLES, "Comes in"],
+    ["out", "fade_out", "out_style", title ? only(T.TITLE_OUT_STYLES, T.CAPTION_OUT) : T.OUT_STYLES, "Goes out"]] as const;
   const banded = [clip.fade_in ? clip.in_style : "", clip.fade_out ? clip.out_style : ""].some(s => s?.startsWith("color-"));
   return (
     <div ref={boxRef} className="scroll-mt-2 space-y-2 rounded border border-accent/50 bg-accent/5 p-2" data-testid="transitions">
@@ -1488,7 +1493,7 @@ function Transitions({ clip, title, set, crossfade, boxRef, turn }: { clip: T.Cl
         const dur = clip[durKey] ?? 0;
         return <div key={k} className="space-y-1">
           <label className="flex items-center gap-2"><span className="w-16 shrink-0">{label}</span>
-            <select aria-label={`${title ? "Title" : "Clip"} ${label.toLowerCase()}`} className="min-w-0 flex-1 rounded border border-line bg-raised p-1" value={dur > 0 ? (clip[styleKey] ?? "fade") : "none"}
+            <select aria-label={`${title ? "Title" : "Clip"} ${label.toLowerCase()}`} className="min-w-0 flex-1 rounded border border-line bg-raised p-1" value={dur > 0 ? ((spoken ? T.asCaption(clip) : clip)[styleKey] ?? "fade") : "none"}
               onChange={e => set(e.target.value === "none" ? { [durKey]: 0 } :
                 { [styleKey]: e.target.value, [durKey]: dur > 0 ? dur : Math.min(k === "in" && LONG_IN.includes(e.target.value) ? 1.5 : !title || ONE_SECOND.includes(e.target.value) ? 1 : 0.6, clip.duration / 2) })}>
               <option value="none">None (cut)</option>{Object.entries(styles).map(([v, l]) => <option key={v} value={v}>{TRANSITION_ICONS[v as T.InStyle]} {l}</option>)}</select></label>
@@ -1498,8 +1503,8 @@ function Transitions({ clip, title, set, crossfade, boxRef, turn }: { clip: T.Cl
       {banded && <label className="flex items-center gap-2"><span className="w-16 shrink-0">Wipe colour</span>
         <input type="color" aria-label="Wipe colour" value={clip.wipe_color ?? "#ffffff"} onChange={e => set({ wipe_color: e.target.value })} /></label>}
       {crossfade && <button className="w-full rounded border border-line px-2 py-1 text-xs hover:border-accent" title="Overlap the previous clip by 1 s and fade this one in" onClick={crossfade}>Crossfade with previous clip</button>}
-      {title && turn && clip.text && <TitleTurn tx={clip.text} dur={clip.duration} turn={turn} />}
-      {title && !!clip.text?.words?.length && !!clip.text?.highlight && <p className="text-[11px] text-mute">Captions that highlight the spoken word don't animate or turn yet.</p>}
+      {title && turn && clip.text && !spoken && <TitleTurn tx={clip.text} dur={clip.duration} turn={turn} />}
+      {title && spoken && <p className="text-[11px] text-mute">Captions that highlight the spoken word come in and go out with the styles above (any other fades), and don't turn.</p>}
     </div>
   );
 }

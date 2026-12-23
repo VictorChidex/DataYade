@@ -63,6 +63,17 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Spoken-word captions come in and go out (v1.215.0)
+- **Export:** `caption_motion` in `renderer.py` gives a caption's opacity, shift, size and blur at any moment, point for point with the editor's `clipMotion` and `blurAt` on `asCaption`.
+  - `highlight_ass` cuts a caption's events into one per frame while it comes in or goes out. Each event gets its own `\pos`, `\1a`/`\3a`/`\4a` (scaled from each part's own see-through-ness, so a box keeps its own), `\fscx`/`\fscy` and `\blur`.
+  - Frames where the caption is fully clear (flicker off, the first frame of a fade) are left out.
+- **Editor:** `CAPTION_IN`/`CAPTION_OUT`, `isSpokenCaption` and `asCaption` in `timeline.ts`. The preview animates captions with them. The panel lists only those styles and hides turning for captions.
+- **Checked:**
+  - `test_highlight.py`: per-frame events, slide positions, box see-through-ness, flicker, zoom, blur, and no extra codes without motion.
+  - A real export: a caption sliding up is lower and fainter 0.2 s in, and fainter going out.
+  - A web test for `asCaption` (303 web tests pass); 32 caption and motion tests pass.
+  - In the browser: a caption sliding up and fading, and another popping in and blurring out, looked the same in the preview and the export at 0.2, 1.0, 3.15 and 5.2 s.
+
 ## A template's layers stay together (v1.214.0)
 - **Editor:** `pickTemplate` selects every layer it adds (`setMore`). In `onTitleDown`, a title that is one of several selected titles drags the whole group with `T.dragTitles`. The clicked title moves as a single title would (snapping included), and the others move by the same amount. A click without moving selects just that title.
 - **Checked:**

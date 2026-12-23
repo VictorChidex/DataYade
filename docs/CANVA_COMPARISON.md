@@ -59,7 +59,7 @@ Typewriter (letters), Word by word, Line by line.
 | Motion path ("Create an animation") | drag an element along a path | Partly: video clips have position, size and opacity keyframes; titles have angle keyframes (v1.204.0) |
 
 ## Text templates (CapCut / Canva style)
-- ✅ v1.212.0: 35 templates in six groups (titles, lower thirds, subtitles, quotes and intros, social, glow), with 2 or 3 layers that come in one after another. They can restyle a whole subtitle track at once, as CapCut's caption templates do.
+- ✅ v1.212.0: 35 templates in six groups (titles, lower thirds, subtitles, quotes and intros, social, glow), with 2 or 3 layers that come in one after another. They can restyle a whole subtitle track at once, as CapCut's caption templates do. Since v1.215.0, captions that light up the spoken word can also pop, slide, bounce or blur in and out, as CapCut's animated caption styles do.
 - ✅ Letter spacing, left/centre/right alignment, and box colour, solidness and padding.
 - ❌ Not yet: grouped layers that move as one, and animated stickers or shapes inside templates.
 

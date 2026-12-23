@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.215.0 — Spoken-word captions come in and go out
+- **Captions that light up each word as it's spoken can now animate, in the preview and the export.**
+  - Coming in: fade, slide (any way), pop, stomp, bounce, neon flicker or blur.
+  - Going out: fade, slide, zoom, neon flicker or blur.
+  - The panel offers only these for such captions. A caption that already had another style (typewriter, a wipe) fades instead.
+  - They still don't turn or move while they show.
+- The subtitle templates "Karaoke gold" and "Creator bold" now pop in, and "Glow" fades in and out.
+
 ## 1.214.0 — A template's layers stay together
 - **Adding a template with several layers (a name and role, a label, a rule) now selects all of them.** You can move them along the timeline, duplicate them or delete them as one.
 - **Dragging one of several selected titles on the preview moves them all together.** The title under the pointer snaps as usual, and the others move by exactly the same amount, so a lower third keeps its spacing. This works for any titles you select together, not only templates.

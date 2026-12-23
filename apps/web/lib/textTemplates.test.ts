@@ -29,7 +29,8 @@ test("every text template is something the server accepts and the export can dra
     if (tt.motion.in_style) assert.ok(tt.motion.in_style in T.TITLE_IN_STYLES, `${t.key}: ${tt.motion.in_style}`);
     if (tt.motion.out_style) assert.ok(tt.motion.out_style in T.TITLE_OUT_STYLES, `${t.key}: ${tt.motion.out_style}`);
     assert.ok(tt.sample.trim() && tt.sample.length <= 500, t.key);
-    if (l.highlight) assert.ok(!tt.motion.fade_in && !tt.motion.fade_out, `${t.key}: spoken-word captions aren't animated in the export`);
+    if (l.highlight) assert.ok((!tt.motion.fade_in || T.CAPTION_IN.includes(tt.motion.in_style ?? "fade")) &&
+      (!tt.motion.fade_out || T.CAPTION_OUT.includes(tt.motion.out_style ?? "fade")), `${t.key}: spoken-word captions use only the caption styles`);
     }
   }
   for (const c of CATEGORIES) assert.ok(templatesIn(c).length >= 4, `${c} has a few to choose from`);
@@ -60,7 +61,7 @@ test("applying a template restyles one title, or every subtitle on the track, an
   assert.equal(a1.text!.content, "hello there"); assert.deepEqual(a1.text!.words, [[0, 0.5], [0.5, 1.1]]);
   assert.equal(a1.text!.highlight, "#f2c14e"); assert.equal(a1.text!.font, "arialblack");
   assert.equal(a1.text!.extrude, 0, "the old 3D is gone: a template is the whole look");
-  assert.equal(a1.fade_in, 0, "no entrance: the export doesn't animate spoken-word captions");
+  assert.equal(a1.fade_in, 0.15); assert.equal(a1.in_style, "zoom", "a quick pop in, which spoken-word captions can do");
   assert.deepEqual(b1, b, "the other subtitle is untouched");
   const all = txt(applyTemplate(tl, a.id, karaoke, "track")).clips;
   assert.ok(all.every(c => c.text!.font === "arialblack"));

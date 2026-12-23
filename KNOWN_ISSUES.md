@@ -28,15 +28,16 @@
   - A larger Whisper model (medium.en, scripts/setup-gpu.ps1) would do better; it isn't installed on this PC.
   - A stray last word over a breath at the end of a clip ("It's…") can still slip through, because there is sound under it.
 - Transitions and title animations (v1.202.0):
-  - Captions that highlight the spoken word don't animate.
+  - Captions that highlight the spoken word come in and go out with fade, slide, pop, stomp, bounce, flicker or blur (v1.215.0); other styles fade on them.
   - Typewriter widths leave out kerning (as drawtext does for fonts with GPOS-only kerning), so a letter can be revealed a pixel or two early or late.
   - Lines are separated by the font's line height, so very tight line spacing can show part of the next line early.
   - A keyframed clip keeps its own size: zoom only fades it.
   - A title's box is a little larger in the preview than in the export (CSS padding against drawtext's box border; this was already so before transitions).
 - Text templates (v1.212.0):
+  - A title document saved through the API without a `box` field gets the server's default (a box), while the editor's preview treats a missing field as no box. Titles made in the editor always say which, so this only shows in hand-made documents.
   - The layers of a template are selected together when added, and move together while they stay selected (v1.214.0). They are not a lasting group: once you select something else, select them again (Shift-click) to move them as one.
   - Restyling a title with a template uses only its main layer, so the extra lines (role, label, rule) are not added.
-  - Highlighting of the spoken word shows only on captions made from a transcript (those with word timings). Spoken-word captions still don't animate in or out.
+  - Highlighting of the spoken word shows only on captions made from a transcript (those with word timings).
   - Spaced titles are drawn letter by letter, so a spaced title is limited to 120 letters, and kerning between letters is left out.
   - Automatic box padding is a little different in the preview (0.1 by 0.3 of the size) and the export (0.25 of the size).
 - Canva-style animation and turning titles (v1.204.0):
@@ -48,7 +49,7 @@
     - A gradient title shows plain while rising in the preview.
     - Titles with more than 60 pieces (words, plus lines with no words) appear word by word instead, without rising.
     - Each word is cut out half-way through the spaces around it, so a long outline or glow from one word can ride along with the next.
-  - Captions that highlight the spoken word don't turn or animate.
+  - Captions that highlight the spoken word don't turn, wipe, reveal their words or move while they show (in and out motion works since v1.215.0).
   - The preview draws a wipe's edge sharp. The export softens it over 1.5% of what it crosses, and works the wipe out on a quarter-size frame.
   - While a title wipes in or out, the preview shows a gradient title in its plain colour.
   - A title wipe crosses the letters' measured area (font widths plus box and effects); the preview crosses the text's own box, so the edge can be a little ahead or behind.

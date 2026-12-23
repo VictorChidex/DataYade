@@ -92,3 +92,52 @@ def test_real_export_colours_the_word_being_said(tmp_path):
     assert len(first) > 40 and len(second) > 40 and len(gap) == 0
     assert first.max() < second.min(), "the yellow moves from the first word to the second"
     assert first.min() > 40 and second.max() < 600, "the line sits inside the frame"
+
+
+def test_captions_animate_frame_by_frame_with_the_caption_styles():
+    from app.renderer import caption_motion
+    # slide up over 0.4 s at 10 frames a second: one event per frame while it comes in, then the word events as before
+    ass = highlight_ass([cap(fade_in=0.4, in_style="slide-up")], 1920, 1080, "Arial", 1.117, fps=10)
+    ev = [l for l in ass.splitlines() if l.startswith("Dialogue:")]
+    starts = [l.split(",")[1] for l in ev]
+    assert starts[:4] == ["0:00:01.10", "0:00:01.20", "0:00:01.30", "0:00:01.40"], "the first frame is fully clear and left out"
+    ys = [float(l.split("\\pos(")[1].split(",")[1].split(")")[0]) for l in ev[:4]]
+    assert ys[0] > ys[1] > ys[2] and ys[3] == 950.4, "comes up from below and lands on its line"
+    assert "\\1a&H" in ev[0] and "\\1a" not in ev[3], "see-through while coming in, solid once in"
+    # a box keeps its own see-through-ness, scaled by the fade
+    boxed = highlight_ass([cap(fade_in=0.4, text={"box": True, "box_color": "#112233", "box_opacity": 0.5})], 1920, 1080, "Arial", 1.117, fps=10)
+    half = next(l for l in boxed.splitlines() if l.startswith("Dialogue: 0,0:00:01.20,"))
+    assert "\\1a&H80&" in half and "\\3a&HFF&" in half and "\\4a&HC0&" in half   # letters 50%, invisible outline stays, box 25%
+    # styles captions don't have fade instead; flicker leaves out the frames it is off
+    assert caption_motion(cap(fade_in=1, in_style="typewriter"), 0.5) == caption_motion(cap(fade_in=1, in_style="fade"), 0.5)
+    assert caption_motion(cap(fade_in=1, in_style="flicker"), 0.05)[0] == 0 and caption_motion(cap(fade_in=1, in_style="flicker"), 0.12)[0] == 1
+    op, dx, dy, sc, blur = caption_motion(cap(fade_in=1, in_style="zoom"), 0.5)
+    assert 0.6 < sc < 1.1 and op == 1
+    assert caption_motion(cap(fade_out=0.5, out_style="blur", duration=2), 1.75)[4] == pytest.approx(0.25 * 0.25)
+    assert caption_motion(cap(fade_in=0.5, fade_out=0.5, duration=2), 1.0) == (1.0, 0.0, 0.0, 1.0, 0.0)
+    plain = highlight_ass([cap()], 1920, 1080, "Arial", 1.117)
+    assert "\\1a" not in plain and "\\fscx" not in plain, "no motion: no extra codes"
+
+
+def test_real_export_slides_a_caption_in_and_fades_it_out(tmp_path):
+    ff = mediatools.find_bin("ffmpeg")
+    tl = Timeline(width=640, height=360, fps=25, tracks=[Track(id="T1", kind="text", clips=[
+        cap(start=0, duration=2, fade_in=0.6, in_style="slide-up", fade_out=0.6, out_style="fade",
+            text={"content": "Local first", "size": 120, "words": [(0.0, 0.9), (1.0, 1.9)], "outline": 0, "shadow": 0})])])
+    out = tmp_path / "hl.mp4"
+    cmd, _ = build_command(tl, {}, str(out), "libx264", ["-preset", "ultrafast"], ffmpeg=ff, font=mediatools.find_font(),
+                           workdir=str(tmp_path), chapters=False)
+    subprocess.run(cmd, check=True, capture_output=True, timeout=120)
+
+    def lit(t):
+        raw = subprocess.run([ff, "-v", "error", "-ss", str(t), "-i", str(out), "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                             capture_output=True, check=True).stdout
+        img = np.frombuffer(raw, np.uint8).reshape(360, 640, 3).astype(int)
+        mask = img.max(axis=2) > 60
+        rows = np.nonzero(mask.any(axis=1))[0]
+        return (rows.min() + rows.max()) / 2 if len(rows) else None, img[mask].max(axis=1).mean() if mask.any() else 0
+
+    (y_mid, b_mid), (y_rest, b_rest), (_, b_out) = lit(0.2), lit(1.0), lit(1.85)
+    assert y_rest == pytest.approx(0.88 * 360, abs=14)
+    assert y_mid > y_rest + 20, "still coming up from below a third of the way in"
+    assert b_mid < b_rest - 30 and b_out < b_rest - 60, "see-through while coming in and going out"
