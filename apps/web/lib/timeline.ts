@@ -631,8 +631,9 @@ export function flickerOn(c: Clip, local: number): number {
   return 1;
 }
 
-/** CSS clip-paths for a clip wiping in or out at timeline time t (the export's _wipe_masks, with the soft edge drawn
- * at its middle): `show` for the clip itself and `band` for a colour wipe's band. Null when it isn't wiping. */
+/** CSS masks (mask-image) for a clip wiping in or out at timeline time t, with the export's soft edge (its _wipe_masks:
+ * the edge fades over SOFT of what it crosses): `show` for the clip itself and `band` for a colour wipe's band. Null
+ * when it isn't wiping. */
 export function clipWipe(c: Clip, t: number): { show: string; band?: string; color: string } | null {
   const local = t - c.start, fi = c.fade_in ?? 0, fo = c.fade_out ?? 0;
   let side: "in" | "out", st: string, raw: number;
@@ -640,22 +641,25 @@ export function clipWipe(c: Clip, t: number): { show: string; band?: string; col
   else if (fo > 0 && isWipe(c.out_style) && local > c.duration - fo) { side = "out"; st = c.out_style!; raw = clamp01((local - (c.duration - fo)) / fo); }
   else return null;
   const p = smooth(raw), color = c.wipe_color ?? "#ffffff";
-  if (st === "circle") {   // CSS circle() percentages are of the diagonal / √2; the export's radius is of the half-diagonal
-    const r = Math.max(0, (side === "in" ? p : 1 - p) * (1 + SOFT) - SOFT / 2);
-    return { show: `circle(${((r * 100) / Math.SQRT2).toFixed(2)}% at 50% 50%)`, color };
+  if (st === "circle") {   // a farthest-corner circle's radius is the half-diagonal, the export's rmax
+    const r = (side === "in" ? p : 1 - p) * (1 + SOFT);
+    return { show: `radial-gradient(circle farthest-corner at 50% 50%, ${stops([["#000", r - SOFT], ["transparent", r]])})`, color };
   }
-  const banded = st.startsWith("color-"), dir = WIPE_DIRS[st], e = p * (1 + (banded ? BAND : 0) + SOFT);
-  const show: [number, number] = side === "out" ? [e - SOFT / 2, 1] : [0, banded ? e - BAND + SOFT / 2 : e - SOFT / 2];
-  return { show: insetAlong(dir, ...show), band: banded ? insetAlong(dir, e - BAND + SOFT / 2, e - SOFT / 2) : undefined, color };
+  const banded = st.startsWith("color-"), way = wipeWay(WIPE_DIRS[st]), e = p * (1 + (banded ? BAND : 0) + SOFT);
+  const show = side === "out" ? stops([["transparent", e - SOFT], ["#000", e]])
+    : banded ? stops([["#000", e - BAND], ["transparent", e - BAND + SOFT]]) : stops([["#000", e - SOFT], ["transparent", e]]);
+  const band = banded ? stops([["transparent", e - BAND], ["#000", e - BAND + SOFT], ["#000", e - SOFT], ["transparent", e]]) : "";
+  return { show: `linear-gradient(${way}, ${show})`, band: banded ? `linear-gradient(${way}, ${band})` : undefined, color };
 }
 
-/** inset() showing the part from `lo` to `hi` (0..1) along the direction a wipe's edge travels. */
-function insetAlong([dx, dy]: [number, number], lo: number, hi: number): string {
-  lo = clamp01(lo); hi = clamp01(hi);
-  if (hi <= lo) return "inset(100% 0 0 0)";
-  const [t, r, b, l] = dx === 1 ? [0, 1 - hi, 0, lo] : dx === -1 ? [0, lo, 0, 1 - hi] : dy === 1 ? [lo, 0, 1 - hi, 0] : [1 - hi, 0, lo, 0];
-  return `inset(${(t * 100).toFixed(2)}% ${(r * 100).toFixed(2)}% ${(b * 100).toFixed(2)}% ${(l * 100).toFixed(2)}%)`;
-}
+/** A mask's colour stops at fractions of the way across (as percentages). */
+const stops = (list: [string, number][]) => list.map(([col, at]) => `${col} ${(at * 100).toFixed(2)}%`).join(", ");
+/** The CSS gradient direction a wipe's edge travels in. */
+const wipeWay = ([dx, dy]: [number, number]) => dx === 1 ? "to right" : dx === -1 ? "to left" : dy === 1 ? "to bottom" : "to top";
+
+/** The style that cuts an element with a wipe's mask (and none when there's no mask). */
+export const maskCss = (m?: string): Record<string, string> => m ? { maskImage: m, WebkitMaskImage: m } : {};
+
 const SLIDES: Record<string, [number, number]> = { "slide-left": [-1, 0], "slide-right": [1, 0], "slide-up": [0, -1], "slide-down": [0, 1] };
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 

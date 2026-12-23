@@ -1138,11 +1138,15 @@ test("transitions and title animations follow the export's curves", () => {
   near(T.titleAngle(tt({ fade_in: 0 }, { spin: [{ t: 0.2, angle: 0 }, { t: 0.6, angle: 90 }] }), 10.4), 45, "angle keyframes");
   near(T.titleAngle(tt({ fade_in: 0 }, { spin: [{ t: 0, angle: 0, ease: true }, { t: 1, angle: 100 }] }), 10.25), 100 * 0.15625, "eased");
   assert.equal(T.typedChars(tt({ in_style: "lines" }, { content: "AB\nCD" }), 0.25), 2, "line by line");
-  assert.equal(T.clipWipe(clip({ fade_in: 1, in_style: "wipe-right" }), 10.5)?.show, "inset(0.00% 50.00% 0.00% 0.00%)");
+  // half-way through: the edge is at 0.5 x 1.015 and fades over the 1.5% before it, as the export's mask does
+  assert.equal(T.clipWipe(clip({ fade_in: 1, in_style: "wipe-right" }), 10.5)?.show, "linear-gradient(to right, #000 49.25%, transparent 50.75%)");
+  assert.equal(T.clipWipe(clip({ fade_out: 1, out_style: "wipe-up", duration: 2 }), 11.5)?.show, "linear-gradient(to top, transparent 49.25%, #000 50.75%)");
   const cw = T.clipWipe(clip({ fade_in: 1, in_style: "color-left", wipe_color: "#00ff00" }), 10.5)!;
-  assert.equal(cw.band, "inset(0.00% 36.50% 0.00% 35.00%)");
+  assert.equal(cw.band, "linear-gradient(to left, transparent 35.75%, #000 37.25%, #000 64.25%, transparent 65.75%)");
+  assert.equal(cw.show, "linear-gradient(to left, #000 35.75%, transparent 37.25%)", "the clip shows behind the band");
   assert.equal(cw.color, "#00ff00");
-  assert.equal(T.clipWipe(clip({ fade_in: 1, in_style: "circle" }), 10.5)?.show, "circle(35.36% at 50% 50%)");
+  assert.equal(T.clipWipe(clip({ fade_in: 1, in_style: "circle" }), 10.5)?.show, "radial-gradient(circle farthest-corner at 50% 50%, #000 49.25%, transparent 50.75%)");
+  assert.deepEqual(T.maskCss(undefined), {});
   assert.equal(T.clipWipe(clip({ fade_in: 1, in_style: "wipe-right" }), 11.5), null);
   let rt = T.addSpinKey(T.setAngleAt({ width: 1920, height: 1080, fps: 30, tracks: [{ id: "t", kind: "text", clips: [tt({ fade_in: 0 })] }] } as unknown as T.Timeline, "c", 0, 30), "c", 1);
   assert.deepEqual(T.findClip(rt, "c")!.clip.text!.spin, [{ t: 0, angle: 30 }, { t: 1, angle: 30 }]);

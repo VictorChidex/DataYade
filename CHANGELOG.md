@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.227.0 — Soft wipe edges in the preview
+- In the preview, wipes (straight, colour band and circle, on titles and on video) now have the export's soft edge. It fades over 1.5% of the distance the wipe crosses, instead of a hard cut. A colour band is soft on both sides.
+
 ## 1.226.0 — Gradient titles keep their gradient while words rise and letters fade
 - In the preview, a gradient title that comes in word by word ("Rise word by word") or letter by letter now shows its gradient on every moving word and fading letter, each carrying its own part of the one gradient, as the export does. Before, it showed in its plain colour until it had arrived.
 

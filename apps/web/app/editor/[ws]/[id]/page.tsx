@@ -855,7 +855,7 @@ export default function Editor() {
                     style={{ font: "inherit", color: "inherit", lineHeight: "inherit", padding: "0.05em 0.25em", minWidth: "3ch", fieldSizing: "content" } as React.CSSProperties} />
                   : <>
                   <span data-testid={w ? "wiping" : undefined} className={w ? "relative inline-block" : undefined}>
-                  <span style={{ ...T.boxBlockCss(c.text, inkOf(c.text), px => `${(px / 1080) * 100}cqh`), ...(w ? { display: "inline-block", clipPath: w.show } : {}) }}>{fading
+                  <span style={{ ...T.boxBlockCss(c.text, inkOf(c.text), px => `${(px / 1080) * 100}cqh`), ...(w ? { display: "inline-block", ...T.maskCss(w.show) } : {}) }}>{fading
                     ? [...c.text.content].map((ch, k) => ch === "\n" ? ch : <span key={k} data-testid="fading-letter" style={{ opacity: fading[k], ...(T.gradientCss(c.text!) ? { color: "transparent" } : {}) }}>{ch}</span>)
                     : rising
                     ? rising.map((p, k) => p.word ? <span key={k} data-testid="rising-word" style={{ display: "inline-block", transform: `translateY(${p.dy}em)`, opacity: p.opacity, ...(T.gradientCss(c.text!) ? { color: "transparent" } : {}) }}>{p.s}</span> : p.s)
@@ -863,11 +863,11 @@ export default function Editor() {
                     ? <>{c.text.content.slice(0, typed)}<span data-testid="untyped" style={{ visibility: "hidden" }}>{c.text.content.slice(typed)}</span></>
                     : T.highlightPieces(c, t).map(([s, hi], k) => hi
                     ? <span key={k} data-testid="spoken-word" style={{ color: c.text!.highlight }}>{s}</span> : s)}</span>
-                  {w?.band && <span aria-hidden data-testid="wipe-band" className="absolute inset-0" style={{ background: w.color, clipPath: w.band }} />}</span></>}
+                  {w?.band && <span aria-hidden data-testid="wipe-band" className="absolute inset-0" style={{ background: w.color, ...T.maskCss(w.band) }} />}</span></>}
                   {/* one block (not one strip per line), so a gradient spreads over every line as the export spreads it, padded as
                       the title's box pads its letters, and cut by a wipe as the title is */}
                   {T.gradientCss(c.text) && editing?.id !== c.id && <div aria-hidden data-testid="gradient-letters" className="pointer-events-none absolute inset-0" style={{ textShadow: "none" }}>
-                    <span style={{ ...(rising || fading ? { position: "relative", color: "transparent" } : T.gradientCss(c.text)), display: "inline-block", ...(c.text.box ? { padding: T.boxBlockCss(c.text, inkOf(c.text), px => `${(px / 1080) * 100}cqh`).padding } : {}), ...(w ? { clipPath: w.show } : {}) }}>{fading
+                    <span style={{ ...(rising || fading ? { position: "relative", color: "transparent" } : T.gradientCss(c.text)), display: "inline-block", ...(c.text.box ? { padding: T.boxBlockCss(c.text, inkOf(c.text), px => `${(px / 1080) * 100}cqh`).padding } : {}), ...(w ? T.maskCss(w.show) : {}) }}>{fading
                     // rising words and fading letters carry their own slice of the one gradient, as in the export (it moves
                     // and fades pieces of the finished title)
                     ? [...c.text.content].map((ch, k) => ch === "\n" ? ch : <span key={k} ref={gradSlice} style={{ ...T.gradientCss(c.text!), opacity: fading[k] }}>{ch}</span>)
@@ -1263,14 +1263,14 @@ function Layer({ clip, asset, tl, t, playing, rate, url, ready }: { clip: T.Clip
   const fit = { objectFit: fx.fit === "cover" ? "cover" : "contain", objectPosition: `${fx.focus_x * 100}% ${fx.focus_y * 100}%` } as const;
   return (
     <div className="absolute inset-0" style={(m => ({ opacity: m.opacity * ps.opacity, transform: m.dx || m.dy || m.scale !== 1 ? `translate(${m.dx * 100}%, ${m.dy * 100}%) scale(${m.scale})` : undefined }))(T.clipMotion(clip, t))}>
-      <div className="absolute inset-0" style={{ clipPath: wipe?.show }}><div className="h-full w-full" style={{ transform: ps.transform, filter: ps.filter, clipPath: ps.clipPath }}>
+      <div className="absolute inset-0" style={T.maskCss(wipe?.show)}><div className="h-full w-full" style={{ transform: ps.transform, filter: ps.filter, clipPath: ps.clipPath }}>
         {blurBg && asset?.media_type === "image" && ready && /* eslint-disable-next-line @next/next/no-img-element */ <img src={url(clip.asset_id)} alt="" className="absolute inset-0 h-full w-full" style={bgStyle} data-testid="blur-bg" />}
         {blurBg && isVideo && <video ref={bgRef} muted playsInline className="absolute inset-0 h-full w-full" style={bgStyle} data-testid="blur-bg" />}
         {asset?.media_type === "image" && ready && /* eslint-disable-next-line @next/next/no-img-element */ <img ref={imgRef} src={url(clip.asset_id)} alt="" crossOrigin={keyed ? "anonymous" : undefined} className={`relative h-full w-full ${keyed ? "opacity-0" : ""}`} style={fit} />}
         <video ref={vRef} playsInline crossOrigin="anonymous" className={`relative h-full w-full ${isVideo ? "" : "hidden"} ${keyed ? "opacity-0" : ""}`} style={fit} />
         {keyed && (isVideo || asset?.media_type === "image") && <KeyCanvas source={isVideo ? vRef : imgRef} color={fx.key_color} similarity={fx.key_similarity} blend={fx.key_blend} despill={fx.key_despill ?? 0} playing={playing} t={t} style={fit} />}
       </div></div>
-      {wipe?.band && <div aria-hidden data-testid="wipe-band" className="absolute inset-0" style={{ background: wipe.color, clipPath: wipe.band }} />}
+      {wipe?.band && <div aria-hidden data-testid="wipe-band" className="absolute inset-0" style={{ background: wipe.color, ...T.maskCss(wipe.band) }} />}
     </div>
   );
 }

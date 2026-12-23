@@ -63,6 +63,17 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Soft wipe edges in the preview (v1.227.0)
+- **Editor:** `clipWipe` in `lib/timeline.ts` returns CSS masks (`mask-image` gradients, applied with `maskCss`) instead of `clip-path` insets. The stops are the export's `_wipe_masks`:
+  - a straight wipe fades from e−1.5% to e;
+  - a colour band rises over 1.5% after e−30% and falls over the last 1.5% before e;
+  - a circle's radius is measured from the centre to the farthest corner, as the export's `rmax`.
+  - Used for titles, a title's gradient overlay, the colour band, and video clips.
+- **Checked:**
+  - Web tests for a wipe in and out, the band and what shows behind it, the circle, and `maskCss`. 310 web tests pass.
+  - In the browser, the title carried the mask, a soft edge about 5 px wide on a 312 px title. A wipe at 0.8 s and a colour band near 2.8 s matched export frames by eye.
+  - Also checked this round: the word-by-word rise's timing matches the export's, so the known issue logged in v1.226.0 was withdrawn.
+
 ## Gradient titles keep their gradient while words rise and letters fade (v1.226.0)
 - **Editor:** while a gradient title rises or fades in pieces, the gradient overlay draws the same pieces, with the same motion and opacity.
   - Each piece is painted with a slice of the one gradient: `gradSlice` sizes the gradient to the whole block and shifts it by where the piece sits before any motion. The export also moves and fades pieces of the finished, gradient-filled title.

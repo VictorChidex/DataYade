@@ -47,7 +47,7 @@
     - Titles with more than 60 pieces (words, plus lines with no words) appear word by word instead, without rising.
     - Each word is cut out half-way through the spaces around it, so a long outline or glow from one word can ride along with the next.
   - Captions that highlight the spoken word don't turn, wipe, reveal their words or move while they show (in and out motion works since v1.215.0).
-  - The preview draws a wipe's edge sharp. The export softens it over 1.5% of what it crosses, and works the wipe out on a quarter-size frame.
+  - A wipe's edge is soft over 1.5% of what it crosses in both the preview and the export (the preview since v1.227.0). The export works the wipe out on a quarter-size frame, so its edge can be a pixel or two off.
   - A title wipe crosses the letters' measured area (font widths plus box and effects); the preview crosses the text's own box, so the edge can be a little ahead or behind.
 - Uploaded fonts (v1.201.0):
   - WOFF2 is refused until a Brotli decoder is approved and installed (`brotli` from PyPI); convert to TTF or OTF meanwhile. Font collections (.ttc) are refused too.
