@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.242.0 — 3D spoken-word captions
+- Captions that highlight the spoken word now get their 3D sides in the export, shading included, like the preview already showed. A box covers them, and the panel says so.
+
 ## 1.241.0 — Glowing spoken-word captions
 - Captions that highlight the spoken word now glow in the export too, outer colour included, like the preview already showed. Before, the export left their glow out. With a box on, the box covers the glow, and the panel says so.
 

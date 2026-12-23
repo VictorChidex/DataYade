@@ -106,7 +106,7 @@ def test_captions_animate_frame_by_frame_with_the_caption_styles():
     assert "\\1a&H" in ev[0] and "\\1a" not in ev[3], "see-through while coming in, solid once in"
     # a box keeps its own see-through-ness, scaled by the fade
     boxed = highlight_ass([cap(fade_in=0.4, text={"box": True, "box_color": "#112233", "box_opacity": 0.5})], 1920, 1080, "Arial", 1.117, fps=10)
-    half = next(l for l in boxed.splitlines() if l.startswith("Dialogue: 2,0:00:01.20,"))   # the caption sits on layer 2, over room for a glow
+    half = next(l for l in boxed.splitlines() if l.startswith("Dialogue: 3,0:00:01.20,"))   # the caption sits on layer 3, over room for a glow and 3D sides
     assert "\\1a&H80&" in half and "\\3a&HFF&" in half and "\\4a&HC0&" in half   # letters 50%, invisible outline stays, box 25%
     # styles captions don't have fade instead; flicker leaves out the frames it is off
     assert caption_motion(cap(fade_in=1, in_style="typewriter"), 0.5) == caption_motion(cap(fade_in=1, in_style="fade"), 0.5)
@@ -153,7 +153,49 @@ def test_glowing_captions_get_a_glow_layer_under_each_event():
     duo = lines({"glow": 20, "glow_color": "#00e5ff", "glow_outer": "#ff0000"})
     assert len(duo) == 3 * len(plain) and all("\\blur20.00" in l for l in duo if l.startswith("Dialogue: 0,"))
     assert len(lines({"glow": 20, "box": True})) == len(plain), "a box hides a glow, so none is drawn"
-    assert [l.split(",")[0] for l in duo[:3]] == ["Dialogue: 0", "Dialogue: 1", "Dialogue: 2"], "lowest layer first"
+    assert [l.split(",")[0] for l in duo[:3]] == ["Dialogue: 0", "Dialogue: 1", "Dialogue: 3"], "lowest layer first"
+
+
+def test_3d_captions_get_side_copies_farthest_first():
+    lines = lambda spec: [l for l in highlight_ass([cap(text=spec)], 1920, 1080, "Arial", 1.117).splitlines() if l.startswith("Dialogue:")]  # noqa: E731
+    plain = lines({})
+    deep = lines({"extrude": 4, "extrude_color": "#ff0000", "extrude_dir": "down-right", "glow": 10})
+    first = [l for l in deep if ",0:00:01.00," in l]
+    assert [l.split(",")[0] for l in first] == ["Dialogue: 1"] + ["Dialogue: 2"] * 4 + ["Dialogue: 3"], "glow, 4 sides, then the caption"
+    pos = lambda l: tuple(float(v) for v in l.split("\\pos(")[1].split(")")[0].split(","))  # noqa: E731
+    cx, cy = pos(first[-1])
+    assert [round(pos(l)[0] - cx, 1) for l in first[1:5]] == [4.0, 3.0, 2.0, 1.0], "stepped out to the full depth, farthest first"
+    assert all("\\1c&H000000FF&" in l and "FFE6" not in l for l in first[1:5]), "every side all in the side colour"
+    assert len(deep) == 6 * len(plain)
+    assert len(lines({"extrude": 4, "box": True})) == len(plain), "a box would cover the sides"
+
+
+@pytest.mark.skipif(not mediatools.available(), reason="FFmpeg not installed")
+def test_real_export_draws_3d_sides_on_a_highlighted_caption_like_a_title(tmp_path):
+    ff = mediatools.find_bin("ffmpeg")
+
+    def frame(text, name):
+        (tmp_path / name).mkdir()
+        tl = Timeline(width=640, height=360, tracks=[Track(id="T1", kind="text", clips=[Clip(id="t", start=0, duration=2, text=text)])])
+        out = tmp_path / f"{name}.mp4"
+        cmd, _ = build_command(tl, {}, str(out), "libx264", ["-preset", "ultrafast"], ffmpeg=ff, font=mediatools.find_font(),
+                               workdir=str(tmp_path / name), chapters=False)
+        subprocess.run(cmd, check=True, capture_output=True, timeout=120)
+        raw = subprocess.run([ff, "-v", "error", "-ss", "1.5", "-i", str(out), "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                             capture_output=True, check=True).stdout
+        return np.frombuffer(raw, np.uint8).reshape(360, 640, 3).astype(int)
+
+    look = {"content": "Local first", "size": 90, "color": "#ffffff", "box": False, "outline": 0, "shadow": 0,
+            "extrude": 18, "extrude_color": "#ff0000", "extrude_dir": "down-right"}
+    words = {"highlight": "#ffe600", "words": [(0.0, 0.9), (1.0, 1.9)]}
+    title, caption = frame(look, "title"), frame(look | words, "caption")
+    red = lambda img: (img[..., 0] > 150) & (img[..., 1] < 90) & (img[..., 2] < 90)  # noqa: E731
+    print("red pixels: title", int(red(title).sum()), "caption", int(red(caption).sum()))
+    assert red(caption).sum() > 500
+    assert 0.8 < red(caption).sum() / red(title).sum() < 1.25, "about as much side as the same title drawn by drawtext"
+    (ty, tx), (cy, cx) = np.argwhere(red(title)).mean(axis=0), np.argwhere(red(caption)).mean(axis=0)
+    print("red centre: title", round(tx, 1), round(ty, 1), "caption", round(cx, 1), round(cy, 1))
+    assert abs(tx - cx) < 4 and abs(ty - cy) < 6, "the sides sit where the title's do (libass places the line a few px higher)"
 
 
 @pytest.mark.skipif(not mediatools.available(), reason="FFmpeg not installed")

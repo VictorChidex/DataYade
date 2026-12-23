@@ -63,6 +63,12 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## 3D spoken-word captions (v1.242.0)
+- **Export:** each libass caption event gets one copy per 3D step on its own layer, between the glow and the caption (layers per clip: outer glow, glow, 3D sides, caption). Each copy is moved by that step (scaled with the caption's zoom) and drawn all in the step's shaded colour, with no shadow. Within the layer the farthest copy is written first, so it ends up underneath. A box covers the sides, so none are drawn with one.
+- **Checked:**
+  - Tests: the events (order, steps of 4, 3, 2, 1 px, colours, none with a box), and a real export compared with the same title drawn by drawtext: 1528 red side pixels against 1545, and the sides' centre within 3 px.
+  - In the browser: "Deep words" with shaded 3D and a highlight matched its export frame.
+
 ## Glowing spoken-word captions (v1.241.0)
 - **Export:** each libass caption event gets a copy underneath on its own layer. The copy is the whole line in the glow colour (the spoken word too), with no shadow, a border of 0.4·√glow and a blur of 0.5·glow. An outer colour adds another copy with twice the blur below that. Events are written lowest layer first, and the caption itself moved to layer 2. A box hides the glow, so none is drawn with one.
 - **Tuning:** the sizes were measured against drawtext's glow on the same title at glow 10, 30 and 60. The total glow brightness was within about 20%; a linear border was right at one size and wrong at the others.

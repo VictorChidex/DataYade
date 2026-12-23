@@ -834,7 +834,9 @@ def highlight_ass(clips, W: int, H: int, family: str, cell: float, shift: float 
     with one word coloured while it is said, the plain line between words. While a caption comes in or goes out, its
     events are cut into one per frame, each with that frame's place, size, see-through-ness and blur (caption_motion).
     A glowing caption (without a box) has each event copied onto a layer under it: the line all in the glow colour,
-    thickened and blurred as drawtext's glow is; an outer glow colour adds a wider halo under that."""
+    thickened and blurred as drawtext's glow is; an outer glow colour adds a wider halo under that. 3D sides are
+    copies too, moved by each step of the extrusion in its colour, farthest first, on a layer between the glow and the
+    caption (layers per clip: outer glow 4k, glow 4k+1, 3D sides 4k+2, the caption 4k+3)."""
     styles, events = [], []
     for k, c in enumerate(clips):
         sp = c.text
@@ -885,9 +887,11 @@ def highlight_ass(clips, W: int, H: int, family: str, cell: float, shift: float 
         if c.fade_out > 0:
             cuts += [end - c.fade_out + j * step for j in range(0, int(c.fade_out / step) + 1)]
         base = {"1": 0, "3": 0xFF if sp.box else 0, "4": int(back[2:4], 16)}
-        # glow layers (layer, colour, blur), under the caption's own (3k+2): the outer halo lowest
+        # glow layers (layer, colour, blur), under the caption's own (4k+3): the outer halo lowest. A box would cover
+        # the glow and the 3D sides, so a boxed caption gets neither
         g = sp.glow * H / 1080 if sp.glow and not sp.box else 0.0
-        glows = ([(3 * k, sp.glow_outer, g * GLOW_ASS_BLUR * 2)] if g and sp.glow_outer else []) + ([(3 * k + 1, sp.glow_color, g * GLOW_ASS_BLUR)] if g else [])
+        glows = ([(4 * k, sp.glow_outer, g * GLOW_ASS_BLUR * 2)] if g and sp.glow_outer else []) + ([(4 * k + 1, sp.glow_color, g * GLOW_ASS_BLUR)] if g else [])
+        sides = [] if sp.box else list(zip(sp.extrusion(), sp.extrusion_colors()))
         grow = (sp.outline * H / 1080 if sp.outline else 0.0) + GLOW_ASS_GROW * g ** 0.5
         for a, b, txt in mine:
             edges = [a, *sorted(x for x in cuts if a + 1e-6 < x < b - 1e-6), b]
@@ -904,9 +908,14 @@ def highlight_ass(clips, W: int, H: int, family: str, cell: float, shift: float 
                     gc = _ass_color(gcol)
                     gtxt = re.sub(r"\\c&H[0-9A-F]{8}&", f"\\\\c{gc}&", txt)
                     events.append((pa, pb, gl, k, "{" + tags + f"\\1c{gc}&\\3c{gc}&\\bord{grow:.2f}\\shad0\\blur{max(bl * px, sigma):.2f}" + "}" + gtxt))
+                for (sx, sy), scol in sides:   # the 3D sides: the line in each side's colour, moved by its step
+                    sc_ = _ass_color(scol)
+                    stxt = re.sub(r"\\c&H[0-9A-F]{8}&", f"\\\\c{sc_}&", txt)
+                    moved = re.sub(r"\\pos\(([-\d.]+),([-\d.]+)\)", lambda m: f"\\pos({float(m[1]) + sx * sc * H / 1080:.1f},{float(m[2]) + sy * sc * H / 1080:.1f})", tags)
+                    events.append((pa, pb, 4 * k + 2, k, "{" + moved + f"\\1c{sc_}&\\3c{sc_}&\\shad0" + (f"\\blur{bl * px:.2f}" if bl > 0.0005 else "") + "}" + stxt))
                 if bl > 0.0005:
                     tags += f"\\blur{bl * px:.2f}"
-                events.append((pa, pb, 3 * k + 2, k, "{" + tags + "}" + txt))
+                events.append((pa, pb, 4 * k + 3, k, "{" + tags + "}" + txt))
     return "\n".join([
         "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {W}", f"PlayResY: {H}", "WrapStyle: 2", "ScaledBorderAndShadow: yes", "",
         "[V4+ Styles]",
