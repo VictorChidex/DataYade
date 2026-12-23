@@ -458,6 +458,24 @@ export default function Editor() {
   };
 
   // Drag a title up or down on the preview: changes its nudge (one undo step; a click without moving only selects it).
+  const onTurnDown = (e: React.MouseEvent, c: T.Clip) => {
+    if (!c.text || e.button !== 0) return;
+    const f = T.findClip(h.present, c.id); if (!f || f.track.locked) return;
+    e.preventDefault(); e.stopPropagation(); setPlaying(false);
+    const r = (e.currentTarget as HTMLElement).parentElement!.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const base = h.present, local = t - c.start, extra = T.titleAngle(c, t) - T.spinAt(c.text, local);   // tumbling / swaying isn't set by the handle
+    const move = (ev: MouseEvent) => {
+      let a = (Math.atan2(ev.clientY - cy, ev.clientX - cx) * 180) / Math.PI + 90 - extra;
+      if (ev.shiftKey) a = Math.round(a / 15) * 15;
+      a = ((((a + 180) % 360) + 360) % 360) - 180;
+      setNudgeTip(`${Math.round(a)}°`); setDraft(T.setAngleAt(base, c.id, local, a));
+    };
+    const up = () => {
+      window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up); setNudgeTip(null);
+      setDraft(cur => { if (cur) commit(cur); return null; });
+    };
+    window.addEventListener("mousemove", move); window.addEventListener("mouseup", up);
+  };
   const onTitleDown = (e: React.MouseEvent, c: T.Clip) => {
     if (!c.text || e.button !== 0) return;
     const f = T.findClip(h.present, c.id); if (!f || f.track.locked) { setSel(c.id); setMore([]); return; }
@@ -714,17 +732,22 @@ export default function Editor() {
             <div className="pointer-events-none absolute inset-0">
               {T.activeTexts(tl, t).map(c => c.text && (() => {
                 const moving = !c.text.words?.length || !c.text.highlight;   // spoken-word captions don't move (as in the export)
-                const m = moving ? T.clipMotion(c, t) : { opacity: 1, dx: 0, dy: 0, scale: 1 };
+                const m = moving ? T.clipMotion(c, t) : { opacity: 1, dx: 0, dy: 0, scale: 1, angle: 0 };
+                const w = moving ? T.clipWipe(c, t) : null;
                 const typed = moving ? T.typedChars(c, t - c.start) : c.text.content.length;
                 return (
                 <div key={c.id} data-testid="preview-title" data-clip-id={c.id} title="Drag up or down to move this title"
                   onMouseDown={e => onTitleDown(e, c)}
-                  className={`pointer-events-auto absolute left-0 right-0 cursor-ns-resize select-none whitespace-pre-wrap text-center leading-tight ${sel === c.id ? "outline outline-1 outline-dashed outline-white/60" : ""}`} style={{ top: `${T.textCentre(c.text) * 100}%`, transform: `translateY(-50%) translate(${m.dx * 100}cqw, ${m.dy * 100}cqh) scale(${m.scale})`, opacity: m.opacity, fontSize: `${(c.text.size / 1080) * 100}cqh`, color: c.text.color, fontFamily: fontCss(fontList.fonts, c.text.font), fontWeight: c.text.bold ? 700 : 400, fontStyle: c.text.italic ? "italic" : "normal", textShadow: T.textShadowCss(c.text, px => `${(px / 1080) * 100}cqh`), ...(c.text.line_spacing ? { lineHeight: `calc(1.15em + ${(c.text.line_spacing / 1080) * 100}cqh)` } : {}) }}>
-                  <span style={c.text.box ? { background: "#0008", padding: "0.1em 0.3em" } : undefined}>{typed < c.text.content.length
+                  className={`pointer-events-auto absolute left-0 right-0 cursor-ns-resize select-none whitespace-pre-wrap text-center leading-tight ${sel === c.id ? "outline outline-1 outline-dashed outline-white/60" : ""}`} style={{ top: `${T.textCentre(c.text) * 100}%`, transform: `translateY(-50%) translate(${m.dx * 100}cqw, ${m.dy * 100}cqh) scale(${m.scale}) rotate(${m.angle}deg)`, opacity: m.opacity, fontSize: `${(c.text.size / 1080) * 100}cqh`, color: c.text.color, fontFamily: fontCss(fontList.fonts, c.text.font), fontWeight: c.text.bold ? 700 : 400, fontStyle: c.text.italic ? "italic" : "normal", textShadow: T.textShadowCss(c.text, px => `${(px / 1080) * 100}cqh`), ...(c.text.line_spacing ? { lineHeight: `calc(1.15em + ${(c.text.line_spacing / 1080) * 100}cqh)` } : {}) }}>
+                  {sel === c.id && moving && <span data-testid="turn-handle" title="Drag to turn the title (Shift: 15° steps)" onMouseDown={e => onTurnDown(e, c)}
+                    className="pointer-events-auto absolute left-1/2 top-0 h-3 w-3 -translate-x-1/2 -translate-y-[170%] cursor-grab rounded-full border border-white bg-accent" />}
+                  <span data-testid={w ? "wiping" : undefined} className={w ? "relative inline-block" : undefined}>
+                  <span style={{ ...(c.text.box ? { background: "#0008", padding: "0.1em 0.3em" } : {}), ...(w ? { display: "inline-block", clipPath: w.show } : {}) }}>{typed < c.text.content.length
                     ? <>{c.text.content.slice(0, typed)}<span data-testid="untyped" style={{ visibility: "hidden" }}>{c.text.content.slice(typed)}</span></>
                     : T.highlightPieces(c, t).map(([s, hi], k) => hi
                     ? <span key={k} data-testid="spoken-word" style={{ color: c.text!.highlight }}>{s}</span> : s)}</span>
-                  {T.gradientCss(c.text) && <div aria-hidden data-testid="gradient-letters" className="pointer-events-none absolute inset-0" style={{ textShadow: "none" }}>
+                  {w?.band && <span aria-hidden data-testid="wipe-band" className="absolute inset-0" style={{ background: w.color, clipPath: w.band }} />}</span>
+                  {T.gradientCss(c.text) && !w && <div aria-hidden data-testid="gradient-letters" className="pointer-events-none absolute inset-0" style={{ textShadow: "none" }}>
                     <span style={{ ...T.gradientCss(c.text), ...(c.text.box ? { padding: "0.1em 0.3em" } : {}) }}>{c.text.content.slice(0, typed)}<span style={{ visibility: "hidden" }}>{c.text.content.slice(typed)}</span></span></div>}</div>); })())}
               {nudgeTip && <div data-testid="nudge-tip" className="absolute right-2 top-2 rounded bg-black/80 px-1.5 py-0.5 text-[11px] text-white">Nudge {nudgeTip}</div>}
             </div>
@@ -790,7 +813,9 @@ export default function Editor() {
               <div className="text-mute">start {T.fmt(selInfo.clip.start)} · len {T.fmt(selInfo.clip.duration)}<br />source in {T.fmt(selInfo.clip.in_point)}</div>
               {selInfo.track.kind !== "audio" && <Transitions clip={selInfo.clip} title={!!selInfo.clip.text} boxRef={transRef}
                 set={patch => commit(T.setClip(h.present, selInfo.clip.id, patch))}
-                crossfade={selInfo.track.kind === "video" ? () => commit(T.crossfadeWithPrevious(h.present, selInfo.clip.id, 1)) : undefined} />}
+                crossfade={selInfo.track.kind === "video" ? () => commit(T.crossfadeWithPrevious(h.present, selInfo.clip.id, 1)) : undefined}
+                turn={selInfo.clip.text ? { local: t - selInfo.clip.start, setAngle: a => commit(T.setAngleAt(h.present, selInfo.clip.id, t - selInfo.clip.start, a)),
+                  addKey: () => commit(T.addSpinKey(h.present, selInfo.clip.id, t - selInfo.clip.start)), setText: p => commit(T.setText(h.present, selInfo.clip.id, p)) } : undefined} />}
               {selInfo.clip.text && (() => { const tx = selInfo.clip.text, id = selInfo.clip.id; const up = (p: Partial<T.TextSpec>) => commit(T.setText(h.present, id, p)); return (
                 <div className="space-y-2">
                   <textarea aria-label="Title text" className="w-full rounded border border-line bg-raised p-1" rows={3} maxLength={500} value={tx.content} onChange={e => up({ content: e.target.value || " " })} />
@@ -1012,11 +1037,12 @@ export default function Editor() {
                         {!!c.fade_in && <div className="pointer-events-none absolute left-0 top-0 h-full bg-gradient-to-r from-black/70 to-transparent" style={{ width: c.fade_in * pps }} />}
                         {!!c.fade_out && <div className="pointer-events-none absolute right-0 top-0 h-full bg-gradient-to-l from-black/70 to-transparent" style={{ width: c.fade_out * pps }} />}
                         {tr.kind !== "audio" && (["in", "out"] as const).map(edge => { const d = edge === "in" ? c.fade_in ?? 0 : c.fade_out ?? 0; if (!d && sel !== c.id) return null;
-                          const st = edge === "in" ? c.in_style ?? "fade" : c.out_style ?? "fade", name = (c.text ? T.TITLE_IN_STYLES : { ...T.TITLE_IN_STYLES, ...T.OUT_STYLES })[st];
+                          const st = edge === "in" ? c.in_style ?? "fade" : c.out_style ?? "fade", name = T.STYLE_NAMES[st];
                           return <button key={edge} data-testid={`transition-${edge}`} aria-label={d ? `Transition ${edge}: ${name}, ${d.toFixed(1)} s` : `Add a transition ${edge}`}
                             title={d ? `${edge === "in" ? "Comes in" : "Goes out"}: ${name} (${d.toFixed(1)} s). Click to change.` : `Add a transition ${edge === "in" ? "at the start" : "at the end"}`}
                             className={`absolute bottom-0.5 z-10 rounded px-1 text-[10px] leading-4 ${d ? "bg-black/70 text-white" : "border border-dashed border-white/70 bg-black/40 text-white"} hover:bg-accent hover:text-black ${edge === "in" ? "left-2" : "right-2"}`}
                             onMouseDown={e => e.stopPropagation()} onClick={() => showTransitions(c.id)}>{d ? TRANSITION_ICONS[st] : "+"}</button>; })}
+                        {c.text?.spin?.map((k, i) => <div key={"s" + i} data-testid="spin-key" title={`Angle ${k.angle}° at ${k.t.toFixed(2)} s`} className="pointer-events-none absolute top-0 z-10 text-[9px] leading-3 text-amber-300" style={{ left: k.t * pps - 3 }}>◆</div>)}
                         <div className="absolute left-0 top-0 h-full w-1.5 cursor-ew-resize bg-black/40" onMouseDown={e => !tr.locked && onClipDown(e, c, "left")} />
                         <div className="relative truncate px-2 py-0.5 font-medium drop-shadow">{c.text ? `T  ${c.text.content}` : a?.filename ?? c.asset_id}{c.speed !== 1 ? ` · ${c.speed}×` : ""}{c.fx ? " · FX" : ""}{c.reverse ? " · ⇄" : ""}{c.freeze ? " · ❄" : ""}</div>
                         {!c.text && (() => { const w = Math.max(4, c.duration * pps), pts = T.volEnvelopePoints(c.vol_keys, c.duration, w, 40); if (!pts) return null;
@@ -1078,18 +1104,19 @@ function Layer({ clip, asset, tl, t, playing, rate, url, ready }: { clip: T.Clip
   useAudioGraph(vRef, isVideo && !!clip.enhance && !clip.muted, isVideo && !clip.muted && T.peakVolume(clip) > 1, playing);
   useSync(bgRef, isVideo && blurBg ? clip : null, t, playing, ready ? url(clip.asset_id) : "", rate);
   useEffect(() => { const m = bgRef.current; if (m) { m.muted = true; m.volume = 0; } }); // the backdrop copy must never add sound (runs after useSync's own setup, every render)
-  const ps = T.previewStyle(clip, t - clip.start, tl.height);
+  const ps = T.previewStyle(clip, t - clip.start, tl.height), wipe = T.clipWipe(clip, t);
   const bgStyle = { objectFit: "cover", filter: "blur(28px)", transform: "scale(1.15)" } as const;
   const fit = { objectFit: fx.fit === "cover" ? "cover" : "contain", objectPosition: `${fx.focus_x * 100}% ${fx.focus_y * 100}%` } as const;
   return (
     <div className="absolute inset-0" style={(m => ({ opacity: m.opacity * ps.opacity, transform: m.dx || m.dy || m.scale !== 1 ? `translate(${m.dx * 100}%, ${m.dy * 100}%) scale(${m.scale})` : undefined }))(T.clipMotion(clip, t))}>
-      <div className="h-full w-full" style={{ transform: ps.transform, filter: ps.filter, clipPath: ps.clipPath }}>
+      <div className="absolute inset-0" style={{ clipPath: wipe?.show }}><div className="h-full w-full" style={{ transform: ps.transform, filter: ps.filter, clipPath: ps.clipPath }}>
         {blurBg && asset?.media_type === "image" && ready && /* eslint-disable-next-line @next/next/no-img-element */ <img src={url(clip.asset_id)} alt="" className="absolute inset-0 h-full w-full" style={bgStyle} data-testid="blur-bg" />}
         {blurBg && isVideo && <video ref={bgRef} muted playsInline className="absolute inset-0 h-full w-full" style={bgStyle} data-testid="blur-bg" />}
         {asset?.media_type === "image" && ready && /* eslint-disable-next-line @next/next/no-img-element */ <img ref={imgRef} src={url(clip.asset_id)} alt="" crossOrigin={keyed ? "anonymous" : undefined} className={`relative h-full w-full ${keyed ? "opacity-0" : ""}`} style={fit} />}
         <video ref={vRef} playsInline crossOrigin="anonymous" className={`relative h-full w-full ${isVideo ? "" : "hidden"} ${keyed ? "opacity-0" : ""}`} style={fit} />
         {keyed && (isVideo || asset?.media_type === "image") && <KeyCanvas source={isVideo ? vRef : imgRef} color={fx.key_color} similarity={fx.key_similarity} blend={fx.key_blend} despill={fx.key_despill ?? 0} playing={playing} t={t} style={fit} />}
-      </div>
+      </div></div>
+      {wipe?.band && <div aria-hidden data-testid="wipe-band" className="absolute inset-0" style={{ background: wipe.color, clipPath: wipe.band }} />}
     </div>
   );
 }
@@ -1349,11 +1376,18 @@ function FxPanel(p: { clip: T.Clip; playheadLocal: number; btn: string; onFx: (x
   );
 }
 
-const TRANSITION_ICONS: Record<T.InStyle, string> = { fade: "◐", "slide-left": "←", "slide-right": "→", "slide-up": "↑", "slide-down": "↓", zoom: "⤢", typewriter: "⌨", words: "¶" };
+const TRANSITION_ICONS: Record<T.InStyle, string> = { fade: "◐", "slide-left": "←", "slide-right": "→", "slide-up": "↑", "slide-down": "↓", zoom: "⤢",
+  "wipe-left": "⇤", "wipe-right": "⇥", "wipe-up": "⤒", "wipe-down": "⤓", circle: "◯", "color-left": "▌", "color-right": "▐", "color-up": "▀", "color-down": "▄",
+  typewriter: "⌨", words: "¶", lines: "☰", stomp: "⬇", bounce: "⤵", tumble: "↻", flicker: "✷" };
+const LONG_IN = ["typewriter", "words", "lines"], ONE_SECOND = ["bounce", "flicker", "tumble"];
 
-/** The clip panel's Transitions section, for video clips and titles: how it comes in and goes out, and for how long. */
-function Transitions({ clip, title, set, crossfade, boxRef }: { clip: T.Clip; title: boolean; set: (p: Partial<T.Clip>) => void; crossfade?: () => void; boxRef: React.RefObject<HTMLDivElement | null> }) {
-  const sides = [["in", "fade_in", "in_style", title ? T.TITLE_IN_STYLES : T.OUT_STYLES, "Comes in"], ["out", "fade_out", "out_style", T.OUT_STYLES, "Goes out"]] as const;
+type Turn = { local: number; setAngle: (a: number) => void; addKey: () => void; setText: (p: Partial<T.TextSpec>) => void };
+
+/** The clip panel's Transitions section, for video clips and titles: how it comes in and goes out, and for how long;
+ * for titles also motion while it shows and turning (angle and angle keyframes). */
+function Transitions({ clip, title, set, crossfade, boxRef, turn }: { clip: T.Clip; title: boolean; set: (p: Partial<T.Clip>) => void; crossfade?: () => void; boxRef: React.RefObject<HTMLDivElement | null>; turn?: Turn }) {
+  const sides = [["in", "fade_in", "in_style", title ? T.TITLE_IN_STYLES : T.OUT_STYLES, "Comes in"], ["out", "fade_out", "out_style", title ? T.TITLE_OUT_STYLES : T.OUT_STYLES, "Goes out"]] as const;
+  const banded = [clip.fade_in ? clip.in_style : "", clip.fade_out ? clip.out_style : ""].some(s => s?.startsWith("color-"));
   return (
     <div ref={boxRef} className="scroll-mt-2 space-y-2 rounded border border-accent/50 bg-accent/5 p-2" data-testid="transitions">
       <div className="text-[11px] font-semibold uppercase tracking-wide text-accent">Transitions{title ? " and animation" : ""}</div>
@@ -1363,13 +1397,42 @@ function Transitions({ clip, title, set, crossfade, boxRef }: { clip: T.Clip; ti
           <label className="flex items-center gap-2"><span className="w-16 shrink-0">{label}</span>
             <select aria-label={`${title ? "Title" : "Clip"} ${label.toLowerCase()}`} className="min-w-0 flex-1 rounded border border-line bg-raised p-1" value={dur > 0 ? (clip[styleKey] ?? "fade") : "none"}
               onChange={e => set(e.target.value === "none" ? { [durKey]: 0 } :
-                { [styleKey]: e.target.value, [durKey]: dur > 0 ? dur : Math.min(k === "in" && ["typewriter", "words"].includes(e.target.value) ? 1.5 : title ? 0.6 : 1, clip.duration / 2) })}>
+                { [styleKey]: e.target.value, [durKey]: dur > 0 ? dur : Math.min(k === "in" && LONG_IN.includes(e.target.value) ? 1.5 : !title || ONE_SECOND.includes(e.target.value) ? 1 : 0.6, clip.duration / 2) })}>
               <option value="none">None (cut)</option>{Object.entries(styles).map(([v, l]) => <option key={v} value={v}>{TRANSITION_ICONS[v as T.InStyle]} {l}</option>)}</select></label>
           {dur > 0 && <label className="flex items-center gap-2 text-[11px] text-mute"><span className="w-16 shrink-0 text-right">{dur.toFixed(1)} s</span>
             <input aria-label={`${title ? "Title" : "Clip"} ${label.toLowerCase()} time`} type="range" min={0.1} max={Math.max(0.1, clip.duration)} step={0.1} value={dur} className="min-w-0 flex-1" onChange={e => set({ [durKey]: +e.target.value })} /></label>}
         </div>; })}
+      {banded && <label className="flex items-center gap-2"><span className="w-16 shrink-0">Wipe colour</span>
+        <input type="color" aria-label="Wipe colour" value={clip.wipe_color ?? "#ffffff"} onChange={e => set({ wipe_color: e.target.value })} /></label>}
       {crossfade && <button className="w-full rounded border border-line px-2 py-1 text-xs hover:border-accent" title="Overlap the previous clip by 1 s and fade this one in" onClick={crossfade}>Crossfade with previous clip</button>}
-      {title && !!clip.text?.words?.length && !!clip.text?.highlight && <p className="text-[11px] text-mute">Captions that highlight the spoken word don't animate yet.</p>}
+      {title && turn && clip.text && <TitleTurn tx={clip.text} dur={clip.duration} turn={turn} />}
+      {title && !!clip.text?.words?.length && !!clip.text?.highlight && <p className="text-[11px] text-mute">Captions that highlight the spoken word don't animate or turn yet.</p>}
+    </div>
+  );
+}
+
+/** A title's motion while it shows, and its angle: a slider (or the round handle on the preview), and angle keyframes. */
+function TitleTurn({ tx, dur, turn }: { tx: T.TextSpec; dur: number; turn: Turn }) {
+  const local = Math.max(0, Math.min(dur, turn.local)), angle = T.spinAt(tx, local), keyed = !!tx.spin?.length;
+  const lim = keyed ? 3600 : 180, btn = "rounded border border-line px-2 py-0.5 text-xs hover:border-accent";
+  return (
+    <div className="space-y-1.5 border-t border-line pt-2" data-testid="title-turn">
+      <label className="flex items-center gap-2"><span className="w-16 shrink-0">While showing</span>
+        <select aria-label="Title while showing" className="min-w-0 flex-1 rounded border border-line bg-raised p-1" value={tx.loop ?? "none"} onChange={e => turn.setText({ loop: e.target.value as T.TextSpec["loop"] })}>
+          {Object.entries(T.LOOPS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+      <label className="flex items-center gap-2"><span className="w-16 shrink-0">Angle</span>
+        <input aria-label="Title angle" type="range" min={-180} max={180} step={1} value={Math.max(-180, Math.min(180, angle))} className="min-w-0 flex-1" onChange={e => turn.setAngle(+e.target.value)} />
+        <input aria-label="Title angle in degrees" type="number" min={-lim} max={lim} step={1} value={Math.round(angle * 10) / 10} className="w-16 rounded border border-line bg-raised p-0.5" onChange={e => Number.isFinite(+e.target.value) && turn.setAngle(Math.max(-lim, Math.min(lim, +e.target.value)))} />°</label>
+      <div className="flex gap-1">
+        <button className={btn} title="Add an angle keyframe at the playhead: the title turns between keyframes" onClick={turn.addKey}>◆ Angle keyframe here</button>
+        <button className={btn} onClick={() => turn.setText({ rotate: 0, spin: [] })}>Reset</button></div>
+      {keyed && <ul className="space-y-0.5" data-testid="spin-keys">{tx.spin!.map((k, i) =>
+        <li key={i} className="flex items-center gap-1 text-[11px]"><span className="w-14 text-mute">◆ {k.t.toFixed(2)} s</span>
+          <input aria-label={`Angle at ${k.t.toFixed(2)} s`} type="number" min={-3600} max={3600} value={k.angle} className="w-16 rounded border border-line bg-raised p-0.5"
+            onChange={e => Number.isFinite(+e.target.value) && turn.setText({ spin: tx.spin!.map((x, j) => j === i ? { ...x, angle: Math.max(-3600, Math.min(3600, +e.target.value)) } : x) })} />°
+          <label className="flex items-center gap-0.5" title="Slow start and stop on the way to the next keyframe"><input type="checkbox" checked={!!k.ease} onChange={e => turn.setText({ spin: tx.spin!.map((x, j) => j === i ? { ...x, ease: e.target.checked } : x) })} />ease</label>
+          <button aria-label={`Remove the angle keyframe at ${k.t.toFixed(2)} s`} className="ml-auto px-1 hover:text-accent" onClick={() => turn.setText({ spin: tx.spin!.filter((_, j) => j !== i) })}>×</button></li>)}</ul>}
+      <p className="text-[11px] text-mute">Or drag the round handle above the title in the preview (Shift: 15° steps). With keyframes, the angle you set is the one at the playhead. Over 360° spins round more than once.</p>
     </div>
   );
 }

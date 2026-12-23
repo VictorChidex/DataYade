@@ -1124,6 +1124,27 @@ test("transitions and title animations follow the export's curves", () => {
   near(T.clipMotion(z, 11.5).scale, 1);
   assert.equal(T.clipMotion(clip({ fade_in: 1, in_style: "zoom", keys: [{ t: 0, opacity: 1, scale: 1, x: 0, y: 0 }] }), 10.2).scale, 1, "keyframed clips keep their own size");
   assert.ok(!T.coversFrame(sl, 10.5) && T.coversFrame(sl, 11), "a sliding clip doesn't hide what's under it");
+  // Canva-style entrances, wipes, turning (the export's curves)
+  const tt = (p: Partial<T.Clip>, tx: Partial<T.TextSpec> = {}) => clip({ fade_in: 1, ...p, text: { content: "HI", size: 72, color: "#fff", position: "bottom", box: false, ...tx } });
+  near(T.clipMotion(tt({ in_style: "stomp" }), 10.5).scale, 2.125, "stomp lands from 2.5x");
+  near(T.clipMotion(tt({ in_style: "bounce" }), 10.12).dy, -0.3 * (1 - 7.5625 * 0.0144), "bounce drops from above");
+  near(T.titleAngle(tt({ in_style: "tumble" }), 10.5), -22.5, "tumbling in");
+  assert.equal(T.clipMotion(tt({ in_style: "flicker" }), 10.22).opacity, 0, "neon off");
+  assert.equal(T.clipMotion(tt({ in_style: "flicker" }), 10.3).opacity, 1, "neon on");
+  near(T.clipMotion(tt({ fade_in: 0 }, { loop: "breathe" }), 10.6).scale, 1.04, "breathing");
+  near(T.titleAngle(tt({ fade_in: 0 }, { spin: [{ t: 0.2, angle: 0 }, { t: 0.6, angle: 90 }] }), 10.4), 45, "angle keyframes");
+  near(T.titleAngle(tt({ fade_in: 0 }, { spin: [{ t: 0, angle: 0, ease: true }, { t: 1, angle: 100 }] }), 10.25), 100 * 0.15625, "eased");
+  assert.equal(T.typedChars(tt({ in_style: "lines" }, { content: "AB\nCD" }), 0.25), 2, "line by line");
+  assert.equal(T.clipWipe(clip({ fade_in: 1, in_style: "wipe-right" }), 10.5)?.show, "inset(0.00% 50.00% 0.00% 0.00%)");
+  const cw = T.clipWipe(clip({ fade_in: 1, in_style: "color-left", wipe_color: "#00ff00" }), 10.5)!;
+  assert.equal(cw.band, "inset(0.00% 36.50% 0.00% 35.00%)");
+  assert.equal(cw.color, "#00ff00");
+  assert.equal(T.clipWipe(clip({ fade_in: 1, in_style: "circle" }), 10.5)?.show, "circle(35.36% at 50% 50%)");
+  assert.equal(T.clipWipe(clip({ fade_in: 1, in_style: "wipe-right" }), 11.5), null);
+  let rt = T.addSpinKey(T.setAngleAt({ width: 1920, height: 1080, fps: 30, tracks: [{ id: "t", kind: "text", clips: [tt({ fade_in: 0 })] }] } as unknown as T.Timeline, "c", 0, 30), "c", 1);
+  assert.deepEqual(T.findClip(rt, "c")!.clip.text!.spin, [{ t: 0, angle: 30 }, { t: 1, angle: 30 }]);
+  rt = T.setAngleAt(rt, "c", 1.02, 400);
+  assert.deepEqual(T.findClip(rt, "c")!.clip.text!.spin!.map(k => k.angle), [30, 400]);
   const ts = clip({ fade_in: 1, in_style: "slide-up", fade_out: 1, out_style: "slide-left", text: { content: "Hi", size: 72, color: "#fff", position: "bottom", box: false } });
   near(T.clipMotion(ts, 10.3).dy, 0.343 * 0.25, "titles slide a quarter of the frame");
   near(T.clipMotion(ts, 10.3).opacity, 0.3, "fading in as they go");

@@ -1,0 +1,114 @@
+"""Wipes for clips (line, circle, colour) and the extra title animations (line by line, stomp, bounce, tumble, flicker,
+wipe) and while-showing motion (breathe), measured on real exports."""
+import subprocess
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
+
+from app import mediatools
+from app.main import app
+from app.timeline import Timeline
+from tests.signup import register
+
+pytestmark = pytest.mark.skipif(not mediatools.available(), reason="FFmpeg not here")
+FF = mediatools.find_bin("ffmpeg")
+W, H = 320, 180
+
+
+@pytest.fixture(scope="module")
+def ctx(tmp_path_factory):
+    d = tmp_path_factory.mktemp("cm")
+    with TestClient(app) as c:
+        h = {"Authorization": f"Bearer {register(c, json={'email': 'canva-motion@x.com', 'password': 'correct-horse-1'}).json()['access_token']}"}
+        w = c.get("/api/v1/workspaces", headers=h).json()[0]["id"]
+        ids = {}
+        for col in ("red", "blue"):
+            p = d / f"{col}.mp4"
+            subprocess.run([FF, "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c={col}:s={W}x{H}:r=25:d=3", "-pix_fmt", "yuv420p", str(p)], check=True)
+            ids[col] = c.post(f"/api/v1/workspaces/{w}/assets", files={"file": (f"{col}.mp4", open(p, "rb"))}, headers=h).json()["id"]
+        yield c, h, w, ids
+
+
+def _export(ctx, tracks, at):
+    c, h, w, _ = ctx
+    p = c.post(f"/api/v1/workspaces/{w}/projects", json={"name": "Cm"}, headers=h).json()
+    url = f"/api/v1/workspaces/{w}/projects/{p['id']}"
+    r = c.patch(url, json={"document": {"width": W, "height": H, "fps": 25, "tracks": tracks}, "base_revision": 1}, headers=h)
+    assert r.status_code == 200, r.text
+    jid = c.post(url + "/render", json={"hardware": False}, headers=h).json()["id"]
+    end = time.time() + 180
+    while (j := c.get(f"/api/v1/workspaces/{w}/jobs/{jid}", headers=h).json())["status"] not in ("done", "failed") and time.time() < end:
+        time.sleep(0.3)
+    assert j["status"] == "done", j
+    data = c.get(f"/api/v1/workspaces/{w}/assets/{j['result_asset_id']}/content", headers=h).content
+    return [subprocess.run([FF, "-v", "error", "-i", "pipe:0", "-ss", f"{s:.3f}", "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                           input=data, capture_output=True, check=True).stdout for s in at]
+
+
+def _px(frame, x, y):
+    i = (y * W + x) * 3
+    return frame[i], frame[i + 1], frame[i + 2]
+
+
+def _kind(p):
+    r, g, b = p
+    return "red" if r > 150 and g < 100 and b < 100 else "blue" if b > 150 and r < 100 and g < 100 else \
+        "green" if g > 150 and r < 100 and b < 100 else "other"
+
+
+def _row(frame, y=H // 2):
+    return [_kind(_px(frame, x, y)) for x in range(W)]
+
+
+def _box(frame, lo=60):
+    xs, ys = [], []
+    for i in range(0, len(frame), 3):
+        if frame[i] > lo and frame[i + 1] > lo and frame[i + 2] > lo:
+            xs.append((i // 3) % W); ys.append((i // 3) // W)
+    return (max(xs) - min(xs), max(ys) - min(ys), (max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2, len(xs)) if xs else (0, 0, 0, 0, 0)
+
+
+def test_title_only_styles():
+    doc = {"tracks": [{"id": "v", "kind": "video", "clips": [{"id": "a", "asset_id": "x", "start": 0, "duration": 2, "fade_in": 1, "in_style": "bounce"}]}]}
+    with pytest.raises(ValidationError):
+        Timeline.model_validate(doc)
+    doc["tracks"][0]["clips"][0]["in_style"] = "circle"
+    Timeline.model_validate(doc)
+
+
+def test_clip_wipes(ctx):
+    ids = ctx[3]
+    red = lambda cid, start, **k: {"id": cid, "asset_id": ids["red"], "start": start, "duration": 1, "fade_in": 1, **k}   # noqa: E731
+    tracks = [{"id": "b", "kind": "video", "clips": [{"id": "B", "asset_id": ids["blue"], "start": 0, "duration": 3}]},
+              {"id": "r", "kind": "video", "clips": [red("L", 0, in_style="wipe-right"), red("C", 1, in_style="circle"),
+                                                    red("K", 2, in_style="color-right", wipe_color="#00ff00")]}]
+    line, circle, colour = _export(ctx, tracks, at=(0.5, 1.5, 2.5))
+    row = _row(line)   # halfway: the edge (smoothstep 0.5 → 53% with its soft part) has crossed half the frame from the left
+    assert row[:int(W * 0.44)].count("red") > W * 0.42 and row[int(W * 0.56):].count("blue") > W * 0.42, row.count("red")
+    # the circle has opened to about half of the half-diagonal: the middle is the new clip, the corners are not yet
+    assert _kind(_px(circle, W // 2, H // 2)) == "red" and _kind(_px(circle, W // 2 + 40, H // 2)) == "red"
+    assert _kind(_px(circle, 5, 5)) == "blue" and _kind(_px(circle, W - 5, H - 5)) == "blue"
+    # colour wipe: green band leading (0.38 → 0.68 of the width), the new clip behind it, the old one ahead
+    row = _row(colour)
+    assert row[int(W * 0.2)] == "red" and row[int(W * 0.53)] == "green" and row[int(W * 0.85)] == "blue", (row[64], row[170], row[272])
+
+
+def test_title_animations(ctx):
+    def t(cid, start, content="HHHH", dur=1, **k):
+        return {"id": cid, "start": start, "duration": dur, "fade_in": k.pop("fade_in", 1),
+                "text": {"content": content, "size": 160, "position": "center", "box": False, **k.pop("text", {})}, **k}
+    clips = [t("Li", 0, "HH\nHH", in_style="lines"), t("St", 1, in_style="stomp", fade_in=0.5), t("Fl", 2, in_style="flicker"),
+             t("Tu", 3, in_style="tumble"), t("Wi", 4, in_style="wipe-right"),
+             t("Br", 5, dur=3, fade_in=0, text={"loop": "breathe"}), t("Bo", 8, in_style="bounce")]
+    f = _export(ctx, [{"id": "t", "kind": "text", "clips": clips}],
+                at=(0.25, 0.9, 1.25, 1.9, 2.22, 2.31, 3.5, 3.95, 4.5, 4.95, 5.6, 6.8, 8.12, 8.95))
+    lines_early, lines_done, stomp, stomp_done, fl_off, fl_on, tumble, tumble_done, wipe, wipe_done, big, small, bounce, bounce_done = (_box(x) for x in f)
+    assert lines_early[1] < 0.6 * lines_done[1] and lines_early[3] < lines_done[3], (lines_early, lines_done)   # only the top line yet
+    assert 1.8 < stomp[0] / stomp_done[0] < 2.4 or stomp[0] >= W - 2, (stomp, stomp_done)   # 2.1x (or wider than the frame)
+    assert fl_off[4] == 0 and fl_on[4] > 50                                               # neon: off, then on
+    assert tumble[1] > 1.5 * tumble_done[1] and tumble[2] < tumble_done[2], (tumble, tumble_done)   # turned, coming from the left
+    assert wipe[0] < 0.75 * wipe_done[0] and wipe[2] < wipe_done[2] - 5, (wipe, wipe_done)  # revealed from the left
+    assert 1.05 < big[0] / small[0] < 1.12, (big, small)                                  # breathing: 104% then 96%
+    assert bounce[3] < bounce_done[3] - 20 and abs(bounce_done[3] - H / 2) < 6, (bounce, bounce_done)   # dropping in from above

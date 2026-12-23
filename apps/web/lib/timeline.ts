@@ -9,7 +9,12 @@ export type TextSpec = { content: string; size: number; color: string; position:
   /** Colour of the word being spoken ("" or absent: no highlight). Needs `words`. */
   highlight?: string;
   /** When each word of `content` is spoken, [start, end] in the title's own time (in_point-based, so trims and splits keep it). */
-  words?: [number, number][] };
+  words?: [number, number][];
+  /** Turned about its centre, degrees clockwise (-180..180); `spin` keyframes (clip time) replace it when set. */
+  rotate?: number; spin?: SpinKey[];
+  /** Motion all the time the title shows. */
+  loop?: "none" | "breathe" | "sway" | "float" };
+export type SpinKey = { t: number; angle: number; ease?: boolean };
 
 /** The words of a title's text that the highlight counts (anything between spaces). */
 export const titleWords = (content: string) => content.split(/\s+/).filter(Boolean);
@@ -127,7 +132,7 @@ export type Fx = { brightness: number; contrast: number; saturation: number; blu
 export const DEFAULT_FX: Fx = { brightness: 0, contrast: 1, saturation: 1, blur: 0, rotate: 0, flip_h: false, flip_v: false, crop_x: 0, crop_y: 0, crop_w: 1, crop_h: 1, key_color: "", key_similarity: 0.15, key_blend: 0.05, key_despill: 0, fit: "contain", focus_x: 0.5, focus_y: 0.5 };
 export const MAX_REVERSE_SECONDS = 600;   // the server reverses more than 10 s in pieces on disk
 export type VolKey = { t: number; gain: number };
-export type Clip = { vol_keys?: VolKey[]; fx?: Fx; keys?: Keyframe[]; reverse?: boolean; freeze?: boolean; enhance?: boolean; duck?: boolean; text?: TextSpec; id: string; asset_id: string; start: number; duration: number; in_point: number; speed: number; volume: number; muted: boolean; fade_in?: number; fade_out?: number; in_style?: InStyle; out_style?: OutStyle };
+export type Clip = { vol_keys?: VolKey[]; fx?: Fx; keys?: Keyframe[]; reverse?: boolean; freeze?: boolean; enhance?: boolean; duck?: boolean; text?: TextSpec; id: string; asset_id: string; start: number; duration: number; in_point: number; speed: number; volume: number; muted: boolean; fade_in?: number; fade_out?: number; in_style?: InStyle; out_style?: OutStyle; wipe_color?: string };
 export type Track = { id: string; kind: "video" | "audio" | "text"; clips: Clip[]; locked?: boolean; hidden?: boolean };
 export type Timeline = { version: 1; width: number; height: number; fps: number; tracks: Track[]; mark_in?: number | null; mark_out?: number | null; markers?: Marker[] };
 export type Marker = { t: number; label: string; color?: string };
@@ -371,19 +376,125 @@ export function crossfadeWithPrevious(tl: Timeline, id: string, d = 1): Timeline
 export const toggleTrack = (tl: Timeline, trackId: string, key: "locked" | "hidden"): Timeline =>
   ({ ...tl, tracks: tl.tracks.map(t => (t.id === trackId ? { ...t, [key]: !t[key] } : t)) });
 
-export type OutStyle = "fade" | "slide-left" | "slide-right" | "slide-up" | "slide-down" | "zoom";
-export type InStyle = OutStyle | "typewriter" | "words";
-export const OUT_STYLES: Record<OutStyle, string> = { fade: "Fade", "slide-left": "Slide left", "slide-right": "Slide right", "slide-up": "Slide up", "slide-down": "Slide down", zoom: "Zoom" };
-export const TITLE_IN_STYLES: Record<InStyle, string> = { fade: "Fade", "slide-up": "Slide up", "slide-down": "Slide down", "slide-left": "Slide left", "slide-right": "Slide right", zoom: "Pop", typewriter: "Typewriter", words: "Word by word" };
+export type WipeStyle = "wipe-left" | "wipe-right" | "wipe-up" | "wipe-down" | "circle" | "color-left" | "color-right" | "color-up" | "color-down";
+export type OutStyle = "fade" | "slide-left" | "slide-right" | "slide-up" | "slide-down" | "zoom" | WipeStyle | "tumble" | "flicker";
+export type InStyle = OutStyle | "typewriter" | "words" | "lines" | "stomp" | "bounce";
+/** Styles only titles can use (the export refuses them on video tracks). */
+export const TITLE_ONLY: InStyle[] = ["typewriter", "words", "lines", "stomp", "bounce", "tumble", "flicker"];
+const WIPE_NAMES: Record<WipeStyle, string> = { "wipe-right": "Wipe right", "wipe-left": "Wipe left", "wipe-up": "Wipe up", "wipe-down": "Wipe down", circle: "Circle wipe",
+  "color-right": "Colour wipe right", "color-left": "Colour wipe left", "color-up": "Colour wipe up", "color-down": "Colour wipe down" };
+const SLIDE_NAMES = { "slide-left": "Slide left", "slide-right": "Slide right", "slide-up": "Slide up", "slide-down": "Slide down" } as const;
+/** Video clips, coming in or going out. */
+export const OUT_STYLES: Partial<Record<InStyle, string>> = { fade: "Fade", ...SLIDE_NAMES, zoom: "Zoom", ...WIPE_NAMES };
+/** Titles coming in (Canva-style entrances included) and going out. */
+export const TITLE_IN_STYLES: Partial<Record<InStyle, string>> = { fade: "Fade", ...SLIDE_NAMES, zoom: "Pop", stomp: "Stomp", bounce: "Bounce", tumble: "Tumble",
+  flicker: "Neon flicker", typewriter: "Typewriter", words: "Word by word", lines: "Line by line", ...WIPE_NAMES };
+export const TITLE_OUT_STYLES: Partial<Record<InStyle, string>> = { fade: "Fade", ...SLIDE_NAMES, zoom: "Zoom", tumble: "Tumble", flicker: "Neon flicker", ...WIPE_NAMES };
+export const STYLE_NAMES: Record<InStyle, string> = { ...OUT_STYLES, ...TITLE_OUT_STYLES, ...TITLE_IN_STYLES } as Record<InStyle, string>;
+export const LOOPS = { none: "Nothing", breathe: "Breathe (grow and shrink)", sway: "Sway (rock side to side)", float: "Float (bob up and down)" } as const;
+const WIPE_DIRS: Record<string, [number, number]> = { "wipe-left": [-1, 0], "wipe-right": [1, 0], "wipe-up": [0, -1], "wipe-down": [0, 1],
+  "color-left": [-1, 0], "color-right": [1, 0], "color-up": [0, -1], "color-down": [0, 1] };
+const FLICKER: [number, number][] = [[0.10, 0.16], [0.28, 0.34], [0.45, 0.52], [0.62, 1.01]];
+const SOFT = 0.015, BAND = 0.3;
+const smooth = (u: number) => u * u * (3 - 2 * u);
+const isWipe = (s?: string) => !!s && (s in WIPE_DIRS || s === "circle");
+const bounceOut = (u: number) => { const n = 7.5625, d = 2.75;
+  return u < 1 / d ? n * u * u : u < 2 / d ? n * (u - 1.5 / d) ** 2 + 0.75 : u < 2.5 / d ? n * (u - 2.25 / d) ** 2 + 0.9375 : n * (u - 2.625 / d) ** 2 + 0.984375; };
+
+/** A title's own angle at clip time `local`: its keyframes (linear, or smoothstep when eased, held at the ends) or its
+ * fixed angle (the export's angle_expr). */
+export function spinAt(tx: TextSpec, local: number): number {
+  const ks = tx.spin ?? [];
+  if (!ks.length) return tx.rotate ?? 0;
+  if (local <= ks[0].t) return ks[0].angle;
+  for (let i = 0; i < ks.length - 1; i++) {
+    const a = ks[i], b = ks[i + 1];
+    if (local < b.t) { const u = (local - a.t) / (b.t - a.t); return a.angle + (b.angle - a.angle) * (a.ease ? smooth(u) : u); }
+  }
+  return ks[ks.length - 1].angle;
+}
+
+/** A title's angle at timeline time t: its own, plus tumbling in or out and swaying (the export's title_angle_expr). */
+export function titleAngle(c: Clip, t: number): number {
+  const tx = c.text;
+  if (!tx) return 0;
+  const local = t - c.start, fi = c.fade_in ?? 0, fo = c.fade_out ?? 0;
+  let a = spinAt(tx, local);
+  if (fi > 0 && c.in_style === "tumble") a -= 180 * (1 - clamp01(local / fi)) ** 3;
+  if (fo > 0 && c.out_style === "tumble") a += 180 * clamp01((local - (c.duration - fo)) / fo) ** 3;
+  if (tx.loop === "sway") a += 4 * Math.sin((2 * Math.PI * local) / 2.4);
+  return a;
+}
+
+/** Set a title's angle at clip time `local`: its fixed angle, or (when it has angle keyframes) the keyframe there,
+ * added if there is none within 0.05 s. */
+export function setAngleAt(tl: Timeline, id: string, local: number, angle: number): Timeline {
+  const f = findClip(tl, id), tx = f?.clip.text;
+  if (!tx) return tl;
+  if (!tx.spin?.length) return setText(tl, id, { rotate: Math.max(-180, Math.min(180, angle)) });
+  return setText(tl, id, { spin: upsertSpin(tx.spin, local, angle, f!.clip.duration) });
+}
+
+/** Add an angle keyframe at clip time `local` with the angle shown there (and one at the start, so the turn begins
+ * from the title's current angle). */
+export function addSpinKey(tl: Timeline, id: string, local: number): Timeline {
+  const f = findClip(tl, id), tx = f?.clip.text;
+  if (!tx) return tl;
+  const t = Math.max(0, Math.min(f!.clip.duration, local)), cur = spinAt(tx, t);
+  let ks = tx.spin ?? [];
+  if (!ks.length && t > 0.05) ks = [{ t: 0, angle: tx.rotate ?? 0 }];
+  return setText(tl, id, { spin: upsertSpin(ks, t, cur, f!.clip.duration), rotate: 0 });
+}
+
+function upsertSpin(ks: SpinKey[], local: number, angle: number, dur: number): SpinKey[] {
+  const t = Math.round(Math.max(0, Math.min(dur, local)) * 1000) / 1000, a = Math.max(-3600, Math.min(3600, Math.round(angle * 10) / 10));
+  const near = ks.find(k => Math.abs(k.t - t) <= 0.05);
+  const out = near ? ks.map(k => k === near ? { ...k, angle: a } : k) : [...ks, { t, angle: a }];
+  return out.sort((x, y) => x.t - y.t).slice(0, 50);
+}
+
+/** 1 while a flickering title shows, 0 while it's off (the export's flicker_expr). */
+export function flickerOn(c: Clip, local: number): number {
+  const fi = c.fade_in ?? 0, fo = c.fade_out ?? 0, on = (u: number) => FLICKER.some(([a, b]) => u >= a && u <= b);
+  if (fi > 0 && c.in_style === "flicker" && local < fi && !on(local / fi)) return 0;
+  if (fo > 0 && c.out_style === "flicker" && local >= c.duration - fo && !on(1 - (local - (c.duration - fo)) / fo)) return 0;
+  return 1;
+}
+
+/** CSS clip-paths for a clip wiping in or out at timeline time t (the export's _wipe_masks, with the soft edge drawn
+ * at its middle): `show` for the clip itself and `band` for a colour wipe's band. Null when it isn't wiping. */
+export function clipWipe(c: Clip, t: number): { show: string; band?: string; color: string } | null {
+  const local = t - c.start, fi = c.fade_in ?? 0, fo = c.fade_out ?? 0;
+  let side: "in" | "out", st: string, raw: number;
+  if (fi > 0 && isWipe(c.in_style) && local < fi) { side = "in"; st = c.in_style!; raw = clamp01(local / fi); }
+  else if (fo > 0 && isWipe(c.out_style) && local > c.duration - fo) { side = "out"; st = c.out_style!; raw = clamp01((local - (c.duration - fo)) / fo); }
+  else return null;
+  const p = smooth(raw), color = c.wipe_color ?? "#ffffff";
+  if (st === "circle") {   // CSS circle() percentages are of the diagonal / √2; the export's radius is of the half-diagonal
+    const r = Math.max(0, (side === "in" ? p : 1 - p) * (1 + SOFT) - SOFT / 2);
+    return { show: `circle(${((r * 100) / Math.SQRT2).toFixed(2)}% at 50% 50%)`, color };
+  }
+  const banded = st.startsWith("color-"), dir = WIPE_DIRS[st], e = p * (1 + (banded ? BAND : 0) + SOFT);
+  const show: [number, number] = side === "out" ? [e - SOFT / 2, 1] : [0, banded ? e - BAND + SOFT / 2 : e - SOFT / 2];
+  return { show: insetAlong(dir, ...show), band: banded ? insetAlong(dir, e - BAND + SOFT / 2, e - SOFT / 2) : undefined, color };
+}
+
+/** inset() showing the part from `lo` to `hi` (0..1) along the direction a wipe's edge travels. */
+function insetAlong([dx, dy]: [number, number], lo: number, hi: number): string {
+  lo = clamp01(lo); hi = clamp01(hi);
+  if (hi <= lo) return "inset(100% 0 0 0)";
+  const [t, r, b, l] = dx === 1 ? [0, 1 - hi, 0, lo] : dx === -1 ? [0, lo, 0, 1 - hi] : dy === 1 ? [lo, 0, 1 - hi, 0] : [1 - hi, 0, lo, 0];
+  return `inset(${(t * 100).toFixed(2)}% ${(r * 100).toFixed(2)}% ${(b * 100).toFixed(2)}% ${(l * 100).toFixed(2)}%)`;
+}
 const SLIDES: Record<string, [number, number]> = { "slide-left": [-1, 0], "slide-right": [1, 0], "slide-up": [0, -1], "slide-down": [0, 1] };
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
 /** How a clip looks at time t while it comes in or goes out (the export's curves, app/renderer.py): opacity, offset as a
  * fraction of the frame (dx, dy), size (1 = full). Slides ease out on the way in and ease in on the way out; a zoom
  * pops in from 60% (showing itself within the first 30%) and grows to 130% as it fades out. */
-export function clipMotion(c: Clip, t: number): { opacity: number; dx: number; dy: number; scale: number } {
+export function clipMotion(c: Clip, t: number): { opacity: number; dx: number; dy: number; scale: number; angle: number } {
   const fi = c.fade_in ?? 0, fo = c.fade_out ?? 0, local = t - c.start;
-  const m = { opacity: 1, dx: 0, dy: 0, scale: 1 };
+  const m = { opacity: 1, dx: 0, dy: 0, scale: 1, angle: c.text ? titleAngle(c, t) : 0 };
   const zoomable = !(c.keys?.length);
   const dist = c.text ? 0.25 : 1;   // titles slide a quarter of the frame and fade as they go; video slides all the way
   if (fi > 0) {
@@ -391,12 +502,21 @@ export function clipMotion(c: Clip, t: number): { opacity: number; dx: number; d
     if (st === "fade") m.opacity *= u;
     else if (st === "zoom") { m.opacity *= clamp01(local / (0.3 * fi)); const v = u - 1; if (zoomable) m.scale *= 0.6 + 0.4 * (1 + 2.70158 * v ** 3 + 1.70158 * v ** 2); }
     else if (SLIDES[st]) { const e = (1 - u) ** 3 * dist; m.dx -= SLIDES[st][0] * e; m.dy -= SLIDES[st][1] * e; if (c.text) m.opacity *= u; }
+    else if (st === "stomp") { m.opacity *= clamp01(local / (0.3 * fi)); m.scale *= 1 + 1.5 * (1 - u * u); }
+    else if (st === "bounce") { m.opacity *= clamp01(local / (0.25 * fi)); m.dy -= 0.3 * (1 - bounceOut(u)); }
+    else if (st === "tumble") { m.opacity *= u; m.dx -= 0.25 * (1 - u) ** 3; }
   }
   if (fo > 0) {
     const v = clamp01((local - (c.duration - fo)) / fo), st = c.out_style ?? "fade";
-    if (st === "fade" || st === "zoom" || (c.text && SLIDES[st])) m.opacity *= 1 - v;
+    if (st === "fade" || st === "zoom" || st === "tumble" || (c.text && SLIDES[st])) m.opacity *= 1 - v;
+    if (st === "tumble") m.dx += 0.25 * v ** 3;
     if (st === "zoom" && zoomable) m.scale *= 1 + 0.3 * v ** 2;
     if (SLIDES[st]) { m.dx += SLIDES[st][0] * v ** 3 * dist; m.dy += SLIDES[st][1] * v ** 3 * dist; }
+  }
+  if (c.text) {
+    m.opacity *= flickerOn(c, local);
+    if (c.text.loop === "breathe") m.scale *= 1 + 0.04 * Math.sin((2 * Math.PI * local) / 2.4);
+    if (c.text.loop === "float") m.dy += 0.012 * Math.sin((2 * Math.PI * local) / 3);
   }
   return m;
 }
@@ -405,11 +525,11 @@ export function clipMotion(c: Clip, t: number): { opacity: number; dx: number; d
  * letter or word by word, evenly over the fade-in, in reading order (the export's reveal_steps). */
 export function typedChars(c: Clip, local: number): number {
   const text = c.text?.content ?? "", fi = c.fade_in ?? 0, st = c.in_style;
-  if (!(fi > 0) || (st !== "typewriter" && st !== "words") || local >= fi) return text.length;
+  if (!(fi > 0) || (st !== "typewriter" && st !== "words" && st !== "lines") || local >= fi) return text.length;
   const pieces: number[] = [];   // the end position (in the text) of each piece
   let pos = 0;
   for (const line of text.split("\n")) {
-    const parts = st === "typewriter" ? [...line] : line.match(/\S+\s*|\s+/g) ?? [];
+    const parts = st === "typewriter" ? [...line] : st === "lines" ? (line ? [line] : []) : line.match(/\S+\s*|\s+/g) ?? [];
     for (const p of parts) { pos += p.length; pieces.push(pos); }
     pos += 1;   // the line break
   }
@@ -432,7 +552,7 @@ export const duplicateClip = (tl: Timeline, id: string): Timeline => {
   return addClip(tl, f.track.id, { ...f.clip, start: f.clip.start + f.clip.duration });
 };
 
-export const setClip = (tl: Timeline, id: string, patch: Partial<Pick<Clip, "volume" | "muted" | "enhance" | "duck" | "speed" | "fade_in" | "fade_out" | "in_style" | "out_style">>): Timeline => {
+export const setClip = (tl: Timeline, id: string, patch: Partial<Pick<Clip, "volume" | "muted" | "enhance" | "duck" | "speed" | "fade_in" | "fade_out" | "in_style" | "out_style" | "wipe_color">>): Timeline => {
   const f = findClip(tl, id);
   if (!f || f.track.locked) return tl;
   if (patch.speed !== undefined) { // keep source span constant: duration scales inversely
@@ -490,7 +610,7 @@ export const PREVIEW_MAX_LAYERS = 4;
 export function coversFrame(c: Clip, t: number): boolean {
   const fx = { ...DEFAULT_FX, ...c.fx }, k = evalKeys(c, t - c.start);
   const m = clipMotion(c, t);
-  return m.opacity >= 0.999 && Math.abs(m.dx) < 1e-3 && Math.abs(m.dy) < 1e-3 && m.scale >= 0.999 && k.opacity >= 0.999 && !fx.key_color && k.scale >= 0.999 && Math.abs(k.x) < 1e-3 && Math.abs(k.y) < 1e-3 &&
+  return !clipWipe(c, t) && m.opacity >= 0.999 && Math.abs(m.dx) < 1e-3 && Math.abs(m.dy) < 1e-3 && m.scale >= 0.999 && k.opacity >= 0.999 && !fx.key_color && k.scale >= 0.999 && Math.abs(k.x) < 1e-3 && Math.abs(k.y) < 1e-3 &&
     (fx.rotate === 0 || fx.rotate === 180) && fx.crop_x <= 1e-3 && fx.crop_y <= 1e-3 && fx.crop_w >= 0.999 && fx.crop_h >= 0.999;
 }
 

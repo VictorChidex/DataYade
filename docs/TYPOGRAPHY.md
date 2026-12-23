@@ -239,6 +239,17 @@ Phase 3c covers:
 ### Next phase
 Phase 4: motion typography. Rotation (a drag handle and an angle), rotation keyframes, and title animations: typewriter, fade or slide by word, pop.
 
+## Phase 4b: Canva-style animation and turning titles (v1.204.0)
+- **Research:** Canva's transitions and text animations, compared with DataYade, are in `docs/CANVA_COMPARISON.md`. This phase builds the gaps that fit a video timeline.
+- **Titles come in with:** Line by line, Stomp, Bounce, Tumble, Neon flicker, and line, circle or colour wipes. They go out with Tumble, Neon flicker or the wipes.
+- **While showing:** Breathe, Sway, Float.
+- **Turning:**
+  - an angle (slider, number, or the round handle on the preview, with Shift for 15° steps);
+  - angle keyframes with ease, up to ±3600° for spins, shown as ◆ on the timeline.
+  - The title turns about its own centre and keeps its place.
+- **Checked:** export tests measuring every style; web tests on the preview's curves; and a browser comparison of preview and export (`docs/guide/32`–`33`).
+- **Not yet:** per-letter and per-word motion (Ascend, Burst), and turning spoken-word captions.
+
 ## Phase 4a: transitions and title animations (v1.202.0)
 
 ### What was implemented

@@ -51,6 +51,19 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Canva-style transitions and text animation, turning titles (v1.204.0, typography phase 4b)
+- **Model:**
+  - `Clip.in_style` and `out_style` gain line/circle/colour wipes (all clips) and lines, stomp, bounce, tumble and flicker (titles only); `Clip.wipe_color`.
+  - `TextSpec` gains `rotate` (−180..180), `spin` (angle keyframes `SpinKey` t/angle ±3600/ease) and `loop` (breathe, sway, float).
+- **Export:**
+  - Wipes are a moving mask (`geq`, worked out on a quarter-size frame and enlarged) multiplied into the clip's or title's transparency. The colour band is a second masked layer laid on top.
+  - A turning title is drawn at the middle of its own layer, turned with `rotate` onto a square that fits any angle, and laid back with its centre where it belongs. Stomp, breathe and pop share one scale expression. Bounce, tumble and float add to the slide offsets. Neon flicker switches the title's overlay on and off.
+- **Preview:** `clipWipe` gives CSS clip-paths, and `titleAngle`, `spinAt` and `flickerOn` follow the export. A wiping clip no longer counts as covering what's under it.
+- **Checked:**
+  - 13 export tests: `test_rotation.py`, `test_canva_motion.py` and `test_transitions.py`. They measure angles, the title staying in its place, a wipe's edge, a circle's radius, a colour band's position, stomp size, bounce height, tumble angle, flicker on/off, line-by-line, and breathing size.
+  - Web tests for the same curves.
+  - In the browser, the "Canva test" project matched between the preview and the export at six moments (`docs/guide/32`–`33`).
+
 ## Transitions and title animations (v1.202.0, typography phase 4a)
 - **Clip settings:** `in_style` and `out_style` on every clip, using the existing `fade_in` / `fade_out` times. Typewriter and words are for titles only.
 - **Video clips in the export:**

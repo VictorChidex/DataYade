@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.204.0 — Canva-style transitions and text animation, turning titles
+The features missing after comparing DataYade with Canva (see docs/CANVA_COMPARISON.md).
+- **New wipes for video clips and titles** (Comes in / Goes out):
+  - line wipes (left, right, up, down);
+  - a circle wipe;
+  - colour wipes, where a band of colour sweeps across with the clip behind it; the band's colour is chosen with "Wipe colour". On a title this is Canva's "Block" look.
+- **New ways for titles to come in:**
+  - Line by line;
+  - Stomp (slams down from 2.5 times its size);
+  - Bounce (drops in from above and bounces);
+  - Tumble (rolls in from the left, upside down to upright);
+  - Neon flicker.
+  - Tumble and Neon flicker can also be used to go out.
+- **While showing:** Breathe (gently grows and shrinks), Sway (rocks side to side) or Float (bobs up and down), for as long as the title is on screen.
+- **Turn titles:**
+  - an Angle slider and number (−180° to 180°), and Reset;
+  - a round handle above the selected title in the preview: drag to turn it, hold Shift for 15° steps;
+  - **angle keyframes** ("◆ Angle keyframe here"): each with its own angle (up to ±3600°, so it can spin round several times) and an ease option. They show as ◆ on the timeline.
+  - The whole title turns about its centre, with its box, glow, 3D sides and gradient, and stays in its place on the frame.
+- The preview uses the export's curves for every new style.
+
 ## 1.203.0 — Transitions you can find, shorter title slides
 - **Transitions are at the top of the clip panel:** an outlined "Transitions" section (video) or "Transitions and animation" section (titles), right under the clip's start and length.
   - "Comes in" and "Goes out" each have a style with an icon and a time slider. "None (cut)" turns one off.

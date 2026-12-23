@@ -1,4 +1,5 @@
 """Timeline -> FFmpeg command. Pure function (testable without running FFmpeg)."""
+import math
 import os
 import re
 import shutil
@@ -42,38 +43,94 @@ def _interp(points: list[tuple[float, float]], var: str, eases: list[bool] | Non
     return f"if(lte({var},{points[0][0]:.4f}),{points[0][1]:.5f},{expr})"
 
 
-def _title_motion(f: list[str], k: int, c, layer: str, under: str, font_file: str, W: int, H: int, FPS: int) -> str:
+def angle_expr(sp, t: str = "t") -> str:
+    """A title's angle in degrees clockwise at clip time `t`: its keyframes (linear, or smoothstep when eased, held at the
+    ends) or its fixed angle. The editor's preview (`titleAngle`) uses the same maths."""
+    if not sp.spin:
+        return f"{sp.rotate:.3f}"
+    return _interp([(k.t, k.angle) for k in sp.spin], t, [k.ease for k in sp.spin])
+
+
+def _title_motion(f: list[str], k: int, c, layer: str, under: str, font_file: str, W: int, H: int, FPS: int, yc: float, bounds) -> str:
     """Animate a title's own layer (title-local time) and lay it over `under`: typewriter / word-by-word reveal, fade,
-    zoom (a pop), slide. Returns the new picture's label. Same timings and curves as the editor preview."""
+    turn, zoom (a pop), slide. A turning title was drawn at the layer's centre and is turned about it; `yc` is where its
+    centre goes on the frame (0..1 of the height). Returns the new picture's label. Same curves as the editor preview."""
     sp, chain = c.text, []
-    if c.fade_in > 0 and c.in_style in ("typewriter", "words"):
+    if c.fade_in > 0 and c.in_style in ("typewriter", "words", "lines"):
         layer = _reveal(f, k, c, layer, font_file, W, H, FPS)
-    if c.fade_in > 0 and (c.in_style in ("fade", "zoom") or c.in_style in SLIDES):   # a pop shows itself within the first 30%
-        chain.append(f"fade=t=in:st=0:d={c.fade_in * (0.3 if c.in_style == 'zoom' else 1):.3f}:alpha=1")
-    if c.fade_out > 0 and (c.out_style in ("fade", "zoom") or c.out_style in SLIDES):
+    if wiping(c):
+        layer = _wipe(f, f"t{k}w", c, layer, bounds, W, H, FPS)
+    quick = {"zoom": 0.3, "stomp": 0.3, "bounce": 0.25}   # these show themselves early and keep moving
+    if c.fade_in > 0 and (c.in_style in ("fade", "tumble", *quick) or c.in_style in SLIDES):
+        chain.append(f"fade=t=in:st=0:d={c.fade_in * quick.get(c.in_style, 1):.3f}:alpha=1")
+    if c.fade_out > 0 and (c.out_style in ("fade", "zoom", "tumble") or c.out_style in SLIDES):
         chain.append(f"fade=t=out:st={max(0.0, c.duration - c.fade_out):.3f}:d={c.fade_out:.3f}:alpha=1")
-    zoom = (c.fade_in > 0 and c.in_style == "zoom") or (c.fade_out > 0 and c.out_style == "zoom")
-    if zoom:   # scaled about the title's own centre: the layer grows from the title's height on the frame
-        z = _zoom_expr(c)
-        chain.append(f"scale=w='trunc({W}*({z})/2)*2':h='trunc({H}*({z})/2)*2':eval=frame")
+    turn = title_turns(c)
+    lw, lh = W, H
+    if turn:   # about the layer's centre (where the title was drawn), onto a square that fits it at any angle
+        lw = lh = int(math.ceil(math.hypot(W, H) / 2)) * 2
+        chain.append(f"rotate=a='({title_angle_expr(c)})*PI/180':ow={lw}:oh={lh}:c=black@0")
+    z = title_scale_expr(c)
+    if z != "1":   # scaled about the title's own centre: the layer grows from the title's height on the frame
+        chain.append(f"scale=w='trunc({lw}*max(0.05,{z})/2)*2':h='trunc({lh}*max(0.05,{z})/2)*2':eval=frame")
     chain.append(f"setpts=PTS+{c.start:.3f}/TB")
     f.append(f"[{layer}]{','.join(chain)}[t{k}a]")
-    yc = {"top": 0.12, "center": 0.5, "bottom": 0.88}[sp.position] + sp.offset_y
     sx, sy = _slide_exprs(c, dist=TITLE_SLIDE)
+    lt = f"(t-{c.start:.3f})"
+    if c.fade_in > 0 and c.in_style == "tumble":   # rolls in from the left
+        sx += f"-{TITLE_SLIDE}*pow(1-clip({lt}/{c.fade_in:.3f},0,1),3)*{{S}}"
+    if c.fade_out > 0 and c.out_style == "tumble":
+        sx += f"+{TITLE_SLIDE}*pow(clip(({lt}-{c.duration - c.fade_out:.3f})/{c.fade_out:.3f},0,1),3)*{{S}}"
+    if c.fade_in > 0 and c.in_style == "bounce":   # drops from above and bounces to rest
+        sy += f"-0.3*(1-({_bounce(f'clip({lt}/{c.fade_in:.3f},0,1)')}))*{{S}}"
+    if sp.loop == "float":
+        sy += f"+0.012*sin(2*PI*{lt}/{LOOP_PERIOD['float']})*{{S}}"
     ox = "(main_w-overlay_w)/2" + sx.replace("{S}", "main_w")
-    oy = f"{yc:.4f}*(main_h-overlay_h)" + sy.replace("{S}", "main_h")
-    f.append(f"[{under}][t{k}a]overlay=x='{ox}':y='{oy}':eof_action=pass:repeatlast=0[t{k}m2]")
+    oy = (f"{yc:.4f}*main_h-overlay_h/2" if turn else f"{yc:.4f}*(main_h-overlay_h)") + sy.replace("{S}", "main_h")
+    on = ""
+    if (c.fade_in > 0 and c.in_style == "flicker") or (c.fade_out > 0 and c.out_style == "flicker"):
+        on = f":enable='{flicker_expr(c, lt)}'"
+    f.append(f"[{under}][t{k}a]overlay=x='{ox}':y='{oy}':eof_action=pass:repeatlast=0{on}[t{k}m2]")
     return f"t{k}m2"
+
+
+def flicker_expr(c, lt: str) -> str:
+    """1 while a flickering title shows, 0 while it's off, at clip time `lt`: on in bursts like a neon sign, and the
+    same pattern backwards as it goes out."""
+    parts = []
+    if c.fade_in > 0 and c.in_style == "flicker":
+        u = f"({lt}/{c.fade_in:.3f})"
+        parts.append(f"gte({lt},{c.fade_in:.3f})+" + "+".join(f"between({u},{a},{b})" for a, b in FLICKER))
+    if c.fade_out > 0 and c.out_style == "flicker":
+        v = f"(1-({lt}-{c.duration - c.fade_out:.3f})/{c.fade_out:.3f})"
+        parts.append(f"lt({lt},{c.duration - c.fade_out:.3f})+" + "+".join(f"between({v},{a},{b})" for a, b in FLICKER))
+    return "*".join(f"gt({p},0)" for p in parts)
+
+
+def title_bounds(sp, font_file: str, W: int, H: int) -> tuple[float, float, float, float]:
+    """Roughly where a title's letters, box and effects are on its layer (left, top, right, bottom in px): what a wipe
+    crosses. Uses the font's own widths and line height."""
+    px = H / 1080
+    size = sp.size * px
+    adv, upem, line_units = advances(font_file)
+    lines = sp.content.split("\n")
+    wide = max(sum(adv.get(ord(ch), adv.get(-1, upem // 2)) for ch in line) / upem * size for line in lines)
+    tall = len(lines) * line_units / upem * size + (len(lines) - 1) * sp.line_spacing * px
+    pad = (max(4, size * 0.25) if sp.box else 0) + (sp.outline + sp.extrude + sp.glow) * px + 2
+    mid = H * ({"top": 0.12, "center": 0.5, "bottom": 0.88}[sp.position] + sp.offset_y)
+    return W / 2 - wide / 2 - pad, mid - tall / 2 - pad, W / 2 + wide / 2 + pad, mid + tall / 2 + pad
 
 
 def reveal_steps(content: str, style: str, dur: float, widths) -> list[list[tuple[float, float]]]:
     """For a title typing on: per line, (time, width) of each piece as it appears: a letter at a time ("typewriter") or
-    a word at a time ("words"), evenly over `dur` seconds in reading order. `widths(text)` measures a piece in px."""
+    a word at a time ("words") or a line at a time ("lines"), evenly over `dur` seconds in reading order. `widths(text)` measures a piece in px."""
     lines = content.split("\n")
     pieces: list[tuple[int, str]] = []
     for i, line in enumerate(lines):
         if style == "typewriter":
             pieces += [(i, ch) for ch in line]
+        elif style == "lines":
+            pieces += [(i, line)] if line else []
         else:
             pieces += [(i, w) for w in re.findall(r"\S+\s*|\s+", line)]
     n = len(pieces)
@@ -111,11 +168,7 @@ def _reveal(f: list[str], k: int, c, layer: str, font_file: str, W: int, H: int,
         f.append(f"[{cur}][t{k}rb{i}]overlay=x='{x}':y={top}:eof_action=pass[t{k}r{i + 1}]")
         cur = f"t{k}r{i + 1}"
     f.append(f"[{cur}]format=gray,lut=y='if(gt(val,128),255,0)'[t{k}rm]")   # full black and white (not video's 16-235)
-    f.append(f"[{layer}]split[t{k}s1][t{k}s2]")
-    f.append(f"[t{k}s1]alphaextract[t{k}al]")
-    f.append(f"[t{k}al][t{k}rm]blend=all_mode=multiply[t{k}am]")
-    f.append(f"[t{k}s2][t{k}am]alphamerge[t{k}rv]")
-    return f"t{k}rv"
+    return _multiply_alpha(f, f"t{k}r", layer, f"t{k}rm")
 
 
 @lru_cache(maxsize=32)
@@ -175,6 +228,117 @@ def advances(path: str) -> tuple[dict[int, int], int, int]:
 
 
 SLIDES = {"slide-left": (-1, 0), "slide-right": (1, 0), "slide-up": (0, -1), "slide-down": (0, 1)}
+
+
+WIPES = {"wipe-left": (-1, 0), "wipe-right": (1, 0), "wipe-up": (0, -1), "wipe-down": (0, 1)}
+COLOR_WIPES = {"color-left": (-1, 0), "color-right": (1, 0), "color-up": (0, -1), "color-down": (0, 1)}
+SOFT, BAND = 0.015, 0.3   # a wipe's soft edge and a colour wipe's band, as fractions of what it crosses
+FLICKER = ((0.10, 0.16), (0.28, 0.34), (0.45, 0.52), (0.62, 1.01))   # when a title flickering on shows (fractions of its time)
+LOOP_PERIOD = {"breathe": 2.4, "sway": 2.4, "float": 3.0}
+
+
+def wiping(c) -> bool:
+    """Whether the clip comes in or goes out with a line, circle or colour wipe."""
+    w = lambda s: s in WIPES or s in COLOR_WIPES or s == "circle"   # noqa: E731
+    return (c.fade_in > 0 and w(c.in_style)) or (c.fade_out > 0 and w(c.out_style))
+
+
+def _wipe_masks(c, bounds: tuple[float, float, float, float]) -> tuple[str, str]:
+    """geq expressions (0..255, in X/Y of a mask the size of the frame, T = clip time) for how much of the clip shows,
+    and for the colour band ("" when there is none), as it wipes in and out across `bounds` (left, top, right, bottom).
+    Edges move with a smoothstep. The editor's preview (`clipWipe`) uses the same maths."""
+    L, T_, R, B = bounds
+    cx, cy, rmax = (L + R) / 2, (T_ + B) / 2, max(1.0, math.hypot(R - L, B - T_) / 2)
+    show, band = ["1"], []
+
+    def axis(d):   # 0 → 1 along the direction the edge travels, across the bounds
+        dx, dy = d
+        return {(1, 0): f"(X-{L:.1f})/{R - L:.1f}", (-1, 0): f"({R:.1f}-X)/{R - L:.1f}",
+                (0, 1): f"(Y-{T_:.1f})/{B - T_:.1f}", (0, -1): f"({B:.1f}-Y)/{B - T_:.1f}"}[(dx, dy)]
+
+    sides = []
+    if c.fade_in > 0:
+        sides.append(("in", c.in_style, f"clip(T/{c.fade_in:.3f},0,1)"))
+    if c.fade_out > 0:
+        sides.append(("out", c.out_style, f"clip((T-{c.duration - c.fade_out:.3f})/{c.fade_out:.3f},0,1)"))
+    for side, st, raw in sides:
+        p = f"({raw}*{raw}*(3-2*{raw}))"
+        if st in WIPES:
+            u, e = axis(WIPES[st]), f"{p}*{1 + SOFT}"
+            show.append(f"clip(({e}-{u})/{SOFT},0,1)" if side == "in" else f"clip(({u}-{e}+{SOFT})/{SOFT},0,1)")
+        elif st in COLOR_WIPES:
+            u, e = axis(COLOR_WIPES[st]), f"{p}*{1 + BAND + SOFT}"
+            band.append(f"clip(({e}-{u})/{SOFT},0,1)*clip(({u}-{e}+{BAND})/{SOFT},0,1)")
+            show.append(f"clip(({e}-{BAND}+{SOFT}-{u})/{SOFT},0,1)" if side == "in" else f"clip(({u}-{e}+{SOFT})/{SOFT},0,1)")
+        elif st == "circle":
+            r = f"{p}*{1 + SOFT}" if side == "in" else f"(1-{p})*{1 + SOFT}"
+            show.append(f"clip(({r}-hypot(X-{cx:.1f},Y-{cy:.1f})/{rmax:.1f})/{SOFT},0,1)")
+    return "255*" + "*".join(show), ("255*min(1," + "+".join(band) + ")" if band else "")
+
+
+def _mask_layer(f: list[str], tag: str, layer: str, expr: str, W: int, H: int, FPS: int, dur: float) -> str:
+    """Multiply a moving mask (a geq expression worked out on a quarter-size frame, then enlarged smoothly) into the
+    layer's transparency. Returns the new layer's label."""
+    mw, mh = max(2, W // 4 // 2 * 2), max(2, H // 4 // 2 * 2)
+    f.append(f"color=c=black:s={mw}x{mh}:r={FPS}:d={dur:.3f},format=gray,"
+             f"geq=lum='{expr.replace('X', f'(X*{W / mw:.4f})').replace('Y', f'(Y*{H / mh:.4f})')}',scale={W}:{H}:flags=bilinear[{tag}mk]")
+    return _multiply_alpha(f, tag, layer, f"{tag}mk")
+
+
+def _multiply_alpha(f: list[str], tag: str, layer: str, mask: str) -> str:
+    f.append(f"[{layer}]split[{tag}s1][{tag}s2]")
+    f.append(f"[{tag}s1]alphaextract[{tag}al]")
+    f.append(f"[{tag}al][{mask}]blend=all_mode=multiply[{tag}am]")
+    f.append(f"[{tag}s2][{tag}am]alphamerge[{tag}mm]")
+    return f"{tag}mm"
+
+
+def _wipe(f: list[str], tag: str, c, layer: str, bounds, W: int, H: int, FPS: int) -> str:
+    """The clip's layer (frame-sized, clip time from 0) with its wipes: masked, with the colour band laid on top."""
+    show, band = _wipe_masks(c, bounds)
+    layer = _mask_layer(f, tag, layer, show, W, H, FPS, c.duration)
+    if band:
+        f.append(f"color=c=0x{c.wipe_color[1:]}:s={W}x{H}:r={FPS}:d={c.duration:.3f},format=yuva420p[{tag}bc]")
+        b = _mask_layer(f, tag + "b", f"{tag}bc", band, W, H, FPS, c.duration)
+        f.append(f"[{layer}][{b}]overlay=0:0:eof_action=pass[{tag}wb]")
+        layer = f"{tag}wb"
+    return layer
+
+
+def _bounce(u: str) -> str:
+    """Ease-out bounce (0 → 1, landing with three smaller bounces)."""
+    n, d = 7.5625, 2.75
+    return (f"if(lt({u},{1 / d:.5f}),{n}*{u}*{u},if(lt({u},{2 / d:.5f}),{n}*pow({u}-{1.5 / d:.5f},2)+0.75,"
+            f"if(lt({u},{2.5 / d:.5f}),{n}*pow({u}-{2.25 / d:.5f},2)+0.9375,{n}*pow({u}-{2.625 / d:.5f},2)+0.984375)))")
+
+
+def title_turns(c) -> bool:
+    """Whether a title is turned at some moment: an angle, angle keyframes, tumbling in or out, or swaying."""
+    sp = c.text
+    return (sp.turning() or sp.loop == "sway" or (c.fade_in > 0 and c.in_style == "tumble")
+            or (c.fade_out > 0 and c.out_style == "tumble"))
+
+
+def title_angle_expr(c, t: str = "t") -> str:
+    """A title's angle (degrees clockwise) at clip time `t`: its own angle or keyframes, plus tumbling and swaying."""
+    sp, parts = c.text, [angle_expr(c.text, t)]
+    if c.fade_in > 0 and c.in_style == "tumble":
+        parts.append(f"-180*pow(1-clip({t}/{c.fade_in:.3f},0,1),3)")
+    if c.fade_out > 0 and c.out_style == "tumble":
+        parts.append(f"180*pow(clip(({t}-{c.duration - c.fade_out:.3f})/{c.fade_out:.3f},0,1),3)")
+    if sp.loop == "sway":
+        parts.append(f"4*sin(2*PI*{t}/{LOOP_PERIOD['sway']})")
+    return "+".join(parts)
+
+
+def title_scale_expr(c, t: str = "t") -> str:
+    """A title's size (1 = as set) at clip time `t`: a pop or zoom, a stomp (slamming down from 2.5 times its size), breathing."""
+    parts = [] if _zoom_expr(c, t) == "1" else [_zoom_expr(c, t)]
+    if c.fade_in > 0 and c.in_style == "stomp":
+        parts.append(f"(1+1.5*(1-pow(clip({t}/{c.fade_in:.3f},0,1),2)))")
+    if c.text.loop == "breathe":
+        parts.append(f"(1+0.04*sin(2*PI*{t}/{LOOP_PERIOD['breathe']}))")
+    return "*".join(parts) or "1"
 
 
 TITLE_SLIDE = 0.25   # titles slide a quarter of the frame (fading as they go), so they show from the first moment
@@ -592,7 +756,8 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                 fade += f",fade=t=out:st={max(0.0, c.duration - c.fade_out):.3f}:d={c.fade_out:.3f}:alpha=1"
             anim_opacity = animated and any(k.opacity != 1 for k in ks)
             keyed = bool(fx and fx.key_color)
-            pix = "yuva420p" if (fade or anim_opacity or keyed) else "yuv420p"  # alpha lets a clip blend with what is beneath
+            wiped = wiping(c)
+            pix = "yuva420p" if (fade or anim_opacity or keyed or wiped) else "yuv420p"  # alpha lets a clip blend with what is beneath
             chain = trim + "".join("," + p for p in pre)
             inlabel = f"[{i}:v]"
             if fx and fx.fit == "blur":  # whole picture centred over a blurred copy that fills the canvas (the usual look for landscape clips on a vertical canvas)
@@ -609,6 +774,9 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                 chain += (f",scale={W}:{H}:force_original_aspect_ratio=decrease,"
                           f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:{'black@0' if keyed else 'black'},setsar=1,fps={FPS},format={pix}{fade}")
             ox, oy = "(main_w-overlay_w)/2", "(main_h-overlay_h)/2"
+            if wiped:   # masked (and the colour band laid on) while still frame-sized, in clip time from 0
+                f.append(f"{inlabel}{chain}[c{n}p]")
+                inlabel, chain = f"[{_wipe(f, f'c{n}w', c, f'c{n}p', (0, 0, W, H), W, H, FPS)}]", "null"
             if zoom:
                 chain += f",scale=w='trunc({W}*({_zoom_expr(c)})/2)*2':h='trunc({H}*({_zoom_expr(c)})/2)*2':eval=frame"
             sx, sy = _slide_exprs(c)
@@ -650,6 +818,9 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
             raise ValueError("Text clips need a font file and a work directory")
         lit = [c for c in texts if c.text.highlighted()]
         for k, c in enumerate(c for c in texts if not c.text.highlighted()):
+            yc = {"top": 0.12, "center": 0.5, "bottom": 0.88}[c.text.position] + c.text.offset_y
+            if title_turns(c):   # drawn in the middle of its own layer, turned about it, then put back in place
+                c = c.model_copy(update={"text": c.text.model_copy(update={"position": "center", "offset_y": 0.0})})
             sp = c.text
             tf = os.path.join(workdir, f"text{k}.txt")
             with open(tf, "w", encoding="utf-8", newline="\n") as fh:  # no "\r\n" on Windows: FFmpeg would draw a blank line
@@ -669,7 +840,7 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
             px = H / 1080
             # A title that comes in or goes out is drawn whole (box, glow, 3D, gradient) on a clear layer of its own,
             # in its own time from 0, and that layer is faded, moved, scaled or revealed, then laid over the picture.
-            moving = c.fade_in > 0 or c.fade_out > 0
+            moving = c.fade_in > 0 or c.fade_out > 0 or title_turns(c) or sp.loop != "none"
             t0 = 0.0 if moving else c.start
             if moving:
                 under = last
@@ -712,7 +883,7 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                 f.append(f"[{last}][t{k}gf]overlay=0:0:eof_action=pass:{on}[t{k}g2]")
                 last = f"t{k}g2"
             if moving:
-                last = _title_motion(f, k, c, last, under, ff, W, H, FPS)
+                last = _title_motion(f, k, c, last, under, ff, W, H, FPS, yc, title_bounds(sp, ff, W, H))
         if lit:  # spoken-word highlight: libass lays the line out once and colours one word at a time
             fontdir = os.path.join(workdir, "fonts")
             os.makedirs(fontdir, exist_ok=True)

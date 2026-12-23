@@ -9,6 +9,15 @@ MAX_TIMELINE_SECONDS = 3600
 EXTRUDE_DIRS = {"down-right": (1, 1), "down-left": (-1, 1), "up-right": (1, -1), "up-left": (-1, -1), "down": (0, 1), "up": (0, -1)}
 
 
+TITLE_ONLY = ("typewriter", "words", "lines", "stomp", "bounce", "tumble", "flicker")
+
+
+class SpinKey(BaseModel):
+    t: float = Field(ge=0, description="Seconds from the clip's start")
+    angle: float = Field(ge=-3600, le=3600, description="Degrees clockwise (beyond 360 spins round more than once)")
+    ease: bool = Field(default=False, description="Ease the turn to the next keyframe (slow start and stop) instead of a constant speed")
+
+
 class TextSpec(BaseModel):
     content: str = Field(min_length=1, max_length=500)
     size: int = Field(default=72, ge=8, le=400, description="Font size in px on a 1080-high canvas")
@@ -31,6 +40,10 @@ class TextSpec(BaseModel):
     glow_color: str = Field(default="#00e5ff", pattern=r"^#[0-9a-fA-F]{6}$")
     gradient: list[str] = Field(default_factory=list, max_length=4,
                                 description="Fill the letters top to bottom with 2-4 colours (empty: the plain colour); chrome and gold are gradients")
+    rotate: float = Field(default=0.0, ge=-180, le=180, description="Turns the title about its centre, in degrees clockwise")
+    loop: Literal["none", "breathe", "sway", "float"] = Field(default="none", description="Motion all the time the title shows: gently growing and shrinking, rocking, or bobbing")
+    spin: list[SpinKey] = Field(default_factory=list, max_length=50,
+                                  description="Angle keyframes (clip time from its start); when set they replace `rotate`, held before the first and after the last")
     words: list[tuple[float, float]] = Field(default_factory=list, max_length=200,
                                              description="When each word of content is spoken: [start, end] in the clip's own time (from in_point)")
 
@@ -56,6 +69,17 @@ class TextSpec(BaseModel):
         n = min(self.extrude, 16)
         step = self.extrude / n
         return [(dx * i * step, dy * i * step) for i in range(n, 0, -1)]
+
+    @model_validator(mode="after")
+    def _spin(self):
+        ts = [k.t for k in self.spin]
+        if any(b <= a for a, b in zip(ts, ts[1:])):
+            raise ValueError("Angle keyframes must be in time order, at different times")
+        return self
+
+    def turning(self) -> bool:
+        """Whether the title is turned at any moment."""
+        return bool(self.rotate) or any(k.angle for k in self.spin)
 
     def highlighted(self) -> bool:
         """Whether the spoken word is highlighted: a colour, and one timing per word of the text (an edit that changed the
@@ -126,11 +150,17 @@ class Clip(BaseModel):
     freeze: bool = Field(default=False, description="Hold the frame at in_point for the clip's duration")
     fade_in: float = Field(default=0, ge=0, le=MAX_TIMELINE_SECONDS, description="Seconds; video fades from transparent (a crossfade when overlapping a clip below), audio fades in")
     fade_out: float = Field(default=0, ge=0, le=MAX_TIMELINE_SECONDS)
-    in_style: Literal["fade", "slide-left", "slide-right", "slide-up", "slide-down", "zoom", "typewriter", "words"] = Field(
-        default="fade", description="How the clip comes in over fade_in seconds: fade, slide (moving left/right/up/down), zoom (a pop on "
-                                    "titles); titles also: typewriter (letter by letter) or words (word by word)")
-    out_style: Literal["fade", "slide-left", "slide-right", "slide-up", "slide-down", "zoom"] = Field(
-        default="fade", description="How the clip goes out over fade_out seconds")
+    in_style: Literal["fade", "slide-left", "slide-right", "slide-up", "slide-down", "zoom",
+                      "wipe-left", "wipe-right", "wipe-up", "wipe-down", "circle",
+                      "color-left", "color-right", "color-up", "color-down",
+                      "typewriter", "words", "lines", "stomp", "bounce", "tumble", "flicker"] = Field(
+        default="fade", description="How the clip comes in over fade_in seconds: fade, slide, zoom (a pop on titles), line/circle/colour "
+                                    "wipes; titles also: typewriter, words, lines (one at a time), stomp, bounce, tumble, flicker")
+    out_style: Literal["fade", "slide-left", "slide-right", "slide-up", "slide-down", "zoom",
+                       "wipe-left", "wipe-right", "wipe-up", "wipe-down", "circle",
+                       "color-left", "color-right", "color-up", "color-down", "tumble", "flicker"] = Field(
+        default="fade", description="How the clip goes out over fade_out seconds (tumble and flicker: titles)")
+    wipe_color: str = Field(default="#ffffff", pattern=r"^#[0-9a-fA-F]{6}$", description="Colour of a colour wipe's band")
 
 
 class Track(BaseModel):
@@ -174,8 +204,8 @@ class Timeline(BaseModel):
                     raise ValueError(f"Reverse is limited to {MAX_REVERSE_SECONDS}s of source (clip {c.id})")
                 if c.reverse and c.freeze:
                     raise ValueError("A clip cannot be both reversed and frozen")
-                if c.in_style in ("typewriter", "words") and t.kind != "text":
-                    raise ValueError(f"Typewriter and word-by-word are for titles (clip {c.id})")
+                if t.kind != "text" and (c.in_style in TITLE_ONLY or c.out_style in TITLE_ONLY):
+                    raise ValueError(f"Typewriter, word by word, line by line, stomp, bounce, tumble and flicker are for titles (clip {c.id})")
                 if t.kind == "text" and c.text is None:
                     raise ValueError(f"Clip {c.id} on text track {t.id} needs text")
                 if t.kind != "text" and (c.text is not None or not c.asset_id):

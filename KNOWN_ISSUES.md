@@ -15,7 +15,12 @@
   - Lines are separated by the font's line height, so very tight line spacing can show part of the next line early.
   - A keyframed clip keeps its own size: zoom only fades it.
   - A title's box is a little larger in the preview than in the export (CSS padding against drawtext's box border; this was already so before transitions).
-  - No rotation, bounce or per-letter motion yet.
+- Canva-style animation and turning titles (v1.204.0):
+  - Per-letter and per-word motion (Canva's Ascend, Burst, Tectonic) and the Flow, Stack, Chop and Match-and-move transitions aren't built.
+  - Captions that highlight the spoken word don't turn or animate.
+  - The preview draws a wipe's edge sharp. The export softens it over 1.5% of what it crosses, and works the wipe out on a quarter-size frame.
+  - While a title wipes in or out, the preview shows a gradient title in its plain colour.
+  - A title wipe crosses the letters' measured area (font widths plus box and effects); the preview crosses the text's own box, so the edge can be a little ahead or behind.
 - Uploaded fonts (v1.201.0):
   - WOFF2 is refused until a Brotli decoder is approved and installed (`brotli` from PyPI); convert to TTF or OTF meanwhile. Font collections (.ttc) are refused too.
   - DataYade can't know an uploaded font's licence beyond its embedding setting: the person uploading is responsible, and the panel says so.
