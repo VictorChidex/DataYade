@@ -63,6 +63,14 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Boxes rise with their words (v1.231.0)
+- **Editor:** while a boxed title rises, its box background is turned off and drawn as tiles instead.
+  - `riseTiles` in `lib/timeline.ts` cuts them as the export's `rise_tiles`: per line, a band between the half-way points to the neighbouring lines; across it, one tile per word, cut half-way through the space after each word, the ends reaching the box's edges; a line with no words is one still tile.
+  - `riseBox` measures the words in the box, builds the tiles in a holder React leaves empty, and gives each tile its word's lift and opacity. Each tile shows its slice of the same box background.
+- **Checked:**
+  - A web test of the tile rule. 312 web tests pass.
+  - In the browser, a boxed two-line title matched export frames at 0.8 s ("WORDS" and its part of the box half in) and 1.5 s (the box split between "RISE" and "UP", with "UP"'s part still rising).
+
 ## Boxes fade in with their letters (v1.230.0)
 - **Editor:** while a title fades letter by letter, its box span measures each line's letters (left, right, middle) and puts `letterMask` on itself. That is one `mask-image` band per line, as the export's `_letters` mask: a stop per letter at (j + 0.5)/n of the way across the line, carrying `letterFades`' value. Beyond the line, the box follows the first or last letter.
   - So the box and letters fade together, and the letters no longer fade on their own.

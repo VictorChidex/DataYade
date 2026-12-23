@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.231.0 — Boxes rise with their words
+- In the preview, a boxed title that rises word by word now brings its box in piece by piece. Each word's part of the box rises and fades with it, as in the export. Before, the whole box was there from the start.
+
 ## 1.230.0 — Boxes fade in with their letters
 - In the preview, a boxed title that fades in or out letter by letter now fades its box with the letters, line by line, as the export does. Before, the box was there all along. Gradient titles fade the same way.
 - The letters' timing in the preview now follows the export's even spread across each line, so wide and narrow letters fade at the same moments in both.

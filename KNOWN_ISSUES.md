@@ -43,7 +43,7 @@
   - Spoken-word captions (highlighted words) stay in the middle across; only their height can be changed (v1.209.0).
   - Letter by letter (v1.208.0): the export works out each letter's place from an even spread across the line, so in very uneven words (a "W" next to an "i") the fade can run a little ahead or behind a letter. The preview fades the same way, box included, since v1.230.0. A line that wraps on its own in the preview (one too long for the frame) is faded as one line.
   - Rise word by word (v1.206.0):
-    - In the export, a title's box comes in piece by piece with its words; the preview keeps the box still.
+    - A title's box comes in piece by piece with its words, in the preview too since v1.231.0. The preview cuts the pieces where the browser lays out the words, so a cut can sit a pixel or two from the export's.
     - Titles with more than 60 pieces (words, plus lines with no words) appear word by word instead, without rising.
     - Each word is cut out half-way through the spaces around it, so a long outline or glow from one word can ride along with the next.
   - Captions that highlight the spoken word don't turn, wipe, reveal their words or move while they show (in and out motion works since v1.215.0).

@@ -792,6 +792,27 @@ export function letterMask(content: string, fades: number[], lines: LineBox[], h
   return { maskImage: img, WebkitMaskImage: img, maskSize: size, WebkitMaskSize: size, maskPosition: pos, WebkitMaskPosition: pos, maskRepeat: rep, WebkitMaskRepeat: rep };
 }
 
+/** A rising title's box cut into tiles as the export cuts its layer (renderer.rise_tiles): per line, a band from half-way
+ * to the line above to half-way to the line below (the first from the top, the last to the bottom); across it, one tile
+ * per word, cut half-way through the space after each word, the first reaching the left edge and the last the right.
+ * A line with no words is one still tile (word -1). `lines` gives each line's words (left and right edges, in reading
+ * order across the title) and middle height, in px from the box's top-left. */
+export function riseTiles(lines: { words: { left: number; right: number }[]; mid: number }[], width: number, height: number):
+  { x: number; y: number; w: number; h: number; word: number }[] {
+  const out: { x: number; y: number; w: number; h: number; word: number }[] = [];
+  let n = 0;
+  lines.forEach((line, i) => {
+    const top = i === 0 ? 0 : (lines[i - 1].mid + line.mid) / 2;
+    const bottom = i === lines.length - 1 ? height : (line.mid + lines[i + 1].mid) / 2;
+    if (bottom <= top) { n += line.words.length; return; }
+    if (!line.words.length) { out.push({ x: 0, y: top, w: width, h: bottom - top, word: -1 }); return; }
+    const edges = [0, ...line.words.slice(0, -1).map((wd, j) => (wd.right + line.words[j + 1].left) / 2), width];
+    line.words.forEach((_, j) => { if (edges[j + 1] > edges[j]) out.push({ x: edges[j], y: top, w: edges[j + 1] - edges[j], h: bottom - top, word: n + j }); });
+    n += line.words.length;
+  });
+  return out;
+}
+
 /** 0..1 opacity/gain multiplier of a clip's fades at time t. */
 export function fadeFactor(c: Clip, t: number): number {
   const fi = c.fade_in ?? 0, fo = c.fade_out ?? 0;

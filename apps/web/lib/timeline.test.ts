@@ -1344,3 +1344,17 @@ test("a title fading letter by letter fades its box with it, through the export'
   assert.equal(m.WebkitMaskImage, m.maskImage);
   assert.deepEqual(T.letterMask("", [], [null], 10), {});
 });
+
+test("a rising title's box is cut into one tile per word, as the export cuts its layer", () => {
+  const tiles = T.riseTiles([
+    { words: [{ left: 10, right: 50 }, { left: 60, right: 90 }], mid: 20 },
+    { words: [], mid: 50 },
+    { words: [{ left: 30, right: 70 }], mid: 80 },
+  ], 100, 100);
+  assert.deepEqual(tiles, [
+    { x: 0, y: 0, w: 55, h: 35, word: 0 },      // cut half-way through the space between the words
+    { x: 55, y: 0, w: 45, h: 35, word: 1 },     // the last word reaches the right edge
+    { x: 0, y: 35, w: 100, h: 30, word: -1 },   // a line with no words stays still
+    { x: 0, y: 65, w: 100, h: 35, word: 2 },    // the last line reaches the bottom
+  ]);
+});

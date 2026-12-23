@@ -168,6 +168,44 @@ export default function Editor() {
     const m = T.letterMask(c.text.content, fading, lines, el.offsetHeight);
     letterMasks.current.set(c.id, m); setMask(el, m);
   };
+  // A boxed title rising word by word: its box is drawn as one tile per word (the export's cut, T.riseTiles), each
+  // tile rising and fading with its word. The tiles are made here, inside a holder React leaves empty.
+  const riseBox = (el: HTMLElement | null, c: T.Clip, rising: ReturnType<typeof T.riseWords>) => {
+    const holder = el?.querySelector<HTMLElement>(":scope > [data-testid=rise-tiles]");
+    if (!el || !holder) return;
+    if (!rising || !c.text?.box) { holder.replaceChildren(); return; }
+    const spans = [...el.querySelectorAll<HTMLElement>("[data-testid=rising-word]")];
+    const count = c.text.content.split("\n").length;
+    const lines: { words: { left: number; right: number }[]; mid: number }[] = Array.from({ length: count }, () => ({ words: [], mid: NaN }));
+    const moves: { dy: number; opacity: number }[] = [];
+    let line = 0, k = 0;
+    for (const p of rising) {
+      if (!p.word) { line += (p.s.match(/\n/g) ?? []).length; continue; }
+      const sp = spans[k++];
+      if (!sp) continue;
+      lines[line].words.push({ left: sp.offsetLeft, right: sp.offsetLeft + sp.offsetWidth });
+      const mid = sp.offsetTop + sp.offsetHeight / 2;
+      lines[line].mid = Number.isNaN(lines[line].mid) ? mid : lines[line].mid;
+      moves.push({ dy: p.dy, opacity: p.opacity });
+    }
+    // lines with no words: placed by the spacing of the lines that have some
+    const known = lines.map((l, i) => [i, l.mid] as const).filter(([, m]) => !Number.isNaN(m));
+    if (!known.length) { holder.replaceChildren(); return; }
+    const pitch = known.length > 1 ? (known[known.length - 1][1] - known[0][1]) / (known[known.length - 1][0] - known[0][0]) : el.offsetHeight / count;
+    lines.forEach((l, i) => { if (Number.isNaN(l.mid)) l.mid = known[0][1] + (i - known[0][0]) * pitch; });
+    const W = el.offsetWidth, H = el.offsetHeight;
+    const fill = T.boxBlockCss(c.text, inkOf(c.text), px => `${(px / 1080) * 100}cqh`).background;
+    holder.replaceChildren(...T.riseTiles(lines, W, H).map(tile => {
+      const box = document.createElement("span"), inner = document.createElement("span");
+      const mv = tile.word >= 0 ? moves[tile.word] : { dy: 0, opacity: 1 };
+      Object.assign(box.style, { position: "absolute", left: `${tile.x}px`, top: `${tile.y}px`, width: `${tile.w}px`, height: `${tile.h}px`, overflow: "hidden",
+        transform: `translateY(${mv.dy}em)`, opacity: String(mv.opacity) });
+      Object.assign(inner.style, { position: "absolute", left: `${-tile.x}px`, top: `${-tile.y}px`, width: `${W}px`, height: `${H}px`, background: fill });
+      box.dataset.testid = "rise-tile";
+      box.append(inner);
+      return box;
+    }));
+  };
   const gradSlice = (el: HTMLElement | null) => {
     const b = el?.offsetParent as HTMLElement | null;
     if (!el || !b) return;
@@ -896,7 +934,8 @@ export default function Editor() {
                     style={{ font: "inherit", color: "inherit", lineHeight: "inherit", padding: "0.05em 0.25em", minWidth: "3ch", fieldSizing: "content" } as React.CSSProperties} />
                   : <>
                   <span data-testid={w ? "wiping" : undefined} className={w ? "relative inline-block" : undefined}>
-                  <span ref={el => fadeByLetters(el, c, fading)} style={{ ...T.boxBlockCss(c.text, inkOf(c.text), px => `${(px / 1080) * 100}cqh`), ...(w ? { display: "inline-block", ...T.maskCss(w.show) } : {}), ...(fading ? { display: "inline-block", position: "relative" } : {}) }}>{fading
+                  <span ref={el => { fadeByLetters(el, c, fading); riseBox(el, c, rising); }} style={{ ...T.boxBlockCss(c.text, inkOf(c.text), px => `${(px / 1080) * 100}cqh`), ...(w ? { display: "inline-block", ...T.maskCss(w.show) } : {}), ...(fading ? { display: "inline-block", position: "relative" } : {}), ...(rising && c.text.box ? { position: "relative", background: "none" } : {}) }}>
+                  {rising && c.text.box && <span aria-hidden data-testid="rise-tiles" className="pointer-events-none absolute inset-0" style={{ zIndex: -1 }} />}{fading
                     ? [...c.text.content].map((ch, k) => ch === "\n" ? ch : <span key={k} data-testid="fading-letter" data-fade={fading[k].toFixed(3)} style={T.gradientCss(c.text!) ? { color: "transparent" } : undefined}>{ch}</span>)
                     : rising
                     ? rising.map((p, k) => p.word ? <span key={k} data-testid="rising-word" style={{ display: "inline-block", transform: `translateY(${p.dy}em)`, opacity: p.opacity, ...(T.gradientCss(c.text!) ? { color: "transparent" } : {}) }}>{p.s}</span> : p.s)
