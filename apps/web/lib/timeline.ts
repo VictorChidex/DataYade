@@ -106,6 +106,16 @@ export function dragTitle(tx: TextSpec, dx: number, dy: number, axis: "x" | "y" 
   return { ...p, offset_x: clampNudge(x) };
 }
 
+/** Smallest and largest title sizes the server takes (px on a 1080-high picture). */
+export const TEXT_SIZE: [number, number] = [8, 400];
+
+/** A title's size after dragging a corner of its box: the size it had times how much farther from (or nearer to)
+ * the title's centre the pointer now is than where the drag started; whole px, within TEXT_SIZE. */
+export function cornerSize(start: number, d0: number, d1: number): number {
+  const k = d0 > 0 ? d1 / d0 : 1;
+  return Math.max(TEXT_SIZE[0], Math.min(TEXT_SIZE[1], Math.round(start * k)));
+}
+
 /** "Left 20%", "Right 5%" or "" for a sideways nudge. */
 export const sideLabel = (v: number | undefined) => { const p = Math.round(clampNudge(v ?? 0) * 100); return p === 0 ? "" : p < 0 ? `Left ${-p}%` : `Right ${p}%`; };
 

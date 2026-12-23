@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.210.0 — Resize titles by their corners
+- **A selected title has a small square on each corner of its box.** Drag one away from the title to make it bigger, or towards it to make it smaller. The title grows or shrinks about its centre, turned titles too, and the corner shows the size ("Size 146").
+  - It changes the title's font size (8 to 400), as one undo step.
+- The Size slider now goes up to 400, the same as the server.
+
 ## 1.209.0 — Move titles anywhere: sideways too; a box that fits the text
 - **Drag a title in any direction**, not only up and down. It can go anywhere from 3% to 97% across and down the picture, turned and spinning titles included. It snaps back to the middle within 1.5%, and holding Shift keeps it straight across or straight up and down.
   - A "Sideways" slider in the title panel does the same, with Reset.

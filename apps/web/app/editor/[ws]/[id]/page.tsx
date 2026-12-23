@@ -476,6 +476,25 @@ export default function Editor() {
     };
     window.addEventListener("mousemove", move); window.addEventListener("mouseup", up);
   };
+  // Drag a corner of a selected title's box: the title grows or shrinks about its centre (its font size; one undo step).
+  const onResizeDown = (e: React.MouseEvent, c: T.Clip) => {
+    if (!c.text || e.button !== 0) return;
+    const f = T.findClip(h.present, c.id); if (!f || f.track.locked) return;
+    e.preventDefault(); e.stopPropagation(); setPlaying(false);
+    const r = (e.currentTarget as HTMLElement).parentElement!.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const base = h.present, start = c.text.size, d0 = Math.hypot(e.clientX - cx, e.clientY - cy);
+    let changed = false;
+    const move = (ev: MouseEvent) => {
+      const size = T.cornerSize(start, d0, Math.hypot(ev.clientX - cx, ev.clientY - cy));
+      changed = size !== start;
+      setNudgeTip(`Size ${size}`); setDraft(T.setText(base, c.id, { size }));
+    };
+    const up = () => {
+      window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up); setNudgeTip(null);
+      setDraft(cur => { if (cur && changed) commit(cur); return null; });
+    };
+    window.addEventListener("mousemove", move); window.addEventListener("mouseup", up);
+  };
   const onTitleDown = (e: React.MouseEvent, c: T.Clip) => {
     if (!c.text || e.button !== 0) return;
     const f = T.findClip(h.present, c.id); if (!f || f.track.locked) { setSel(c.id); setMore([]); return; }
@@ -743,6 +762,9 @@ export default function Editor() {
                 <div key={c.id} data-testid="preview-title" data-clip-id={c.id} title="Drag to move this title (Shift: straight across or straight up and down)"
                   onMouseDown={e => onTitleDown(e, c)}
                   className={`pointer-events-auto absolute left-1/2 w-max max-w-full cursor-move select-none whitespace-pre-wrap text-center leading-tight ${sel === c.id ? "outline outline-1 outline-dashed outline-white/60" : ""}`} style={{ top: `${T.textCentre(c.text) * 100}%`, transform: `translate(-50%, -50%) translate(${(m.dx + T.textShiftX(c.text)) * 100}cqw, ${m.dy * 100}cqh) scale(${m.scale}) rotate(${m.angle}deg)`, opacity: m.opacity, ...(blur > 0.001 ? { filter: `blur(${blur.toFixed(3)}em)` } : {}), fontSize: `${(c.text.size / 1080) * 100}cqh`, color: c.text.color, fontFamily: fontCss(fontList.fonts, c.text.font), fontWeight: c.text.bold ? 700 : 400, fontStyle: c.text.italic ? "italic" : "normal", textShadow: T.textShadowCss(c.text, px => `${(px / 1080) * 100}cqh`), ...(c.text.line_spacing ? { lineHeight: `calc(1.15em + ${(c.text.line_spacing / 1080) * 100}cqh)` } : {}) }}>
+                  {sel === c.id && ([["-left-1.5 -top-1.5", "nwse"], ["-right-1.5 -top-1.5", "nesw"], ["-left-1.5 -bottom-1.5", "nesw"], ["-right-1.5 -bottom-1.5", "nwse"]] as const).map(([at, cur]) =>
+                    <span key={at} data-testid="resize-handle" title="Drag to make the title bigger or smaller" onMouseDown={e => onResizeDown(e, c)}
+                      className={`pointer-events-auto absolute ${at} h-2.5 w-2.5 border border-accent bg-white`} style={{ cursor: `${cur}-resize` }} />)}
                   {sel === c.id && moving && <span data-testid="turn-handle" title="Drag to turn the title (Shift: 15° steps)" onMouseDown={e => onTurnDown(e, c)}
                     className="pointer-events-auto absolute left-1/2 top-0 h-3 w-3 -translate-x-1/2 -translate-y-[170%] cursor-grab rounded-full border border-white bg-accent" />}
                   <span data-testid={w ? "wiping" : undefined} className={w ? "relative inline-block" : undefined}>
@@ -842,7 +864,7 @@ export default function Editor() {
                   {!!styleNote(fontList.fonts.find(f => f.key === tx.font), !!tx.bold, !!tx.italic) && <p className="text-[11px] text-mute">{styleNote(fontList.fonts.find(f => f.key === tx.font), !!tx.bold, !!tx.italic)}</p>}
                   {isLibrary(tx.font) && !!libStyleNote(libFonts[tx.font], !!tx.bold, !!tx.italic) && <p className="text-[11px] text-mute">{libStyleNote(libFonts[tx.font], !!tx.bold, !!tx.italic)}</p>}
                   <button className="text-[11px] text-mute underline hover:text-ink" onClick={() => setLibPicker(id)}>Browse 2,000+ fonts in the font library</button>
-                  <label className="block">Size {tx.size}<input type="range" min={20} max={200} value={tx.size} className="w-full" onChange={e => up({ size: +e.target.value })} /></label>
+                  <label className="block">Size {tx.size}<input aria-label="Size" type="range" min={20} max={400} value={tx.size} className="w-full" onChange={e => up({ size: +e.target.value })} /></label>
                   <label className="flex items-center gap-2">Color <input type="color" value={tx.color} onChange={e => up({ color: e.target.value })} /></label>
                   <select aria-label="Position" className="w-full rounded border border-line bg-raised p-1" value={tx.position} onChange={e => up({ position: e.target.value as T.TextSpec["position"] })}>
                     <option value="top">Top</option><option value="center">Center</option><option value="bottom">Bottom</option></select>

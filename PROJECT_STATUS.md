@@ -63,6 +63,12 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Resize titles by their corners (v1.210.0)
+- **Editor:** four `resize-handle` squares on the selected title's box (inside the turned box, so they turn with it). `onResizeDown` measures the pointer's distance from the title's centre, and `cornerSize` scales the size by the ratio of the new distance to the starting one, rounded and kept within 8 to 400. It is a draft while dragging and one change on release. No API change: `size` was already 8 to 400.
+- **Checked:**
+  - A web test for `cornerSize` (grow, shrink, the limits, a click on the centre).
+  - In the browser, the "Transition test" title showed handles on its fitted box, and dragging a corner changed its size from 110 to 146, saved.
+
 ## Letters fading one by one; dragging titles anywhere (v1.208.0, typography phase 4c)
 - **Letters:**
   - `in_style` and `out_style` "letters" (titles only).

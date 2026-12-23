@@ -1221,3 +1221,11 @@ test("titles can be dragged sideways too, anywhere across the picture", () => {
   assert.equal(T.placeLabel({ position: "bottom", offset_y: -0.06, offset_x: -0.2 } as never), "Bottom, up 6%, left 20%");
   assert.equal(T.sideLabel(0), ""); assert.equal(T.sideLabel(0.05), "Right 5%");
 });
+
+test("dragging a title's corner grows or shrinks it about its centre", () => {
+  assert.equal(T.cornerSize(100, 50, 75), 150, "half as far again from the centre: half as big again");
+  assert.equal(T.cornerSize(100, 50, 25), 50);
+  assert.equal(T.cornerSize(100, 50, 1), 8, "no smaller than the server takes");
+  assert.equal(T.cornerSize(100, 50, 500), 400, "nor bigger");
+  assert.equal(T.cornerSize(72, 0, 30), 72, "a click right on the centre changes nothing");
+});
