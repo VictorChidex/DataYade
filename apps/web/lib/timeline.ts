@@ -377,10 +377,10 @@ export const toggleTrack = (tl: Timeline, trackId: string, key: "locked" | "hidd
   ({ ...tl, tracks: tl.tracks.map(t => (t.id === trackId ? { ...t, [key]: !t[key] } : t)) });
 
 export type WipeStyle = "wipe-left" | "wipe-right" | "wipe-up" | "wipe-down" | "circle" | "color-left" | "color-right" | "color-up" | "color-down";
-export type OutStyle = "fade" | "slide-left" | "slide-right" | "slide-up" | "slide-down" | "zoom" | WipeStyle | "tumble" | "flicker";
+export type OutStyle = "fade" | "slide-left" | "slide-right" | "slide-up" | "slide-down" | "zoom" | WipeStyle | "tumble" | "flicker" | "blur";
 export type InStyle = OutStyle | "typewriter" | "words" | "lines" | "rise" | "stomp" | "bounce";
 /** Styles only titles can use (the export refuses them on video tracks). */
-export const TITLE_ONLY: InStyle[] = ["typewriter", "words", "lines", "rise", "stomp", "bounce", "tumble", "flicker"];
+export const TITLE_ONLY: InStyle[] = ["typewriter", "words", "lines", "rise", "stomp", "bounce", "tumble", "flicker", "blur"];
 const WIPE_NAMES: Record<WipeStyle, string> = { "wipe-right": "Wipe right", "wipe-left": "Wipe left", "wipe-up": "Wipe up", "wipe-down": "Wipe down", circle: "Circle wipe",
   "color-right": "Colour wipe right", "color-left": "Colour wipe left", "color-up": "Colour wipe up", "color-down": "Colour wipe down" };
 const SLIDE_NAMES = { "slide-left": "Slide left", "slide-right": "Slide right", "slide-up": "Slide up", "slide-down": "Slide down" } as const;
@@ -388,8 +388,8 @@ const SLIDE_NAMES = { "slide-left": "Slide left", "slide-right": "Slide right", 
 export const OUT_STYLES: Partial<Record<InStyle, string>> = { fade: "Fade", ...SLIDE_NAMES, zoom: "Zoom", ...WIPE_NAMES };
 /** Titles coming in (Canva-style entrances included) and going out. */
 export const TITLE_IN_STYLES: Partial<Record<InStyle, string>> = { fade: "Fade", ...SLIDE_NAMES, zoom: "Pop", stomp: "Stomp", bounce: "Bounce", tumble: "Tumble",
-  flicker: "Neon flicker", typewriter: "Typewriter", words: "Word by word", lines: "Line by line", rise: "Rise word by word", ...WIPE_NAMES };
-export const TITLE_OUT_STYLES: Partial<Record<InStyle, string>> = { fade: "Fade", ...SLIDE_NAMES, zoom: "Zoom", tumble: "Tumble", flicker: "Neon flicker", ...WIPE_NAMES };
+  flicker: "Neon flicker", blur: "Blur (into focus)", typewriter: "Typewriter", words: "Word by word", lines: "Line by line", rise: "Rise word by word", ...WIPE_NAMES };
+export const TITLE_OUT_STYLES: Partial<Record<InStyle, string>> = { fade: "Fade", ...SLIDE_NAMES, zoom: "Zoom", tumble: "Tumble", flicker: "Neon flicker", blur: "Blur (out of focus)", ...WIPE_NAMES };
 export const STYLE_NAMES: Record<InStyle, string> = { ...OUT_STYLES, ...TITLE_OUT_STYLES, ...TITLE_IN_STYLES } as Record<InStyle, string>;
 export const LOOPS = { none: "Nothing", breathe: "Breathe (grow and shrink)", sway: "Sway (rock side to side)", float: "Float (bob up and down)" } as const;
 const WIPE_DIRS: Record<string, [number, number]> = { "wipe-left": [-1, 0], "wipe-right": [1, 0], "wipe-up": [0, -1], "wipe-down": [0, 1],
@@ -505,10 +505,11 @@ export function clipMotion(c: Clip, t: number): { opacity: number; dx: number; d
     else if (st === "stomp") { m.opacity *= clamp01(local / (0.3 * fi)); m.scale *= 1 + 1.5 * (1 - u * u); }
     else if (st === "bounce") { m.opacity *= clamp01(local / (0.25 * fi)); m.dy -= 0.3 * (1 - bounceOut(u)); }
     else if (st === "tumble") { m.opacity *= u; m.dx -= 0.25 * (1 - u) ** 3; }
+    else if (st === "blur" && c.text) m.opacity *= u;
   }
   if (fo > 0) {
     const v = clamp01((local - (c.duration - fo)) / fo), st = c.out_style ?? "fade";
-    if (st === "fade" || st === "zoom" || st === "tumble" || (c.text && SLIDES[st])) m.opacity *= 1 - v;
+    if (st === "fade" || st === "zoom" || st === "tumble" || (c.text && (SLIDES[st] || st === "blur"))) m.opacity *= 1 - v;
     if (st === "tumble") m.dx += 0.25 * v ** 3;
     if (st === "zoom" && zoomable) m.scale *= 1 + 0.3 * v ** 2;
     if (SLIDES[st]) { m.dx += SLIDES[st][0] * v ** 3 * dist; m.dy += SLIDES[st][1] * v ** 3 * dist; }
@@ -553,6 +554,16 @@ export function riseWords(c: Clip, local: number): { s: string; word: boolean; d
     const u = clamp01((local - st) / d);
     return { s, word: true, dy: 0.6 * (1 - u) ** 3, opacity: u };
   });
+}
+
+/** How out of focus a title is at time t, in em (CSS blur(), a gaussian's spread like the export's gblur sigma):
+ * 0.25 of the font size at the start of "blur" coming in, easing to sharp; the same backwards going out. */
+export function blurAt(c: Clip, t: number): number {
+  const fi = c.fade_in ?? 0, fo = c.fade_out ?? 0, local = t - c.start;
+  let s = 0;
+  if (fi > 0 && c.in_style === "blur" && local < fi) s = Math.max(s, (1 - Math.max(0, local) / fi) ** 2);
+  if (fo > 0 && c.out_style === "blur" && local > c.duration - fo) s = Math.max(s, Math.min(1, (local - (c.duration - fo)) / fo) ** 2);
+  return 0.25 * s;
 }
 
 /** 0..1 opacity/gain multiplier of a clip's fades at time t. */

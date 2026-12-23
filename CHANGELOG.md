@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.207.0 — Titles that blur into and out of focus
+- **"Blur (into focus)"** is a new way for titles to come in, and **"Blur (out of focus)"** a new way to go out. The title starts soft (blurred by a quarter of its font size), fades in and sharpens, slowing as it gets sharp; going out is the same backwards.
+  - Choose them under Transitions and animation → Comes in or Goes out. They start at 1 s.
+  - They show as ◌ on the timeline.
+  - The preview uses the export's curve: CSS blur in the editor, a gaussian blur in the export whose strength changes every frame.
+
 ## 1.206.0 — Titles that rise in word by word
 - **"Rise word by word"** is a new way for titles to come in (Canva's "Ascend"): each word comes up from a little below its place and fades in, one after another, overlapping, until the last word lands at the end of the "Comes in" time.
   - Choose it under Transitions and animation → Comes in. It starts at 1.5 s, like the other word and letter styles.

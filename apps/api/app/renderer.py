@@ -62,10 +62,13 @@ def _title_motion(f: list[str], k: int, c, layer: str, under: str, font_file: st
         layer = _rise(f, k, c, layer, font_file, W, H, FPS)
     if wiping(c):
         layer = _wipe(f, f"t{k}w", c, layer, bounds, W, H, FPS)
+    blur = blur_commands(c, sp.size * H / 1080, FPS, f"gblur@t{k}")
+    if blur:   # in and out of focus: the blur's strength changes every frame (sendcmd), the title fades as it goes
+        chain.append(f"sendcmd=c='{blur}',gblur@t{k}=sigma=0:steps=2")
     quick = {"zoom": 0.3, "stomp": 0.3, "bounce": 0.25}   # these show themselves early and keep moving
-    if c.fade_in > 0 and (c.in_style in ("fade", "tumble", *quick) or c.in_style in SLIDES):
+    if c.fade_in > 0 and (c.in_style in ("fade", "tumble", "blur", *quick) or c.in_style in SLIDES):
         chain.append(f"fade=t=in:st=0:d={c.fade_in * quick.get(c.in_style, 1):.3f}:alpha=1")
-    if c.fade_out > 0 and (c.out_style in ("fade", "zoom", "tumble") or c.out_style in SLIDES):
+    if c.fade_out > 0 and (c.out_style in ("fade", "zoom", "tumble", "blur") or c.out_style in SLIDES):
         chain.append(f"fade=t=out:st={max(0.0, c.duration - c.fade_out):.3f}:d={c.fade_out:.3f}:alpha=1")
     turn = title_turns(c)
     lw, lh = W, H
@@ -94,6 +97,34 @@ def _title_motion(f: list[str], k: int, c, layer: str, under: str, font_file: st
         on = f":enable='{flicker_expr(c, lt)}'"
     f.append(f"[{under}][t{k}a]overlay=x='{ox}':y='{oy}':eof_action=pass:repeatlast=0{on}[t{k}m2]")
     return f"t{k}m2"
+
+
+BLUR = 0.25   # how blurred a title starts (or ends) out of focus: the blur's sigma, times the font size
+
+
+def blur_sigma(c, lt: float, size: float) -> float:
+    """How blurred (gaussian sigma in px) a title coming into or going out of focus is at clip time `lt`: from
+    BLUR x the font size, easing out to sharp as it comes in; the same backwards as it goes out. CSS blur() takes the
+    same number (`blurAt` in the editor)."""
+    s = 0.0
+    if c.fade_in > 0 and c.in_style == "blur" and lt < c.fade_in:
+        s = max(s, (1 - max(0.0, lt) / c.fade_in) ** 2)
+    if c.fade_out > 0 and c.out_style == "blur" and lt > c.duration - c.fade_out:
+        s = max(s, (min(1.0, (lt - (c.duration - c.fade_out)) / c.fade_out)) ** 2)
+    return BLUR * size * s
+
+
+def blur_commands(c, size: float, FPS: int, name: str = "gblur") -> str:
+    """sendcmd lines setting a title's blur once a frame while it comes into or goes out of focus ("" if it doesn't)."""
+    if not ((c.fade_in > 0 and c.in_style == "blur") or (c.fade_out > 0 and c.out_style == "blur")):
+        return ""
+    times = set()
+    if c.fade_in > 0 and c.in_style == "blur":
+        times |= {i / FPS for i in range(int(c.fade_in * FPS) + 2)}
+    if c.fade_out > 0 and c.out_style == "blur":
+        st = c.duration - c.fade_out
+        times |= {st + i / FPS for i in range(-1, int(c.fade_out * FPS) + 2)}
+    return ";".join(f"{t:.4f} {name} sigma {blur_sigma(c, t, size):.2f}" for t in sorted(times) if t >= 0)
 
 
 def flicker_expr(c, lt: str) -> str:

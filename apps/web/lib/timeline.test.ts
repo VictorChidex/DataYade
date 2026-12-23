@@ -1172,3 +1172,11 @@ test("titles rise in word by word, on the export's times", () => {
   assert.equal(d.opacity, 0); assert.equal(d.dy, 0.6);
   assert.ok(T.TITLE_ONLY.includes("rise") && T.TITLE_IN_STYLES.rise === "Rise word by word" && !T.TITLE_OUT_STYLES.rise);
 });
+
+test("titles blur into and out of focus, as the export does", () => {
+  const c = { id: "b", start: 2, duration: 3, fade_in: 1, fade_out: 1, in_style: "blur", out_style: "blur", text: { content: "x" } } as unknown as T.Clip;
+  assert.equal(T.blurAt(c, 2), 0.25); assert.equal(T.blurAt(c, 2.5), 0.25 * 0.25); assert.equal(T.blurAt(c, 3.5), 0);
+  assert.equal(T.blurAt(c, 4.5), 0.25 * 0.25); assert.equal(T.blurAt({ ...c, in_style: "fade" } as T.Clip, 2), 0);
+  assert.equal(T.clipMotion(c, 2.5).opacity, 0.5); assert.equal(T.clipMotion(c, 4.5).opacity, 0.5);
+  assert.ok(T.TITLE_ONLY.includes("blur") && T.TITLE_IN_STYLES.blur && T.TITLE_OUT_STYLES.blur && !T.OUT_STYLES.blur);
+});

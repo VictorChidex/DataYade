@@ -51,6 +51,15 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Titles that blur into and out of focus (v1.207.0, typography phase 4c)
+- **Model:** `in_style` and `out_style` "blur" (titles only).
+- **Export:** `blur_sigma` gives the blur at any moment (0.25 x the font size x (1-u)², the same backwards going out). `blur_commands` sets it once a frame on the title's own `gblur@t<k>` through `sendcmd`. The title fades in or out with it.
+- **Preview:** `blurAt` (em) feeds CSS `filter: blur()`, and `clipMotion` fades the title with it.
+- **Checked:**
+  - `test_canva_motion.py::test_blur_in_and_out` checks the curve and the commands, and in an export the title is fainter and more spread out at 0.3 s and 2.8 s than when sharp.
+  - A web test checks the same curve.
+  - In the browser, "Stomp!" in the Canva test project came into focus over 0.5 s, the same in the preview and the export (`docs/guide/36`).
+
 ## Titles that rise in word by word (v1.206.0, typography phase 4c)
 - **Model:** `in_style` "rise" (titles only).
 - **Export:** `rise_tiles` cuts the title's layer into one tile per word: each line's band is split half-way through the spaces, so the tiles cover the whole layer. `rise_times` gives each word its start and length. `_rise` lays every tile on a clear frame with its own alpha fade and an easing lift, then the usual fades, turning and slides follow. More than 60 tiles fall back to word by word.

@@ -141,3 +141,24 @@ def test_rise_word_by_word(ctx):
     assert w[1][1][1] > 30 and w[1][2][1] == 0, w[1]                                # the second is on its way, the third not yet
     assert w[1][1][0] > w[1][0][0] + 4, w[1]                                        # ... and still lower than the first (about 7 px)
     assert abs(w[2][0][0] - w[2][2][0]) < 1 and abs(w[2][0][0] - H / 2) < 6, w[2]   # all landed on one line
+
+
+def test_blur_in_and_out(ctx):
+    from app.renderer import blur_commands, blur_sigma
+    from app.timeline import Clip
+    c = Clip.model_validate({"id": "b", "start": 0, "duration": 3, "fade_in": 1, "fade_out": 1, "in_style": "blur", "out_style": "blur",
+                             "text": {"content": "x"}})
+    assert blur_sigma(c, 0, 100) == 25 and blur_sigma(c, 0.5, 100) == 25 * 0.25 and blur_sigma(c, 1.5, 100) == 0
+    assert blur_sigma(c, 2.5, 100) == 25 * 0.25 and blur_sigma(c, 3, 100) == 25
+    cmds = blur_commands(c, 100, 10, "gblur@t3").split(";")
+    assert cmds[0] == "0.0000 gblur@t3 sigma 25.00" and "1.0000 gblur@t3 sigma 0.00" in cmds and cmds[-1].endswith("sigma 25.00")
+    clip = {"id": "B", "start": 0, "duration": 3, "fade_in": 1, "out_style": "blur", "fade_out": 1, "in_style": "blur",
+            "text": {"content": "HH", "size": 160, "position": "center", "box": False}}
+    fuzzy, sharp, going = _export(ctx, [{"id": "t", "kind": "text", "clips": [clip]}], at=(0.3, 1.5, 2.8))
+    peak = lambda fr: max(fr[i] for i in range(0, len(fr), 3))   # noqa: E731
+    def soft(fr):   # how spread out the letters are, whatever their brightness: faint fringe over solid middle
+        p, g = peak(fr), [fr[i] for i in range(0, len(fr), 3)]
+        return sum(v > 0.1 * p for v in g) / max(1, sum(v > 0.6 * p for v in g))
+    assert peak(sharp) > 200 and peak(fuzzy) < 0.75 * peak(sharp), (peak(fuzzy), peak(sharp))   # fading in
+    assert soft(fuzzy) > 1.5 * soft(sharp), (soft(fuzzy), soft(sharp))                              # ... out of focus
+    assert peak(going) < 0.75 * peak(sharp) and soft(going) > 1.5 * soft(sharp), (soft(going), soft(sharp))

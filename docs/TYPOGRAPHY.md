@@ -291,6 +291,8 @@ Phase 4b (above) built rotating titles and bounce.
 - "Rise word by word" (Canva's Ascend) comes in one word at a time: each fades in while coming up 0.6 of the font size, easing out. Each word takes 40% of the time, and the last one lands at the end.
 - The export cuts the title into word tiles (`rise_tiles`) and moves each one. The preview moves each word as an inline block (`riseWords`).
 
+- Blur (v1.207.0): titles come into focus and go out of focus. The blur's sigma is 0.25 of the font size and eases to sharp; it is CSS blur() in the preview and a gblur changed once a frame in the export.
+
 ### Next phase
-- per-letter fade and blur in;
+- per-letter fade;
 - spoken-word captions with animations.
