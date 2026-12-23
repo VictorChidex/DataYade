@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.226.0 — Gradient titles keep their gradient while words rise and letters fade
+- In the preview, a gradient title that comes in word by word ("Rise word by word") or letter by letter now shows its gradient on every moving word and fading letter, each carrying its own part of the one gradient, as the export does. Before, it showed in its plain colour until it had arrived.
+
 ## 1.225.0 — Gradient titles keep their gradient while they wipe
 - In the preview, a gradient title that wipes in or out (a plain wipe, a colour-band wipe or a circle) now shows its gradient through the wipe, as the export does. Before, it showed in its plain colour until the wipe ended.
 

@@ -44,7 +44,7 @@
   - Letter by letter (v1.208.0): the export works out each letter's place from an even spread across the line, so in very uneven words (a "W" next to an "i") the fade can run a little ahead or behind a letter. A title's box fades with its letters in the export; the preview keeps the box still.
   - Rise word by word (v1.206.0):
     - In the export, a title's box comes in piece by piece with its words; the preview keeps the box still.
-    - A gradient title shows plain while rising in the preview.
+    - On a title of several lines, the preview starts the later lines' words rising a little sooner than the export does.
     - Titles with more than 60 pieces (words, plus lines with no words) appear word by word instead, without rising.
     - Each word is cut out half-way through the spaces around it, so a long outline or glow from one word can ride along with the next.
   - Captions that highlight the spoken word don't turn, wipe, reveal their words or move while they show (in and out motion works since v1.215.0).

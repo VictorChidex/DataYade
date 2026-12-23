@@ -63,6 +63,13 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Gradient titles keep their gradient while words rise and letters fade (v1.226.0)
+- **Editor:** while a gradient title rises or fades in pieces, the gradient overlay draws the same pieces, with the same motion and opacity.
+  - Each piece is painted with a slice of the one gradient: `gradSlice` sizes the gradient to the whole block and shifts it by where the piece sits before any motion. The export also moves and fades pieces of the finished, gradient-filled title.
+  - The plain letters under those pieces are see-through, so a half-faded piece shows the gradient dimmed rather than greyed by white letters below. The export draws no letters under a gradient either.
+- **Checked:** in the browser, a two-line diagonal gradient title rising word by word and an across gradient fading letter by letter, compared with export frames at the same times. Colours matched mid-motion and when settled.
+  - Noted: the preview starts a later line's words rising a little sooner than the export (not new).
+
 ## Gradient titles keep their gradient while they wipe (v1.225.0)
 - **Editor:** the gradient overlay over a title's letters is no longer hidden during a wipe; it takes the same `clipPath` (`clipWipe(...).show`) as the title.
 - **Checked:** in the browser, three gradient titles mid-wipe (plain wipe right at 0.8 s, colour-band wipe on a boxed title at 2.8 s, circle at 4.8 s) were compared with frames of the export at the same times. The gradient, the cut edge and the white band matched.

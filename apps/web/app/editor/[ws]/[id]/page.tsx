@@ -137,6 +137,14 @@ export default function Editor() {
   const mediaUrl = useCallback((aid: string) => `${BASE}/workspaces/${ws}/assets/${aid}/${assetMap.get(aid)?.meta?.proxy === "ready" ? "proxy" : "content"}?t=${mtoken}`, [ws, mtoken, assetMap]);
   const commit = (next: T.Timeline) => setH(x => T.commit(x, next));
   const inkOf = useInk(fontList.fonts);   // letters' real height, so title boxes are the export's size
+  // A piece of a title (a rising word, a fading letter) painted with its slice of the gradient over the whole block: the
+  // gradient is the block's size, shifted by where the piece sits (its place before any motion).
+  const gradSlice = (el: HTMLElement | null) => {
+    const b = el?.offsetParent as HTMLElement | null;
+    if (!el || !b) return;
+    el.style.backgroundSize = `${b.offsetWidth}px ${b.offsetHeight}px`;
+    el.style.backgroundPosition = `${-el.offsetLeft}px ${-el.offsetTop}px`;
+  };
 
   // ---- load ----
   const loadAssets = useCallback(() => api<Asset[]>(`/workspaces/${ws}/assets`).then(setAssets), [ws]);
@@ -848,9 +856,9 @@ export default function Editor() {
                   : <>
                   <span data-testid={w ? "wiping" : undefined} className={w ? "relative inline-block" : undefined}>
                   <span style={{ ...T.boxBlockCss(c.text, inkOf(c.text), px => `${(px / 1080) * 100}cqh`), ...(w ? { display: "inline-block", clipPath: w.show } : {}) }}>{fading
-                    ? [...c.text.content].map((ch, k) => ch === "\n" ? ch : <span key={k} data-testid="fading-letter" style={{ opacity: fading[k] }}>{ch}</span>)
+                    ? [...c.text.content].map((ch, k) => ch === "\n" ? ch : <span key={k} data-testid="fading-letter" style={{ opacity: fading[k], ...(T.gradientCss(c.text!) ? { color: "transparent" } : {}) }}>{ch}</span>)
                     : rising
-                    ? rising.map((p, k) => p.word ? <span key={k} data-testid="rising-word" style={{ display: "inline-block", transform: `translateY(${p.dy}em)`, opacity: p.opacity }}>{p.s}</span> : p.s)
+                    ? rising.map((p, k) => p.word ? <span key={k} data-testid="rising-word" style={{ display: "inline-block", transform: `translateY(${p.dy}em)`, opacity: p.opacity, ...(T.gradientCss(c.text!) ? { color: "transparent" } : {}) }}>{p.s}</span> : p.s)
                     : typed < c.text.content.length
                     ? <>{c.text.content.slice(0, typed)}<span data-testid="untyped" style={{ visibility: "hidden" }}>{c.text.content.slice(typed)}</span></>
                     : T.highlightPieces(c, t).map(([s, hi], k) => hi
@@ -858,8 +866,14 @@ export default function Editor() {
                   {w?.band && <span aria-hidden data-testid="wipe-band" className="absolute inset-0" style={{ background: w.color, clipPath: w.band }} />}</span></>}
                   {/* one block (not one strip per line), so a gradient spreads over every line as the export spreads it, padded as
                       the title's box pads its letters, and cut by a wipe as the title is */}
-                  {T.gradientCss(c.text) && !rising && !fading && editing?.id !== c.id && <div aria-hidden data-testid="gradient-letters" className="pointer-events-none absolute inset-0" style={{ textShadow: "none" }}>
-                    <span style={{ ...T.gradientCss(c.text), display: "inline-block", ...(c.text.box ? { padding: T.boxBlockCss(c.text, inkOf(c.text), px => `${(px / 1080) * 100}cqh`).padding } : {}), ...(w ? { clipPath: w.show } : {}) }}>{c.text.content.slice(0, typed)}<span style={{ visibility: "hidden" }}>{c.text.content.slice(typed)}</span></span></div>}</div>); })())}
+                  {T.gradientCss(c.text) && editing?.id !== c.id && <div aria-hidden data-testid="gradient-letters" className="pointer-events-none absolute inset-0" style={{ textShadow: "none" }}>
+                    <span style={{ ...(rising || fading ? { position: "relative", color: "transparent" } : T.gradientCss(c.text)), display: "inline-block", ...(c.text.box ? { padding: T.boxBlockCss(c.text, inkOf(c.text), px => `${(px / 1080) * 100}cqh`).padding } : {}), ...(w ? { clipPath: w.show } : {}) }}>{fading
+                    // rising words and fading letters carry their own slice of the one gradient, as in the export (it moves
+                    // and fades pieces of the finished title)
+                    ? [...c.text.content].map((ch, k) => ch === "\n" ? ch : <span key={k} ref={gradSlice} style={{ ...T.gradientCss(c.text!), opacity: fading[k] }}>{ch}</span>)
+                    : rising
+                    ? rising.map((p, k) => p.word ? <span key={k} ref={gradSlice} style={{ ...T.gradientCss(c.text!), display: "inline-block", transform: `translateY(${p.dy}em)`, opacity: p.opacity }}>{p.s}</span> : p.s)
+                    : <>{c.text.content.slice(0, typed)}<span style={{ visibility: "hidden" }}>{c.text.content.slice(typed)}</span></>}</span></div>}</div>); })())}
               {nudgeTip && <div data-testid="nudge-tip" className="absolute right-2 top-2 rounded bg-black/80 px-1.5 py-0.5 text-[11px] text-white">{nudgeTip}</div>}
             </div>
           </div>
