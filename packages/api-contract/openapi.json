@@ -8557,6 +8557,57 @@
     ]
    }
   },
+  "/api/v1/workspaces/{workspace_id}/fonts": {
+   "get": {
+    "description": "Fonts a text clip can use (those installed on this server), grouped by kind, with the styles each family has.",
+    "operationId": "text_fonts_api_v1_workspaces__workspace_id__fonts_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Text Fonts",
+    "tags": [
+     "render"
+    ]
+   }
+  },
   "/api/v1/workspaces/{workspace_id}/images": {
    "get": {
     "description": "Whether this server can make pictures (and why not), this month's count and the latest jobs.",

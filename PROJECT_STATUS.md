@@ -51,6 +51,38 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Fonts for titles, export percentage, exports that survive a restart (v1.196.0)
+**Title fonts:**
+- The title panel has a font picker with 27 families that ship with Windows, grouped by kind:
+  - classic serif: Times New Roman, Georgia, Palatino, Cambria, Constantia;
+  - modern sans: Arial, Segoe UI, Calibri, Verdana, Tahoma, Trebuchet, Candara, Corbel, Franklin Gothic, Bahnschrift;
+  - bold display: Impact, Arial Black;
+  - handwriting: Segoe Script, Segoe Print, Ink Free, Gabriola, Comic Sans, MV Boli;
+  - typewriter: Courier New, Consolas, Lucida Console, Cascadia Code.
+- B and I buttons make a title bold and italic, using the family's real bold and italic files.
+- The preview and the export use the same font, including word-highlighted captions. "Apply this look to all titles" copies the font too.
+- Nothing is downloaded: the list (`GET /workspaces/{id}/fonts`) has only what's installed where exports are made.
+
+**Export percentage:** the export bar reads, for example, "Exporting 37% · about 1 min left", then "Export done: 100%". It also shows "waiting: 2 exports ahead of yours" while queued.
+
+**Exports and a restart:** a restart used to fail every export that was running or waiting. Now:
+- waiting exports keep their place;
+- a running export starts again from the beginning, once (a second interruption fails it);
+- the worker starts straight away;
+- the half-made file is thrown away, and the re-run writes to new file names, so an FFmpeg left over from the stopped server can't get in its way;
+- the re-run isn't charged twice.
+
+**Checked:**
+- **API tests:** `test_fonts.py` and `test_job_recovery.py`.
+- **Web tests:** `lib/fonts.test.ts`, `lib/exportProgress.test.ts`, and the restyle test.
+- **Browser check, restart:** I stopped the API in the middle of a 90 s 1080p export started in the editor, then started it again. The editor's export finished on its own (90.0 s, 1920×1080, no decode errors), was charged once and left no files behind.
+- **Browser check, fonts and percentage:**
+  - a project with titles in Times New Roman, Segoe Script, bold Courier New and Impact showed each font in the preview;
+  - switching one to Georgia italic in the panel changed it at once;
+  - exporting showed 2% → 20% → 32% with the time left, then "Export done: 100%";
+  - a frame of the exported video showed all four fonts as in the preview.
+- The test projects and exports were deleted afterwards.
+
 ## Production test run (v1.195.0)
 A production-level test of the whole app on this PC. Full results are in docs/PRODUCTION_TEST_REPORT.md.
 

@@ -872,6 +872,8 @@ test("text nudge: centre, clamping, labels and restyle", () => {
   const r = T.restyleTrack(tl, "a");
   assert.equal(r.tracks[0].clips[1].text!.offset_y, -0.2, "Match style copies the nudge too");
   assert.equal(r.tracks[0].clips[1].text!.content, "B");
+  const fancy = T.restyleTrack(T.setText(tl, "a", { font: "georgia", bold: true, italic: true }), "a");
+  assert.deepEqual([fancy.tracks[0].clips[1].text!.font, fancy.tracks[0].clips[1].text!.bold, fancy.tracks[0].clips[1].text!.italic], ["georgia", true, true], "and the font");
 });
 
 test("dragging a title on the preview", () => {

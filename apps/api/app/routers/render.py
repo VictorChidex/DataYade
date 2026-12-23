@@ -53,6 +53,14 @@ def loudness_targets():
     return [{"key": k, "lufs": v[0], "true_peak": v[1], "label": v[2]} for k, v in LOUDNESS.items()]
 
 
+@router.get("/fonts")
+def text_fonts(workspace_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Fonts a text clip can use (those installed on this server), grouped by kind, with the styles each family has."""
+    from .. import fonts
+    require_role(db, user, workspace_id, "viewer")
+    return {"categories": list(fonts.CATEGORIES), "fonts": fonts.available()}
+
+
 @router.post("/projects/{project_id}/render", response_model=JobOut, status_code=202)
 def render(workspace_id: str, project_id: str, body: RenderIn, user: User = Depends(current_user),
            idempotency_key: str | None = Header(default=None, max_length=64),

@@ -1,5 +1,7 @@
 // Pure timeline-editing logic (no React, no imports) so it is unit-testable with `node --test`.
 export type TextSpec = { content: string; size: number; color: string; position: "top" | "center" | "bottom"; box: boolean; outline?: number; outline_color?: string; shadow?: number; offset_y?: number;
+  /** Font family key from the server's list ("" or absent: the default font), and its style. */
+  font?: string; bold?: boolean; italic?: boolean;
   /** Colour of the word being spoken ("" or absent: no highlight). Needs `words`. */
   highlight?: string;
   /** When each word of `content` is spoken, [start, end] in the title's own time (in_point-based, so trims and splits keep it). */
@@ -662,13 +664,13 @@ export function setFitAll(tl: Timeline, fit: "contain" | "cover"): Timeline {
 }
 
 
-/** Copy one title's look (size, colour, position, box, outline, shadow, nudge, spoken-word highlight colour) onto every title on the
+/** Copy one title's look (font and style, size, colour, position, box, outline, shadow, nudge, spoken-word highlight colour) onto every title on the
  * same track; the words and their timings stay as they are (a title without timings gets the colour but shows no highlight). */
 export function restyleTrack(tl: Timeline, id: string): Timeline {
   const f = findClip(tl, id);
   if (!f || f.track.locked || f.track.kind !== "text" || !f.clip.text) return tl;
-  const { size, color, position, box, outline, outline_color, shadow, offset_y, highlight } = f.clip.text;
-  return { ...tl, tracks: tl.tracks.map(t => (t.id !== f.track.id ? t : { ...t, clips: t.clips.map(c => (c.text ? { ...c, text: { ...c.text, size, color, position, box, outline, outline_color, shadow, offset_y, highlight: highlight ?? "" } } : c)) })) };
+  const { size, color, position, box, outline, outline_color, shadow, offset_y, highlight, font, bold, italic } = f.clip.text;
+  return { ...tl, tracks: tl.tracks.map(t => (t.id !== f.track.id ? t : { ...t, clips: t.clips.map(c => (c.text ? { ...c, text: { ...c.text, size, color, position, box, outline, outline_color, shadow, offset_y, highlight: highlight ?? "", font: font ?? "", bold: !!bold, italic: !!italic } } : c)) })) };
 }
 
 

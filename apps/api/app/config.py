@@ -70,6 +70,7 @@ class Settings(BaseSettings):
     # AI audio (see app/aiaudio.py): Kokoro voice model files and the DeepFilterNet clean-up program
     voice_model_dir: Path = ROOT / "data" / "models" / "kokoro"
     tools_dir: Path = ROOT / "data" / "tools"
+    fonts_dir: str = ""   # an extra folder searched first for the text fonts (app/fonts.py); the system's fonts folder otherwise
     deepfilter_bin: str = ""
     # Retention (days). Operational records are purged on a schedule; user content is kept until its owner deletes it.
     retention_audit_days: int = 365

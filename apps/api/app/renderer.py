@@ -7,6 +7,7 @@ import subprocess
 from functools import lru_cache
 from dataclasses import dataclass
 
+from . import fonts
 from .timeline import Timeline
 
 _NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -130,13 +131,14 @@ def _ass_text(s: str) -> str:
     return s.replace("\\", "\u2216").replace("{", "(").replace("}", ")").replace("\n", "\\N")
 
 
-def highlight_ass(clips, W: int, H: int, family: str, cell: float, shift: float = 0.0) -> str:
+def highlight_ass(clips, W: int, H: int, family: str, cell: float, shift: float = 0.0, metrics=None) -> str:
     """Captions with the spoken word highlighted, as an ASS subtitle file for libass. Each clip gets its own style
     (size, colour, box or outline and shadow, as drawtext would draw it) and one event per stretch of time: the line
     with one word coloured while it is said, the plain line between words."""
     styles, events = [], []
     for k, c in enumerate(clips):
         sp = c.text
+        fam, cl, sh = metrics(c) if metrics else (family, cell, shift)   # each clip's own font, when it has one
         px = sp.size * H / 1080
         if sp.box:
             # style 4: one box for the whole line in BackColour (style 3 boxes each colour run, and the overlaps show)
@@ -144,9 +146,10 @@ def highlight_ass(clips, W: int, H: int, family: str, cell: float, shift: float 
         else:
             border, outline, oc = 1, (max(1.0, sp.outline * H / 1080) if sp.outline else 0.0), _ass_color(sp.outline_color)
             shadow = max(1.0, sp.shadow * H / 1080) if sp.shadow else 0.0
-        styles.append(f"Style: c{k},{family},{px * cell:.1f},{_ass_color(sp.color)},{_ass_color(sp.color)},{oc},{_ass_color('#000000', 0x73 if sp.box else 0x40)},"
-                      f"0,0,0,0,100,100,0,0,{border},{outline:.1f},{shadow:.1f},5,0,0,0,1")
-        y = H * ({"top": 0.12, "center": 0.5, "bottom": 0.88}[sp.position] + sp.offset_y) - shift * px
+        b, i = (-1 if getattr(sp, "bold", False) else 0), (-1 if getattr(sp, "italic", False) else 0)
+        styles.append(f"Style: c{k},{fam},{px * cl:.1f},{_ass_color(sp.color)},{_ass_color(sp.color)},{oc},{_ass_color('#000000', 0x73 if sp.box else 0x40)},"
+                      f"{b},{i},0,0,100,100,0,0,{border},{outline:.1f},{shadow:.1f},5,0,0,0,1")
+        y = H * ({"top": 0.12, "center": 0.5, "bottom": 0.88}[sp.position] + sp.offset_y) - sh * px
         parts = [p for p in re.split(r"(\s+)", sp.content) if p]
         speed = c.speed or 1.0
         end = c.start + c.duration
@@ -484,18 +487,27 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
             if sp.shadow:
                 off = max(1.0, sp.shadow * H / 1080)
                 deco += f":shadowx={off:.1f}:shadowy={off:.1f}:shadowcolor=black@0.75"
-            f.append(f"[{last}]drawtext=fontfile='{_fpath(font)}':textfile='{_fpath(tf)}':expansion=none:"
+            ff = fonts.path(sp.font, sp.bold, sp.italic) if sp.font else None
+            ff = ff or font   # the default font when none was chosen, or the chosen one isn't installed here
+            f.append(f"[{last}]drawtext=fontfile='{_fpath(ff)}':textfile='{_fpath(tf)}':expansion=none:"
                      f"fontsize={sp.size * H / 1080:.1f}:fontcolor=0x{sp.color[1:]}:x=(w-text_w)/2:y={y}-text_h/2:{'text_align=C:' if chr(10) in sp.content else ''}"
                      f"enable='between(t,{c.start:.3f},{c.start + c.duration:.3f})'{box}{deco}[t{k}]")
             last = f"t{k}"
         if lit:  # spoken-word highlight: libass lays the line out once and colours one word at a time
-            fonts = os.path.join(workdir, "fonts")
-            os.makedirs(fonts, exist_ok=True)
-            shutil.copy(font, os.path.join(fonts, os.path.basename(font)))
+            fontdir = os.path.join(workdir, "fonts")
+            os.makedirs(fontdir, exist_ok=True)
+            files = {c.id: (fonts.path(c.text.font, c.text.bold, c.text.italic) if c.text.font else None) or font for c in lit}
+            for src in {font, *files.values()}:
+                shutil.copy(src, os.path.join(fontdir, os.path.basename(src)))
+            # libass picks the face by family name and the style's bold/italic flags from the files in fontdir; the
+            # regular file is copied too so a family's other styles can be found next to it
+            for c in lit:
+                if c.text.font and (reg := fonts.path(c.text.font)):
+                    shutil.copy(reg, os.path.join(fontdir, os.path.basename(reg)))
             af = os.path.join(workdir, "highlight.ass")
             with open(af, "w", encoding="utf-8", newline="\n") as fh:
-                fh.write(highlight_ass(lit, W, H, *font_metrics(font)))
-            f.append(f"[{last}]subtitles=filename='{_fpath(af)}':fontsdir='{_fpath(fonts)}'[hl]")
+                fh.write(highlight_ass(lit, W, H, *font_metrics(font), metrics=lambda c: font_metrics(files[c.id])))
+            f.append(f"[{last}]subtitles=filename='{_fpath(af)}':fontsdir='{_fpath(fontdir)}'[hl]")
             last = "hl"
     # A silent bed guarantees the audio stream spans the full duration.
     f.append(f"anullsrc=r=48000:cl=stereo,atrim=duration={dur:.3f}[bed]")

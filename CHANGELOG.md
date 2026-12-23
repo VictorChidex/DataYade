@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.196.0 — Title fonts, export percentage, exports that survive a restart
+- Titles can use 27 fonts (classic serif, modern sans, bold display, handwriting, typewriter), with bold and italic, in the preview and the export.
+- The export bar shows the percentage and roughly how long is left.
+- After a server restart, waiting exports stay queued and a running one starts again by itself (once).
+
 ## 1.195.0 — Production test run
 - Ran a production-level test (docs/PRODUCTION_TEST_REPORT.md) and added `scripts/prod-check.py` to repeat it.
 - The API's interactive docs and route map are no longer served in production.

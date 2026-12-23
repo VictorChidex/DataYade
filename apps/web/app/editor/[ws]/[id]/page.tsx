@@ -23,6 +23,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, Asset, BASE, ensureSession, Project } from "@/lib/api";
 import * as T from "@/lib/timeline";
 import { exportNotice, notify } from "@/lib/native";
+import { exportLabel, nextSeen, type Seen } from "@/lib/exportProgress";
+import { DEFAULT_FONT_CSS, fontCss, fontGroups, styleNote, type FontList } from "@/lib/fonts";
 
 type Job = { id: string; status: string; progress: number; error: string; result_asset_id: string | null; ahead?: number };
 type Drag = { mode: "move" | "left" | "right"; id: string; x0: number; sx0: number; start0: number; base: T.Timeline; group?: string[]; moved?: boolean };
@@ -59,6 +61,9 @@ export default function Editor() {
   const [prefsLoaded, setPrefsLoaded] = useState(false); // state (not a ref) so saving only starts on the render after the saved values were applied
   const [msg, setMsg] = useState("");
   const [job, setJob] = useState<Job | null>(null);
+  const exportSeen = useRef<Seen | null>(null);   // where the time-left estimate starts
+  const [fontList, setFontList] = useState<FontList>({ categories: [], fonts: [] });
+  useEffect(() => { api<FontList>(`/workspaces/${ws}/fonts`).then(setFontList).catch(() => {}); }, [ws]);
   const clipboard = useRef<T.ClipboardItem | T.GroupClipboard | null>(null);
   const [withChapters, setWithChapters] = useState(true);
   const [loudness, setLoudness] = useState("");   // export loudness target, remembered in this browser
@@ -186,7 +191,7 @@ export default function Editor() {
   }, [dirty]);
 
   async function render(range?: [number, number]) {
-    setMsg(""); setJob(null);
+    setMsg(""); setJob(null); exportSeen.current = null;
     if (dirty && !(await save())) return;
     try {
       const j = await api<Job>(`/workspaces/${ws}/projects/${id}/render`, { method: "POST", body: JSON.stringify({ format: exportFmt, chapters: withChapters, loudness, artist: artist.trim(), ...(exportFmt === "mp3" && cover && assets.some(a => a.id === cover) ? { cover_asset_id: cover } : {}), ...(range ? { start: range[0], end: range[1] } : {}) }), headers: { "Idempotency-Key": crypto.randomUUID() } });
@@ -200,6 +205,7 @@ export default function Editor() {
       if (j) {
         const n = exportNotice(job.status, j.status, project?.name ?? "", j.error);
         if (n) notify(n.title, n.body);  // desktop app only; nothing happens on the web
+        exportSeen.current = nextSeen(exportSeen.current, j, Date.now());
         setJob(j); if (j.status === "done") loadAssets();
       }
     }, 700);
@@ -607,8 +613,9 @@ export default function Editor() {
 
       {job && (
         <div className="flex items-center gap-3 border-b border-line bg-raised px-3 py-1.5 text-xs" role="status">
-          <span>Export: {job.status}{job.status === "queued" && job.ahead ? ` (${job.ahead} export${job.ahead === 1 ? "" : "s"} ahead of yours)` : ""}</span>
-          <div className="h-1.5 w-48 rounded bg-bg"><div className="h-full rounded bg-ok" style={{ width: `${job.progress * 100}%` }} /></div>
+          <span className="tabular-nums" data-testid="export-progress">{exportLabel(job, exportSeen.current, Date.now())}</span>
+          <div className="h-1.5 w-48 rounded bg-bg" role="progressbar" aria-label="Export progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(job.progress * 100)}>
+            <div className="h-full rounded bg-ok transition-[width] duration-500" style={{ width: `${job.progress * 100}%` }} /></div>
           {["queued", "running"].includes(job.status) && <button className="underline" onClick={() => api(`/workspaces/${ws}/jobs/${job.id}/cancel`, { method: "POST" })}>Cancel</button>}
           {job.status === "failed" && <span className="text-accent">{job.error.slice(0, 160)}</span>}
           {job.status === "done" && job.result_asset_id && <a className="text-ok underline" href={downloadUrl(job.result_asset_id)} download target="_blank">Download render</a>}
@@ -677,7 +684,7 @@ export default function Editor() {
               {T.activeTexts(tl, t).map(c => c.text && (
                 <div key={c.id} data-testid="preview-title" data-clip-id={c.id} title="Drag up or down to move this title"
                   onMouseDown={e => onTitleDown(e, c)}
-                  className={`pointer-events-auto absolute left-0 right-0 cursor-ns-resize select-none whitespace-pre-wrap text-center leading-tight ${sel === c.id ? "outline outline-1 outline-dashed outline-white/60" : ""}`} style={{ top: `${T.textCentre(c.text) * 100}%`, transform: "translateY(-50%)", fontSize: `${(c.text.size / 1080) * 100}cqh`, color: c.text.color, fontFamily: "Arial, sans-serif", textShadow: T.textShadowCss(c.text, px => `${(px / 1080) * 100}cqh`) }}>
+                  className={`pointer-events-auto absolute left-0 right-0 cursor-ns-resize select-none whitespace-pre-wrap text-center leading-tight ${sel === c.id ? "outline outline-1 outline-dashed outline-white/60" : ""}`} style={{ top: `${T.textCentre(c.text) * 100}%`, transform: "translateY(-50%)", fontSize: `${(c.text.size / 1080) * 100}cqh`, color: c.text.color, fontFamily: fontCss(fontList.fonts, c.text.font), fontWeight: c.text.bold ? 700 : 400, fontStyle: c.text.italic ? "italic" : "normal", textShadow: T.textShadowCss(c.text, px => `${(px / 1080) * 100}cqh`) }}>
                   <span style={c.text.box ? { background: "#0008", padding: "0.1em 0.3em" } : undefined}>{T.highlightPieces(c, t).map(([s, hi], k) => hi
                     ? <span key={k} data-testid="spoken-word" style={{ color: c.text!.highlight }}>{s}</span> : s)}</span></div>))}
               {nudgeTip && <div data-testid="nudge-tip" className="absolute right-2 top-2 rounded bg-black/80 px-1.5 py-0.5 text-[11px] text-white">Nudge {nudgeTip}</div>}
@@ -745,6 +752,17 @@ export default function Editor() {
               {selInfo.clip.text && (() => { const tx = selInfo.clip.text, id = selInfo.clip.id; const up = (p: Partial<T.TextSpec>) => commit(T.setText(h.present, id, p)); return (
                 <div className="space-y-2">
                   <textarea aria-label="Title text" className="w-full rounded border border-line bg-raised p-1" rows={3} maxLength={500} value={tx.content} onChange={e => up({ content: e.target.value || " " })} />
+                  <div className="flex items-center gap-1" data-testid="title-font">
+                    <select aria-label="Font" className="min-w-0 flex-1 rounded border border-line bg-raised p-1" value={fontList.fonts.some(f => f.key === tx.font) ? tx.font : ""}
+                      style={{ fontFamily: fontCss(fontList.fonts, tx.font) }} onChange={e => up({ font: e.target.value })}>
+                      <option value="" style={{ fontFamily: DEFAULT_FONT_CSS }}>Default (Arial)</option>
+                      {fontGroups(fontList).map(g => <optgroup key={g.category} label={g.category}>
+                        {g.fonts.map(f => <option key={f.key} value={f.key} style={{ fontFamily: f.css }}>{f.name}</option>)}</optgroup>)}
+                    </select>
+                    <button aria-label="Bold" aria-pressed={!!tx.bold} title="Bold" className={`w-7 rounded border border-line py-1 font-bold ${tx.bold ? "bg-accent text-black" : "bg-raised"}`} onClick={() => up({ bold: !tx.bold })}>B</button>
+                    <button aria-label="Italic" aria-pressed={!!tx.italic} title="Italic" className={`w-7 rounded border border-line py-1 italic ${tx.italic ? "bg-accent text-black" : "bg-raised"}`} onClick={() => up({ italic: !tx.italic })}>I</button>
+                  </div>
+                  {!!styleNote(fontList.fonts.find(f => f.key === tx.font), !!tx.bold, !!tx.italic) && <p className="text-[11px] text-mute">{styleNote(fontList.fonts.find(f => f.key === tx.font), !!tx.bold, !!tx.italic)}</p>}
                   <label className="block">Size {tx.size}<input type="range" min={20} max={200} value={tx.size} className="w-full" onChange={e => up({ size: +e.target.value })} /></label>
                   <label className="flex items-center gap-2">Color <input type="color" value={tx.color} onChange={e => up({ color: e.target.value })} /></label>
                   <select aria-label="Position" className="w-full rounded border border-line bg-raised p-1" value={tx.position} onChange={e => up({ position: e.target.value as T.TextSpec["position"] })}>
@@ -763,7 +781,7 @@ export default function Editor() {
                       {!!tx.highlight && <input aria-label="Highlight colour" type="color" value={tx.highlight} onChange={e => up({ highlight: e.target.value })} />}</label>
                     {!!T.highlightProblem(tx) && <p role="status" className="text-[11px] text-amber-300">{T.highlightProblem(tx)}</p>}</div>}
                   <label className="block">Shadow {tx.shadow ?? 0}<input aria-label="Shadow offset" type="range" min={0} max={12} value={tx.shadow ?? 0} className="w-full" onChange={e => up({ shadow: +e.target.value })} /></label>
-                  {selInfo.track.clips.length > 1 && <button className={btn + " w-full"} title="Gives every title on this track the same size, colour, position, box and word highlight as this one. The words stay as they are." onClick={() => { commit(T.restyleTrack(h.present, id)); setMsg(`Applied this look to ${selInfo.track.clips.length} titles`); }}>Apply this look to all {selInfo.track.clips.length} titles on the track</button>}
+                  {selInfo.track.clips.length > 1 && <button className={btn + " w-full"} title="Gives every title on this track the same font, size, colour, position, box and word highlight as this one. The words stay as they are." onClick={() => { commit(T.restyleTrack(h.present, id)); setMsg(`Applied this look to ${selInfo.track.clips.length} titles`); }}>Apply this look to all {selInfo.track.clips.length} titles on the track</button>}
                 </div>); })()}
               {!selInfo.clip.text && <>
               <label className="block">Speed

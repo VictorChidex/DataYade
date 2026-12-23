@@ -29,12 +29,48 @@ _lock = threading.Lock()
 _NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
-def recover_stale() -> None:
-    """Jobs left 'running' by a crash are marked failed so users can retry."""
+MAX_RESTARTS = 1   # an export interrupted by a restart runs again this many times; a further interruption fails it
+
+
+def recover_stale() -> int:
+    """After a restart: exports still waiting stay in the queue; one that was running goes back in the queue and starts
+    again from the beginning (its half-made file is thrown away), at most MAX_RESTARTS times, so an export that keeps
+    bringing the server down can't loop forever. Exports are only counted against the allowance when they finish, so a
+    re-run isn't charged twice. Returns how many are queued; the worker is woken for them."""
     with SessionLocal() as db:
         for j in db.query(Job).filter(Job.status.in_(["running", "queued"])).all():
-            j.status, j.error = "failed", "Interrupted by server restart"
+            if j.kind != "render":
+                j.status, j.error = "failed", "Interrupted by server restart"
+            elif j.status == "running":
+                n = int((j.params or {}).get("restarts", 0))
+                if n < MAX_RESTARTS:
+                    j.params = {**(j.params or {}), "restarts": n + 1}   # a new dict, so the JSON column saves
+                    j.status, j.progress, j.error = "queued", 0.0, ""
+                else:
+                    j.status, j.error = "failed", "Interrupted by a server restart again; start the export again"
+                    j.finished_at = datetime.now(timezone.utc)
+                _discard(j.id)
         db.commit()
+        waiting = db.query(Job).filter(Job.status == "queued", Job.kind == "render").count()
+    if waiting:
+        log.info("%d export(s) waiting after the restart; starting the worker", waiting)
+        submit("")
+    return waiting
+
+
+def _stem(job: Job) -> str:
+    n = int((job.params or {}).get("restarts", 0))
+    return job.id if not n else f"{job.id}-r{n}"
+
+
+def _discard(job_id: str) -> None:
+    """Throw away an interrupted export's half-made files. On Windows a file still held open (an FFmpeg left over from
+    the stopped server) can't be deleted: skip it; the disk sweep removes it later."""
+    for f in settings.render_dir.glob(f"{job_id}*"):
+        try:
+            shutil.rmtree(f) if f.is_dir() else f.unlink()
+        except OSError:
+            log.warning("could not remove %s yet (still in use?)", f.name)
 
 
 def queue(db) -> list[Job]:
@@ -140,7 +176,8 @@ def _run(job_id: str) -> None:
         if not job or job.status != "queued":
             return
         fmt = job.params.get("format", "mp4")  # mp4 (video) or mp3 / wav (sound only)
-        tmp = settings.render_dir / f"{job_id}.{fmt}"
+        stem = _stem(job)   # a re-run after a restart gets its own names: a left-over FFmpeg may still hold the old file
+        tmp = settings.render_dir / f"{stem}.{fmt}"
         if job_id in _cancel:
             _finish(db, job, "cancelled"); return
         job.status = "running"
@@ -156,7 +193,7 @@ def _run(job_id: str) -> None:
             if missing:
                 raise ValueError(f"Missing assets: {sorted(missing)}")
             enc, enc_args = pick_encoder(job.params.get("hardware", True))
-            workdir = settings.render_dir / f"{job_id}-work"
+            workdir = settings.render_dir / f"{stem}-work"
             workdir.mkdir(exist_ok=True)
             tl, refs = prepare_reversed(tl, refs, find_bin("ffmpeg"), str(workdir))   # long reversed clips, on disk first
             cmd, total = build_command(tl, refs, str(tmp), enc, enc_args, find_bin("ffmpeg"),
@@ -236,4 +273,4 @@ def _run(job_id: str) -> None:
                 _procs.pop(job_id, None)
                 _cancel.discard(job_id)
             tmp.unlink(missing_ok=True)
-            shutil.rmtree(settings.render_dir / f"{job_id}-work", ignore_errors=True)
+            shutil.rmtree(settings.render_dir / f"{stem}-work", ignore_errors=True)
