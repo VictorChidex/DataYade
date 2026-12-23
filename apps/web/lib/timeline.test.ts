@@ -1180,3 +1180,30 @@ test("titles blur into and out of focus, as the export does", () => {
   assert.equal(T.clipMotion(c, 2.5).opacity, 0.5); assert.equal(T.clipMotion(c, 4.5).opacity, 0.5);
   assert.ok(T.TITLE_ONLY.includes("blur") && T.TITLE_IN_STYLES.blur && T.TITLE_OUT_STYLES.blur && !T.OUT_STYLES.blur);
 });
+
+test("letters fade in and out one by one, on the export's times", () => {
+  const c = { id: "l", start: 0, duration: 3, fade_in: 1, fade_out: 1, in_style: "letters", out_style: "letters", text: { content: "ab\ncd" } } as unknown as T.Clip;
+  assert.equal(T.letterFades(c, 1.5), null);
+  const f = T.letterFades(c, 0.5)!;   // letters start at 0, 0.233, 0.467, 0.7 and take 0.3 s
+  assert.equal(f.length, 5); assert.equal(f[0], 1); assert.equal(f[2], 1, "the line break");
+  assert.ok(Math.abs(f[1] - 0.889) < 0.01 && Math.abs(f[3] - 0.111) < 0.01 && f[4] === 0, JSON.stringify(f));
+  const g = T.letterFades(c, 2.5)!;   // going out: the first letters leave first
+  assert.equal(g[0], 0); assert.equal(g[4], 1);
+  assert.ok(T.TITLE_IN_STYLES.letters && T.TITLE_OUT_STYLES.letters && T.TITLE_ONLY.includes("letters"));
+});
+
+test("a dragged title can go anywhere from top to bottom, changing its anchor when it must", () => {
+  assert.deepEqual(T.dragPlace("top", 0, 0.3), { position: "top", offset_y: 0.3 }, "within the nudge: keeps its anchor");
+  assert.deepEqual(T.dragPlace("top", 0, 0.7), { position: "bottom", offset_y: -0.06 }, "a top title dragged near the bottom");
+  assert.deepEqual(T.dragPlace("top", 0.1, 0.7), { position: "bottom", offset_y: 0.04 });
+  assert.deepEqual(T.dragPlace("bottom", 0, -0.78), { position: "top", offset_y: -0.02 });
+  assert.deepEqual(T.dragPlace("top", 0, 0.375), { position: "center", offset_y: 0 }, "snaps onto the middle line");
+  assert.deepEqual(T.dragPlace("bottom", 0, 0.5), { position: "bottom", offset_y: 0.09 }, "stays inside the picture (97%)");
+  assert.deepEqual(T.dragPlace("top", 0, -0.5), { position: "top", offset_y: -0.09 }, "and above 3%");
+  for (const [pos, start, dy] of [["top", 0, 0.81], ["center", -0.2, 0.6], ["bottom", 0.05, -0.9]] as const) {
+    const p = T.dragPlace(pos, start, dy);
+    assert.ok(Math.abs(T.textCentre(p) - Math.max(0.03, Math.min(0.97, T.textCentre({ position: pos, offset_y: start }) + dy))) < 0.006, `${pos} ${dy}`);
+  }
+  assert.equal(T.placeLabel({ position: "bottom", offset_y: -0.06 }), "Bottom, up 6%");
+  assert.equal(T.placeLabel({ position: "center", offset_y: 0 }), "Middle");
+});

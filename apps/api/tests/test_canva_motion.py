@@ -162,3 +162,17 @@ def test_blur_in_and_out(ctx):
     assert peak(sharp) > 200 and peak(fuzzy) < 0.75 * peak(sharp), (peak(fuzzy), peak(sharp))   # fading in
     assert soft(fuzzy) > 1.5 * soft(sharp), (soft(fuzzy), soft(sharp))                              # ... out of focus
     assert peak(going) < 0.75 * peak(sharp) and soft(going) > 1.5 * soft(sharp), (soft(going), soft(sharp))
+
+
+def test_letters_fade_one_by_one(ctx):
+    from app.renderer import letter_time
+    assert letter_time(0, 5, 1.0) == 0 and abs(letter_time(4, 5, 1.0) - 0.7) < 1e-9 and letter_time(0, 1, 1.0) == 0
+    clip = {"id": "L", "start": 0, "duration": 3, "fade_in": 1, "in_style": "letters", "fade_out": 1, "out_style": "letters",
+            "text": {"content": "HHHHHH", "size": 160, "position": "center", "box": False}}
+    early, done, going = _export(ctx, [{"id": "t", "kind": "text", "clips": [clip]}], at=(0.5, 1.5, 2.5))
+    full = _box(done)
+    a, b = full[2] - full[0] / 2, full[2] + full[0] / 2
+    left, right = (a, a + (b - a) / 3), (b - (b - a) / 3, b)
+    assert _box_in(early, *left, lo=150)[1] > 30 and _box_in(early, *right, lo=30)[1] == 0, (_box_in(early, *left), _box_in(early, *right))
+    assert _box_in(going, *left, lo=30)[1] == 0 and _box_in(going, *right, lo=150)[1] > 30   # first in, first out
+    assert _box_in(done, *left, lo=150)[1] > 30 and _box_in(done, *right, lo=150)[1] > 30

@@ -60,6 +60,8 @@ def _title_motion(f: list[str], k: int, c, layer: str, under: str, font_file: st
         layer = _reveal(f, k, c, layer, font_file, W, H, FPS)
     if c.fade_in > 0 and c.in_style == "rise":
         layer = _rise(f, k, c, layer, font_file, W, H, FPS)
+    if (c.fade_in > 0 and c.in_style == "letters") or (c.fade_out > 0 and c.out_style == "letters"):
+        layer = _letters(f, k, c, layer, font_file, W, H, FPS)
     if wiping(c):
         layer = _wipe(f, f"t{k}w", c, layer, bounds, W, H, FPS)
     blur = blur_commands(c, sp.size * H / 1080, FPS, f"gblur@t{k}")
@@ -239,6 +241,53 @@ def _rise(f: list[str], k: int, c, layer: str, font_file: str, W: int, H: int, F
         f.append(f"[{cur}][t{k}q{j}c]overlay=x={x}:y='{oy}':eof_action=pass[t{k}q{j + 1}b]")
         cur = f"t{k}q{j + 1}b"
     return cur
+
+
+LETTER_SPAN = 0.3   # how much of the time each letter takes to fade in or out
+
+
+def letter_time(j: float, n: int, dur: float) -> float:
+    """When letter `j` (of `n`, reading order) starts to fade, over `dur` seconds: evenly, the last ending at `dur`."""
+    return (dur - dur * LETTER_SPAN) * j / (n - 1) if n > 1 else 0.0
+
+
+def _letters(f: list[str], k: int, c, layer: str, font_file: str, W: int, H: int, FPS: int) -> str:
+    """Letters fade in (and/or out) one after another in reading order, each over LETTER_SPAN of the time. A mask per
+    line band: across the line, the position is turned into a letter number (spread by the letters' widths), and
+    that letter's fade is the mask's brightness. The preview (`letterFades`) works per letter on the same times."""
+    sp, px = c.text, H / 1080
+    size = sp.size * px
+    adv, upem, line_units = advances(font_file)
+    width = lambda text: sum(adv.get(ord(ch), adv.get(-1, upem // 2)) for ch in text) / upem * size   # noqa: E731
+    lines = sp.content.split("\n")
+    pitch = line_units / upem * size + sp.line_spacing * px
+    mid = H * ({"top": 0.12, "center": 0.5, "bottom": 0.88}[sp.position] + sp.offset_y)
+    centres = [mid + (i - (len(lines) - 1) / 2) * pitch for i in range(len(lines))]
+    n = sum(len(line) for line in lines)
+    if n == 0:
+        return layer
+    def fade(index: str, start: float, dur: float, going: bool) -> str:   # 0..1 for a letter number (expression)
+        d = dur * LETTER_SPAN
+        st = f"({dur - d:.4f}*({index})/{max(1, n - 1)})" if n > 1 else "0"
+        u = f"clip((T-{start:.3f}-{st})/{d:.4f},0,1)"
+        return f"(1-{u})" if going else u
+    expr = "1"
+    for i in range(len(lines)):   # the last line's test ends up outermost: each band from its top down
+        before = sum(len(x) for x in lines[:i])
+        line = lines[i]
+        if not line:
+            continue
+        # letter number at X: proportional to the distance through the line (letter centres at j + 0.5)
+        left, wide = W / 2 - width(line) / 2, max(1.0, width(line))
+        idx = f"clip({before}+(X-{left:.1f})/{wide:.1f}*{len(line)}-0.5,{before},{before + len(line) - 1})"
+        parts = []
+        if c.fade_in > 0 and c.in_style == "letters":
+            parts.append(fade(idx, 0, c.fade_in, False))
+        if c.fade_out > 0 and c.out_style == "letters":
+            parts.append(fade(idx, c.duration - c.fade_out, c.fade_out, True))
+        top = 0 if i == 0 else (centres[i - 1] + centres[i]) / 2
+        expr = f"if(gte(Y,{top:.1f}),{'*'.join(parts)},{expr})"
+    return _mask_layer(f, f"t{k}l", layer, f"255*{expr}", W, H, FPS, c.duration)
 
 
 def _reveal(f: list[str], k: int, c, layer: str, font_file: str, W: int, H: int, FPS: int) -> str:

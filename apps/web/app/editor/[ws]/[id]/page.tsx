@@ -468,7 +468,7 @@ export default function Editor() {
       let a = (Math.atan2(ev.clientY - cy, ev.clientX - cx) * 180) / Math.PI + 90 - extra;
       if (ev.shiftKey) a = Math.round(a / 15) * 15;
       a = ((((a + 180) % 360) + 360) % 360) - 180;
-      setNudgeTip(`${Math.round(a)}°`); setDraft(T.setAngleAt(base, c.id, local, a));
+      setNudgeTip(`Angle ${Math.round(a)}°`); setDraft(T.setAngleAt(base, c.id, local, a));
     };
     const up = () => {
       window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up); setNudgeTip(null);
@@ -486,8 +486,8 @@ export default function Editor() {
     const move = (ev: MouseEvent) => {
       if (!moved && Math.abs(ev.clientY - y0) < 3) return;
       moved = true;
-      const v = T.dragNudge(pos, start, (ev.clientY - y0) / box.height);
-      setNudgeTip(T.nudgeLabel(v)); setDraft(T.setText(base, c.id, { offset_y: v }));
+      const p = T.dragPlace(pos, start, (ev.clientY - y0) / box.height);
+      setNudgeTip(T.placeLabel(p)); setDraft(T.setText(base, c.id, p));
     };
     const up = () => {
       window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up); setNudgeTip(null);
@@ -737,6 +737,7 @@ export default function Editor() {
                 const typed = moving ? T.typedChars(c, t - c.start) : c.text.content.length;
                 const rising = moving ? T.riseWords(c, t - c.start) : null;
                 const blur = moving ? T.blurAt(c, t) : 0;
+                const fading = moving && !rising ? T.letterFades(c, t - c.start) : null;
                 return (
                 <div key={c.id} data-testid="preview-title" data-clip-id={c.id} title="Drag up or down to move this title"
                   onMouseDown={e => onTitleDown(e, c)}
@@ -744,16 +745,18 @@ export default function Editor() {
                   {sel === c.id && moving && <span data-testid="turn-handle" title="Drag to turn the title (Shift: 15° steps)" onMouseDown={e => onTurnDown(e, c)}
                     className="pointer-events-auto absolute left-1/2 top-0 h-3 w-3 -translate-x-1/2 -translate-y-[170%] cursor-grab rounded-full border border-white bg-accent" />}
                   <span data-testid={w ? "wiping" : undefined} className={w ? "relative inline-block" : undefined}>
-                  <span style={{ ...(c.text.box ? { background: "#0008", padding: "0.1em 0.3em" } : {}), ...(w ? { display: "inline-block", clipPath: w.show } : {}) }}>{rising
+                  <span style={{ ...(c.text.box ? { background: "#0008", padding: "0.1em 0.3em" } : {}), ...(w ? { display: "inline-block", clipPath: w.show } : {}) }}>{fading
+                    ? [...c.text.content].map((ch, k) => ch === "\n" ? ch : <span key={k} data-testid="fading-letter" style={{ opacity: fading[k] }}>{ch}</span>)
+                    : rising
                     ? rising.map((p, k) => p.word ? <span key={k} data-testid="rising-word" style={{ display: "inline-block", transform: `translateY(${p.dy}em)`, opacity: p.opacity }}>{p.s}</span> : p.s)
                     : typed < c.text.content.length
                     ? <>{c.text.content.slice(0, typed)}<span data-testid="untyped" style={{ visibility: "hidden" }}>{c.text.content.slice(typed)}</span></>
                     : T.highlightPieces(c, t).map(([s, hi], k) => hi
                     ? <span key={k} data-testid="spoken-word" style={{ color: c.text!.highlight }}>{s}</span> : s)}</span>
                   {w?.band && <span aria-hidden data-testid="wipe-band" className="absolute inset-0" style={{ background: w.color, clipPath: w.band }} />}</span>
-                  {T.gradientCss(c.text) && !w && !rising && <div aria-hidden data-testid="gradient-letters" className="pointer-events-none absolute inset-0" style={{ textShadow: "none" }}>
+                  {T.gradientCss(c.text) && !w && !rising && !fading && <div aria-hidden data-testid="gradient-letters" className="pointer-events-none absolute inset-0" style={{ textShadow: "none" }}>
                     <span style={{ ...T.gradientCss(c.text), ...(c.text.box ? { padding: "0.1em 0.3em" } : {}) }}>{c.text.content.slice(0, typed)}<span style={{ visibility: "hidden" }}>{c.text.content.slice(typed)}</span></span></div>}</div>); })())}
-              {nudgeTip && <div data-testid="nudge-tip" className="absolute right-2 top-2 rounded bg-black/80 px-1.5 py-0.5 text-[11px] text-white">Nudge {nudgeTip}</div>}
+              {nudgeTip && <div data-testid="nudge-tip" className="absolute right-2 top-2 rounded bg-black/80 px-1.5 py-0.5 text-[11px] text-white">{nudgeTip}</div>}
             </div>
           </div>
           <div className="mt-2 flex items-center gap-3 text-xs">
@@ -1382,8 +1385,8 @@ function FxPanel(p: { clip: T.Clip; playheadLocal: number; btn: string; onFx: (x
 
 const TRANSITION_ICONS: Record<T.InStyle, string> = { fade: "◐", "slide-left": "←", "slide-right": "→", "slide-up": "↑", "slide-down": "↓", zoom: "⤢",
   "wipe-left": "⇤", "wipe-right": "⇥", "wipe-up": "⤒", "wipe-down": "⤓", circle: "◯", "color-left": "▌", "color-right": "▐", "color-up": "▀", "color-down": "▄",
-  typewriter: "⌨", words: "¶", lines: "☰", rise: "⇡", stomp: "⬇", bounce: "⤵", tumble: "↻", flicker: "✷", blur: "◌" };
-const LONG_IN = ["typewriter", "words", "lines", "rise"], ONE_SECOND = ["bounce", "flicker", "tumble", "blur"];
+  typewriter: "⌨", words: "¶", lines: "☰", rise: "⇡", letters: "ᵃ", stomp: "⬇", bounce: "⤵", tumble: "↻", flicker: "✷", blur: "◌" };
+const LONG_IN = ["typewriter", "words", "lines", "rise", "letters"], ONE_SECOND = ["bounce", "flicker", "tumble", "blur"];
 
 type Turn = { local: number; setAngle: (a: number) => void; addKey: () => void; setText: (p: Partial<T.TextSpec>) => void };
 

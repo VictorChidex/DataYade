@@ -293,6 +293,8 @@ Phase 4b (above) built rotating titles and bounce.
 
 - Blur (v1.207.0): titles come into focus and go out of focus. The blur's sigma is 0.25 of the font size and eases to sharp; it is CSS blur() in the preview and a gblur changed once a frame in the export.
 
+- Letter by letter (v1.208.0): letters fade in or out one after another (a geq mask per line in the export, per-character opacity in the preview).
+- Dragging (v1.208.0): any title can be dragged from 3% to 97% of the height; its position (top/middle/bottom) changes when the nudge would pass ±50%.
+
 ### Next phase
-- per-letter fade;
 - spoken-word captions with animations.

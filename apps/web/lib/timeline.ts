@@ -74,6 +74,26 @@ export function dragNudge(position: TextSpec["position"], start: number, dy: num
   return clampNudge(v);
 }
 
+/** Where a title goes after dragging it by `dy` (fraction of the picture height, + is down) from where it was: anywhere
+ * from 3% to 97% of the height, whatever it is anchored to and however it is turned. It keeps its position (top /
+ * middle / bottom) while the nudge fits (±50%); past that it moves to the nearest one, which looks the same (the
+ * export draws a title's centre at its position line plus the nudge). Within 1.5% of a position line it snaps onto it. */
+export function dragPlace(position: TextSpec["position"], start: number, dy: number): { position: TextSpec["position"]; offset_y: number } {
+  const target = Math.max(0.03, Math.min(0.97, TEXT_LINE[position] + (start || 0) + dy));
+  const keys = Object.keys(TEXT_LINE) as TextSpec["position"][];
+  const snap = keys.find(k => Math.abs(target - TEXT_LINE[k]) < 0.015);
+  if (snap) return { position: snap, offset_y: 0 };
+  const pos = Math.abs(target - TEXT_LINE[position]) <= MAX_TEXT_NUDGE ? position
+    : keys.reduce((a, b) => (Math.abs(target - TEXT_LINE[b]) < Math.abs(target - TEXT_LINE[a]) ? b : a));
+  return { position: pos, offset_y: clampNudge(target - TEXT_LINE[pos]) };
+}
+
+/** "Top, down 40%": where a dragged title has ended up. */
+export function placeLabel(p: { position: TextSpec["position"]; offset_y: number }): string {
+  const n = nudgeLabel(p.offset_y);
+  return `${{ top: "Top", center: "Middle", bottom: "Bottom" }[p.position]}${n === "None" ? "" : ", " + n.toLowerCase()}`;
+}
+
 /** "Up 5%", "Down 12%" or "None" for the nudge control's label. */
 export function nudgeLabel(v: number | undefined): string {
   const p = Math.round(clampNudge(v ?? 0) * 100);
@@ -377,10 +397,10 @@ export const toggleTrack = (tl: Timeline, trackId: string, key: "locked" | "hidd
   ({ ...tl, tracks: tl.tracks.map(t => (t.id === trackId ? { ...t, [key]: !t[key] } : t)) });
 
 export type WipeStyle = "wipe-left" | "wipe-right" | "wipe-up" | "wipe-down" | "circle" | "color-left" | "color-right" | "color-up" | "color-down";
-export type OutStyle = "fade" | "slide-left" | "slide-right" | "slide-up" | "slide-down" | "zoom" | WipeStyle | "tumble" | "flicker" | "blur";
+export type OutStyle = "fade" | "slide-left" | "slide-right" | "slide-up" | "slide-down" | "zoom" | WipeStyle | "tumble" | "flicker" | "blur" | "letters";
 export type InStyle = OutStyle | "typewriter" | "words" | "lines" | "rise" | "stomp" | "bounce";
 /** Styles only titles can use (the export refuses them on video tracks). */
-export const TITLE_ONLY: InStyle[] = ["typewriter", "words", "lines", "rise", "stomp", "bounce", "tumble", "flicker", "blur"];
+export const TITLE_ONLY: InStyle[] = ["typewriter", "words", "lines", "rise", "letters", "stomp", "bounce", "tumble", "flicker", "blur"];
 const WIPE_NAMES: Record<WipeStyle, string> = { "wipe-right": "Wipe right", "wipe-left": "Wipe left", "wipe-up": "Wipe up", "wipe-down": "Wipe down", circle: "Circle wipe",
   "color-right": "Colour wipe right", "color-left": "Colour wipe left", "color-up": "Colour wipe up", "color-down": "Colour wipe down" };
 const SLIDE_NAMES = { "slide-left": "Slide left", "slide-right": "Slide right", "slide-up": "Slide up", "slide-down": "Slide down" } as const;
@@ -388,8 +408,8 @@ const SLIDE_NAMES = { "slide-left": "Slide left", "slide-right": "Slide right", 
 export const OUT_STYLES: Partial<Record<InStyle, string>> = { fade: "Fade", ...SLIDE_NAMES, zoom: "Zoom", ...WIPE_NAMES };
 /** Titles coming in (Canva-style entrances included) and going out. */
 export const TITLE_IN_STYLES: Partial<Record<InStyle, string>> = { fade: "Fade", ...SLIDE_NAMES, zoom: "Pop", stomp: "Stomp", bounce: "Bounce", tumble: "Tumble",
-  flicker: "Neon flicker", blur: "Blur (into focus)", typewriter: "Typewriter", words: "Word by word", lines: "Line by line", rise: "Rise word by word", ...WIPE_NAMES };
-export const TITLE_OUT_STYLES: Partial<Record<InStyle, string>> = { fade: "Fade", ...SLIDE_NAMES, zoom: "Zoom", tumble: "Tumble", flicker: "Neon flicker", blur: "Blur (out of focus)", ...WIPE_NAMES };
+  flicker: "Neon flicker", blur: "Blur (into focus)", typewriter: "Typewriter", words: "Word by word", lines: "Line by line", rise: "Rise word by word", letters: "Letter by letter (fade)", ...WIPE_NAMES };
+export const TITLE_OUT_STYLES: Partial<Record<InStyle, string>> = { fade: "Fade", ...SLIDE_NAMES, zoom: "Zoom", tumble: "Tumble", flicker: "Neon flicker", blur: "Blur (out of focus)", letters: "Letter by letter (fade)", ...WIPE_NAMES };
 export const STYLE_NAMES: Record<InStyle, string> = { ...OUT_STYLES, ...TITLE_OUT_STYLES, ...TITLE_IN_STYLES } as Record<InStyle, string>;
 export const LOOPS = { none: "Nothing", breathe: "Breathe (grow and shrink)", sway: "Sway (rock side to side)", float: "Float (bob up and down)" } as const;
 const WIPE_DIRS: Record<string, [number, number]> = { "wipe-left": [-1, 0], "wipe-right": [1, 0], "wipe-up": [0, -1], "wipe-down": [0, 1],
@@ -564,6 +584,27 @@ export function blurAt(c: Clip, t: number): number {
   if (fi > 0 && c.in_style === "blur" && local < fi) s = Math.max(s, (1 - Math.max(0, local) / fi) ** 2);
   if (fo > 0 && c.out_style === "blur" && local > c.duration - fo) s = Math.max(s, Math.min(1, (local - (c.duration - fo)) / fo) ** 2);
   return 0.25 * s;
+}
+
+/** Letters fading in (and/or out) one after another ("letters"): the opacity of each character of the title (line
+ * breaks included, at 1) at clip time `local`, or null when no letter is fading. Same times as the export: each letter
+ * takes 30% of the time, starting evenly in reading order so the last one finishes at the end. */
+export function letterFades(c: Clip, local: number): number[] | null {
+  const text = c.text?.content ?? "", fi = c.fade_in ?? 0, fo = c.fade_out ?? 0;
+  const goingIn = fi > 0 && c.in_style === "letters" && local < fi;
+  const goingOut = fo > 0 && c.out_style === "letters" && local > c.duration - fo;
+  if (!goingIn && !goingOut) return null;
+  const n = [...text].filter(ch => ch !== "\n").length;
+  const u = (j: number, start: number, dur: number) => clamp01((local - start - (n > 1 ? (dur - 0.3 * dur) * j / (n - 1) : 0)) / (0.3 * dur));
+  let j = 0;
+  return [...text].map(ch => {
+    if (ch === "\n") return 1;
+    let o = 1;
+    if (fi > 0 && c.in_style === "letters") o *= u(j, 0, fi);
+    if (fo > 0 && c.out_style === "letters") o *= 1 - u(j, c.duration - fo, fo);
+    j++;
+    return o;
+  });
 }
 
 /** 0..1 opacity/gain multiplier of a clip's fades at time t. */

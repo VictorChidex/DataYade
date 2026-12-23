@@ -51,6 +51,17 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Letters fading one by one; dragging titles anywhere (v1.208.0, typography phase 4c)
+- **Letters:**
+  - `in_style` and `out_style` "letters" (titles only).
+  - Export: `_letters` builds one geq mask with a band per line. Across a line, the position is turned into a letter number (spread evenly over the line's width), and that letter's fade from `letter_time` sets the mask (quarter-size, enlarged, multiplied into the title's transparency).
+  - Preview: `letterFades` gives the opacity of each character on the same times.
+- **Dragging:** `dragPlace` returns a position and a nudge for any spot between 3% and 97% of the height. It keeps the anchor while the nudge fits ±50%, otherwise it moves to the nearest anchor (the centre stays the same), and it snaps within 1.5% of a line. `placeLabel` is the tip.
+- **Checked:**
+  - `test_canva_motion.py::test_letters_fade_one_by_one` checks an export: the left letters are in and the right ones not yet at 0.5 s, and the reverse going out.
+  - Web tests for `letterFades` and `dragPlace` (including that the title's centre ends where it was dragged).
+  - In the browser, the turning "Spinning" title (anchored at the top) was dragged to the bottom, and "Bounce" faded in letter by letter. The export matched the preview for both (`docs/guide/37`).
+
 ## Titles that blur into and out of focus (v1.207.0, typography phase 4c)
 - **Model:** `in_style` and `out_style` "blur" (titles only).
 - **Export:** `blur_sigma` gives the blur at any moment (0.25 x the font size x (1-u)², the same backwards going out). `blur_commands` sets it once a frame on the title's own `gblur@t<k>` through `sendcmd`. The title fades in or out with it.

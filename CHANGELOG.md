@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.208.0 — Letters that fade in one by one; drag any title anywhere up or down
+- **"Letter by letter (fade)"** is a new way for titles to come in and to go out: the letters fade in one after another in reading order, each over 30% of the time, the last finishing at the end. Going out, the first letters leave first.
+  - Choose it under Transitions and animation → Comes in or Goes out. Coming in, it starts at 1.5 s.
+  - It shows as ᵃ on the timeline.
+- **Drag any title anywhere from the top to the bottom of the picture**, turned and spinning titles included.
+  - Before, a title could only move half the picture's height from its top, middle or bottom line, so a top title stopped a little below the middle.
+  - Now a title switches to the nearest line when it has to, which looks the same. It snaps onto a line within 1.5%.
+  - While dragging, the corner shows where it is ("Bottom, up 6%"); while turning, the angle ("Angle 45°").
+
 ## 1.207.0 — Titles that blur into and out of focus
 - **"Blur (into focus)"** is a new way for titles to come in, and **"Blur (out of focus)"** a new way to go out. The title starts soft (blurred by a quarter of its font size), fades in and sharpens, slowing as it gets sharp; going out is the same backwards.
   - Choose them under Transitions and animation → Comes in or Goes out. They start at 1 s.
