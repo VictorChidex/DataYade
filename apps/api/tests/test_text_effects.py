@@ -118,3 +118,18 @@ def test_gradient_needs_two_to_four_colours():
         with _p.raises(Exception):
             TextSpec(content="x", gradient=bad)
     assert TextSpec(content="x", gradient=["#000000", "#ffffff"]).gradient == ["#000000", "#ffffff"]
+
+
+def test_gradient_line_is_laid_out_as_css_does():
+    from app.renderer import gradient_line
+    assert gradient_line("down", 100, 50, 300, 150) == ((200, 50), (200, 150))
+    assert gradient_line("across", 100, 50, 300, 150) == ((100, 100), (300, 100))
+    (x0, y0), (x1, y1) = gradient_line("diagonal", 0, 0, 200, 100)
+    # CSS "to bottom right" on 200x100: through the middle, square to the bottom-left/top-right diagonal, 2wh/sqrt(w²+h²) long
+    assert (x0 + x1, y0 + y1) == (200, 100)
+    assert abs((x1 - x0) * 200 - (y1 - y0) * 100) < 300                      # square to the diagonal (dot product ~0)
+    assert abs(((x1 - x0) ** 2 + (y1 - y0) ** 2) ** 0.5 - 2 * 200 * 100 / (200 ** 2 + 100 ** 2) ** 0.5) < 2
+    from app.timeline import TextSpec
+    import pytest as _p
+    with _p.raises(Exception):
+        TextSpec(content="x", gradient_dir="sideways")

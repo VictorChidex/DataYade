@@ -142,6 +142,21 @@ def flicker_expr(c, lt: str) -> str:
     return "*".join(f"gt({p},0)" for p in parts)
 
 
+def gradient_line(direction: str, left: float, top: float, right: float, bottom: float) -> tuple[tuple[int, int], tuple[int, int]]:
+    """Where a gradient starts and ends over the text block, as CSS's linear-gradient lays it out: "down" top to bottom,
+    "across" left to right, "diagonal" CSS's "to bottom right" (the line through the middle, square to the diagonal from
+    the bottom-left to the top-right corner, long enough that those two corners sit on the middle colour)."""
+    cx, cy, w, h = (left + right) / 2, (top + bottom) / 2, right - left, bottom - top
+    if direction == "across":
+        a, b = (left, cy), (right, cy)
+    elif direction == "diagonal" and w > 0 and h > 0:
+        k = w * h / (w * w + h * h)
+        a, b = (cx - h * k, cy - w * k), (cx + h * k, cy + w * k)
+    else:
+        a, b = (cx, top), (cx, bottom)
+    return (int(round(a[0])), int(round(a[1]))), (int(round(b[0])), int(round(b[1])))
+
+
 def title_bounds(sp, font_file: str, W: int, H: int) -> tuple[float, float, float, float]:
     """Roughly where a title's letters, box and effects are on its layer (left, top, right, bottom in px): what a wipe
     crosses. Uses the font's own widths and line height."""
@@ -1212,7 +1227,8 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                 top, bot = int(round(mid - tall / 2)), int(round(mid + tall / 2))
                 cols = ":".join(f"c{i}=0x{c[1:]}" for i, c in enumerate(sp.gradient))
                 clip = f"s={W}x{H}:r={FPS}:d={c.duration:.3f}"
-                f.append(f"gradients={clip}:{cols}:n={len(sp.gradient)}:x0={W // 2}:y0={top}:x1={W // 2}:y1={bot}:speed=0,format=rgba[t{k}gr]")
+                (x0, y0), (x1, y1) = gradient_line(sp.gradient_dir, W / 2 + sx - lay.block / 2, top, W / 2 + sx + lay.block / 2, bot)
+                f.append(f"gradients={clip}:{cols}:n={len(sp.gradient)}:x0={x0}:y0={y0}:x1={x1}:y1={y1}:speed=0,format=rgba[t{k}gr]")
                 f.append(f"color=c=black:{clip},{draw('white')},format=gray[t{k}m]")
                 f.append(f"[t{k}gr][t{k}m]alphamerge,setpts=PTS+{t0:.3f}/TB[t{k}gf]")
                 f.append(f"[{last}][t{k}gf]overlay=0:0:eof_action=pass:{on}[t{k}g2]")

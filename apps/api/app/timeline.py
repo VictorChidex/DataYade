@@ -43,7 +43,9 @@ class TextSpec(BaseModel):
     glow: int = Field(default=0, ge=0, le=60, description="Glow radius in px on a 1080-high canvas (0 = none); neon is a bright glow")
     glow_color: str = Field(default="#00e5ff", pattern=r"^#[0-9a-fA-F]{6}$")
     gradient: list[str] = Field(default_factory=list, max_length=4,
-                                description="Fill the letters top to bottom with 2-4 colours (empty: the plain colour); chrome and gold are gradients")
+                                description="Fill the letters with 2-4 colours (empty: the plain colour); chrome and gold are gradients")
+    gradient_dir: Literal["down", "across", "diagonal"] = Field(
+        default="down", description="Which way the gradient runs: top to bottom, left to right, or top left to bottom right")
     rotate: float = Field(default=0.0, ge=-180, le=180, description="Turns the title about its centre, in degrees clockwise")
     letter_spacing: int = Field(default=0, ge=0, le=100, description="Extra space after each letter in px on a 1080-high canvas (CSS letter-spacing); spaced titles are drawn a letter at a time")
     align: Literal["center", "left", "right"] = Field(default="center", description="Which edge of the text sits at its place (offset_x), and how its lines line up; not spoken-word captions")

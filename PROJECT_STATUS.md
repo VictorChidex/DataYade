@@ -63,6 +63,15 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Gradients across and diagonally (v1.219.0)
+- **Timeline:** `TextSpec.gradient_dir` is `down` (the default), `across` or `diagonal`. It's in the editor's `TEXT_DEFAULTS`, and the server test that compares the two lists covers it.
+- **Export:** `gradient_line` in `renderer.py` gives the start and end of FFmpeg's `gradients` over the text block: its width from the layout, its height from the lines. The diagonal follows CSS's "to bottom right" (through the middle, square to the bottom-left to top-right diagonal, 2wh/√(w²+h²) long).
+- **Editor:** `gradientCss` uses `to bottom`, `to right` or `to bottom right`. The title panel shows three arrow buttons once a gradient has two colours.
+- **Checked:**
+  - `test_gradient_direction.py` (real exports, an account of its own because the free plan's 10 exports a month are shared within a test file): red left and blue right across; red top left and blue bottom right diagonally.
+  - A unit test of `gradient_line` against CSS's geometry, and a web test of the CSS. 307 web and 464 server tests pass.
+  - In the browser: ACROSS, DIAGONAL and DOWN looked the same in the preview and the export.
+
 ## Title defaults match the export (v1.218.0)
 - **Editor:** `TEXT_DEFAULTS` in `lib/timeline.ts` lists every title setting whose server default (`TextSpec`) isn't empty. `normalize` fills them in when a project opens, where a setting is missing or null.
 - **Checked:**

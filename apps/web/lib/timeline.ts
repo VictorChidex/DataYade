@@ -7,7 +7,7 @@ export type TextSpec = { content: string; size: number; color: string; position:
   /** Effects (px on a 1080-high canvas): extra space between lines, 3D extrusion (depth, side colour, direction), glow. */
   line_spacing?: number; extrude?: number; extrude_color?: string; extrude_dir?: ExtrudeDir; glow?: number; glow_color?: string;
   /** Fill the letters top to bottom with 2–4 colours (empty: the plain colour). */
-  gradient?: string[];
+  gradient?: string[]; gradient_dir?: "down" | "across" | "diagonal";
   /** Colour of the word being spoken ("" or absent: no highlight). Needs `words`. */
   highlight?: string;
   /** When each word of `content` is spoken, [start, end] in the title's own time (in_point-based, so trims and splits keep it). */
@@ -199,11 +199,12 @@ export function extrusion(tx: Pick<TextSpec, "extrude" | "extrude_dir">): [numbe
   return Array.from({ length: n }, (_, k) => { const i = n - k; return [dx * i * step, dy * i * step] as [number, number]; });
 }
 
-/** CSS for a gradient fill of the letters (the export spreads the colours evenly from the top to the bottom of the lines). */
-export function gradientCss(tx: Pick<TextSpec, "gradient">): Record<string, string> | undefined {
+/** CSS for a gradient fill of the letters (the export spreads the colours evenly over the lines, down, across or diagonally). */
+export function gradientCss(tx: Pick<TextSpec, "gradient" | "gradient_dir">): Record<string, string> | undefined {
   const g = tx.gradient ?? [];
   if (g.length < 2) return undefined;
-  return { backgroundImage: `linear-gradient(to bottom, ${g.join(", ")})`, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" };
+  const way = { down: "to bottom", across: "to right", diagonal: "to bottom right" }[tx.gradient_dir ?? "down"];
+  return { backgroundImage: `linear-gradient(${way}, ${g.join(", ")})`, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" };
 }
 
 /** Ready-made looks for the title panel: only the effect settings change. */
@@ -259,7 +260,7 @@ export const emptyTimeline = (): Timeline => ({
  * default isn't empty: a title saved without `box`, say, is exported on a box, so the editor must show it on one. */
 export const TEXT_DEFAULTS: Readonly<Partial<TextSpec>> = {
   size: 72, color: "#ffffff", position: "bottom", box: true, outline_color: "#000000", extrude_color: "#7a1f0f",
-  extrude_dir: "down-right", glow_color: "#00e5ff", align: "center", box_color: "#000000", box_opacity: 0.55, loop: "none",
+  extrude_dir: "down-right", glow_color: "#00e5ff", gradient_dir: "down", align: "center", box_color: "#000000", box_opacity: 0.55, loop: "none",
 };
 
 export function normalize(doc: Partial<Timeline> | null | undefined): Timeline {

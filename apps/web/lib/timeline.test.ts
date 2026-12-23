@@ -1298,3 +1298,11 @@ test("a title saved without some settings opens with the server's defaults, so t
   assert.equal(b.box_opacity, 0.55, "null counts as left out");
   assert.equal(tl.tracks[0].clips[0].text!.content, "hand made");
 });
+
+test("a gradient title's preview runs the way the export does: down, across or diagonally", () => {
+  const g = ["#ff0000", "#0000ff"];
+  assert.match(T.gradientCss({ gradient: g })!.backgroundImage, /^linear-gradient\(to bottom, #ff0000, #0000ff\)$/);
+  assert.match(T.gradientCss({ gradient: g, gradient_dir: "across" })!.backgroundImage, /^linear-gradient\(to right,/);
+  assert.match(T.gradientCss({ gradient: g, gradient_dir: "diagonal" })!.backgroundImage, /^linear-gradient\(to bottom right,/);
+  assert.equal(T.gradientCss({ gradient: [], gradient_dir: "across" }), undefined);
+});

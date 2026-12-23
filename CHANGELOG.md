@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.219.0 — Gradient titles can run across or diagonally
+- A gradient title can now run **top to bottom** (as before), **left to right** or **diagonally** (top left to bottom right). Pick it with the arrows under the gradient's colours in the title panel.
+- The export lays the gradient out exactly as the preview does, including CSS's rule for the diagonal (both other corners sit on the middle colour).
+
 ## 1.218.0 — Titles look the same in the preview as in the export, even when saved by hand
 - A title saved without some of its settings (by a script, the API or an older version) now opens with the same defaults the export uses: on a box, 72 px, white, at the bottom.
   - Before, the preview showed such a title with no box while the export put it on one.

@@ -6,7 +6,7 @@ The professional typography brief is built in seven phases, and each phase is te
 |---|---|---|
 | 1 | Font catalogue: index, licences, classes, search API, fonts on demand | **done (v1.197.0)** |
 | 2 | Font Library screen: search, filters, live previews, compare, grid and list, favourites; picker in the editor | **done (v1.198.0)** |
-| 3 | Typography controls and effects: spacing, case, gradient, stroke, glow, 3D extrusion (depth, side colour, direction), neon, chrome and other effects; custom font upload (TTF, OTF, WOFF, WOFF2) | **3a done (v1.199.0)**: 3D, glow and neon, line spacing; **3b done (v1.200.0)**: gradients, chrome, gold; **3c done (v1.201.0)**: your own fonts |
+| 3 | Typography controls and effects: spacing, case, gradient, stroke, glow, 3D extrusion (depth, side colour, direction), neon, chrome and other effects; custom font upload (TTF, OTF, WOFF, WOFF2) | **3a done (v1.199.0)**: 3D, glow and neon, line spacing; **3b done (v1.200.0)**: gradients, chrome, gold (gradients run across or diagonally too since v1.219.0); **3c done (v1.201.0)**: your own fonts |
 | 4 | Motion typography: rotation (handle, slider), rotation keyframes, entrance, exit and continuous animations | planned |
 | 5 | Recommendations and pairings, 25 curated collections, presets and templates | planned |
 | 6 | Integration: thumbnail maker, captions, brand kit, studio overlays | planned |
