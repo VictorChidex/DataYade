@@ -499,6 +499,37 @@ unique(room_name)
 | meta | json | no |  |
 | created_at | datetime | no |  |
 
+### `font_families`
+
+| Column | Type | Null | Key / constraint |
+|---|---|---|---|
+| id | varchar(80) | no | PK ("gf-" + folder name) |
+| source | varchar(16) | no | google (upload later) |
+| workspace_id | varchar(32) | yes | indexed (uploads) |
+| name | varchar(120) | no | indexed |
+| designer, category, attribution, source_url, dir, date_added | varchar | no |  |
+| classes, tags, subsets, styles, axes | json | no |  |
+| classes_text, search | varchar(4000) | no | for filtering |
+| variable, commercial | boolean | no |  |
+| license | varchar(40) | no | OFL, Apache-2.0, UFL |
+| installed_at | datetime | yes | all styles downloaded |
+
+### `font_favorites`
+
+| Column | Type | Null | Key / constraint |
+|---|---|---|---|
+| user_id | varchar(32) | no | PK |
+| family_id | varchar(80) | no | PK |
+
+### `font_uses`
+
+| Column | Type | Null | Key / constraint |
+|---|---|---|---|
+| user_id | varchar(32) | no | PK |
+| family_id | varchar(80) | no | PK |
+| count | integer | no |  |
+| used_at | datetime | no |  |
+
 ### `users`
 
 | Column | Type | Null | Key / constraint |

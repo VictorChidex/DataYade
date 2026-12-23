@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.197.0 — Font library, phase 1: the catalogue
+- An index of Google Fonts' open-licence families (2,048 families, 3,796 styles, 600 variable), each with its licence (OFL 2,001, Apache 2.0 42, UFL 5), designer, copyright line, languages, styles and source address.
+- Every family is sorted into the typography classes from the brief: 159 classes in groups A–K, 140 for typefaces and 19 for effects (neon, chrome, 3D and so on, which are drawn as effects, not sold as fonts). Every family is in at least one class, and every typeface class has fonts.
+- Font files are downloaded only when a preview or an export needs one, checked to be a real font file first, and kept.
+- New API: search (every word must match name, designer, class, style tag or language), filters (class, category, commercial use, variable, multilingual, script, installed, favourites), sorting (popular, recently used, A–Z, newest), favourites, "used" counts, the class list with counts, one family's licence details, and font files for previews.
+- Titles can use a library family: the export downloads its file the first time and draws it.
+- The web app's security policy now allows fonts from the API.
+- `python -m app.fontlib sync` downloads the index (about 37 s); `python -m app.fontlib reclassify` re-sorts it offline.
+
 ## 1.196.0 — Title fonts, export percentage, exports that survive a restart
 - Titles can use 27 fonts (classic serif, modern sans, bold display, handwriting, typewriter), with bold and italic, in the preview and the export.
 - The export bar shows the percentage and roughly how long is left.

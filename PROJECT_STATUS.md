@@ -51,6 +51,26 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Font library, phase 1: the catalogue (v1.197.0)
+**What it is:** the start of the professional typography system. This phase is the catalogue and the API; the Font Library screen is phase 2.
+
+**Source and licences:**
+- Google Fonts' repository (github.com/google/fonts): 2,048 families with 3,796 styles, 600 of them variable fonts.
+- All allow commercial use: OFL 2,001, Apache 2.0 42, UFL 5. Each family keeps its licence, copyright line and source address.
+- Downloads approved by the owner: the index (8.5 MB of metadata, in data/fonts, not in git) and each family's files when first needed. No bulk download.
+
+**Classes:**
+- 159 classes in groups A–K, from the brief's 161 (two were duplicates). 140 are typeface classes, 19 are effects such as neon, chrome, glitch and 3D, which become drawing effects in phase 3.
+- Fonts are sorted using Google's own style tags, categories, languages and variable axes, plus a few named families where Google has no tag (chalk, tagging).
+- Google's tags are noisy in places (it tags Tillana as Halloween). Thresholds were raised after checking the results by eye, so horror, wedding, comic book, western and graffiti now hold the right kinds of font.
+
+**API:** `/fonts/library` (search, filters, sorting, paging), `/fonts/library/{id}` (licence details), `/fonts/library/{id}/install`, `/fonts/favorites/{id}`, `/fonts/library/{id}/used`, `/fonts/taxonomy`, `/fontfiles/{id}/{file}` (font files for previews, open licences only, never system fonts).
+
+**Checked:**
+- Search on the real 2,048 families: 50–90 ms filtered, about 430 ms for an unfiltered page.
+- 8 real families (Lobster, Creepster, Great Vibes, Press Start 2P, Cinzel Decorative, Special Elite, UnifrakturMaguntia, Bungee Shade) downloaded on first use and drew in the browser in 54–232 ms.
+- A real 1080p export with a title in Creepster (docs/guide/13-library-font-export.jpg).
+
 ## Fonts for titles, export percentage, exports that survive a restart (v1.196.0)
 **Title fonts:**
 - The title panel has a font picker with 27 families that ship with Windows, grouped by kind:

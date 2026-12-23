@@ -5587,6 +5587,502 @@
     ]
    }
   },
+  "/api/v1/fontfiles/{family_id}/{filename}": {
+   "get": {
+    "description": "An open-licence font file, for the browser's previews (OFL / Apache / UFL allow redistribution). Downloaded from\nthe font library the first time it's asked for. No sign-in: font files carry no one's data, and @font-face\nrequests can't send one.",
+    "operationId": "font_file_api_v1_fontfiles__family_id___filename__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "family_id",
+      "required": true,
+      "schema": {
+       "title": "Family Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "filename",
+      "required": true,
+      "schema": {
+       "title": "Filename",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Font File",
+    "tags": [
+     "fonts"
+    ]
+   }
+  },
+  "/api/v1/fonts/favorites/{family_id}": {
+   "delete": {
+    "operationId": "remove_favorite_api_v1_fonts_favorites__family_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "family_id",
+      "required": true,
+      "schema": {
+       "title": "Family Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Remove Favorite",
+    "tags": [
+     "fonts"
+    ]
+   },
+   "put": {
+    "operationId": "add_favorite_api_v1_fonts_favorites__family_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "family_id",
+      "required": true,
+      "schema": {
+       "title": "Family Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Add Favorite",
+    "tags": [
+     "fonts"
+    ]
+   }
+  },
+  "/api/v1/fonts/library": {
+   "get": {
+    "description": "Families matching every filter, `limit` at a time. `q` matches words in the name, designer, classes, style tags\nand languages (\"elegant script\", \"futuristic\", \"cyrillic\"); each word must match.",
+    "operationId": "search_api_v1_fonts_library_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 80,
+       "title": "Q",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "cls",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 40,
+       "title": "Cls",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "category",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 20,
+       "title": "Category",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "commercial",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Commercial",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "variable",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Variable",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "multilingual",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Multilingual",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "script",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 30,
+       "title": "Script",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "installed",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Installed",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "favorites",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Favorites",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "sort",
+      "required": false,
+      "schema": {
+       "default": "popular",
+       "title": "Sort",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 48,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Search",
+    "tags": [
+     "fonts"
+    ]
+   }
+  },
+  "/api/v1/fonts/library/{family_id}": {
+   "get": {
+    "operationId": "family_api_v1_fonts_library__family_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "family_id",
+      "required": true,
+      "schema": {
+       "title": "Family Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Family",
+    "tags": [
+     "fonts"
+    ]
+   }
+  },
+  "/api/v1/fonts/library/{family_id}/install": {
+   "post": {
+    "description": "Download every style of this family (for exports and offline use).",
+    "operationId": "install_api_v1_fonts_library__family_id__install_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "family_id",
+      "required": true,
+      "schema": {
+       "title": "Family Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Install",
+    "tags": [
+     "fonts"
+    ]
+   }
+  },
+  "/api/v1/fonts/library/{family_id}/used": {
+   "post": {
+    "description": "The editor reports a font being put on a title: feeds \"recently used\" and \"most popular\".",
+    "operationId": "used_api_v1_fonts_library__family_id__used_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "family_id",
+      "required": true,
+      "schema": {
+       "title": "Family Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Used",
+    "tags": [
+     "fonts"
+    ]
+   }
+  },
+  "/api/v1/fonts/taxonomy": {
+   "get": {
+    "description": "Every class (A–K) with how many indexed families are in it; effect classes are styles, not font files.",
+    "operationId": "get_taxonomy_api_v1_fonts_taxonomy_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Taxonomy",
+    "tags": [
+     "fonts"
+    ]
+   }
+  },
   "/api/v1/guest/join": {
    "post": {
     "operationId": "guest_join_api_v1_guest_join_post",

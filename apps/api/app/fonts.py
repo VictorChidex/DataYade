@@ -5,7 +5,9 @@ name (the browser finds it installed), with a generic fallback (serif, sans-seri
 
 A family whose regular file isn't on the computer running the API is left out of the list the editor gets, and a
 text clip that names one is drawn in the default font."""
+import logging
 import os
+import re
 from functools import lru_cache
 from pathlib import Path
 
@@ -44,6 +46,8 @@ FAMILIES: dict[str, tuple[str, str, str, str, str, str, str]] = {
     "cascadia":   ("Cascadia Code", "Typewriter", "CascadiaCode.ttf", "", "", "", "monospace"),
 }
 
+log = logging.getLogger("dataYade.fonts")
+
 
 def _dirs() -> list[Path]:
     """Where font files are looked for: DY_FONTS_DIR, then the system's fonts folders."""
@@ -74,6 +78,8 @@ def _find(name: str) -> str | None:
 def path(key: str, bold: bool = False, italic: bool = False) -> str | None:
     """The file to draw `key` in that style: the exact style if the family has it, else the nearest (bold italic →
     bold → italic → regular). None when the family is unknown or not installed (the caller uses the default font)."""
+    if key.startswith("gf-"):
+        return library_path(key, bold, italic)
     fam = FAMILIES.get(key)
     if not fam:
         return None
@@ -95,3 +101,45 @@ def available() -> list[dict]:
         out.append({"key": key, "name": name, "category": cat, "css": f'"{name}", {generic}',
                     "bold": bool(_find(b)), "italic": bool(_find(i)), "bold_italic": bool(_find(bi))})
     return out
+
+
+def pick_style(styles: list[dict], bold: bool, italic: bool) -> dict | None:
+    """The library style nearest to the one asked for: the right slant first, then the weight closest to 700 (bold)
+    or 400. A variable font has one file per slant, so every weight comes from that file (its default instance)."""
+    if not styles:
+        return None
+    want_style, want_weight = ("italic" if italic else "normal"), (700 if bold else 400)
+    return min(styles, key=lambda s: (s["style"] != want_style, abs(s["weight"] - want_weight), s["weight"]))
+
+
+def library_path(key: str, bold: bool = False, italic: bool = False) -> str | None:
+    """A font library family's file for this style, downloaded first if needed (app/fontlib.py). None when the family
+    isn't in the library or can't be downloaded (the caller uses the default font)."""
+    import shutil
+    from . import fontlib
+    from .db import SessionLocal
+    from .models import FontFamily
+    with SessionLocal() as db:
+        fam = db.get(FontFamily, key)
+        if not fam or fam.source != "google":
+            return None
+        st = pick_style(fam.styles, bold, italic)
+        if not st:
+            return None
+        try:
+            fontlib.install(db, fam, only=[st["filename"]])
+        except (ValueError, OSError) as e:
+            log.warning("font %s not available: %s", key, e)
+            return None
+        p = fontlib.library_dir() / "google" / fam.dir / st["filename"]
+    if not p.is_file():
+        return None
+    safe = re.sub(r"[^A-Za-z0-9_.-]", "_", p.name)   # "Roboto[wdth,wght].ttf": brackets and commas upset FFmpeg's filter syntax
+    if safe != p.name:
+        q = p.parent / "safe" / safe
+        if not q.is_file():
+            q.parent.mkdir(exist_ok=True)
+            shutil.copy(p, q)
+        p = q
+    return str(p)
+

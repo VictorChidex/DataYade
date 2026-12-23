@@ -1,0 +1,77 @@
+# Typography system: phase reports
+
+The professional typography brief is built in seven phases, and each phase is tested and pushed before the next starts. Each report says what was really built and checked, and what wasn't.
+
+| Phase | Scope | State |
+|---|---|---|
+| 1 | Font catalogue: index, licences, classes, search API, fonts on demand | **done (v1.197.0)** |
+| 2 | Font Library screen: search, filters, live previews, compare, grid and list, favourites; picker in the editor | next |
+| 3 | Typography controls and effects: spacing, case, gradient, stroke, glow, 3D extrusion (depth, side colour, direction), neon, chrome and other effects; custom font upload (TTF, OTF, WOFF, WOFF2) | planned |
+| 4 | Motion typography: rotation (handle, slider), rotation keyframes, entrance, exit and continuous animations | planned |
+| 5 | Recommendations and pairings, 25 curated collections, presets and templates | planned |
+| 6 | Integration: thumbnail maker, captions, brand kit, studio overlays | planned |
+| 7 | Performance and accessibility pass across the whole library | planned |
+
+## Phase 1: the font catalogue (v1.197.0)
+
+### What was implemented
+- **The index:** Google Fonts' open-licence families, read from their repository's metadata. That's 2,048 families with 3,796 styles, 600 of them variable fonts.
+  - The licences are OFL 2,001, Apache 2.0 42 and UFL 5. All allow commercial use and embedding in videos and images.
+  - Each family keeps its licence, designer, copyright line, languages, styles and their files, variable axes, the date it was added, and its source address.
+- **Classes:** the brief's taxonomy as 159 classes in groups A–K. The brief numbers 161, but "Old English" and "Marker Fonts" appear twice.
+  - 140 are typeface classes. Every one has fonts, and every family is in at least one class.
+  - 19 are effects: holographic, animated, 3D, extruded, shadow, outline, inline, double-line, cut-out, layered, textured, glitch, neon, chrome, metallic, engraved, embossed, letterpress and watercolor. These are drawing treatments, not fonts. The few real fonts drawn that way (Bungee Shade, Rock 3D, Tilt Neon) are listed in them, and phase 3 adds the effects themselves.
+- **How fonts are sorted:** by Google's own style tags and scores, its categories, language coverage and variable axes, plus whole words in names ("Condensed", "Stencil").
+  - "Chalk" and "Tagging" have no Google tag, so they list named families.
+  - Google's tags are noisy, so thresholds were set by reading the results. For example, Google gives the elegant script Tillana a Halloween score of 75, so "Horror" only takes scores of 95 and up.
+- **Fonts on demand:** a family's file is downloaded the first time a preview or export needs it, checked, and kept.
+  - The check covers the font header, that every table sits inside the file, and that the required tables are there. HTML pages, truncated files and junk are refused.
+  - Only the approved source address can be downloaded from.
+- **Search and the rest of the API:**
+  - search, where every word must match the name, designer, a class, a style tag or a language;
+  - filters for class, category, commercial use, variable, multilingual, script, downloaded and favourites;
+  - sorting by popular, recently used, A–Z and newest, with paging;
+  - favourites (up to 500), "used" counts per person, the class list with counts, and one family's licence details;
+  - a font file route for previews. It serves only open-licence library files, never fonts installed on the computer.
+- **Titles and exports:** a title can name a library family (`gf-…`). The export takes the nearest style (slant first, then the weight closest to bold or regular), downloads it if needed, and draws it. Files whose names FFmpeg can't take, such as Google's `Name[wdth,wght].ttf`, are copied under a safe name.
+- **Web security policy:** fonts may now load from the API's address.
+
+### Files
+- `apps/api/app/fonttaxonomy.py`: the 159 classes and the rules that sort fonts into them.
+- `apps/api/app/fontlib.py`: metadata reader, index download (`python -m app.fontlib sync`), offline re-sort (`reclassify`), file check, download on demand.
+- `apps/api/app/routers/fontlib.py`: the API.
+- `apps/api/app/models.py` and `migrations/versions/0043_font_library.py`: `font_families`, `font_favorites`, `font_uses`.
+- `apps/api/app/fonts.py`: library families in exports (`library_path`, `pick_style`).
+- `apps/api/app/timeline.py`: titles accept library ids.
+- `apps/web/next.config.mjs`: `font-src` allows the API.
+- Tests: `apps/api/tests/test_fontlib.py`, `apps/api/tests/test_fonts.py`.
+
+### Architecture
+- The index lives in the database (one row per family, with JSON for styles, tags and classes, and text columns for filtering). The metadata files are cached in `data/fonts/google/<licence>/<family>/`, and downloaded font files sit beside them. `data/` is not in git.
+- Search runs in SQL on the filters, then sorts in Python, because "popular" and "recently used" depend on per-person data.
+- Font files are served with a year-long immutable cache header, so the browser downloads each file once.
+- No new packages were added. Downloads use the standard library, from fixed https addresses only, with a generic user agent that carries no personal details.
+
+### Tests
+- **Automated:**
+  - `test_fontlib.py` (9 tests): metadata reading, including escaped quotes and a broken file refused; the class rules; the file check refusing 5 kinds of bad file and any other address; search and every filter and sort; favourites and recently used; download on first use, kept with no second download; bad file names refused, and a bad download neither kept nor served; offline re-sort; search over 1,504 families (the slowest query 326 ms on this laptop).
+  - `test_fonts.py` (2 new tests): the nearest style picked, and a real export drawn in a library font under a bracketed variable-font name, matching the font it really is.
+- **On the real index (2,048 families):**
+  - Searches took 50–90 ms with a filter and about 430 ms for an unfiltered page.
+  - Eight families were downloaded on first use and drawn in the browser in 54–232 ms (`docs/guide/12-font-library-samples.jpg`).
+  - A real 1080p export of a title in Creepster (`docs/guide/13-library-font-export.jpg`).
+
+### Outstanding issues
+- The editor's font picker still lists only the 27 system fonts. Library fonts reach titles through the API only, until phase 2.
+- Variable fonts export at their default weight. Bold on a variable-only family doesn't get heavier; true instancing would need fontTools, which isn't approved.
+- Classes follow Google's tags, which are imperfect. A designer would move some fonts.
+- An unfiltered listing takes about 430 ms (sorting in Python). It's fine for the screen; a SQL ordering could speed it up.
+- Search is word matching, not ranked by relevance.
+- Only Google Fonts so far. The brief's 10,000+ target would need more sources, and each new source needs approval.
+
+### Next phase
+Phase 2, the Font Library screen:
+- a searchable grid and list with live previews in each font (loaded only as they scroll into view);
+- filters by class group and the other filters above, favourites, and side-by-side comparison;
+- each font's licence panel;
+- the editor's font picker switched to the library, with recently used and favourites at the top.

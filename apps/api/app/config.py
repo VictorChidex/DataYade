@@ -48,6 +48,7 @@ class Settings(BaseSettings):
     font_file: str = ""
     cache_dir: Path = ROOT / "data" / "cache"
     render_dir: Path = ROOT / "data" / "renders"
+    fonts_library_dir: str = str(ROOT / "data" / "fonts")   # the font library's index cache and downloaded font files (not in git)
     # A running export is stopped once it has taken this many times its own length, never sooner than the floor
     # and never longer than the ceiling, so a stuck FFmpeg cannot hold the machine.
     cost_alert_percents: str = "50,80,100"       # email admins once a month as the projection crosses each share of the budget

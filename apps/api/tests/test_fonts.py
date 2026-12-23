@@ -97,3 +97,45 @@ def test_highlighted_captions_use_the_font(ctx):
     fancy = _frame(ctx, content="Quality Hamburgefonstiv", highlight="#ffcc00", words=words, font="courier", bold=True)
     assert _ink(plain) > 1500 and _ink(fancy) > 1500
     assert _diff(plain, fancy) > 2000
+
+
+def test_library_styles_pick_the_nearest():
+    st = [{"weight": 400, "style": "normal", "filename": "R"}, {"weight": 700, "style": "normal", "filename": "B"},
+          {"weight": 400, "style": "italic", "filename": "I"}, {"weight": 300, "style": "normal", "filename": "L"}]
+    assert fonts.pick_style(st, False, False)["filename"] == "R" and fonts.pick_style(st, True, False)["filename"] == "B"
+    assert fonts.pick_style(st, False, True)["filename"] == "I" and fonts.pick_style(st, True, True)["filename"] == "I"
+    assert fonts.pick_style(st[3:], True, False)["filename"] == "L" and fonts.pick_style([], True, True) is None
+    TextSpec(content="Hi", font="gf-lobster")                        # a library family
+    for bad in ("gf-", "gf-../x", "gf-Lobster"):
+        with pytest.raises(ValueError):
+            TextSpec(content="Hi", font=bad)
+    assert fonts.path("gf-not-in-library") is None                    # drawn in the default font
+
+
+def test_exports_use_a_library_font(ctx, monkeypatch, tmp_path):
+    """A library family's file is downloaded the first time an export needs it, then drawn: here the "download" is
+    Windows' Impact under a Google-style variable-font name (brackets and a comma, which FFmpeg's filter syntax trips on)."""
+    from pathlib import Path
+    from app import fontlib
+    from app.config import settings
+    from app.db import SessionLocal
+    from app.models import FontFamily
+    c = ctx[0]
+    r = register(c, json={"email": "fonts-library@x.com", "password": "correct-horse-1"})   # its own exports allowance
+    h = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    ctx = (c, h, c.get("/api/v1/workspaces", headers=h).json()[0]["id"])
+    impact = Path(fonts.path("impact")).read_bytes()
+    monkeypatch.setattr(settings, "fonts_library_dir", str(tmp_path))
+    calls = []
+    monkeypatch.setattr(fontlib, "_get", lambda url, timeout=30: calls.append(url) or impact)
+    with SessionLocal() as db:
+        if not db.get(FontFamily, "gf-testimpact"):
+            db.add(FontFamily(id="gf-testimpact", source="google", name="Test Impact", license="OFL", dir="ofl/testimpact",
+                              styles=[{"weight": 400, "style": "normal", "filename": "TestImpact[wdth,wght].ttf", "full_name": "x"}]))
+            db.commit()
+    lib, sys_impact, default = _frame(ctx, font="gf-testimpact"), _frame(ctx, font="impact"), _frame(ctx)
+    assert len(calls) == 1 and calls[0].endswith("/ofl/testimpact/TestImpact%5Bwdth%2Cwght%5D.ttf")
+    assert _ink(lib) > 1500 and _diff(lib, default) > 2000
+    assert _diff(lib, sys_impact) < 200                               # the same letters as the font it really is
+    _frame(ctx, font="gf-testimpact", bold=True)                      # no second download: the file is kept
+    assert len(calls) == 1

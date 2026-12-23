@@ -16,7 +16,7 @@ class TextSpec(BaseModel):
     shadow: int = Field(default=0, ge=0, le=12, description="Drop-shadow offset in px on a 1080-high canvas (0 = none)")
     offset_y: float = Field(default=0.0, ge=-0.5, le=0.5, description="Moves the text down (+) or up (-) from its position, as a fraction of the canvas height")
     highlight: str = Field(default="", pattern=r"^(#[0-9a-fA-F]{6})?$", description="Colour of the word being spoken (empty: none); needs words")
-    font: str = Field(default="", max_length=40, pattern=r"^[a-z0-9]*$", description="Font family key from GET /fonts (empty: the default font)")
+    font: str = Field(default="", max_length=40, pattern=r"^(gf-[a-z0-9_-]+|[a-z0-9]*)$", description="Font family key from GET /fonts, or a font library id (gf-...) from GET /fonts/library (empty: the default font)")
     bold: bool = False
     italic: bool = False
     words: list[tuple[float, float]] = Field(default_factory=list, max_length=200,
@@ -25,7 +25,7 @@ class TextSpec(BaseModel):
     @model_validator(mode="after")
     def _known_font(self):
         from .fonts import FAMILIES
-        if self.font and self.font not in FAMILIES:
+        if self.font and not self.font.startswith("gf-") and self.font not in FAMILIES:
             raise ValueError(f"Unknown font: {self.font}")
         return self
 

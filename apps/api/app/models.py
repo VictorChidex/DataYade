@@ -536,5 +536,46 @@ class Notification(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)
 
 
+class FontFamily(Base):
+    """A font family in the font library (app/fontlib.py): its licence, styles and files, and the classes it's in."""
+    __tablename__ = "font_families"
+    id: Mapped[str] = mapped_column(String(80), primary_key=True)          # "gf-lobster"
+    source: Mapped[str] = mapped_column(String(16))                         # google | upload
+    workspace_id: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)   # uploads belong to one workspace
+    name: Mapped[str] = mapped_column(String(120), index=True)
+    designer: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    category: Mapped[str] = mapped_column(String(20), default="", server_default="")
+    classes: Mapped[list] = mapped_column(JSON, default=list)               # app/fonttaxonomy.py keys
+    classes_text: Mapped[str] = mapped_column(String(4000), default="", server_default="")   # "|serif|vintage|" for filtering
+    tags: Mapped[dict] = mapped_column(JSON, default=dict)
+    subsets: Mapped[list] = mapped_column(JSON, default=list)
+    styles: Mapped[list] = mapped_column(JSON, default=list)                # [{weight, style, filename, full_name}]
+    axes: Mapped[dict] = mapped_column(JSON, default=dict)
+    variable: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
+    license: Mapped[str] = mapped_column(String(40))
+    commercial: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
+    attribution: Mapped[str] = mapped_column(String(1000), default="", server_default="")
+    source_url: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    dir: Mapped[str] = mapped_column(String(160), default="", server_default="")
+    date_added: Mapped[str] = mapped_column(String(10), default="", server_default="")
+    search: Mapped[str] = mapped_column(String(4000), default="", server_default="")
+    installed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class FontFavorite(Base):
+    __tablename__ = "font_favorites"
+    user_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    family_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+
+
+class FontUse(Base):
+    """How often one person has put a font on a title, and when last: "recently used" and "most used"."""
+    __tablename__ = "font_uses"
+    user_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    family_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    used_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 from . import audit as _audit  # noqa: E402
 _audit.register()  # tags audit entries with their workspace as they're saved
