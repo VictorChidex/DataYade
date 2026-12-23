@@ -857,9 +857,9 @@ export default function Editor() {
                     ? <span key={k} data-testid="spoken-word" style={{ color: c.text!.highlight }}>{s}</span> : s)}</span>
                   {w?.band && <span aria-hidden data-testid="wipe-band" className="absolute inset-0" style={{ background: w.color, clipPath: w.band }} />}</span></>}
                   {/* one block (not one strip per line), so a gradient spreads over every line as the export spreads it, padded as
-                      the title's box pads its letters */}
-                  {T.gradientCss(c.text) && !w && !rising && !fading && editing?.id !== c.id && <div aria-hidden data-testid="gradient-letters" className="pointer-events-none absolute inset-0" style={{ textShadow: "none" }}>
-                    <span style={{ ...T.gradientCss(c.text), display: "inline-block", ...(c.text.box ? { padding: T.boxBlockCss(c.text, inkOf(c.text), px => `${(px / 1080) * 100}cqh`).padding } : {}) }}>{c.text.content.slice(0, typed)}<span style={{ visibility: "hidden" }}>{c.text.content.slice(typed)}</span></span></div>}</div>); })())}
+                      the title's box pads its letters, and cut by a wipe as the title is */}
+                  {T.gradientCss(c.text) && !rising && !fading && editing?.id !== c.id && <div aria-hidden data-testid="gradient-letters" className="pointer-events-none absolute inset-0" style={{ textShadow: "none" }}>
+                    <span style={{ ...T.gradientCss(c.text), display: "inline-block", ...(c.text.box ? { padding: T.boxBlockCss(c.text, inkOf(c.text), px => `${(px / 1080) * 100}cqh`).padding } : {}), ...(w ? { clipPath: w.show } : {}) }}>{c.text.content.slice(0, typed)}<span style={{ visibility: "hidden" }}>{c.text.content.slice(typed)}</span></span></div>}</div>); })())}
               {nudgeTip && <div data-testid="nudge-tip" className="absolute right-2 top-2 rounded bg-black/80 px-1.5 py-0.5 text-[11px] text-white">{nudgeTip}</div>}
             </div>
           </div>

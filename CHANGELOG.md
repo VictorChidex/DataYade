@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.225.0 — Gradient titles keep their gradient while they wipe
+- In the preview, a gradient title that wipes in or out (a plain wipe, a colour-band wipe or a circle) now shows its gradient through the wipe, as the export does. Before, it showed in its plain colour until the wipe ended.
+
 ## 1.224.0 — Group and ungroup titles
 - **Select two or more titles and press Ctrl+G (or "Group titles" in the panel)** to make them one group. A click on any of them, in the preview or on the timeline, picks them all up, as a template's layers do. Alt-click picks out one.
 - **Ctrl+Shift+G (or "Ungroup")** breaks a group up, a template's layers included.

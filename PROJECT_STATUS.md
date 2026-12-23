@@ -63,6 +63,10 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Gradient titles keep their gradient while they wipe (v1.225.0)
+- **Editor:** the gradient overlay over a title's letters is no longer hidden during a wipe; it takes the same `clipPath` (`clipWipe(...).show`) as the title.
+- **Checked:** in the browser, three gradient titles mid-wipe (plain wipe right at 0.8 s, colour-band wipe on a boxed title at 2.8 s, circle at 4.8 s) were compared with frames of the export at the same times. The gradient, the cut edge and the white band matched.
+
 ## Group and ungroup titles (v1.224.0)
 - **Timeline:** a group made by hand is marked in `Clip.group` with a leading "+" (`+<title id>`); a template's layers keep the bare id.
   - `groupHead`, `groupOf`, `groupTitles` and `ungroup` in `lib/timeline.ts`. `layersOf`, and so restyling, still match only the bare id, so a restyle never removes hand-grouped titles.
