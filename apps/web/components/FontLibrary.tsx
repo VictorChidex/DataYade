@@ -36,12 +36,28 @@ function Details({ id, text, onClose, onPick, onFav }: { id: string; text: strin
   const [f, setF] = useState<LibFont | null>(null);
   const [ready, setReady] = useState(false);
   useEffect(() => { setReady(false); loadFamily(id).then(x => { setF(x); if (x) loadAll(x).then(() => setReady(true)); }); }, [id]);
+  // Esc closes the details first (not the picker or page around them); caught before anyone else sees the key
+  const close = useRef(onClose); close.current = onClose;
+  useEffect(() => {
+    const back = document.activeElement as HTMLElement | null;   // focus goes back there when the details close
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close.current(); } };
+    window.addEventListener("keydown", onKey, true);
+    return () => { window.removeEventListener("keydown", onKey, true); if (back?.isConnected) back.focus(); };
+  }, []);
+  // the page behind stays put: no wheel scrolling through the dimmed backdrop
+  const shade = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = shade.current, stop = (e: WheelEvent) => e.preventDefault();
+    el?.addEventListener("wheel", stop, { passive: false });
+    return () => el?.removeEventListener("wheel", stop);
+  }, [f]);
   if (!f) return null;
-  return (
-    <aside role="dialog" aria-label={`${f.name} details`} className="fixed inset-y-0 right-0 z-50 w-full max-w-lg overflow-y-auto border-l border-line bg-panel p-5 shadow-2xl">
+  return (<>
+    <div ref={shade} data-testid="details-backdrop" aria-hidden className="fixed inset-0 z-50 bg-black/60" onClick={onClose} />
+    <aside role="dialog" aria-modal="true" aria-label={`${f.name} details`} className="fixed inset-y-0 right-0 z-50 w-full max-w-lg overflow-y-auto overscroll-contain border-l border-line bg-panel p-5 shadow-2xl">
       <div className="flex items-start justify-between gap-2">
         <div><h2 className="text-xl font-semibold">{f.name}</h2><p className="text-xs text-mute">{f.designer || "Unknown designer"} · {stylesLine(f)}</p></div>
-        <button className="rounded border border-line px-2 py-1 text-sm" onClick={onClose} aria-label="Close details">✕</button>
+        <button autoFocus className="rounded border border-line px-2 py-1 text-sm" onClick={onClose} aria-label="Close details" title="Close (Esc)">✕</button>
       </div>
       <div className="mt-3 flex gap-2">
         {onPick && <button className="rounded bg-accent px-3 py-1.5 text-sm font-medium text-black" onClick={() => onPick(f)}>Use this font</button>}
@@ -64,6 +80,7 @@ function Details({ id, text, onClose, onPick, onFav }: { id: string; text: strin
       <h3 className="mt-5 text-xs font-semibold uppercase tracking-wide text-mute">Classes</h3>
       <p className="mt-1 flex flex-wrap gap-1">{(f.class_labels ?? []).map(c => <span key={c} className="rounded-full border border-line px-2 py-0.5 text-xs">{c}</span>)}</p>
     </aside>
+  </>
   );
 }
 

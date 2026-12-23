@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.233.0 — Font details panel behaves like a panel
+- Opening a font's details in the font library now dims the page behind it and stops it scrolling. A click on the dimmed page closes the details, and so does Esc.
+- In the editor's font picker, Esc now closes the details first and keeps the picker open; a second Esc closes the picker. Focus goes back to the font you opened.
+
 ## 1.232.0 — Radial gradients on titles
 - Gradient titles can now run **out from the middle** (◎ in the panel). The first colour sits in the middle of the title and the last at its corners, in the preview and in the export.
 

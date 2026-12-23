@@ -63,6 +63,16 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Font details panel behaves like a panel (v1.233.0)
+- **Web:** `Details` in `components/FontLibrary.tsx`:
+  - a dimmed backdrop that closes it on click, with a non-passive wheel listener so the list behind can't scroll;
+  - `overscroll-contain` on the panel;
+  - a capture-phase Esc listener on window, so Esc closes the details before the editor's picker sees it;
+  - autofocus on the close button, and focus restored to the opener on close.
+- **Checked in the browser:**
+  - On the font library page: backdrop shown; the wheel over it moved nothing, while the same wheel scrolled the list 500 px with the details closed; Esc and a backdrop click each closed it.
+  - In the editor's font picker: Esc closed only the details, with focus back on the Barlow card, and a second Esc closed the picker.
+
 ## Radial gradients on titles (v1.232.0)
 - **Timeline:** `gradient_dir` takes "radial".
 - **Export:** FFmpeg's `gradients` filter, `type=radial`. `renderer.gradient_radial` gives the block's middle and a point at half its diagonal, CSS's "circle farthest-corner". That point is kept inside the frame, the way with the most room, because FFmpeg mishandles one on or past the edge (measured: a point at x=W gave a radius of 15 px instead of 112).
