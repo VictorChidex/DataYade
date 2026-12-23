@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.234.0 — Tab stays in the font details panel
+- With a font's details open, Tab and Shift+Tab now go round the panel's own buttons and links, never out to the page behind.
+
 ## 1.233.0 — Font details panel behaves like a panel
 - Opening a font's details in the font library now dims the page behind it and stops it scrolling. A click on the dimmed page closes the details, and so does Esc.
 - In the editor's font picker, Esc now closes the details first and keeps the picker open; a second Esc closes the picker. Focus goes back to the font you opened.

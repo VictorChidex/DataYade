@@ -63,6 +63,10 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Tab stays in the font details panel (v1.234.0)
+- **Web:** the details panel's capture-phase key listener also handles Tab. From the last control, Tab wraps to the first, and from the first (or from outside), Shift+Tab wraps to the last. Only visible, enabled controls count.
+- **Checked in the browser:** six Tabs then three Shift+Tabs visited Close, Add to favourites, Licence text, Source and back round, never the page behind.
+
 ## Font details panel behaves like a panel (v1.233.0)
 - **Web:** `Details` in `components/FontLibrary.tsx`:
   - a dimmed backdrop that closes it on click, with a non-passive wheel listener so the list behind can't scroll;

@@ -38,9 +38,19 @@ function Details({ id, text, onClose, onPick, onFav }: { id: string; text: strin
   useEffect(() => { setReady(false); loadFamily(id).then(x => { setF(x); if (x) loadAll(x).then(() => setReady(true)); }); }, [id]);
   // Esc closes the details first (not the picker or page around them); caught before anyone else sees the key
   const close = useRef(onClose); close.current = onClose;
+  const sheet = useRef<HTMLElement>(null);
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null;   // focus goes back there when the details close
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close.current(); } };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close.current(); return; }
+      // Tab and Shift+Tab go round the panel's own controls, never out to the page behind it
+      const panel = sheet.current;
+      if (e.key !== "Tab" || !panel) return;
+      const stops = [...panel.querySelectorAll<HTMLElement>("button, a[href], input, select, textarea, [tabindex]:not([tabindex='-1'])")].filter(el => !el.hasAttribute("disabled") && el.offsetParent !== null);
+      if (!stops.length) return;
+      const at = stops.indexOf(document.activeElement as HTMLElement);
+      if (e.shiftKey ? at <= 0 : at === -1 || at === stops.length - 1) { e.preventDefault(); (e.shiftKey ? stops[stops.length - 1] : stops[0]).focus(); }
+    };
     window.addEventListener("keydown", onKey, true);
     return () => { window.removeEventListener("keydown", onKey, true); if (back?.isConnected) back.focus(); };
   }, []);
@@ -54,7 +64,7 @@ function Details({ id, text, onClose, onPick, onFav }: { id: string; text: strin
   if (!f) return null;
   return (<>
     <div ref={shade} data-testid="details-backdrop" aria-hidden className="fixed inset-0 z-50 bg-black/60" onClick={onClose} />
-    <aside role="dialog" aria-modal="true" aria-label={`${f.name} details`} className="fixed inset-y-0 right-0 z-50 w-full max-w-lg overflow-y-auto overscroll-contain border-l border-line bg-panel p-5 shadow-2xl">
+    <aside ref={sheet} role="dialog" aria-modal="true" aria-label={`${f.name} details`} className="fixed inset-y-0 right-0 z-50 w-full max-w-lg overflow-y-auto overscroll-contain border-l border-line bg-panel p-5 shadow-2xl">
       <div className="flex items-start justify-between gap-2">
         <div><h2 className="text-xl font-semibold">{f.name}</h2><p className="text-xs text-mute">{f.designer || "Unknown designer"} · {stylesLine(f)}</p></div>
         <button autoFocus className="rounded border border-line px-2 py-1 text-sm" onClick={onClose} aria-label="Close details" title="Close (Esc)">✕</button>
