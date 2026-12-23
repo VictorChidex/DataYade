@@ -32,7 +32,7 @@
   - Typewriter widths leave out kerning (as drawtext does for fonts with GPOS-only kerning), so a letter can be revealed a pixel or two early or late.
   - Lines are separated by the font's line height, so very tight line spacing can show part of the next line early.
   - A keyframed clip keeps its own size: zoom only fades it.
-  - A title's box is the export's size in the preview to within a few pixels since v1.221.0 (the preview measures the letters in the browser's copy of the font, which can differ slightly from the server's). The template gallery's cards still use the older, looser box.
+  - A title's box is the export's size in the preview to within a few pixels since v1.221.0 (the preview measures the letters in the browser's copy of the font, which can differ slightly from the server's). The template gallery's cards use the same box since v1.222.0.
 - Text templates (v1.212.0):
   - The layers of a template are selected together when added, and move together while they stay selected (v1.214.0). They are not a lasting group: once you select something else, select them again (Shift-click) to move them as one.
   - Restyling one title with a template adds its other layers (v1.216.0); restyling every subtitle on a track uses only the main layer. Restyling the same title again replaces the layers the earlier template added (v1.217.0); layers saved before v1.217.0 aren't linked to their title, so delete those by hand.

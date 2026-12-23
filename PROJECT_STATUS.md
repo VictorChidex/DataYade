@@ -63,6 +63,10 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Template cards show the export's box (v1.222.0)
+- **Editor:** the ink measuring moved into a shared hook, `useInk` in `lib/useInk.ts`, used by the editor's preview and the gallery's cards (`Preview` in `components/TextTemplates.tsx`). Cards draw their box with `boxBlockCss`, and a gradient on an inner block of its own, so the box isn't clipped to the letters.
+- **Checked:** in the browser, every boxed card in Titles, Lower thirds and Subtitles drew a clean box (Boxed headline, Special report, Broadcast's navy and gold tabs, Frosted, Soft box, Pastel, Typed). 308 web tests pass.
+
 ## Title boxes the export's size (v1.221.0)
 - **Editor:**
   - `measureInk` (canvas `measureText` in the title's font at 100px) gives the first line's ink above the baseline, the last line's below it, and the font's ascent and descent. The editor page caches it per font and words, and measures again when web fonts finish loading.

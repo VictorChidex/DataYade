@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.222.0 — Template cards show the box you'll get
+- The text template gallery's cards now draw boxes the way the editor and the export do: the letters' real height plus the padding, one box round several lines. A card's box is the shape the title will have.
+
 ## 1.221.0 — Title boxes in the preview are the export's size
 - **A title's box now looks the same size in the editor as in the exported video**, to within a few pixels.
   - The preview measures how tall the letters really are in the title's font and sizes the box as the export does: the letters plus the padding.

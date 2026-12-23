@@ -5,6 +5,7 @@ import { useState } from "react";
 import * as T from "@/lib/timeline";
 import { CATEGORIES, type Category, layerLook, type TextTemplate, templatesIn } from "@/lib/textTemplates";
 import { fontCss, type FontInfo } from "@/lib/fonts";
+import { useInk } from "@/lib/useInk";
 
 export type TemplateTarget = { trackTitles: number } | null;
 
@@ -72,6 +73,7 @@ function Preview({ tpl, fonts }: { tpl: TextTemplate; fonts: FontInfo[] }) {
   // layers keep their distance from the main title in proportion to the enlarged text
   const mid = T.textCentre(main), at = (tx: T.TextSpec) => mid + (T.textCentre(tx) - mid) * zoom;
   const unit = (px: number) => `${(px * zoom / 1080) * 100}cqh`;
+  const inkOf = useInk(fonts);   // boxes the size the export draws them
   return (
     <div className="relative w-full overflow-hidden bg-gradient-to-br from-stone-600 via-stone-800 to-neutral-950" style={{ aspectRatio: "16/9", containerType: "size" }}>
       {layers.map((tx, k) => {
@@ -83,8 +85,10 @@ function Preview({ tpl, fonts }: { tpl: TextTemplate; fonts: FontInfo[] }) {
               textAlign: tx.align ?? "center", fontSize: unit(tx.size), color: tx.color, fontFamily: fontCss(fonts, tx.font), fontWeight: tx.bold ? 700 : 400, fontStyle: tx.italic ? "italic" : "normal",
               letterSpacing: tx.letter_spacing ? unit(tx.letter_spacing) : undefined, textShadow: grad ? undefined : T.textShadowCss(tx, unit),
               ...(tx.line_spacing ? { lineHeight: `calc(1.15em + ${unit(tx.line_spacing)})` } : {}) }}>
-            <span style={{ ...T.boxCss(tx, unit), ...(grad ?? {}) }}>
-              {words ? words.map((w, j) => <span key={j} style={j === 2 ? { color: tx.highlight } : undefined}>{w}</span>) : tx.content}
+            <span style={T.boxBlockCss(tx, inkOf(tx), unit)}>
+              <span style={grad ? { ...grad, display: "inline-block" } : undefined}>
+                {words ? words.map((w, j) => <span key={j} style={j === 2 ? { color: tx.highlight } : undefined}>{w}</span>) : tx.content}
+              </span>
             </span>
           </div>
         );

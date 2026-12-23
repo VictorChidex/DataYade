@@ -27,6 +27,7 @@ import * as T from "@/lib/timeline";
 import { exportNotice, notify } from "@/lib/native";
 import { exportLabel, nextSeen, type Seen } from "@/lib/exportProgress";
 import { DEFAULT_FONT_CSS, fontCss, fontGroups, styleNote, type FontList } from "@/lib/fonts";
+import { useInk } from "@/lib/useInk";
 import { isLibrary, libStyleNote, type LibFont } from "@/lib/fontLibrary";
 import { ensureFamily } from "@/lib/fontLoader";
 import FontLibrary from "@/components/FontLibrary";
@@ -135,26 +136,7 @@ export default function Editor() {
   // Preview uses the light proxy when one exists; export always uses the original.
   const mediaUrl = useCallback((aid: string) => `${BASE}/workspaces/${ws}/assets/${aid}/${assetMap.get(aid)?.meta?.proxy === "ready" ? "proxy" : "content"}?t=${mtoken}`, [ws, mtoken, assetMap]);
   const commit = (next: T.Timeline) => setH(x => T.commit(x, next));
-  // How tall each title's letters really are (measured on a canvas in its font), so its box is drawn the export's size;
-  // measured again once web fonts finish loading
-  const inkCache = useRef(new Map<string, T.Ink>()), inkCanvas = useRef<HTMLCanvasElement | null>(null);
-  const [, setFontsLoaded] = useState(0);
-  useEffect(() => {
-    const done = () => { inkCache.current.clear(); setFontsLoaded(x => x + 1); };
-    document.fonts?.addEventListener("loadingdone", done);
-    return () => document.fonts?.removeEventListener("loadingdone", done);
-  }, []);
-  const inkOf = (tx: T.TextSpec): T.Ink | null => {
-    if (!tx.box || typeof document === "undefined") return null;
-    const font = `${tx.italic ? "italic " : ""}${tx.bold ? 700 : 400} 100px ${fontCss(fontList.fonts, tx.font)}`, key = `${font}|${tx.content}`;
-    let ink = inkCache.current.get(key);
-    if (!ink) {
-      const ctx = (inkCanvas.current ??= document.createElement("canvas")).getContext("2d");
-      if (!ctx) return null;
-      ctx.font = font; ink = T.measureInk(ctx, tx.content); inkCache.current.set(key, ink);
-    }
-    return ink;
-  };
+  const inkOf = useInk(fontList.fonts);   // letters' real height, so title boxes are the export's size
 
   // ---- load ----
   const loadAssets = useCallback(() => api<Asset[]>(`/workspaces/${ws}/assets`).then(setAssets), [ws]);
