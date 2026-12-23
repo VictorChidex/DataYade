@@ -19,6 +19,7 @@ AI pictures, AI voice, voice clean-up and faster speech to text run on the compu
 | Speech to text | Whisper medium.en (faster-whisper) | about 1.5 GB | MIT | GPU when PyTorch sees it, else CPU; about 1 GB of graphics memory |
 | AI voice | Kokoro-82M (kokoro-onnx), 11 English voices | about 340 MB | Apache-2.0 (model), MIT (package) | CPU, faster than real time |
 | Voice clean-up | DeepFilterNet 3 (`deep-filter` program) | about 20 MB | MIT / Apache-2.0 | CPU, faster than real time |
+| AI voice in many English accents | Piper (`piper.exe`) and 8 voice files; run `scripts/setup-voices.ps1` (no GPU needed) | about 580 MB | MIT (program); voices: VCTK CC BY 4.0, CMU ARCTIC free, others CC BY / CC BY-SA / public domain | CPU, several times faster than real time |
 
 The kokoro-onnx package reads words aloud with the help of espeak-ng, which is GPL-licensed. That's fine for running DataYade yourself; check it before distributing DataYade as a product.
 

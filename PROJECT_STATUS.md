@@ -51,6 +51,22 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## AI voice in many English accents (v1.205.0)
+- **Engine:** `aiaudio.PiperEngine` runs `data/tools/piper/piper.exe` once per voiceover, with the script on stdin, `--speaker` for multi-speaker voice files and `--length_scale` for speed. `VoiceRouter` sends each voice to Kokoro or Piper and is ready when either is.
+- **Catalogue:** `aiaudio._P` lists 54 Piper voices. Each has an accent, a gender, a model and a speaker. Accents come from the corpora's own speaker lists (VCTK `speaker-info.txt`, CMU ARCTIC, the L2-ARCTIC paper).
+  - `VOICE_INFO` adds a licence and a non-commercial flag for every voice.
+  - L2-ARCTIC voices are hidden unless `settings.voice_noncommercial`.
+  - `GET …/ai-audio` returns accent, gender, licence and noncommercial for each voice. `POST …/voice` refuses a hidden voice.
+  - The finished file's meta keeps that voice's licence.
+- **Web:** `accentGroups` puts the voices in accent order. The AI voice window has an Accent select and a Voice select, plus the licence line.
+- **Subtitles:** `transcribe.drop_silent` drops captions whose words mostly sit over near-silence. A word counts as silent under 0.12 times the median word loudness.
+- **Placing media:** `placeMedia` adds a track of the right kind when the project has none.
+- **Checked:**
+  - `test_voice_accents.py` (6): the catalogue; speakers present in the voice files; the non-commercial switch; real Piper speech in four accents, with speed; an accent voiceover through the API; dropped silent captions.
+  - Web tests for the accent order and the new track.
+  - Whisper base.en on 23 accent voices: word error about 1.3% on average for native and regional accents, and 7% for second-language speakers.
+  - In the browser: a South African voiceover, and an Indian one placed on a new audio track of the "Canva test" project (`docs/guide/34`).
+
 ## Canva-style transitions and text animation, turning titles (v1.204.0, typography phase 4b)
 - **Model:**
   - `Clip.in_style` and `out_style` gain line/circle/colour wipes (all clips) and lines, stomp, bounce, tumble and flicker (titles only); `Clip.wipe_color`.

@@ -9,6 +9,18 @@
 - Disk sweep (with the daily purge, or `python -m app.sweep`): leaves files younger than 60 minutes; checks only the media, cache and renders folders (not recordings or models); a cache above `DY_CACHE_LIMIT_MB` is trimmed oldest-first by file time, not by last use; proxies are never trimmed.
 - Render worker is in-process (1 at a time). Since v1.196.0 a server restart keeps waiting exports queued and starts a running one again from the beginning, once; a second interruption fails it. On Windows an FFmpeg left over from the stopped server can keep running (and keep the CPU busy) until it finishes; its half-made file is removed by the disk sweep if it was still open.
 - Export progress (v1.196.0): the percentage is FFmpeg's position in the output; the time left is a straight-line estimate from what this browser has seen, so it settles after the first few percent and is rough when parts of the edit are much heavier than others (titles, effects).
+- AI voice accents (v1.205.0):
+  - There is no Nigerian, Ghanaian, Kenyan or other African accent apart from South African. There is also no Singaporean, Filipino or Caribbean accent. No free voice with those accents was found that runs on this PC and allows commercial use. Online voices weren't wanted.
+  - Several accents have only one or two speakers (Welsh 1, New Zealand 1, Australian 2 men, Indian 3), and voice quality varies between speakers.
+  - Labels say "female 1", "male 2" and so on, not names. The corpora give no names.
+  - Second-language English voices (L2-ARCTIC) are non-commercial only, so they are hidden by default.
+  - Piper reads text through espeak-ng (GPL; `espeak-ng.dll` ships with Piper), as Kokoro does. That's fine for running DataYade yourself; check it before distributing DataYade as a product.
+  - Speed changes the pace of the words; pauses keep about the same length.
+  - Kokoro still needs Python 3.12 (scripts/setup-gpu.ps1), because onnxruntime has no wheel for Python 3.15. Piper avoids this by running as its own program.
+- Subtitles on accented English (v1.205.0):
+  - Whisper base.en got about 1 word in 100 wrong on native and regional accents and about 7 in 100 on second-language speakers, with Piper voices as the test speech. Real speakers may differ.
+  - A larger Whisper model (medium.en, scripts/setup-gpu.ps1) would do better; it isn't installed on this PC.
+  - A stray last word over a breath at the end of a clip ("It's…") can still slip through, because there is sound under it.
 - Transitions and title animations (v1.202.0):
   - Captions that highlight the spoken word don't animate.
   - Typewriter widths leave out kerning (as drawtext does for fonts with GPOS-only kerning), so a letter can be revealed a pixel or two early or late.

@@ -114,7 +114,30 @@ class WhisperEngine:
                 elif words:
                     out.append({"start": 0, "end": 0, "text": "", "words": [[round(float(w.start), 2), round(float(w.end), 2), w.word.strip()] for w in words]})
                 progress(min(1.0, float(s.end) / total))
-            return out, info.language
+            return drop_silent(out, samples), info.language
+
+
+def drop_silent(segs: list[dict], samples, quiet: float = 0.12) -> list[dict]:
+    """Whisper sometimes writes words that were never said, mostly over silence at the end ("And that's it for the
+    next one."). A caption whose words mostly sit where the sound is far quieter than the speech around it (under
+    `quiet` times the typical word's loudness) is dropped. Real speech always has sound under it."""
+    import numpy as np
+    a = np.abs(np.asarray(samples, dtype=np.float32))
+    def level(w):
+        i, j = int(w[0] * SAMPLE_RATE), max(int(w[1] * SAMPLE_RATE), int(w[0] * SAMPLE_RATE) + 1)
+        return float(a[i:j].mean()) if i < len(a) else 0.0
+    levels = [level(w) for s in segs for w in s.get("words") or []]
+    if len(levels) < 8:
+        return segs
+    floor = float(np.median(levels)) * quiet
+    keep = []
+    for s in segs:
+        ws = s.get("words") or []
+        if ws and sum(level(w) < floor for w in ws) * 2 > len(ws):
+            log.info("dropped words heard in silence: %r", s.get("text") or " ".join(w[2] for w in ws))
+            continue
+        keep.append(s)
+    return keep
 
 
 _engine: Engine | None = None

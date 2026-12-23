@@ -1246,11 +1246,14 @@ export function dropTrack(tl: Timeline, mediaType: string, overTrackId: string |
 }
 
 /** Put media files on the timeline one after another from `at` (each on the track `dropTrack` picks), as one change.
- * Files with no suitable track are left out and named in `skipped`. Returns the new timeline and the new clips' ids. */
+ * A project with no track of that kind at all gets one (a voiceover in a video-only project gets an audio track).
+ * Files whose tracks are all locked are left out and named in `skipped`. Returns the new timeline and the new clips' ids. */
 export function placeMedia(tl: Timeline, files: { id: string; media_type: string; duration?: number; name?: string }[], at: number, overTrackId: string | null):
   { tl: Timeline; ids: string[]; skipped: string[] } {
   let cur = tl, t = Math.max(0, at); const ids: string[] = [], skipped: string[] = [];
   for (const f of files) {
+    const kind = f.media_type === "audio" ? "audio" : "video";
+    if (!cur.tracks.some(x => x.kind === kind)) cur = addTrack(cur, kind);
     const trackId = dropTrack(cur, f.media_type, overTrackId);
     if (!trackId) { skipped.push(f.name ?? f.id); continue; }
     const before = new Set(cur.tracks.flatMap(x => x.clips.map(c => c.id)));

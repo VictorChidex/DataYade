@@ -211,7 +211,7 @@ def ai_parts(transcription: dict | None = None) -> list[dict]:
     add("gpu", "Graphics card for AI", gpu["available"],
         f"{gpu['name']}, {gpu['memory_gb']} GB (CUDA {gpu['cuda']})." if gpu["available"] else gpu["reason"] + ".")
     for key, label, eng, what in (("pictures", "AI pictures", imagegen.get_engine(), "Stable Diffusion 1.5"),
-                                  ("voice", "AI voice", aiaudio.get_voice(), "Kokoro-82M"),
+                                  ("voice", "AI voice", aiaudio.get_voice(), "Kokoro-82M and Piper"),
                                   ("clean", "Voice clean-up", aiaudio.get_clean(), "DeepFilterNet 3")):
         try:
             ok, why = eng.status()

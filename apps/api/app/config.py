@@ -71,6 +71,11 @@ class Settings(BaseSettings):
     # AI audio (see app/aiaudio.py): Kokoro voice model files and the DeepFilterNet clean-up program
     voice_model_dir: Path = ROOT / "data" / "models" / "kokoro"
     tools_dir: Path = ROOT / "data" / "tools"
+    # Piper voices in many English accents (data/models/piper, the piper program in data/tools/piper). Voices whose
+    # recordings are licensed for non-commercial use only (L2-ARCTIC: Arabic, Mandarin, Hindi, Korean, Spanish and
+    # Vietnamese speakers of English) stay hidden unless this is turned on.
+    piper_model_dir: Path = ROOT / "data" / "models" / "piper"
+    voice_noncommercial: bool = False
     fonts_dir: str = ""   # an extra folder searched first for the text fonts (app/fonts.py); the system's fonts folder otherwise
     deepfilter_bin: str = ""
     # Retention (days). Operational records are purged on a schedule; user content is kept until its owner deletes it.

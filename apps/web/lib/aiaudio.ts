@@ -2,10 +2,25 @@
 export type AudioJob = { id: string; kind: "voice" | "clean"; text: string; voice: string; speed: number; source_id: string;
   status: "queued" | "running" | "ready" | "failed"; error: string; asset_id: string; seconds: number; result_seconds: number; created_at: string };
 export type AiAudioStatus = {
-  voice: { ready: boolean; reason: string; licence: string; voices: { id: string; label: string }[]; used_seconds: number; limit_minutes: number; max_text: number };
+  voice: { ready: boolean; reason: string; licence: string; voices: Voice[]; used_seconds: number; limit_minutes: number; max_text: number };
   clean: { ready: boolean; reason: string; max_minutes: number };
   jobs: AudioJob[];
 };
+
+/** A voice the server can speak with, and its English accent. Non-commercial voices are only listed when the server allows them. */
+export type Voice = { id: string; label: string; accent?: string; gender?: string; licence?: string; noncommercial?: boolean };
+
+const ACCENT_ORDER = ["American", "Canadian", "English (UK)", "English (southern England)", "English (northern England)", "English (Manchester)",
+  "English (Cumbria)", "Scottish", "Welsh", "Irish", "Northern Irish", "Australian", "New Zealand", "South African", "Indian"];
+
+/** Voices grouped by accent, in a familiar order (then any others, such as English spoken by people whose first
+ * language is another, alphabetically). */
+export function accentGroups(vs: Voice[]): { accent: string; voices: Voice[] }[] {
+  const m = new Map<string, Voice[]>();
+  for (const v of vs) { const a = v.accent || "Other"; m.set(a, [...(m.get(a) ?? []), v]); }
+  const rank = (a: string) => { const i = ACCENT_ORDER.indexOf(a); return i < 0 ? 100 : i; };
+  return [...m].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b)).map(([accent, voices]) => ({ accent, voices }));
+}
 
 /** Rough length of a script read aloud (same rate the server checks with: 15 characters a second at speed 1). */
 export const estimateSeconds = (text: string, speed: number) => text.split(/\s+/).join(" ").trim().length / 15 / (speed || 1);

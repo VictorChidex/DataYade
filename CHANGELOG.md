@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.205.0 — AI voice in many English accents
+- **Pick an accent in the AI voice window**, then a voice in it:
+  - American, Canadian, English (southern England, northern England, Manchester, Cumbria), Scottish, Welsh, Irish, Northern Irish, Australian, New Zealand, South African and Indian; 42 voices, women and men.
+  - The 11 Kokoro voices (US and UK) stay, listed under American and English (UK).
+  - Everything is made on this PC by Piper (a free, MIT-licensed voice program); nothing is sent anywhere. A voiceover takes a second or two.
+  - Under the voice it says whose recordings it learned from and their licence (for example "VCTK, CC BY 4.0"). The licence is also saved with the finished file.
+- **English spoken by people whose first language is Arabic, Mandarin, Hindi, Korean, Spanish or Vietnamese** (L2-ARCTIC) is there too, but its recordings are for non-commercial use only, so it stays hidden unless `DY_VOICE_NONCOMMERCIAL=true` is set. It is marked "Non-commercial use only" when shown.
+- `scripts/setup-voices.ps1` downloads Piper and the voices on another PC, and checks each file.
+- **Subtitles on accented English:** Whisper base.en was tested on 23 accents. About 1% of words were wrong for native and regional accents, and about 7% for second-language speakers.
+  - Captions whose words fall mostly in silence are now dropped. Whisper sometimes made up a closing sentence after the speech ended ("And that's it for the next one.").
+- **A voiceover in a project with no audio track** now gets one. Before, it said "No unlocked track" and wasn't placed. The same applies to dropping audio or video into a project without that kind of track. Locked tracks are still left alone.
+
 ## 1.204.0 — Canva-style transitions and text animation, turning titles
 The features missing after comparing DataYade with Canva (see docs/CANVA_COMPARISON.md).
 - **New wipes for video clips and titles** (Comes in / Goes out):

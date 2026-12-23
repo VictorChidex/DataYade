@@ -106,7 +106,7 @@ def _save(db, j: AudioJob, out, name: str, mime: str, media_type: str, seconds: 
             key = f"{uuid.uuid4().hex}.{name.rsplit('.', 1)[-1]}"
             shutil.move(str(out), storage.path(key))
             meta = probe(storage.path(key))
-            meta.update({"ai": j.kind, **({"voice": j.voice, "text": j.text[:500], "licence": aiaudio.VOICE_LICENCE} if j.kind == "voice" else {"cleaned_from": j.source_id})})
+            meta.update({"ai": j.kind, **({"voice": j.voice, "text": j.text[:500], "licence": aiaudio.voice_licence(j.voice)} if j.kind == "voice" else {"cleaned_from": j.source_id})})
             asset = Asset(workspace_id=j.workspace_id, uploader_id=j.user_id, filename=name[:255], media_type=media_type, mime=mime,
                           size=data_size, sha256=digest, storage_key=key, source="ai", tags=["ai", "ai-voice" if j.kind == "voice" else "cleaned"],
                           meta=meta)

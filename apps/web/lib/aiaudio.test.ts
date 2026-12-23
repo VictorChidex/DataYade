@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { aboutText, audioBusy, canClean, estimateSeconds, scriptFromClip, voiceAllowance, voiceBlocked, waitForJob, type AiAudioStatus } from "./aiaudio.ts";
+import * as A from "./aiaudio.ts";
 
 const S = (v: Partial<AiAudioStatus["voice"]> = {}): AiAudioStatus => ({
   voice: { ready: true, reason: "", licence: "x", voices: [], used_seconds: 0, limit_minutes: 10, max_text: 3000, ...v },
@@ -46,4 +47,11 @@ test("a selected title starts the script", () => {
   assert.equal(scriptFromClip({ text: { content: "Chapter one:\n  the  beginning" } }), "Chapter one: the beginning");
   assert.equal(scriptFromClip({}), "");
   assert.equal(scriptFromClip(null), "");
+});
+
+test("voices are grouped by accent in a familiar order", () => {
+  const v = (id: string, accent?: string) => ({ id, label: id, accent });
+  const g = A.accentGroups([v("a", "Indian"), v("b", "Korean speaker"), v("c", "American"), v("d", "Indian"), v("e", "Scottish"), v("f", "Arabic speaker"), v("g")]);
+  assert.deepEqual(g.map(x => x.accent), ["American", "Scottish", "Indian", "Arabic speaker", "Korean speaker", "Other"]);
+  assert.deepEqual(g.find(x => x.accent === "Indian")!.voices.map(x => x.id), ["a", "d"]);
 });
