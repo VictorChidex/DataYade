@@ -9,6 +9,14 @@
 - Disk sweep (with the daily purge, or `python -m app.sweep`): leaves files younger than 60 minutes; checks only the media, cache and renders folders (not recordings or models); a cache above `DY_CACHE_LIMIT_MB` is trimmed oldest-first by file time, not by last use; proxies are never trimmed.
 - Render worker is in-process (1 at a time). Since v1.196.0 a server restart keeps waiting exports queued and starts a running one again from the beginning, once; a second interruption fails it. On Windows an FFmpeg left over from the stopped server can keep running (and keep the CPU busy) until it finishes; its half-made file is removed by the disk sweep if it was still open.
 - Export progress (v1.196.0): the percentage is FFmpeg's position in the output; the time left is a straight-line estimate from what this browser has seen, so it settles after the first few percent and is rough when parts of the edit are much heavier than others (titles, effects).
+- Transitions and title animations (v1.202.0):
+  - Captions that highlight the spoken word don't animate.
+  - Typewriter widths leave out kerning (as drawtext does for fonts with GPOS-only kerning), so a letter can be revealed a pixel or two early or late.
+  - Lines are separated by the font's line height, so very tight line spacing can show part of the next line early.
+  - A keyframed clip keeps its own size: zoom only fades it.
+  - Titles sliding up or down travel a full frame height, so a title at the bottom stays out of sight for the first ~40% of its time.
+  - A title's box is a little larger in the preview than in the export (CSS padding against drawtext's box border; this was already so before transitions).
+  - No rotation, bounce or per-letter motion yet.
 - Uploaded fonts (v1.201.0):
   - WOFF2 is refused until a Brotli decoder is approved and installed (`brotli` from PyPI); convert to TTF or OTF meanwhile. Font collections (.ttc) are refused too.
   - DataYade can't know an uploaded font's licence beyond its embedding setting: the person uploading is responsible, and the panel says so.

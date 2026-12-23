@@ -126,6 +126,11 @@ class Clip(BaseModel):
     freeze: bool = Field(default=False, description="Hold the frame at in_point for the clip's duration")
     fade_in: float = Field(default=0, ge=0, le=MAX_TIMELINE_SECONDS, description="Seconds; video fades from transparent (a crossfade when overlapping a clip below), audio fades in")
     fade_out: float = Field(default=0, ge=0, le=MAX_TIMELINE_SECONDS)
+    in_style: Literal["fade", "slide-left", "slide-right", "slide-up", "slide-down", "zoom", "typewriter", "words"] = Field(
+        default="fade", description="How the clip comes in over fade_in seconds: fade, slide (moving left/right/up/down), zoom (a pop on "
+                                    "titles); titles also: typewriter (letter by letter) or words (word by word)")
+    out_style: Literal["fade", "slide-left", "slide-right", "slide-up", "slide-down", "zoom"] = Field(
+        default="fade", description="How the clip goes out over fade_out seconds")
 
 
 class Track(BaseModel):
@@ -169,6 +174,8 @@ class Timeline(BaseModel):
                     raise ValueError(f"Reverse is limited to {MAX_REVERSE_SECONDS}s of source (clip {c.id})")
                 if c.reverse and c.freeze:
                     raise ValueError("A clip cannot be both reversed and frozen")
+                if c.in_style in ("typewriter", "words") and t.kind != "text":
+                    raise ValueError(f"Typewriter and word-by-word are for titles (clip {c.id})")
                 if t.kind == "text" and c.text is None:
                     raise ValueError(f"Clip {c.id} on text track {t.id} needs text")
                 if t.kind != "text" and (c.text is not None or not c.asset_id):

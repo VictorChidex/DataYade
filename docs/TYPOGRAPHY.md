@@ -238,3 +238,43 @@ Phase 3c covers:
 
 ### Next phase
 Phase 4: motion typography. Rotation (a drag handle and an angle), rotation keyframes, and title animations: typewriter, fade or slide by word, pop.
+
+## Phase 4a: transitions and title animations (v1.202.0)
+
+### What was implemented
+- **Clip settings:** `in_style` and `out_style` on every clip, timed by its `fade_in` / `fade_out`.
+- **Video:** fade, slide (left, right, up, down), zoom.
+- **Titles:**
+  - Comes in: fade, slide (4 directions), pop, typewriter, word by word.
+  - Goes out: fade, slide, zoom.
+- **The curves** (used by both the export and the preview):
+  - slide in: (1 − u)³ of the frame still to go; slide out: u³ gone;
+  - pop: 0.6 + 0.4 × ease-out-back, opacity reaching full in the first 30%;
+  - zoom out: 1 + 0.3 u², fading;
+  - typing: piece *j* of *n* appears at duration × *j* / *n*, in reading order.
+- **How titles are drawn:** a moving title is drawn whole (box, glow, 3D, gradient) on its own clear layer and animated as one.
+  - Typing uses a per-line reveal mask.
+  - Letter widths come from the font (cmap formats 4 and 12, hmtx), so reveals land on letter edges.
+
+### Files
+- `apps/api/app/timeline.py`
+- `app/renderer.py` (`_slide_exprs`, `_zoom_expr`, `_title_motion`, `reveal_steps`, `_reveal`, `advances`)
+- `tests/test_transitions.py`
+- `apps/web/lib/timeline.ts` (`clipMotion`, `typedChars`, style lists) and its tests
+- The editor (preview, clip panel, the title's Animation section)
+
+### Tests
+- **Exports:** 7 tests that measure positions, sizes and the letters typed.
+- **Web:** 1 test of the same numbers.
+- **In the browser:** the typewriter preview and export match (`docs/guide/28`–`29`), and all 12 in-styles match too (`docs/guide/30`).
+
+### Outstanding issues
+- Spoken-word captions don't animate.
+- Typewriter reveals ignore kerning.
+- Rotation (a drag handle and keyframes), bounce and per-letter effects come next.
+
+### Next phase
+Phase 4b covers:
+- rotating titles: a drag handle, an angle slider, and angle keyframes, as asked earlier;
+- more animations: bounce, per-letter fade, blur in;
+- spoken-word captions with animations.

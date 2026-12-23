@@ -127,7 +127,7 @@ export type Fx = { brightness: number; contrast: number; saturation: number; blu
 export const DEFAULT_FX: Fx = { brightness: 0, contrast: 1, saturation: 1, blur: 0, rotate: 0, flip_h: false, flip_v: false, crop_x: 0, crop_y: 0, crop_w: 1, crop_h: 1, key_color: "", key_similarity: 0.15, key_blend: 0.05, key_despill: 0, fit: "contain", focus_x: 0.5, focus_y: 0.5 };
 export const MAX_REVERSE_SECONDS = 600;   // the server reverses more than 10 s in pieces on disk
 export type VolKey = { t: number; gain: number };
-export type Clip = { vol_keys?: VolKey[]; fx?: Fx; keys?: Keyframe[]; reverse?: boolean; freeze?: boolean; enhance?: boolean; duck?: boolean; text?: TextSpec; id: string; asset_id: string; start: number; duration: number; in_point: number; speed: number; volume: number; muted: boolean; fade_in?: number; fade_out?: number };
+export type Clip = { vol_keys?: VolKey[]; fx?: Fx; keys?: Keyframe[]; reverse?: boolean; freeze?: boolean; enhance?: boolean; duck?: boolean; text?: TextSpec; id: string; asset_id: string; start: number; duration: number; in_point: number; speed: number; volume: number; muted: boolean; fade_in?: number; fade_out?: number; in_style?: InStyle; out_style?: OutStyle };
 export type Track = { id: string; kind: "video" | "audio" | "text"; clips: Clip[]; locked?: boolean; hidden?: boolean };
 export type Timeline = { version: 1; width: number; height: number; fps: number; tracks: Track[]; mark_in?: number | null; mark_out?: number | null; markers?: Marker[] };
 export type Marker = { t: number; label: string; color?: string };
@@ -371,6 +371,51 @@ export function crossfadeWithPrevious(tl: Timeline, id: string, d = 1): Timeline
 export const toggleTrack = (tl: Timeline, trackId: string, key: "locked" | "hidden"): Timeline =>
   ({ ...tl, tracks: tl.tracks.map(t => (t.id === trackId ? { ...t, [key]: !t[key] } : t)) });
 
+export type OutStyle = "fade" | "slide-left" | "slide-right" | "slide-up" | "slide-down" | "zoom";
+export type InStyle = OutStyle | "typewriter" | "words";
+export const OUT_STYLES: Record<OutStyle, string> = { fade: "Fade", "slide-left": "Slide left", "slide-right": "Slide right", "slide-up": "Slide up", "slide-down": "Slide down", zoom: "Zoom" };
+export const TITLE_IN_STYLES: Record<InStyle, string> = { fade: "Fade", "slide-up": "Slide up", "slide-down": "Slide down", "slide-left": "Slide left", "slide-right": "Slide right", zoom: "Pop", typewriter: "Typewriter", words: "Word by word" };
+const SLIDES: Record<string, [number, number]> = { "slide-left": [-1, 0], "slide-right": [1, 0], "slide-up": [0, -1], "slide-down": [0, 1] };
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+
+/** How a clip looks at time t while it comes in or goes out (the export's curves, app/renderer.py): opacity, offset as a
+ * fraction of the frame (dx, dy), size (1 = full). Slides ease out on the way in and ease in on the way out; a zoom
+ * pops in from 60% (showing itself within the first 30%) and grows to 130% as it fades out. */
+export function clipMotion(c: Clip, t: number): { opacity: number; dx: number; dy: number; scale: number } {
+  const fi = c.fade_in ?? 0, fo = c.fade_out ?? 0, local = t - c.start;
+  const m = { opacity: 1, dx: 0, dy: 0, scale: 1 };
+  const zoomable = !(c.keys?.length);
+  if (fi > 0) {
+    const u = clamp01(local / fi), st = c.in_style ?? "fade";
+    if (st === "fade") m.opacity *= u;
+    else if (st === "zoom") { m.opacity *= clamp01(local / (0.3 * fi)); const v = u - 1; if (zoomable) m.scale *= 0.6 + 0.4 * (1 + 2.70158 * v ** 3 + 1.70158 * v ** 2); }
+    else if (SLIDES[st]) { const e = (1 - u) ** 3; m.dx -= SLIDES[st][0] * e; m.dy -= SLIDES[st][1] * e; }
+  }
+  if (fo > 0) {
+    const v = clamp01((local - (c.duration - fo)) / fo), st = c.out_style ?? "fade";
+    if (st === "fade" || st === "zoom") m.opacity *= 1 - v;
+    if (st === "zoom" && zoomable) m.scale *= 1 + 0.3 * v ** 2;
+    if (SLIDES[st]) { m.dx += SLIDES[st][0] * v ** 3; m.dy += SLIDES[st][1] * v ** 3; }
+  }
+  return m;
+}
+
+/** How many characters of a typing title show at clip-local time `local` (all of them when it isn't typing): letter by
+ * letter or word by word, evenly over the fade-in, in reading order (the export's reveal_steps). */
+export function typedChars(c: Clip, local: number): number {
+  const text = c.text?.content ?? "", fi = c.fade_in ?? 0, st = c.in_style;
+  if (!(fi > 0) || (st !== "typewriter" && st !== "words") || local >= fi) return text.length;
+  const pieces: number[] = [];   // the end position (in the text) of each piece
+  let pos = 0;
+  for (const line of text.split("\n")) {
+    const parts = st === "typewriter" ? [...line] : line.match(/\S+\s*|\s+/g) ?? [];
+    for (const p of parts) { pos += p.length; pieces.push(pos); }
+    pos += 1;   // the line break
+  }
+  const shown = Math.floor((Math.max(0, local) / fi) * pieces.length + 1e-9) + 1;   // piece j appears at fi * j / n
+  return shown >= pieces.length ? text.length : pieces[Math.min(shown, pieces.length) - 1];
+}
+
 /** 0..1 opacity/gain multiplier of a clip's fades at time t. */
 export function fadeFactor(c: Clip, t: number): number {
   const fi = c.fade_in ?? 0, fo = c.fade_out ?? 0;
@@ -386,7 +431,7 @@ export const duplicateClip = (tl: Timeline, id: string): Timeline => {
   return addClip(tl, f.track.id, { ...f.clip, start: f.clip.start + f.clip.duration });
 };
 
-export const setClip = (tl: Timeline, id: string, patch: Partial<Pick<Clip, "volume" | "muted" | "enhance" | "duck" | "speed" | "fade_in" | "fade_out">>): Timeline => {
+export const setClip = (tl: Timeline, id: string, patch: Partial<Pick<Clip, "volume" | "muted" | "enhance" | "duck" | "speed" | "fade_in" | "fade_out" | "in_style" | "out_style">>): Timeline => {
   const f = findClip(tl, id);
   if (!f || f.track.locked) return tl;
   if (patch.speed !== undefined) { // keep source span constant: duration scales inversely
@@ -443,7 +488,8 @@ export const PREVIEW_MAX_LAYERS = 4;
  * frame in opaque black, so letterboxed ("fit") clips still cover. Anything unsure counts as not covering. */
 export function coversFrame(c: Clip, t: number): boolean {
   const fx = { ...DEFAULT_FX, ...c.fx }, k = evalKeys(c, t - c.start);
-  return fadeFactor(c, t) >= 0.999 && k.opacity >= 0.999 && !fx.key_color && k.scale >= 0.999 && Math.abs(k.x) < 1e-3 && Math.abs(k.y) < 1e-3 &&
+  const m = clipMotion(c, t);
+  return m.opacity >= 0.999 && Math.abs(m.dx) < 1e-3 && Math.abs(m.dy) < 1e-3 && m.scale >= 0.999 && k.opacity >= 0.999 && !fx.key_color && k.scale >= 0.999 && Math.abs(k.x) < 1e-3 && Math.abs(k.y) < 1e-3 &&
     (fx.rotate === 0 || fx.rotate === 180) && fx.crop_x <= 1e-3 && fx.crop_y <= 1e-3 && fx.crop_w >= 0.999 && fx.crop_h >= 0.999;
 }
 

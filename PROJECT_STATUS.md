@@ -51,6 +51,23 @@ Updated: 2026-12-17 (Phase 2e: effects, crop/rotate, keyframes, reverse, freeze)
 - **Verified:** 3 new tests measured on rendered audio (the level dips to under 15% at a cut, recovers to full within 30 ms, no dip when the source continues, explicit fades kept, edge cases for speed/gaps/lone clips); full API suite run.
 - **Not built:** adjustable fade length; crossfade of overlapping clips.
 
+## Transitions and title animations (v1.202.0, typography phase 4a)
+- **Clip settings:** `in_style` and `out_style` on every clip, using the existing `fade_in` / `fade_out` times. Typewriter and words are for titles only.
+- **Video clips in the export:**
+  - slides move the overlay (ease-out coming in, ease-in going out, a full frame width or height);
+  - zoom scales the clip each frame (an ease-out-back pop from 60%, showing itself within the first 30%; out: to 130% while fading);
+  - fades stay as they were.
+- **Titles in the export:**
+  - a moving title is drawn whole on a clear layer in its own time, then faded, scaled about its centre, slid, and laid over the picture;
+  - typing is a mask with one band per line, white up to the width of the letters or words typed so far. Widths come from the font's own hmtx and cmap tables (`renderer.advances`), timed evenly over the fade-in.
+- **Preview:** `clipMotion` and `typedChars` in `lib/timeline.ts` use the same maths. A sliding or zooming clip no longer counts as covering what's beneath it.
+- **Checked:**
+  - 7 export tests at 320×180: a slide-left 51% then 12.5% short at 0.2 s and 0.5 s, a slide-up out, a zoom; a title sliding up (34% of the height to go at 0.3 s) and fading out; a pop at 88% about its own centre; typewriter "H" then "HEL"; words "A", "A BB", then line two.
+  - 1 web test.
+  - In the browser:
+    - a typewriter title at 0.69 s shows "Welcome t" in both the preview and the exported video (docs/guide/28–29);
+    - a test project with every in-style (6 for video, 6 for titles) matched between the preview and the export at 0.4 s into each transition (docs/guide/30).
+
 ## Your own fonts (v1.201.0, typography phase 3c)
 - **Upload:** `POST /fonts/workspaces/{ws}/uploads` (editor role) checks the file (`app/fontupload.py`) and stores it in `data/fonts/upload/<ws>/<family>/<sha16>.<ttf|otf>`.
   - WOFF is unpacked to its TrueType/OpenType file.

@@ -710,14 +710,20 @@ export default function Editor() {
           <div className="relative max-h-full max-w-full overflow-hidden bg-black ring-1 ring-line" style={{ aspectRatio: `${cw}/${ch}`, height: "min(100%, 46vh)", containerType: "size" }}>
             <Player tl={tl} t={t} playing={playing && rate > 0} rate={Math.max(1, rate)} url={mediaUrl} assets={assetMap} ready={!!mtoken} />
             <div className="pointer-events-none absolute inset-0">
-              {T.activeTexts(tl, t).map(c => c.text && (
+              {T.activeTexts(tl, t).map(c => c.text && (() => {
+                const moving = !c.text.words?.length || !c.text.highlight;   // spoken-word captions don't move (as in the export)
+                const m = moving ? T.clipMotion(c, t) : { opacity: 1, dx: 0, dy: 0, scale: 1 };
+                const typed = moving ? T.typedChars(c, t - c.start) : c.text.content.length;
+                return (
                 <div key={c.id} data-testid="preview-title" data-clip-id={c.id} title="Drag up or down to move this title"
                   onMouseDown={e => onTitleDown(e, c)}
-                  className={`pointer-events-auto absolute left-0 right-0 cursor-ns-resize select-none whitespace-pre-wrap text-center leading-tight ${sel === c.id ? "outline outline-1 outline-dashed outline-white/60" : ""}`} style={{ top: `${T.textCentre(c.text) * 100}%`, transform: "translateY(-50%)", fontSize: `${(c.text.size / 1080) * 100}cqh`, color: c.text.color, fontFamily: fontCss(fontList.fonts, c.text.font), fontWeight: c.text.bold ? 700 : 400, fontStyle: c.text.italic ? "italic" : "normal", textShadow: T.textShadowCss(c.text, px => `${(px / 1080) * 100}cqh`), ...(c.text.line_spacing ? { lineHeight: `calc(1.15em + ${(c.text.line_spacing / 1080) * 100}cqh)` } : {}) }}>
-                  <span style={c.text.box ? { background: "#0008", padding: "0.1em 0.3em" } : undefined}>{T.highlightPieces(c, t).map(([s, hi], k) => hi
+                  className={`pointer-events-auto absolute left-0 right-0 cursor-ns-resize select-none whitespace-pre-wrap text-center leading-tight ${sel === c.id ? "outline outline-1 outline-dashed outline-white/60" : ""}`} style={{ top: `${T.textCentre(c.text) * 100}%`, transform: `translateY(-50%) translate(${m.dx * 100}cqw, ${m.dy * 100}cqh) scale(${m.scale})`, opacity: m.opacity, fontSize: `${(c.text.size / 1080) * 100}cqh`, color: c.text.color, fontFamily: fontCss(fontList.fonts, c.text.font), fontWeight: c.text.bold ? 700 : 400, fontStyle: c.text.italic ? "italic" : "normal", textShadow: T.textShadowCss(c.text, px => `${(px / 1080) * 100}cqh`), ...(c.text.line_spacing ? { lineHeight: `calc(1.15em + ${(c.text.line_spacing / 1080) * 100}cqh)` } : {}) }}>
+                  <span style={c.text.box ? { background: "#0008", padding: "0.1em 0.3em" } : undefined}>{typed < c.text.content.length
+                    ? <>{c.text.content.slice(0, typed)}<span data-testid="untyped" style={{ visibility: "hidden" }}>{c.text.content.slice(typed)}</span></>
+                    : T.highlightPieces(c, t).map(([s, hi], k) => hi
                     ? <span key={k} data-testid="spoken-word" style={{ color: c.text!.highlight }}>{s}</span> : s)}</span>
                   {T.gradientCss(c.text) && <div aria-hidden data-testid="gradient-letters" className="pointer-events-none absolute inset-0" style={{ textShadow: "none" }}>
-                    <span style={{ ...T.gradientCss(c.text), ...(c.text.box ? { padding: "0.1em 0.3em" } : {}) }}>{c.text.content}</span></div>}</div>))}
+                    <span style={{ ...T.gradientCss(c.text), ...(c.text.box ? { padding: "0.1em 0.3em" } : {}) }}>{c.text.content.slice(0, typed)}<span style={{ visibility: "hidden" }}>{c.text.content.slice(typed)}</span></span></div>}</div>); })())}
               {nudgeTip && <div data-testid="nudge-tip" className="absolute right-2 top-2 rounded bg-black/80 px-1.5 py-0.5 text-[11px] text-white">Nudge {nudgeTip}</div>}
             </div>
           </div>
@@ -835,6 +841,20 @@ export default function Editor() {
                     {tx.content.includes("\n") && <label className="block">Line spacing {tx.line_spacing ?? 0}<input aria-label="Line spacing" type="range" min={-60} max={200} value={tx.line_spacing ?? 0} className="w-full" onChange={e => up({ line_spacing: +e.target.value })} /></label>}
                     {!!(tx.extrude || tx.glow) && !!tx.highlight && !!tx.words?.length && !T.highlightProblem(tx) && <p className="text-[11px] text-mute">3D and glow aren't drawn on captions with a highlighted spoken word yet.</p>}
                   </div>
+                  <div className="space-y-1.5 rounded border border-line p-2" data-testid="title-motion">
+                    <div className="text-[11px] font-semibold uppercase tracking-wide text-mute">Animation</div>
+                    {([["in", "fade_in", "in_style", T.TITLE_IN_STYLES, "Comes in"], ["out", "fade_out", "out_style", T.OUT_STYLES, "Goes out"]] as const).map(([k, durKey, styleKey, styles, label]) => {
+                      const c = selInfo.clip, dur = c[durKey] ?? 0;
+                      return <div key={k} className="space-y-1">
+                        <label className="flex items-center gap-2">{label}
+                          <select aria-label={`Title ${label.toLowerCase()}`} className="min-w-0 flex-1 rounded border border-line bg-raised p-1" value={dur > 0 ? (c[styleKey] ?? "fade") : "none"}
+                            onChange={e => commit(e.target.value === "none" ? T.setClip(h.present, c.id, { [durKey]: 0 }) :
+                              T.setClip(h.present, c.id, { [styleKey]: e.target.value, [durKey]: dur > 0 ? dur : Math.min(k === "in" && ["typewriter", "words"].includes(e.target.value) ? 1.5 : 0.6, c.duration / 2) }))}>
+                            <option value="none">None</option>{Object.entries(styles).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+                        {dur > 0 && <label className="block text-[11px] text-mute">{dur.toFixed(1)}s<input aria-label={`Title ${label.toLowerCase()} time`} type="range" min={0.1} max={Math.max(0.1, c.duration)} step={0.1} value={dur} className="w-full" onChange={e => commit(T.setClip(h.present, c.id, { [durKey]: +e.target.value }))} /></label>}
+                      </div>; })}
+                    {!!tx.words?.length && !!tx.highlight && <p className="text-[11px] text-mute">Captions that highlight the spoken word don't animate yet.</p>}
+                  </div>
                   {selInfo.track.clips.length > 1 && <button className={btn + " w-full"} title="Gives every title on this track the same font, size, colour, position, box and word highlight as this one. The words stay as they are." onClick={() => { commit(T.restyleTrack(h.present, id)); setMsg(`Applied this look to ${selInfo.track.clips.length} titles`); }}>Apply this look to all {selInfo.track.clips.length} titles on the track</button>}
                 </div>); })()}
               {!selInfo.clip.text && <>
@@ -874,6 +894,14 @@ export default function Editor() {
                 <input type="range" min={0} max={selInfo.clip.duration} step={0.1} value={selInfo.clip.fade_in ?? 0} className="w-full" onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { fade_in: +e.target.value }))} /></label>
               <label className="block">Fade out {(selInfo.clip.fade_out ?? 0).toFixed(1)}s
                 <input type="range" min={0} max={selInfo.clip.duration} step={0.1} value={selInfo.clip.fade_out ?? 0} className="w-full" onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { fade_out: +e.target.value }))} /></label>
+              {selInfo.track.kind === "video" && <div className="grid grid-cols-2 gap-2" data-testid="video-transitions">
+                <label className="block">Comes in<select aria-label="Transition in" className="mt-1 w-full rounded border border-line bg-raised p-1" value={selInfo.clip.in_style ?? "fade"}
+                  onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { in_style: e.target.value as T.InStyle, ...(selInfo.clip.fade_in ? {} : { fade_in: Math.min(1, selInfo.clip.duration / 2) }) }))}>
+                  {Object.entries(T.OUT_STYLES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+                <label className="block">Goes out<select aria-label="Transition out" className="mt-1 w-full rounded border border-line bg-raised p-1" value={selInfo.clip.out_style ?? "fade"}
+                  onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { out_style: e.target.value as T.OutStyle, ...(selInfo.clip.fade_out ? {} : { fade_out: Math.min(1, selInfo.clip.duration / 2) }) }))}>
+                  {Object.entries(T.OUT_STYLES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+                <p className="col-span-2 text-[11px] text-mute">Over the fade times above. Slides move the picture off or on; zoom pops it in and grows it out.</p></div>}
               {selInfo.track.kind === "video" && <button className={btn + " w-full"} title="Overlap the previous clip by 1s and fade this one in" onClick={() => commit(T.crossfadeWithPrevious(h.present, selInfo.clip.id, 1))}>Crossfade with previous</button>}
               <label className="flex items-center gap-2"><input type="checkbox" checked={selInfo.clip.muted} onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { muted: e.target.checked }))} />Mute</label>
               <label className="flex items-start gap-2" title="Removes rumble, reduces steady background noise and evens out loudness to about -16 LUFS. The preview applies the rumble filter and levelling; noise reduction is heard only in the export."><input type="checkbox" aria-label="Enhance audio" className="mt-0.5" checked={!!selInfo.clip.enhance} onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { enhance: e.target.checked }))} /><span>Enhance audio <span className="text-mute">(noise reduction on export)</span></span></label>
@@ -1066,7 +1094,7 @@ function Layer({ clip, asset, tl, t, playing, rate, url, ready }: { clip: T.Clip
   const bgStyle = { objectFit: "cover", filter: "blur(28px)", transform: "scale(1.15)" } as const;
   const fit = { objectFit: fx.fit === "cover" ? "cover" : "contain", objectPosition: `${fx.focus_x * 100}% ${fx.focus_y * 100}%` } as const;
   return (
-    <div className="absolute inset-0" style={{ opacity: T.fadeFactor(clip, t) * ps.opacity }}>
+    <div className="absolute inset-0" style={(m => ({ opacity: m.opacity * ps.opacity, transform: m.dx || m.dy || m.scale !== 1 ? `translate(${m.dx * 100}%, ${m.dy * 100}%) scale(${m.scale})` : undefined }))(T.clipMotion(clip, t))}>
       <div className="h-full w-full" style={{ transform: ps.transform, filter: ps.filter, clipPath: ps.clipPath }}>
         {blurBg && asset?.media_type === "image" && ready && /* eslint-disable-next-line @next/next/no-img-element */ <img src={url(clip.asset_id)} alt="" className="absolute inset-0 h-full w-full" style={bgStyle} data-testid="blur-bg" />}
         {blurBg && isVideo && <video ref={bgRef} muted playsInline className="absolute inset-0 h-full w-full" style={bgStyle} data-testid="blur-bg" />}

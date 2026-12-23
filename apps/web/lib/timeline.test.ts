@@ -1105,3 +1105,28 @@ test("loading a document with clip fields left out fills the server's defaults",
   const odd = T.normalize({ tracks: [{ id: "V1", kind: "video", clips: [{ id: "b", asset_id: "x", start: 2, duration: 3, speed: 0, volume: 0.5 } as never] }] });
   assert.deepEqual([odd.tracks[0].clips[0].speed, odd.tracks[0].clips[0].volume, odd.tracks[0].clips[0].start], [1, 0.5, 2]);
 });
+
+test("transitions and title animations follow the export's curves", () => {
+  const clip = (p: Partial<T.Clip>): T.Clip => ({ id: "c", asset_id: "a", start: 10, duration: 2, in_point: 0, speed: 1, volume: 1, muted: false, ...p });
+  const near = (a: number, b: number, msg?: string) => assert.ok(Math.abs(a - b) < 1e-3, `${msg ?? ""} ${a} vs ${b}`);
+  const sl = clip({ fade_in: 1, in_style: "slide-left", fade_out: 1, out_style: "slide-up" });
+  near(T.clipMotion(sl, 10.2).dx, 0.512, "comes in from the right, (1-u)^3 still to go");
+  near(T.clipMotion(sl, 10.5).dx, 0.125);
+  near(T.clipMotion(sl, 11.5).dy, -0.125, "leaves upwards, u^3");
+  assert.equal(T.clipMotion(sl, 10.2).opacity, 1, "slides don't fade");
+  const fd = clip({ fade_in: 1, fade_out: 0.5 });
+  near(T.clipMotion(fd, 10.25).opacity, 0.25);
+  near(T.clipMotion(fd, 11.75).opacity, 0.5);
+  const z = clip({ fade_in: 1, in_style: "zoom" });
+  near(T.clipMotion(z, 10.2).scale, 0.6 + 0.4 * (1 + 2.70158 * -0.512 + 1.70158 * 0.64), "pop: 88% at 0.2 s");
+  assert.ok(T.clipMotion(z, 10.5).scale > 1, "with a small overshoot");
+  near(T.clipMotion(z, 10.15).opacity, 0.5, "shows itself within the first 30%");
+  near(T.clipMotion(z, 11.5).scale, 1);
+  assert.equal(T.clipMotion(clip({ fade_in: 1, in_style: "zoom", keys: [{ t: 0, opacity: 1, scale: 1, x: 0, y: 0 }] }), 10.2).scale, 1, "keyframed clips keep their own size");
+  assert.ok(!T.coversFrame(sl, 10.5) && T.coversFrame(sl, 11), "a sliding clip doesn't hide what's under it");
+  const tw = clip({ fade_in: 1, in_style: "typewriter", text: { content: "HELLO", size: 72, color: "#fff", position: "bottom", box: false } });
+  assert.deepEqual([0, 0.1, 0.2, 0.5, 0.99, 1].map(l => T.typedChars(tw, l)), [1, 1, 2, 3, 5, 5], "a letter every 0.2 s, H first");
+  const wd = clip({ fade_in: 0.9, in_style: "words", text: { content: "A BB\nCCC", size: 72, color: "#fff", position: "bottom", box: false } });
+  assert.deepEqual([0.1, 0.45, 0.7].map(l => T.typedChars(wd, l)), [2, 4, 8], "word by word, across lines");
+  assert.equal(T.typedChars(clip({ text: { content: "Hi", size: 72, color: "#fff", position: "bottom", box: false } }), 0), 2);
+});

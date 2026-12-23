@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.202.0 — Transitions for video and titles, title animations
+- **Video transitions:** each clip can come in and go out with a fade, a slide (left, right, up, down) or a zoom (pops in from 60%, grows to 130% as it leaves), over its fade-in and fade-out times. Choose them under "Comes in" and "Goes out" in the clip panel.
+- **Title animations:** a new Animation section on titles.
+  - Comes in: fade, slide (4 directions), pop, typewriter (letter by letter) or word by word.
+  - Goes out: fade, slide or zoom.
+  - Each has its own time. The whole title moves together: its box, glow, 3D sides and gradient.
+- The preview uses the export's exact curves and timings, including which letters have been typed.
+
 ## 1.201.0 — Upload your own fonts
 - **Upload fonts:** a workspace can add its own TTF, OTF and WOFF files, from "Your fonts" in the editor's font picker or on the Font library screen. Bold and italic files of the same font join one entry, using the name inside the font file.
 - **Checks before a font is kept:**

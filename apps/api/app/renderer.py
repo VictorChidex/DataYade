@@ -42,6 +42,173 @@ def _interp(points: list[tuple[float, float]], var: str, eases: list[bool] | Non
     return f"if(lte({var},{points[0][0]:.4f}),{points[0][1]:.5f},{expr})"
 
 
+def _title_motion(f: list[str], k: int, c, layer: str, under: str, font_file: str, W: int, H: int, FPS: int) -> str:
+    """Animate a title's own layer (title-local time) and lay it over `under`: typewriter / word-by-word reveal, fade,
+    zoom (a pop), slide. Returns the new picture's label. Same timings and curves as the editor preview."""
+    sp, chain = c.text, []
+    if c.fade_in > 0 and c.in_style in ("typewriter", "words"):
+        layer = _reveal(f, k, c, layer, font_file, W, H, FPS)
+    if c.fade_in > 0 and c.in_style in ("fade", "zoom"):   # a pop shows itself within the first 30% and grows on
+        chain.append(f"fade=t=in:st=0:d={c.fade_in * (0.3 if c.in_style == 'zoom' else 1):.3f}:alpha=1")
+    if c.fade_out > 0 and c.out_style in ("fade", "zoom"):
+        chain.append(f"fade=t=out:st={max(0.0, c.duration - c.fade_out):.3f}:d={c.fade_out:.3f}:alpha=1")
+    zoom = (c.fade_in > 0 and c.in_style == "zoom") or (c.fade_out > 0 and c.out_style == "zoom")
+    if zoom:   # scaled about the title's own centre: the layer grows from the title's height on the frame
+        z = _zoom_expr(c)
+        chain.append(f"scale=w='trunc({W}*({z})/2)*2':h='trunc({H}*({z})/2)*2':eval=frame")
+    chain.append(f"setpts=PTS+{c.start:.3f}/TB")
+    f.append(f"[{layer}]{','.join(chain)}[t{k}a]")
+    yc = {"top": 0.12, "center": 0.5, "bottom": 0.88}[sp.position] + sp.offset_y
+    sx, sy = _slide_exprs(c)
+    ox = "(main_w-overlay_w)/2" + sx.replace("{S}", "main_w")
+    oy = f"{yc:.4f}*(main_h-overlay_h)" + sy.replace("{S}", "main_h")
+    f.append(f"[{under}][t{k}a]overlay=x='{ox}':y='{oy}':eof_action=pass:repeatlast=0[t{k}m2]")
+    return f"t{k}m2"
+
+
+def reveal_steps(content: str, style: str, dur: float, widths) -> list[list[tuple[float, float]]]:
+    """For a title typing on: per line, (time, width) of each piece as it appears: a letter at a time ("typewriter") or
+    a word at a time ("words"), evenly over `dur` seconds in reading order. `widths(text)` measures a piece in px."""
+    lines = content.split("\n")
+    pieces: list[tuple[int, str]] = []
+    for i, line in enumerate(lines):
+        if style == "typewriter":
+            pieces += [(i, ch) for ch in line]
+        else:
+            pieces += [(i, w) for w in re.findall(r"\S+\s*|\s+", line)]
+    n = len(pieces)
+    out: list[list[tuple[float, float]]] = [[] for _ in lines]
+    for j, (i, piece) in enumerate(pieces):
+        out[i].append((dur * j / n, widths(piece)))
+    return out
+
+
+def _reveal(f: list[str], k: int, c, layer: str, font_file: str, W: int, H: int, FPS: int) -> str:
+    """Hide the parts of the title not typed yet: a mask with one band per line, white up to the right edge of the
+    last piece shown, multiplied into the layer's transparency. Everything shows once the typing is done."""
+    sp, px = c.text, H / 1080
+    size = sp.size * px
+    adv, upem, line_units = advances(font_file)
+    width = lambda text: sum(adv.get(ord(ch), adv.get(-1, upem // 2)) for ch in text) / upem * size   # noqa: E731
+    steps = reveal_steps(sp.content, c.in_style, c.fade_in, width)
+    lines = sp.content.split("\n")
+    pitch = line_units / upem * size + sp.line_spacing * px
+    mid = H * ({"top": 0.12, "center": 0.5, "bottom": 0.88}[sp.position] + sp.offset_y)
+    centres = [mid + (i - (len(lines) - 1) / 2) * pitch for i in range(len(lines))]
+    d = f"r={FPS}:d={c.duration:.3f}"
+    f.append(f"color=c=black:s={W}x{H}:{d},format=yuv420p[t{k}r0]")
+    cur = f"t{k}r0"
+    for i, line in enumerate(lines):
+        top = 0 if i == 0 else int((centres[i - 1] + centres[i]) / 2)
+        bot = H if i == len(lines) - 1 else int((centres[i] + centres[i + 1]) / 2)
+        if bot <= top or not steps[i]:
+            continue
+        left = W / 2 - width(line) / 2
+        terms = "".join(f"+gte(t,{t:.3f})*{w:.1f}" for t, w in steps[i])
+        # the band's white rectangle ends where the typing has got to (its left edge is at that point minus its width)
+        x = f"if(gte(t,{c.fade_in:.3f}),0,if(lt(t,{steps[i][0][0]:.3f}),-{W + 1},{left:.1f}{terms})-{W})"
+        f.append(f"color=c=white:s={W}x{bot - top}:{d},format=yuv420p[t{k}rb{i}]")
+        f.append(f"[{cur}][t{k}rb{i}]overlay=x='{x}':y={top}:eof_action=pass[t{k}r{i + 1}]")
+        cur = f"t{k}r{i + 1}"
+    f.append(f"[{cur}]format=gray,lut=y='if(gt(val,128),255,0)'[t{k}rm]")   # full black and white (not video's 16-235)
+    f.append(f"[{layer}]split[t{k}s1][t{k}s2]")
+    f.append(f"[t{k}s1]alphaextract[t{k}al]")
+    f.append(f"[t{k}al][t{k}rm]blend=all_mode=multiply[t{k}am]")
+    f.append(f"[t{k}s2][t{k}am]alphamerge[t{k}rv]")
+    return f"t{k}rv"
+
+
+@lru_cache(maxsize=32)
+def advances(path: str) -> tuple[dict[int, int], int, int]:
+    """(character -> advance width, units per em, line height) of a TrueType/OpenType font, from its cmap (formats 4
+    and 12), hmtx, hhea and head tables; -1 holds the default width. Kerning is left out (as drawtext does for fonts
+    whose kerning is only in GPOS). Falls back to an even half-em when the file can't be read."""
+    try:
+        data = open(path, "rb").read()
+        base = struct.unpack(">I", data[12:16])[0] if data[:4] == b"ttcf" else 0
+        n = struct.unpack(">H", data[base + 4:base + 6])[0]
+        tb = {data[base + 12 + 16 * i:base + 16 + 16 * i]: struct.unpack(">II", data[base + 20 + 16 * i:base + 28 + 16 * i]) for i in range(n)}
+        upem = struct.unpack(">H", data[tb[b"head"][0] + 18:tb[b"head"][0] + 20])[0]
+        hh = tb[b"hhea"][0]
+        asc, desc, gap = struct.unpack(">hhh", data[hh + 4:hh + 10])
+        nhm = struct.unpack(">H", data[hh + 34:hh + 36])[0]
+        hm = tb[b"hmtx"][0]
+        hadv = [struct.unpack(">H", data[hm + 4 * i:hm + 4 * i + 2])[0] for i in range(nhm)]
+        cm = tb[b"cmap"][0]
+        sub = None
+        for i in range(struct.unpack(">H", data[cm + 2:cm + 4])[0]):
+            plat, enc, off = struct.unpack(">HHI", data[cm + 4 + 8 * i:cm + 12 + 8 * i])
+            fmt = struct.unpack(">H", data[cm + off:cm + off + 2])[0]
+            if plat == 3 and enc in (1, 10) and fmt in (4, 12) and (sub is None or fmt == 12):
+                sub = (cm + off, fmt)
+        glyph: dict[int, int] = {}
+        if sub and sub[1] == 4:
+            o = sub[0]
+            segs = struct.unpack(">H", data[o + 6:o + 8])[0] // 2
+            ends = struct.unpack(f">{segs}H", data[o + 14:o + 14 + 2 * segs])
+            starts = struct.unpack(f">{segs}H", data[o + 16 + 2 * segs:o + 16 + 4 * segs])
+            deltas = struct.unpack(f">{segs}h", data[o + 16 + 4 * segs:o + 16 + 6 * segs])
+            ro = o + 16 + 6 * segs
+            ranges = struct.unpack(f">{segs}H", data[ro:ro + 2 * segs])
+            for s0, e0, dl, rg, si in zip(starts, ends, deltas, ranges, range(segs)):
+                for ch in range(s0, min(e0, 0x2FFF) + 1):
+                    if ch == 0xFFFF:
+                        continue
+                    if rg == 0:
+                        g = (ch + dl) & 0xFFFF
+                    else:
+                        a = ro + 2 * si + rg + 2 * (ch - s0)
+                        g = struct.unpack(">H", data[a:a + 2])[0]
+                        g = (g + dl) & 0xFFFF if g else 0
+                    glyph[ch] = g
+        elif sub:
+            o = sub[0]
+            for i in range(struct.unpack(">I", data[o + 12:o + 16])[0]):
+                s0, e0, g0 = struct.unpack(">III", data[o + 16 + 12 * i:o + 28 + 12 * i])
+                for ch in range(s0, min(e0, s0 + 0x3000) + 1):
+                    glyph[ch] = g0 + ch - s0
+        adv = {ch: hadv[min(g, nhm - 1)] for ch, g in glyph.items()}
+        adv[-1] = hadv[0]
+        return adv, upem, asc - desc + gap
+    except (OSError, KeyError, struct.error, IndexError, ValueError):
+        return {-1: 500}, 1000, 1150
+
+
+SLIDES = {"slide-left": (-1, 0), "slide-right": (1, 0), "slide-up": (0, -1), "slide-down": (0, 1)}
+
+
+def _slide_exprs(c, t: str = "t", start: float | None = None) -> tuple[str, str]:
+    """Extra x and y (as "+(...)*{S}", {S} being the frame width or height) for a clip sliding in or out: it comes in
+    from the side opposite its direction, slowing down as it arrives (ease-out), and leaves speeding up (ease-in), over
+    fade_in / fade_out seconds. `t` is the timeline time; empty strings when the clip doesn't slide. The editor's preview
+    uses the same curves (lib/timeline.ts clipMotion)."""
+    s0 = c.start if start is None else start
+    xs, ys = [], []
+    if c.fade_in > 0 and c.in_style in SLIDES:
+        dx, dy = SLIDES[c.in_style]
+        e = f"pow(1-clip(({t}-{s0:.3f})/{c.fade_in:.3f},0,1),3)"   # 1 → 0
+        if dx: xs.append(f"{-dx}*{e}")
+        if dy: ys.append(f"{-dy}*{e}")
+    if c.fade_out > 0 and c.out_style in SLIDES:
+        dx, dy = SLIDES[c.out_style]
+        e = f"pow(clip(({t}-{s0 + c.duration - c.fade_out:.3f})/{c.fade_out:.3f},0,1),3)"   # 0 → 1
+        if dx: xs.append(f"{dx}*{e}")
+        if dy: ys.append(f"{dy}*{e}")
+    return (f"+({'+'.join(xs)})*{{S}}" if xs else ""), (f"+({'+'.join(ys)})*{{S}}" if ys else "")
+
+
+def _zoom_expr(c, t: str = "t") -> str:
+    """The clip's size (1 = full) while it zooms in or out, in clip-local time `t`: in, it grows from 60% with a small
+    overshoot (a pop); out, it grows to 130% as it fades. 1 when not zooming."""
+    parts = []
+    if c.fade_in > 0 and c.in_style == "zoom":
+        u = f"(clip({t}/{c.fade_in:.3f},0,1)-1)"
+        parts.append(f"(0.6+0.4*(1+2.70158*pow({u},3)+1.70158*pow({u},2)))")   # ease-out-back from 0.6 to 1
+    if c.fade_out > 0 and c.out_style == "zoom":
+        parts.append(f"(1+0.3*pow(clip(({t}-{c.duration - c.fade_out:.3f})/{c.fade_out:.3f},0,1),2))")
+    return "*".join(parts) or "1"
+
+
 def _envelope(c) -> str:
     """Per-frame volume following the clip's gain points (clip-local seconds). Empty when the clip has none."""
     pts: dict[float, float] = {}
@@ -411,13 +578,14 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                         kg, kb = int(fx.key_color[3:5], 16), int(fx.key_color[5:7], 16)
                         ch = "green" if kg >= kb else "blue"
                         pre.append(f"despill=type={ch}:mix=0.5:expand=0:{ch}={-fx.key_despill:.3f}")
-            fade = ""
-            if c.fade_in > 0:
-                fade += f",fade=t=in:st=0:d={c.fade_in:.3f}:alpha=1"
-            if c.fade_out > 0:
-                fade += f",fade=t=out:st={max(0.0, c.duration - c.fade_out):.3f}:d={c.fade_out:.3f}:alpha=1"
             ks = sorted(c.keys, key=lambda k: k.t)
             animated = len(ks) > 0
+            zoom = not animated and ((c.fade_in > 0 and c.in_style == "zoom") or (c.fade_out > 0 and c.out_style == "zoom"))
+            fade = ""   # slides move the picture instead of fading it; zoom fades as it grows
+            if c.fade_in > 0 and c.in_style in ("fade", "zoom"):   # a zoom shows itself within the first 30% and grows on
+                fade += f",fade=t=in:st=0:d={c.fade_in * (0.3 if c.in_style == 'zoom' else 1):.3f}:alpha=1"
+            if c.fade_out > 0 and c.out_style in ("fade", "zoom"):
+                fade += f",fade=t=out:st={max(0.0, c.duration - c.fade_out):.3f}:d={c.fade_out:.3f}:alpha=1"
             anim_opacity = animated and any(k.opacity != 1 for k in ks)
             keyed = bool(fx and fx.key_color)
             pix = "yuva420p" if (fade or anim_opacity or keyed) else "yuv420p"  # alpha lets a clip blend with what is beneath
@@ -437,6 +605,11 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                 chain += (f",scale={W}:{H}:force_original_aspect_ratio=decrease,"
                           f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:{'black@0' if keyed else 'black'},setsar=1,fps={FPS},format={pix}{fade}")
             ox, oy = "(main_w-overlay_w)/2", "(main_h-overlay_h)/2"
+            if zoom:
+                chain += f",scale=w='trunc({W}*({_zoom_expr(c)})/2)*2':h='trunc({H}*({_zoom_expr(c)})/2)*2':eval=frame"
+            sx, sy = _slide_exprs(c)
+            ox += sx.replace("{S}", "main_w")
+            oy += sy.replace("{S}", "main_h")
             if animated:
                 ez = [k.ease for k in ks]
                 sc = _interp([(k.t, k.scale) for k in ks], "t", ez)
@@ -490,7 +663,15 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
             ff = fonts.path(sp.font, sp.bold, sp.italic) if sp.font else None
             ff = ff or font   # the default font when none was chosen, or the chosen one isn't installed here
             px = H / 1080
-            on = f"enable='between(t,{c.start:.3f},{c.start + c.duration:.3f})'"
+            # A title that comes in or goes out is drawn whole (box, glow, 3D, gradient) on a clear layer of its own,
+            # in its own time from 0, and that layer is faded, moved, scaled or revealed, then laid over the picture.
+            moving = c.fade_in > 0 or c.fade_out > 0
+            t0 = 0.0 if moving else c.start
+            if moving:
+                under = last
+                f.append(f"color=c=black@0:s={W}x{H}:r={FPS}:d={c.duration:.3f},format=yuva420p[t{k}c]")
+                last = f"t{k}c"
+            on = f"enable='between(t,{t0:.3f},{t0 + c.duration:.3f})'"
             common = (f"fontfile='{_fpath(ff)}':textfile='{_fpath(tf)}':expansion=none:fontsize={sp.size * px:.1f}:"
                       f"{'text_align=C:' if chr(10) in sp.content else ''}{f'line_spacing={sp.line_spacing * px:.1f}:' if sp.line_spacing else ''}")
             at = lambda dx=0.0, dy=0.0: f"x=(w-text_w)/2{dx * px:+.1f}:y={y}-text_h/2{dy * px:+.1f}"   # noqa: E731
@@ -505,7 +686,7 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                 f.append(f"color=c=0x{sp.glow_color[1:]}@0:s={W}x{H}:r={FPS}:d={c.duration:.3f},format=yuva420p,"
                          f"drawtext={common}fontcolor=0x{sp.glow_color[1:]}:{at()}"
                          f"{f':borderw={max(1.0, sp.outline * px):.1f}:bordercolor=0x{sp.glow_color[1:]}' if sp.outline else ''},"
-                         f"gblur=sigma={max(0.5, sp.glow * px / 2):.2f},lutyuv=a='clip(val*2,0,255)',setpts=PTS+{c.start:.3f}/TB[{g}]")
+                         f"gblur=sigma={max(0.5, sp.glow * px / 2):.2f},lutyuv=a='clip(val*2,0,255)',setpts=PTS+{t0:.3f}/TB[{g}]")
                 f.append(f"[{last}][{g}]overlay=0:0:eof_action=pass:{on}[t{k}gl]")
                 last = f"t{k}gl"
             for j, (dx, dy) in enumerate(sp.extrusion()):   # the 3D sides, farthest first
@@ -523,9 +704,11 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                 clip = f"s={W}x{H}:r={FPS}:d={c.duration:.3f}"
                 f.append(f"gradients={clip}:{cols}:n={len(sp.gradient)}:x0={W // 2}:y0={top}:x1={W // 2}:y1={bot}:speed=0,format=rgba[t{k}gr]")
                 f.append(f"color=c=black:{clip},drawtext={common}fontcolor=white:{at()},format=gray[t{k}m]")
-                f.append(f"[t{k}gr][t{k}m]alphamerge,setpts=PTS+{c.start:.3f}/TB[t{k}gf]")
+                f.append(f"[t{k}gr][t{k}m]alphamerge,setpts=PTS+{t0:.3f}/TB[t{k}gf]")
                 f.append(f"[{last}][t{k}gf]overlay=0:0:eof_action=pass:{on}[t{k}g2]")
                 last = f"t{k}g2"
+            if moving:
+                last = _title_motion(f, k, c, last, under, ff, W, H, FPS)
         if lit:  # spoken-word highlight: libass lays the line out once and colours one word at a time
             fontdir = os.path.join(workdir, "fonts")
             os.makedirs(fontdir, exist_ok=True)
