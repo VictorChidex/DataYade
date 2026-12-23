@@ -198,7 +198,7 @@ export function styledClip(c: T.Clip, tpl: Pick<TextTemplate, "look" | "motion">
 }
 
 /** Apply a template to one title, or to every title on its track ("track": all the subtitles at once). Only the main
- * layer's look is used (no layers are added). Locked tracks and non-text clips are left alone. */
+ * layer's look is used here (restyleWithLayers adds the others). Locked tracks and non-text clips are left alone. */
 export function applyTemplate(tl: T.Timeline, id: string, tpl: TextTemplate, scope: "one" | "track"): T.Timeline {
   const f = T.findClip(tl, id);
   if (!f || f.track.locked || f.track.kind !== "text" || !f.clip.text) return tl;
@@ -206,11 +206,11 @@ export function applyTemplate(tl: T.Timeline, id: string, tpl: TextTemplate, sco
     : { ...t, clips: t.clips.map(c => (scope === "track" || c.id === id) && c.text ? styledClip(c, tpl) : c) }) };
 }
 
-/** A layer's own look: where the main title sits (position, sideways place, lining up), moved `dy` up or down. */
-export function layerLook(tpl: TextTemplate, layer: Layer): Partial<T.TextSpec> {
-  const m = tpl.look;
-  return { position: m.position ?? "center", offset_x: m.offset_x ?? 0, align: m.align ?? "center", ...layer.look,
-    offset_y: Math.max(-0.5, Math.min(0.5, (m.offset_y ?? 0) + layer.dy)) };
+/** A layer's own look, placed from the main title as it finally sits (its position, sideways place and lining up),
+ * moved `dy` up or down. */
+export function layerLook(main: Pick<T.TextSpec, "position" | "offset_x" | "offset_y" | "align">, layer: Layer): Partial<T.TextSpec> {
+  return { position: main.position ?? "center", offset_x: main.offset_x ?? 0, align: main.align ?? "center", ...layer.look,
+    offset_y: Math.max(-0.5, Math.min(0.5, (main.offset_y ?? 0) + layer.dy)) };
 }
 
 /** A text track for a layer from `start` to `end`: an unlocked one (not in `skip`) with nothing there, else a new one. */
@@ -223,6 +223,24 @@ function freeTextTrack(tl: T.Timeline, start: number, end: number, skip: string[
   return { tl: next, id: next.tracks.find(t => !before.has(t.id))!.id };
 }
 
+/** The template's other layers around a main title (already styled, on track `mainTrack`): each on a text track of its
+ * own, coming in a little later and ending with the main title. Returns the new clips' ids. */
+function addLayers(tl: T.Timeline, main: T.Clip, mainTrack: string, tpl: TextTemplate): { tl: T.Timeline; ids: string[] } {
+  let out = tl;
+  const ids: string[] = [], used = [mainTrack], start = main.start, length = main.duration;
+  for (const layer of tpl.layers ?? []) {
+    const delay = Math.min(layer.delay ?? 0, Math.max(0, length - T.MIN_CLIP));
+    const s = start + delay, d = Math.max(T.MIN_CLIP, length - delay);
+    const tr = freeTextTrack(out, s, s + d, used);
+    out = tr.tl; used.push(tr.id);
+    const before = new Set(out.tracks.find(t => t.id === tr.id)!.clips.map(c => c.id));
+    out = T.addClip(out, tr.id, { asset_id: "", start: s, duration: d, in_point: 0, speed: 1, volume: 1, muted: false,
+      text: { ...(PLAIN as T.TextSpec), content: layer.content, size: 48, color: "#ffffff", position: "center", box: false, ...layerLook(main.text!, layer) }, ...fitMotion(layer.motion, d) });
+    ids.push(out.tracks.find(t => t.id === tr.id)!.clips.find(c => !before.has(c.id))!.id);
+  }
+  return { tl: out, ids };
+}
+
 /** A new title made from the template at `start`, with its sample words, and its other layers on text tracks of
  * their own, each coming in a little later (one undo step for the caller). `id` is the main title's. */
 export function addFromTemplate(tl: T.Timeline, start: number, tpl: TextTemplate): { tl: T.Timeline; id: string; ids: string[] } {
@@ -232,16 +250,20 @@ export function addFromTemplate(tl: T.Timeline, start: number, tpl: TextTemplate
   if (!f) return { tl, id: "", ids: [] };
   const length = tpl.length ?? f.clip.duration;
   const clip = styledClip({ ...f.clip, duration: length, text: { ...f.clip.text!, content: tpl.sample } }, tpl);
-  let out: T.Timeline = { ...r.tl, tracks: r.tl.tracks.map(t => t.id !== f.track.id ? t : { ...t, clips: t.clips.map(c => (c.id === r.id ? clip : c)) }) };
-  const ids = [r.id], used = [f.track.id];
-  for (const layer of tpl.layers ?? []) {
-    const s = start + (layer.delay ?? 0), d = Math.max(T.MIN_CLIP, length - (layer.delay ?? 0));
-    const tr = freeTextTrack(out, s, s + d, used);
-    out = tr.tl; used.push(tr.id);
-    const before = new Set(out.tracks.find(t => t.id === tr.id)!.clips.map(c => c.id));
-    out = T.addClip(out, tr.id, { asset_id: "", start: s, duration: d, in_point: 0, speed: 1, volume: 1, muted: false,
-      text: { ...(PLAIN as T.TextSpec), content: layer.content, size: 48, color: "#ffffff", position: "center", box: false, ...layerLook(tpl, layer) }, ...fitMotion(layer.motion, d) });
-    ids.push(out.tracks.find(t => t.id === tr.id)!.clips.find(c => !before.has(c.id))!.id);
-  }
-  return { tl: out, id: r.id, ids };
+  const out: T.Timeline = { ...r.tl, tracks: r.tl.tracks.map(t => t.id !== f.track.id ? t : { ...t, clips: t.clips.map(c => (c.id === r.id ? clip : c)) }) };
+  const more = addLayers(out, clip, f.track.id, tpl);
+  return { tl: more.tl, id: r.id, ids: [r.id, ...more.ids] };
+}
+
+/** One title restyled by the template, with the template's other layers (a role line, a label, a rule) added around
+ * it, with their sample words, to be changed. The title keeps its words, timing and turn. Subtitle lines (titles
+ * with word timings) get the main look only. `ids` lists the title first, then the new layers. */
+export function restyleWithLayers(tl: T.Timeline, id: string, tpl: TextTemplate): { tl: T.Timeline; ids: string[] } {
+  const f = T.findClip(tl, id);
+  if (!f || f.track.locked || f.track.kind !== "text" || !f.clip.text) return { tl, ids: [] };
+  const out = applyTemplate(tl, id, tpl, "one");
+  if (f.clip.text.words?.length || !tpl.layers?.length) return { tl: out, ids: [id] };   // a subtitle line: the look only
+  const main = T.findClip(out, id)!.clip;
+  const more = addLayers(out, main, f.track.id, tpl);
+  return { tl: more.tl, ids: [id, ...more.ids] };
 }

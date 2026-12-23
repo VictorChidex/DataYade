@@ -2,7 +2,7 @@
 import { canClean, scriptFromClip, waitForJob } from "@/lib/aiaudio";
 import AiVoice from "@/components/AiVoice";
 import TextTemplates from "@/components/TextTemplates";
-import { addFromTemplate, applyTemplate, type TextTemplate } from "@/lib/textTemplates";
+import { addFromTemplate, applyTemplate, restyleWithLayers, type TextTemplate } from "@/lib/textTemplates";
 import NotificationBell, { openInNewTab } from "@/components/NotificationBell";
 import BookendsBox from "@/components/BookendsBox";
 import CaptionsPanel from "@/components/CaptionsPanel";
@@ -277,8 +277,14 @@ export default function Editor() {
       setMsg(r.ids.length > 1 ? `Added "${tpl.name}" (${r.ids.length} layers, selected together) at the playhead` : `Added "${tpl.name}" at the playhead`); return;
     }
     if (selInfo.track.locked) { setMsg("That title's track is locked"); return; }
-    commit(applyTemplate(h.present, selInfo.clip.id, tpl, scope));
-    setMsg(scope === "track" ? `"${tpl.name}" applied to ${selInfo.track.clips.filter(c => c.text).length} titles` : `"${tpl.name}" applied to this title`);
+    if (scope === "track") {
+      commit(applyTemplate(h.present, selInfo.clip.id, tpl, scope));
+      setMsg(`"${tpl.name}" applied to ${selInfo.track.clips.filter(c => c.text).length} titles`); return;
+    }
+    // one title: restyled, with the template's other layers added round it and selected with it
+    const r = restyleWithLayers(h.present, selInfo.clip.id, tpl);
+    commit(r.tl); setSel(selInfo.clip.id); setMore(r.ids.slice(1));
+    setMsg(r.ids.length > 1 ? `"${tpl.name}" applied to this title, with ${r.ids.length - 1} more layer${r.ids.length > 2 ? "s" : ""} to fill in` : `"${tpl.name}" applied to this title`);
   };
   /** Put a media file on the timeline at `at` (the playhead for the + button, the drop point when dragged) and select it.
    * Works on the latest timeline, so it is safe to call after an upload finishes. Returns where the clip ends (or null). */

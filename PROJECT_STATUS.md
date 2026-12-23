@@ -63,6 +63,12 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Restyle a title with a whole template (v1.216.0)
+- **Editor:** `restyleWithLayers` in `lib/textTemplates.ts` restyles one title (`applyTemplate`) and then adds the template's layers with `addLayers`, which `addFromTemplate` now shares. `layerLook` places a layer from the main title's final position, sideways place and lining up. `pickTemplate` selects the title and its new layers. Titles with word timings (subtitle lines) get the look only.
+- **Checked:**
+  - A web test: words, timing and turn are kept; each layer is on its own track, ends with the title and is placed from it; subtitle lines, templates without layers and locked tracks are left as they were. 304 web tests pass.
+  - In the browser: a plain title restyled with "Executive" said "with 2 more layers to fill in". The role line and rule went onto two new text tracks, all three were selected, and the preview showed the lower third in place.
+
 ## Spoken-word captions come in and go out (v1.215.0)
 - **Export:** `caption_motion` in `renderer.py` gives a caption's opacity, shift, size and blur at any moment, point for point with the editor's `clipMotion` and `blurAt` on `asCaption`.
   - `highlight_ass` cuts a caption's events into one per frame while it comes in or goes out. Each event gets its own `\pos`, `\1a`/`\3a`/`\4a` (scaled from each part's own see-through-ness, so a box keeps its own), `\fscx`/`\fscy` and `\blur`.

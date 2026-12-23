@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.216.0 — Restyle a title with a whole template, layers included
+- **Restyling a selected title with a multi-layer template now adds the template's other layers round it** (a role line, a small label or a gold rule). They come with sample words for you to change, and all of them start selected.
+  - The title keeps its words, timing and turn. The layers sit where the restyled title sits, each on a text track of its own, and end with it.
+  - Restyling a subtitle line, or every subtitle on a track, still changes only the look.
+- Layers now take their place from where the main title actually sits, in the editor and on the gallery cards.
+
 ## 1.215.0 — Spoken-word captions come in and go out
 - **Captions that light up each word as it's spoken can now animate, in the preview and the export.**
   - Coming in: fade, slide (any way), pop, stomp, bounce, neon flicker or blur.

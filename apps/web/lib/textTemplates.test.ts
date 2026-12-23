@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as T from "./timeline.ts";
-import { addFromTemplate, applyTemplate, CATEGORIES, fitMotion, templateByKey, TEXT_TEMPLATES, templatesIn, type TextTemplate } from "./textTemplates.ts";
+import { addFromTemplate, applyTemplate, restyleWithLayers, CATEGORIES, fitMotion, templateByKey, TEXT_TEMPLATES, templatesIn, type TextTemplate } from "./textTemplates.ts";
 
 // Fonts installed where exports run (GET /fonts); a template must not need a download.
 const INSTALLED = ["", "times", "georgia", "palatino", "cambria", "constantia", "arial", "segoe", "calibri", "verdana", "tahoma", "trebuchet", "candara", "corbel",
@@ -100,4 +100,30 @@ test("adding a template puts all its layers at the playhead, each on its own tex
   const empty = T.addTrack(T.emptyTimeline(), "text");
   const locked = { ...empty, tracks: empty.tracks.map(t => (t.kind === "text" ? { ...t, locked: true } : t)) };
   assert.equal(addFromTemplate(locked, 0, templateByKey("sub-clean")!).id, "");
+});
+
+test("restyling one title with a layered template adds the other layers round it, with sample words to fill in", () => {
+  let tl = T.addTrack(T.emptyTimeline(), "text");
+  const tr = tl.tracks.find(t => t.kind === "text")!.id;
+  tl = T.addClip(tl, tr, { asset_id: "", start: 4, duration: 5, in_point: 0, speed: 1, volume: 1, muted: false,
+    text: { content: "Ada Obi", size: 60, color: "#ffffff", position: "center", box: false, rotate: 5 } });
+  const id = txt(tl).clips[0].id, exec = templateByKey("lt-executive")!;
+  const r = restyleWithLayers(tl, id, exec);
+  assert.equal(r.ids.length, 1 + exec.layers!.length); assert.equal(r.ids[0], id);
+  const main = T.findClip(r.tl, id)!.clip;
+  assert.equal(main.text!.content, "Ada Obi"); assert.equal(main.text!.rotate, 5); assert.equal(main.start, 4);
+  for (const [k, lid] of r.ids.slice(1).entries()) {
+    const f = T.findClip(r.tl, lid)!, layer = exec.layers![k];
+    assert.equal(f.clip.text!.content, layer.content, "the sample words, to be changed");
+    assert.notEqual(f.track.id, tr, "each layer on a text track of its own");
+    assert.ok(Math.abs(f.clip.start + f.clip.duration - 9) < 1e-9, "ends with the title");
+    assert.equal(f.clip.text!.position, main.text!.position);
+    assert.ok(Math.abs(f.clip.text!.offset_y! - Math.max(-0.5, Math.min(0.5, (main.text!.offset_y ?? 0) + layer.dy))) < 1e-9, "placed from where the title sits");
+  }
+  // a spoken-word caption gets the look only; a template without layers adds none; a locked track is left alone
+  const caps = captions(), capId = txt(caps).clips[0].id;
+  assert.deepEqual(restyleWithLayers(caps, capId, exec).ids, [capId]);
+  assert.equal(restyleWithLayers(tl, id, templateByKey("sub-clean")!).ids.length, 1);
+  const locked = { ...tl, tracks: tl.tracks.map(t => ({ ...t, locked: t.id === tr })) };
+  assert.deepEqual(restyleWithLayers(locked, id, exec), { tl: locked, ids: [] });
 });

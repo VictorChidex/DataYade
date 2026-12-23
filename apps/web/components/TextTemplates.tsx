@@ -33,7 +33,7 @@ export default function TextTemplates({ fonts, target, onPick, onClose }: {
           <h2 className="text-base font-semibold">Text templates</h2>
           <div className="flex items-center gap-3 text-xs" role="radiogroup" aria-label="What a template changes">
             {target ? <>
-              <label><input type="radio" name="tpl-scope" checked={scope === "one"} onChange={() => setScope("one")} /> Restyle the selected title</label>
+              <label><input type="radio" name="tpl-scope" checked={scope === "one"} onChange={() => setScope("one")} /> Restyle the selected title (and add the template&apos;s other layers round it)</label>
               {target.trackTitles > 1 && <label><input type="radio" name="tpl-scope" checked={scope === "track"} onChange={() => setScope("track")} /> Restyle all {target.trackTitles} titles on its track (every subtitle)</label>}
               <label><input type="radio" name="tpl-scope" checked={scope === "new"} onChange={() => setScope("new")} /> Add a new title at the playhead</label>
             </> : <span className="text-mute">Click a template to add it as a new title at the playhead. Select a title (or a subtitle) first to restyle it instead.</span>}
@@ -52,7 +52,7 @@ export default function TextTemplates({ fonts, target, onPick, onClose }: {
               className="flex flex-col overflow-hidden rounded border border-line text-left hover:border-accent focus:border-accent">
               <Preview tpl={tpl} fonts={fonts} />
               <span className="flex items-baseline justify-between px-2 pt-1 text-sm font-medium">{tpl.name}
-                {!!tpl.layers?.length && <span className="text-[10px] font-normal text-mute" title="Adding it puts these layers on text tracks of their own; restyling a title uses only the main one">{tpl.layers.length + 1} layers</span>}</span>
+                {!!tpl.layers?.length && <span className="text-[10px] font-normal text-mute" title="These layers go on text tracks of their own, whether you add the template or restyle one title with it; restyling every subtitle on a track uses only the main one">{tpl.layers.length + 1} layers</span>}</span>
               <span className="px-2 pb-2 text-[11px] text-mute">{motionName(tpl)}</span>
             </button>
           ))}
@@ -66,7 +66,7 @@ export default function TextTemplates({ fonts, target, onPick, onClose }: {
  * larger than on the video so the card can be read (all layers by the same amount, so they keep their proportions). */
 function Preview({ tpl, fonts }: { tpl: TextTemplate; fonts: FontInfo[] }) {
   const main: T.TextSpec = { content: tpl.sample, size: 72, color: "#ffffff", position: "bottom", box: false, ...tpl.look };
-  const layers: T.TextSpec[] = [main, ...(tpl.layers ?? []).map(l => ({ content: l.content, size: 48, color: "#ffffff", position: "center" as const, box: false, ...layerLook(tpl, l) }))];
+  const layers: T.TextSpec[] = [main, ...(tpl.layers ?? []).map(l => ({ content: l.content, size: 48, color: "#ffffff", position: "center" as const, box: false, ...layerLook(main, l) }))];
   const biggest = Math.max(...layers.map(l => l.size));
   const zoom = biggest < 90 ? Math.min(tpl.layers?.length ? 1.5 : 2.2, 110 / biggest) : 1;
   // layers keep their distance from the main title in proportion to the enlarged text
