@@ -1306,3 +1306,25 @@ test("a gradient title's preview runs the way the export does: down, across or d
   assert.match(T.gradientCss({ gradient: g, gradient_dir: "diagonal" })!.backgroundImage, /^linear-gradient\(to bottom right,/);
   assert.equal(T.gradientCss({ gradient: [], gradient_dir: "across" }), undefined);
 });
+
+test("a title's box is sized as the export draws it: one box round the block, the letters' ink plus the padding", () => {
+  const fake = (asc: number, desc: number) => ({ measureText: (s: string) => ({ actualBoundingBoxAscent: s === "here" ? 70 : asc, actualBoundingBoxDescent: s === "here" ? 1 : desc, fontBoundingBoxAscent: 90.5, fontBoundingBoxDescent: 21.2 }) });
+  const ink = T.measureInk(fake(73, 0), "Box Size");
+  assert.deepEqual(ink, { asc: 0.73, desc: 0, fontAsc: 0.905, fontDesc: 0.212 });
+  // one line, size 100: 73 of ink plus a quarter of the size above and below
+  assert.deepEqual(T.exportBox({ content: "Box Size", size: 100 }, ink), { pad: 25, height: 73 + 50 });
+  // two lines: first line's ink top to the last line's ink bottom, lines a font height (plus spacing) apart
+  const two = T.measureInk(fake(72, 0), "Two lines\nhere");
+  assert.equal(two.desc, 0.01);
+  const b = T.exportBox({ content: "Two lines\nhere", size: 60, line_spacing: 6 }, two);
+  assert.ok(Math.abs(b.height - ((0.905 + 0.212) * 60 + 6 + (0.72 + 0.01) * 60 + 30)) < 1e-9);
+  assert.equal(T.exportBox({ content: "x", size: 100, box_pad: 12 }, ink).pad, 12);
+  // the CSS: one inline block, the export's padding at the sides, a band the export's height (shorter than the lines here)
+  const css = T.boxBlockCss({ content: "Box Size", size: 100, box: true, box_color: "#00ff00", box_opacity: 1 }, ink, px => `${px}px`);
+  assert.equal(css.display, "inline-block");
+  assert.equal(css.padding, "0px 25px", "the lines (125) are taller than the export's box (123), so no padding above or below");
+  assert.match(css.background, /^linear-gradient\(rgba\(0, 255, 0, 1\), rgba\(0, 255, 0, 1\)\) center \/ 100% 123px no-repeat$/);
+  const tall = T.boxBlockCss({ content: "Gy", size: 100, box: true, box_pad: 40 }, { asc: 0.9, desc: 0.25, fontAsc: 0.9, fontDesc: 0.25 }, px => `${px}px`);
+  assert.equal(tall.padding, "35px 40px", "a box taller than the lines pads them evenly above and below");
+  assert.deepEqual(T.boxBlockCss({ content: "x", size: 100, box: false }, ink, px => `${px}px`), {});
+});

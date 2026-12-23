@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.221.0 — Title boxes in the preview are the export's size
+- **A title's box now looks the same size in the editor as in the exported video**, to within a few pixels.
+  - The preview measures how tall the letters really are in the title's font and sizes the box as the export does: the letters plus the padding.
+  - A title of several lines gets one box round all its lines, as in the export, instead of a strip behind each line.
+  - Automatic padding is now a quarter of the size at the sides in both.
+- Gradient titles with a box spread their gradient over all their lines in the preview too.
+
 ## 1.220.0 — Gradients on titles of several lines look the same in the preview
 - On a gradient title of two or more lines, the preview now spreads the gradient over the whole block, as the export does. Before, each line got its own gradient (top to bottom), or carried on from where the line before ended (left to right).
 

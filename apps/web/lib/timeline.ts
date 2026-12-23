@@ -156,6 +156,40 @@ export function boxCss(tx: Pick<TextSpec, "box" | "box_color" | "box_opacity" | 
   return { background: `rgba(${rgb}, ${a})`, padding: tx.box_pad === undefined || tx.box_pad === null ? "0.1em 0.3em" : unit(tx.box_pad) };
 }
 
+/** How tall a title's letters really are, in em: the first line's ink above the baseline, the last line's below it,
+ * and the font's own ascent and descent (what the export's lines are spaced by). */
+export type Ink = { asc: number; desc: number; fontAsc: number; fontDesc: number };
+type Measure = { actualBoundingBoxAscent: number; actualBoundingBoxDescent: number; fontBoundingBoxAscent: number; fontBoundingBoxDescent: number };
+
+/** Measure a title's ink with a 2D canvas context whose `font` is set to the title's font at 100px. */
+export function measureInk(ctx: { measureText(s: string): Measure }, content: string): Ink {
+  const lines = content.split("\n");
+  const first = ctx.measureText(lines[0] || " "), last = ctx.measureText(lines[lines.length - 1] || " ");
+  return { asc: first.actualBoundingBoxAscent / 100, desc: last.actualBoundingBoxDescent / 100, fontAsc: first.fontBoundingBoxAscent / 100, fontDesc: first.fontBoundingBoxDescent / 100 };
+}
+
+/** A title's box as the export draws it (FFmpeg's drawtext box), in px on a 1080-high picture: one box round the whole
+ * block, `pad` beyond the letters at the sides, and in height the letters' ink (first line's top to last line's bottom,
+ * lines spaced by the font's ascent and descent) plus `pad` above and below. Automatic padding is a quarter of the size. */
+export function exportBox(tx: Pick<TextSpec, "content" | "size" | "box_pad" | "line_spacing">, ink: Ink): { pad: number; height: number } {
+  const pad = tx.box_pad ?? Math.max(4, tx.size * 0.25), n = tx.content.split("\n").length;
+  const height = (n - 1) * ((ink.fontAsc + ink.fontDesc) * tx.size + (tx.line_spacing ?? 0)) + (ink.asc + ink.desc) * tx.size + 2 * pad;
+  return { pad, height };
+}
+
+/** CSS for the editor's boxed title text: one inline block round all the lines, padded at the sides as the export is,
+ * with the box painted as a band as tall as the export's box, centred on the lines (the preview's lines are
+ * `lineEm` high, so the band can be shorter than them). Without `ink` (not measured yet) the box hugs the lines. */
+export function boxBlockCss(tx: Pick<TextSpec, "content" | "size" | "box" | "box_color" | "box_opacity" | "box_pad" | "line_spacing">, ink: Ink | null,
+  unit: (px: number) => string): Record<string, string> {
+  if (!tx.box) return {};
+  const fill = boxCss(tx, unit).background;
+  const line = tx.line_spacing ? 1.15 * tx.size + tx.line_spacing : 1.25 * tx.size, lines = tx.content.split("\n").length * line;
+  const { pad, height } = ink ? exportBox(tx, ink) : { pad: tx.box_pad ?? Math.max(4, tx.size * 0.25), height: lines };
+  const v = Math.max(0, (height - lines) / 2);
+  return { display: "inline-block", padding: `${unit(v)} ${unit(pad)}`, background: `linear-gradient(${fill}, ${fill}) center / 100% ${unit(height)} no-repeat` };
+}
+
 /** Too many letters to space out (the export draws spaced letters one at a time). */
 export const tooManySpaced = (tx: Pick<TextSpec, "content" | "letter_spacing">): boolean =>
   !!tx.letter_spacing && tx.content.replace(/\s/g, "").length > MAX_SPACED_LETTERS;

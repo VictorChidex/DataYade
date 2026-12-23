@@ -63,6 +63,24 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Title boxes the export's size (v1.221.0)
+- **Editor:**
+  - `measureInk` (canvas `measureText` in the title's font at 100px) gives the first line's ink above the baseline, the last line's below it, and the font's ascent and descent. The editor page caches it per font and words, and measures again when web fonts finish loading.
+  - `exportBox` gives drawtext's box: padding (automatic: a quarter of the size) beyond the letters, and the ink height with the lines spaced by the font's height plus line spacing.
+  - `boxBlockCss` makes the boxed words one inline block, padded at the sides by the export's padding, with the box painted as a centred band of the export's height. The band can be shorter than CSS's line boxes.
+  - The gradient overlay uses the same block and padding.
+- **Checked:**
+  - Measured on 720p exports against the preview (x, y, width, height):
+
+    | Title | Export | Before | After |
+    |---|---|---|---|
+    | "Box Size" | 491, 319, 297 × 81 | 488, 314, 303 × 89 | 492, 319, 296 × 83 |
+    | "Georgia gy" | 502, 322, 276 × 75 | 499, 324, 283 × 71 | 501, 321, 278 × 78 |
+    | Two lines | one box, 187 × 95 | two boxes | one box, 187 × 94 |
+
+  - A boxed two-line gradient title's overlay sits on the same pixels as its letters.
+  - Web test of the sizing; 308 web tests pass.
+
 ## Multi-line gradients in the preview (v1.220.0)
 - **Editor:** the gradient overlay (`gradient-letters` in the editor page) is one inline block for titles without a box, so CSS lays one gradient over every line, as FFmpeg's `gradients` does over the block. Boxed titles keep the inline overlay, because the box's padding places their first and last lines.
 - **Checked in the browser:** two-line titles running across, down and diagonally looked the same in the preview and the export. Measured with ranges, each line of the overlay sits on exactly the same pixels as the title's own letters. 307 web tests pass.

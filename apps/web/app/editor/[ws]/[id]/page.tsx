@@ -135,6 +135,26 @@ export default function Editor() {
   // Preview uses the light proxy when one exists; export always uses the original.
   const mediaUrl = useCallback((aid: string) => `${BASE}/workspaces/${ws}/assets/${aid}/${assetMap.get(aid)?.meta?.proxy === "ready" ? "proxy" : "content"}?t=${mtoken}`, [ws, mtoken, assetMap]);
   const commit = (next: T.Timeline) => setH(x => T.commit(x, next));
+  // How tall each title's letters really are (measured on a canvas in its font), so its box is drawn the export's size;
+  // measured again once web fonts finish loading
+  const inkCache = useRef(new Map<string, T.Ink>()), inkCanvas = useRef<HTMLCanvasElement | null>(null);
+  const [, setFontsLoaded] = useState(0);
+  useEffect(() => {
+    const done = () => { inkCache.current.clear(); setFontsLoaded(x => x + 1); };
+    document.fonts?.addEventListener("loadingdone", done);
+    return () => document.fonts?.removeEventListener("loadingdone", done);
+  }, []);
+  const inkOf = (tx: T.TextSpec): T.Ink | null => {
+    if (!tx.box || typeof document === "undefined") return null;
+    const font = `${tx.italic ? "italic " : ""}${tx.bold ? 700 : 400} 100px ${fontCss(fontList.fonts, tx.font)}`, key = `${font}|${tx.content}`;
+    let ink = inkCache.current.get(key);
+    if (!ink) {
+      const ctx = (inkCanvas.current ??= document.createElement("canvas")).getContext("2d");
+      if (!ctx) return null;
+      ctx.font = font; ink = T.measureInk(ctx, tx.content); inkCache.current.set(key, ink);
+    }
+    return ink;
+  };
 
   // ---- load ----
   const loadAssets = useCallback(() => api<Asset[]>(`/workspaces/${ws}/assets`).then(setAssets), [ws]);
@@ -823,7 +843,7 @@ export default function Editor() {
                     style={{ font: "inherit", color: "inherit", lineHeight: "inherit", padding: "0.05em 0.25em", minWidth: "3ch", fieldSizing: "content" } as React.CSSProperties} />
                   : <>
                   <span data-testid={w ? "wiping" : undefined} className={w ? "relative inline-block" : undefined}>
-                  <span style={{ ...T.boxCss(c.text, px => `${(px / 1080) * 100}cqh`), ...(w ? { display: "inline-block", clipPath: w.show } : {}) }}>{fading
+                  <span style={{ ...T.boxBlockCss(c.text, inkOf(c.text), px => `${(px / 1080) * 100}cqh`), ...(w ? { display: "inline-block", clipPath: w.show } : {}) }}>{fading
                     ? [...c.text.content].map((ch, k) => ch === "\n" ? ch : <span key={k} data-testid="fading-letter" style={{ opacity: fading[k] }}>{ch}</span>)
                     : rising
                     ? rising.map((p, k) => p.word ? <span key={k} data-testid="rising-word" style={{ display: "inline-block", transform: `translateY(${p.dy}em)`, opacity: p.opacity }}>{p.s}</span> : p.s)
@@ -832,10 +852,10 @@ export default function Editor() {
                     : T.highlightPieces(c, t).map(([s, hi], k) => hi
                     ? <span key={k} data-testid="spoken-word" style={{ color: c.text!.highlight }}>{s}</span> : s)}</span>
                   {w?.band && <span aria-hidden data-testid="wipe-band" className="absolute inset-0" style={{ background: w.color, clipPath: w.band }} />}</span></>}
-                  {/* one block (not one strip per line), so a gradient spreads over every line as the export spreads it; a boxed
-                      title stays inline, where its box's padding places the first and last lines */}
+                  {/* one block (not one strip per line), so a gradient spreads over every line as the export spreads it, padded as
+                      the title's box pads its letters */}
                   {T.gradientCss(c.text) && !w && !rising && !fading && editing?.id !== c.id && <div aria-hidden data-testid="gradient-letters" className="pointer-events-none absolute inset-0" style={{ textShadow: "none" }}>
-                    <span style={{ ...T.gradientCss(c.text), ...(c.text.box ? { padding: T.boxCss(c.text, px => `${(px / 1080) * 100}cqh`).padding } : { display: "inline-block" }) }}>{c.text.content.slice(0, typed)}<span style={{ visibility: "hidden" }}>{c.text.content.slice(typed)}</span></span></div>}</div>); })())}
+                    <span style={{ ...T.gradientCss(c.text), display: "inline-block", ...(c.text.box ? { padding: T.boxBlockCss(c.text, inkOf(c.text), px => `${(px / 1080) * 100}cqh`).padding } : {}) }}>{c.text.content.slice(0, typed)}<span style={{ visibility: "hidden" }}>{c.text.content.slice(typed)}</span></span></div>}</div>); })())}
               {nudgeTip && <div data-testid="nudge-tip" className="absolute right-2 top-2 rounded bg-black/80 px-1.5 py-0.5 text-[11px] text-white">{nudgeTip}</div>}
             </div>
           </div>
