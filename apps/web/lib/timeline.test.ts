@@ -1246,3 +1246,27 @@ test("a title's box colour, solidness and padding, and where its box sits when l
   assert.equal(T.tooManySpaced({ content: "x".repeat(121), letter_spacing: 4 }), true);
   assert.equal(T.tooManySpaced({ content: "x".repeat(121), letter_spacing: 0 }), false);
 });
+
+test("dragging several titles moves each by the same amount and leaves locked or non-title clips alone", () => {
+  let tl = T.emptyTimeline();
+  const a = T.addText(tl, 0); tl = a.tl;
+  tl = T.setText(tl, a.id, { position: "bottom", offset_x: -0.42, offset_y: -0.07, align: "left" });
+  const b = T.addText(tl, 0); tl = b.tl;
+  tl = T.setText(tl, b.id, { position: "bottom", offset_x: -0.42, offset_y: 0.002, align: "left" });
+  const v = tl.tracks.find(t => t.kind === "video")!.id;
+  tl = T.addClip(tl, v, { asset_id: "x", start: 0, duration: 5, in_point: 0, speed: 1, volume: 1, muted: false });
+  const vid = tl.tracks.find(t => t.id === v)!.clips[0].id;
+  const out = T.dragTitles(tl, [a.id, b.id, vid], a.id, 0.2, -0.1);
+  const ta = T.findClip(out, a.id)!.clip.text!, tb = T.findClip(out, b.id)!.clip.text!;
+  assert.ok(Math.abs(ta.offset_x! - -0.22) < 1e-9 && Math.abs(tb.offset_x! - -0.22) < 1e-9);
+  assert.ok(Math.abs((tb.offset_y! - ta.offset_y!) - 0.072) < 1e-4);   // still the same distance apart
+  // a drag that takes the lead title to the middle line snaps it there, and the other comes along by the same amount
+  const mid = T.dragTitles(tl, [a.id, b.id], a.id, 0, T.TEXT_LINE.center - (T.TEXT_LINE.bottom - 0.07) + 0.005);
+  const ma = T.findClip(mid, a.id)!.clip.text!, mb = T.findClip(mid, b.id)!.clip.text!;
+  const line = (x: T.TextSpec) => T.TEXT_LINE[x.position] + (x.offset_y ?? 0);
+  assert.equal(ma.position, "center"); assert.equal(ma.offset_y, 0);
+  assert.ok(Math.abs(line(mb) - line(ma) - 0.072) < 1e-4);
+  assert.deepEqual(T.findClip(out, vid)!.clip, T.findClip(tl, vid)!.clip);
+  const locked = { ...tl, tracks: tl.tracks.map(t => t.clips.some(c => c.id === b.id) ? { ...t, locked: true } : t) };
+  assert.equal(T.findClip(T.dragTitles(locked, [a.id, b.id], a.id, 0.2, 0), b.id)!.clip.text!.offset_x, -0.42);
+});

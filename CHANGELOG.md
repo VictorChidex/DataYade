@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.214.0 — A template's layers stay together
+- **Adding a template with several layers (a name and role, a label, a rule) now selects all of them.** You can move them along the timeline, duplicate them or delete them as one.
+- **Dragging one of several selected titles on the preview moves them all together.** The title under the pointer snaps as usual, and the others move by exactly the same amount, so a lower third keeps its spacing. This works for any titles you select together, not only templates.
+- A click on one of them, without dragging, selects just that title, so you can still change one layer on its own.
+
 ## 1.213.0 — Natural, human-sounding AI voices (Kokoro), picked by what they're for
 - **27 natural-sounding US and UK voices (Kokoro) now work on an ordinary PC, with no graphics card needed.** They are far less robotic than the accent voices. They run on this computer through sherpa-onnx's own program; nothing is sent anywhere.
   - Each voice has a name and a short description, for example "Fenrir: strong and deep, with drive" or "George: rich, older British; a documentary voice".

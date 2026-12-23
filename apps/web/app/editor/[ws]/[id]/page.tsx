@@ -272,7 +272,9 @@ export default function Editor() {
     if (scope === "new" || !selInfo?.clip.text) {
       const r = addFromTemplate(h.present, t, tpl);
       if (!r.id) { setMsg("The title track is locked: unlock it to add a title"); return; }
-      commit(r.tl); setSel(r.id); setMore([]); setMsg(`Added "${tpl.name}" at the playhead`); return;
+      // every layer starts selected, so the template moves, shifts on the timeline and deletes as one
+      commit(r.tl); setSel(r.id); setMore(r.ids.filter(x => x !== r.id));
+      setMsg(r.ids.length > 1 ? `Added "${tpl.name}" (${r.ids.length} layers, selected together) at the playhead` : `Added "${tpl.name}" at the playhead`); return;
     }
     if (selInfo.track.locked) { setMsg("That title's track is locked"); return; }
     commit(applyTemplate(h.present, selInfo.clip.id, tpl, scope));
@@ -515,7 +517,11 @@ export default function Editor() {
     const f = T.findClip(h.present, c.id); if (!f || f.track.locked) { setSel(c.id); setMore([]); return; }
     if (editing?.id === c.id) return;
     const wasSel = sel === c.id && !more.length;
-    e.preventDefault(); e.stopPropagation(); setPlaying(false); setSel(c.id); setMore([]);
+    // a title that is one of several selected titles drags them all; a click without moving selects just it
+    const group = more.length && (sel === c.id || more.includes(c.id))
+      ? [sel!, ...more].filter(id => { const g = T.findClip(h.present, id); return !!g?.clip.text && !g.track.locked; }) : [];
+    e.preventDefault(); e.stopPropagation(); setPlaying(false);
+    if (group.length < 2) { setSel(c.id); setMore([]); }
     const box = (e.currentTarget as HTMLElement).parentElement!.getBoundingClientRect();
     const base = h.present, x0 = e.clientX, y0 = e.clientY, tx = c.text;
     let moved = false;
@@ -524,11 +530,13 @@ export default function Editor() {
       moved = true;
       const dx = (ev.clientX - x0) / box.width, dy = (ev.clientY - y0) / box.height;   // Shift: only along the way it moved most
       const p = T.dragTitle(tx, dx, dy, ev.shiftKey ? (Math.abs(ev.clientX - x0) > Math.abs(ev.clientY - y0) ? "x" : "y") : null);
-      setNudgeTip(T.placeLabel(p)); setDraft(T.setText(base, c.id, p));
+      setNudgeTip(T.placeLabel(p) + (group.length > 1 ? ` · ${group.length} titles` : ""));
+      setDraft(group.length > 1 ? T.dragTitles(base, group, c.id, dx, dy, ev.shiftKey ? (Math.abs(ev.clientX - x0) > Math.abs(ev.clientY - y0) ? "x" : "y") : null) : T.setText(base, c.id, p));
     };
     const up = () => {
       window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up); setNudgeTip(null);
       setDraft(cur => { if (cur && moved) commit(cur); return null; });
+      if (!moved && group.length > 1) { setSel(c.id); setMore([]); }
       if (!moved && wasSel) editTitle(c);   // a click on the selected title: edit its words
     };
     window.addEventListener("mousemove", move); window.addEventListener("mouseup", up);

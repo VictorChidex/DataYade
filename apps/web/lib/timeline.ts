@@ -60,7 +60,7 @@ export function highlightPieces(c: Pick<Clip, "start" | "in_point" | "speed" | "
   return out;
 }
 
-const TEXT_LINE = { top: 0.12, center: 0.5, bottom: 0.88 };
+export const TEXT_LINE = { top: 0.12, center: 0.5, bottom: 0.88 };
 /** Largest nudge the server accepts (fraction of the picture height, up or down). */
 export const MAX_TEXT_NUDGE = 0.5;
 
@@ -112,6 +112,30 @@ export function dragTitle(tx: TextSpec, dx: number, dy: number, axis: "x" | "y" 
   let x = fixed ? (tx.offset_x ?? 0) : Math.max(-0.47, Math.min(0.47, (tx.offset_x ?? 0) + dx));
   if (!fixed && Math.abs(x) < 0.015) x = 0;
   return { ...p, offset_x: clampNudge(x) };
+}
+
+/** Drag several titles together (the layers of a template, or any selected titles). The title under the pointer
+ * (`lead`) moves as a single title would, snapping included; the others move by exactly the same amount, so they keep
+ * their places relative to it. Clips that aren't titles, or are on a locked track, stay put. */
+export function dragTitles(tl: Timeline, ids: string[], lead: string, dx: number, dy: number, axis: "x" | "y" | null = null): Timeline {
+  const l = findClip(tl, lead)?.clip.text;
+  if (!l) return tl;
+  const p = dragTitle(l, dx, dy, axis);
+  const ddy = TEXT_LINE[p.position] + p.offset_y - (TEXT_LINE[l.position] + (l.offset_y ?? 0)), ddx = p.offset_x - (l.offset_x ?? 0);
+  const keys = Object.keys(TEXT_LINE) as TextSpec["position"][];
+  let out = tl;
+  for (const id of ids) {
+    const f = findClip(tl, id), tx = f?.clip.text;
+    if (!tx || f.track.locked) continue;
+    if (id === lead) { out = setText(out, id, p); continue; }
+    const target = Math.max(0.03, Math.min(0.97, TEXT_LINE[tx.position] + (tx.offset_y ?? 0) + ddy));
+    const pos = Math.abs(target - TEXT_LINE[tx.position]) <= MAX_TEXT_NUDGE ? tx.position
+      : keys.reduce((a, b) => (Math.abs(target - TEXT_LINE[b]) < Math.abs(target - TEXT_LINE[a]) ? b : a));
+    const fixed = !!tx.highlight && !!tx.words?.length;
+    out = setText(out, id, { position: pos, offset_y: Math.round((target - TEXT_LINE[pos]) * 1e4) / 1e4,
+      offset_x: fixed ? tx.offset_x ?? 0 : Math.round(Math.max(-0.47, Math.min(0.47, (tx.offset_x ?? 0) + ddx)) * 1e4) / 1e4 });
+  }
+  return out;
 }
 
 /** The words to keep after editing a title: as typed (Windows line breaks made plain), up to 500 characters; a blank

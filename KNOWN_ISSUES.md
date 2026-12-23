@@ -34,7 +34,7 @@
   - A keyframed clip keeps its own size: zoom only fades it.
   - A title's box is a little larger in the preview than in the export (CSS padding against drawtext's box border; this was already so before transitions).
 - Text templates (v1.212.0):
-  - The layers of a template are separate titles, not a group: moving or deleting one leaves the others where they are.
+  - The layers of a template are selected together when added, and move together while they stay selected (v1.214.0). They are not a lasting group: once you select something else, select them again (Shift-click) to move them as one.
   - Restyling a title with a template uses only its main layer, so the extra lines (role, label, rule) are not added.
   - Highlighting of the spoken word shows only on captions made from a transcript (those with word timings). Spoken-word captions still don't animate in or out.
   - Spaced titles are drawn letter by letter, so a spaced title is limited to 120 letters, and kerning between letters is left out.

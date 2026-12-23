@@ -63,6 +63,12 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## A template's layers stay together (v1.214.0)
+- **Editor:** `pickTemplate` selects every layer it adds (`setMore`). In `onTitleDown`, a title that is one of several selected titles drags the whole group with `T.dragTitles`. The clicked title moves as a single title would (snapping included), and the others move by the same amount. A click without moving selects just that title.
+- **Checked:**
+  - A web test for `dragTitles`: the same move for each title, the spacing kept when the lead snaps to the middle line, and video clips and locked tracks left alone. 302 web tests pass.
+  - In the browser: adding "Editorial" said "3 layers, selected together" and the panel said "3 clips selected". Dragging the title 100 px down moved all three by 0.3 of the height (the saved positions match exactly), while an identical older copy stayed put.
+
 ## Natural AI voices: Kokoro through sherpa-onnx (v1.213.0)
 - **Engine:** `aiaudio.KokoroEngine` runs `data/tools/sherpa/bin/sherpa-onnx-offline-tts.exe`, one run per voiceover, with the sherpa-onnx Kokoro v1.0 voice pack in `data/models/kokoro` (`model.onnx`, `voices.bin`, `tokens.txt`, and the US and UK word lists).
   - `KOKORO` maps the 27 English voices to their speaker numbers, read from the model's own `id2speaker` list. Each voice has a description and "good for" uses. Speed is passed as `--kokoro-length-scale`.
