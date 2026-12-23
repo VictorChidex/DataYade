@@ -255,6 +255,13 @@ export const emptyTimeline = (): Timeline => ({
   tracks: [{ id: "V1", kind: "video", clips: [] }, { id: "A1", kind: "audio", clips: [] }],
 });
 
+/** What the server takes a title's left-out settings to be (`TextSpec` in apps/api/app/timeline.py), for those whose
+ * default isn't empty: a title saved without `box`, say, is exported on a box, so the editor must show it on one. */
+export const TEXT_DEFAULTS: Readonly<Partial<TextSpec>> = {
+  size: 72, color: "#ffffff", position: "bottom", box: true, outline_color: "#000000", extrude_color: "#7a1f0f",
+  extrude_dir: "down-right", glow_color: "#00e5ff", align: "center", box_color: "#000000", box_opacity: 0.55, loop: "none",
+};
+
 export function normalize(doc: Partial<Timeline> | null | undefined): Timeline {
   if (!doc || !Array.isArray(doc.tracks) || doc.tracks.length === 0) return emptyTimeline();
   // Clips saved by other tools may leave out fields the server fills with defaults (speed 1, volume 1, ...);
@@ -263,8 +270,16 @@ export function normalize(doc: Partial<Timeline> | null | undefined): Timeline {
   const tracks = doc.tracks.map(t => ({ ...t, clips: (t.clips ?? []).map(c => ({
     ...c, start: num(c.start, 0), duration: num(c.duration, 0), in_point: num(c.in_point, 0),
     speed: num(c.speed, 1) > 0 ? num(c.speed, 1) : 1, volume: num(c.volume, 1), muted: !!c.muted, asset_id: c.asset_id ?? "",
+    ...(c.text ? { text: withTextDefaults(c.text) } : {}),
   })) }));
   return { ...emptyTimeline(), ...doc, tracks, version: 1 } as Timeline;
+}
+
+/** A title with the server's defaults filled in where a setting is left out (null or missing). */
+function withTextDefaults(t: TextSpec): TextSpec {
+  const out = { ...t } as Record<string, unknown>;
+  for (const [k, v] of Object.entries(TEXT_DEFAULTS)) if (out[k] === undefined || out[k] === null) out[k] = v;
+  return out as TextSpec;
 }
 
 export const totalDuration = (tl: Timeline) =>

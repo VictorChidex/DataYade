@@ -1287,3 +1287,14 @@ test("spoken-word captions animate with the caption styles; any other fades, and
   assert.ok(!T.isSpokenCaption({ ...cap, text: { ...cap.text!, highlight: "" } }));
   assert.ok(T.CAPTION_OUT.every(s => T.CAPTION_IN.includes(s)));
 });
+
+test("a title saved without some settings opens with the server's defaults, so the preview matches the export", () => {
+  const tl = T.normalize({ tracks: [{ id: "T1", kind: "text", clips: [
+    { id: "a", asset_id: "", start: 0, duration: 2, text: { content: "hand made" } } as never,
+    { id: "b", asset_id: "", start: 2, duration: 2, text: { content: "no box", box: false, size: 40, box_opacity: null, position: "top" } } as never] }] });
+  const [a, b] = tl.tracks[0].clips.map(c => c.text!);
+  assert.equal(a.box, true); assert.equal(a.size, 72); assert.equal(a.position, "bottom"); assert.equal(a.color, "#ffffff"); assert.equal(a.box_opacity, 0.55);
+  assert.equal(b.box, false, "a setting that is there is kept"); assert.equal(b.size, 40); assert.equal(b.position, "top");
+  assert.equal(b.box_opacity, 0.55, "null counts as left out");
+  assert.equal(tl.tracks[0].clips[0].text!.content, "hand made");
+});

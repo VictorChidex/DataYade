@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.218.0 — Titles look the same in the preview as in the export, even when saved by hand
+- A title saved without some of its settings (by a script, the API or an older version) now opens with the same defaults the export uses: on a box, 72 px, white, at the bottom.
+  - Before, the preview showed such a title with no box while the export put it on one.
+  - Settings that are there are kept as they are.
+
 ## 1.217.0 — Try one template after another on a title
 - **Restyling a title again replaces the layers the last template gave it**, so you can try Executive, then Broadcast, then Atelier and end up with only Atelier's lines.
   - Each layer a template adds now remembers its title, and the project saves that.

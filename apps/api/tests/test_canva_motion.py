@@ -244,3 +244,16 @@ def test_a_template_layer_keeps_the_title_it_came_with():
     import pytest
     with pytest.raises(Exception):
         Timeline.model_validate({"tracks": [{"id": "t1", "kind": "text", "clips": [{"id": "x", "group": "g" * 65, "start": 0, "duration": 1, "text": {"content": "a"}}]}]})
+
+
+def test_the_editor_fills_a_titles_left_out_settings_as_the_server_does():
+    """TEXT_DEFAULTS in the editor's timeline.ts must name every non-empty TextSpec default, with the same value."""
+    import json, re
+    from pathlib import Path
+    from app.timeline import TextSpec
+    src = (Path(__file__).resolve().parents[2] / "web" / "lib" / "timeline.ts").read_text(encoding="utf-8")
+    body = re.search(r"export const TEXT_DEFAULTS[^=]*=\s*\{(.*?)\};", src, re.S).group(1)
+    editor = {k: json.loads(v) for k, v in re.findall(r'(\w+):\s*("[^"]*"|[\d.]+|true|false)', body)}
+    server = {n: f.get_default(call_default_factory=True) for n, f in TextSpec.model_fields.items() if not f.is_required()}
+    wanted = {n: v for n, v in server.items() if v not in (0, 0.0, "", False, None, [])}
+    assert editor == wanted

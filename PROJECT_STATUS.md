@@ -63,6 +63,14 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Title defaults match the export (v1.218.0)
+- **Editor:** `TEXT_DEFAULTS` in `lib/timeline.ts` lists every title setting whose server default (`TextSpec`) isn't empty. `normalize` fills them in when a project opens, where a setting is missing or null.
+- **Checked:**
+  - A web test: a bare title gets the box, size, place, colour and box solidness; settings that are there stay.
+  - A server test reads `TEXT_DEFAULTS` from the editor's source and checks it names every non-empty `TextSpec` default with the same value, so the two can't drift apart.
+  - 306 web tests pass.
+  - In the browser: two captions saved without `box` now show on their box in the preview, as the export showed them.
+
 ## Try one template after another (v1.217.0)
 - **Timeline:** clips have an optional `group` (server `Clip.group`, at most 64 characters): the id of the title a template layer came with.
   - `addLayers` sets it. `restyleWithLayers` removes the title's earlier layers (`layersOf`, unlocked tracks only) before adding the new ones.
