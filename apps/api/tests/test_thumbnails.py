@@ -263,3 +263,35 @@ def test_multi_line_text_files_have_plain_line_breaks(tmp_path):
     assert (tmp_path / "text0.txt").read_bytes() == b"one\ntwo", "a \\r would show as an empty line"
     graph = " ".join(cmd) + "".join(p.read_text() for p in tmp_path.glob("*.txt") if p.name != "text0.txt")
     assert "text_align=C" in graph, "lines are centred"
+
+
+def test_titles_use_the_chosen_font_and_wrap_with_its_widths():
+    from app import fonts
+    if not fonts.path("arialblack") or not fonts.path("impact"):
+        pytest.skip("fonts not installed")
+    text = "How I rebuilt my entire home studio for under two hundred dollars"
+    avail = thumbnail.WIDTH * 1920 / 1080 * 1080
+    for key in ("arialblack", "impact"):
+        t, s = thumbnail.title_specs(text, "Episode twelve", "bottom", font=key, bold=True)
+        assert t.font == key and t.bold and s.font == key, "title and subtitle both in the font"
+        width = thumbnail.font_width(fonts.path(key, True))
+        assert all(width(line) * t.size <= avail for line in t.content.split("\n")), f"{key}: every line fits the picture"
+    wide, narrow = thumbnail.font_width(fonts.path("arialblack")), thumbnail.font_width(fonts.path("impact"))
+    assert wide("HOME STUDIO") > narrow("HOME STUDIO"), "measured, not guessed: Arial Black is wider than Impact"
+    assert thumbnail.title_specs("Short", "")[0].font == "", "no font: the default"
+    assert thumbnail.font_width(None) is thumbnail.text_width
+
+
+def test_thumbnail_in_another_font(c, ctx, tmp_path, monkeypatch):
+    from app import fonts, ratelimit
+    if not mediatools.find_font() or not fonts.path("impact"):
+        pytest.skip("no font")
+    monkeypatch.setattr(ratelimit, "hit", lambda *a, **k: None)
+    _, plain = thumb(c, ctx, tmp_path, at=1.0, title="BIG NEWS")
+    r, impact = thumb(c, ctx, tmp_path, at=1.0, title="BIG NEWS", font="impact", bold=True)
+    assert r.status_code == 201, r.text
+    assert impact.read_bytes() != plain.read_bytes(), "drawn in Impact"
+    h, w, pid, _ = ctx
+    url = f"/api/v1/workspaces/{w}/projects/{pid}/thumbnail"
+    assert c.post(url, json={"at": 1, "title": "x", "font": "nosuchfont"}, headers=h).status_code == 422
+    assert c.post(url, json={"at": 1, "title": "x", "font": "Impact;drawbox"}, headers=h).status_code == 422

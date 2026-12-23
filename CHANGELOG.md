@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.228.0 — Thumbnails in your title fonts
+- The thumbnail maker has a font picker and a Bold button for its title and subtitle. It offers the same families as titles, plus any library or uploaded font the project's titles use, so a thumbnail can match the video's look.
+- Long thumbnail titles wrap using the chosen font's real letter widths, so a wide font like Arial Black still stays inside the picture.
+
 ## 1.227.0 — Soft wipe edges in the preview
 - In the preview, wipes (straight, colour band and circle, on titles and on video) now have the export's soft edge. It fades over 1.5% of the distance the wipe crosses, instead of a hard cut. A colour band is soft on both sides.
 

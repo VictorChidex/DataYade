@@ -3,7 +3,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -164,6 +164,15 @@ class ThumbIn(BaseModel):
     position: Literal["top", "center", "bottom"] = "bottom"
     color: str = Field(default="#ffffff", pattern=r"^#[0-9a-fA-F]{6}$")  # validated: goes into a filtergraph
     preset: str | None = Field(default=None, description="Picture size, e.g. 720p or vertical-1080. Default: the project's own shape, scaled so the short side is at most 720 px")
+    font: str = Field(default="", max_length=40, pattern=r"^((gf|up)-[a-z0-9_-]+|[a-z0-9]*)$", description="The title's font, as a title's font (GET /fonts, the font library or an uploaded font); empty: the default font")
+    bold: bool = False
+
+    @model_validator(mode="after")
+    def _known_font(self):
+        from ..fonts import FAMILIES
+        if self.font and not self.font.startswith(("gf-", "up-")) and self.font not in FAMILIES:
+            raise ValueError(f"Unknown font: {self.font}")
+        return self
 
 
 @router.post("/projects/{project_id}/thumbnail", status_code=201)
@@ -218,7 +227,8 @@ async def make_thumbnail(workspace_id: str, project_id: str, body: ThumbIn, user
         enc, enc_args = pick_encoder(False)  # software encoder: this is a quarter of a second of video
         try:
             await run_in_threadpool(thumbnail.make_still, tl, refs, body.at, out, workdir, find_bin("ffmpeg"), font, enc, enc_args, body.title,
-                                    subtitle=body.subtitle, position=body.position, color=body.color)
+                                    subtitle=body.subtitle, position=body.position, color=body.color,
+                                    font_key=body.font, bold=body.bold)
         except RuntimeError as e:
             raise HTTPException(500, str(e)[:300])
         digest = hashlib.sha256(out.read_bytes()).hexdigest()

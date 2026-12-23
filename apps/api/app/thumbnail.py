@@ -53,8 +53,18 @@ def text_width(s: str) -> float:
     return w
 
 
-def wrap(text: str, size: float, width: float) -> list[str]:
-    """Greedy word wrap of `text` at font `size` into lines at most `width` wide (same units); over-long words are split."""
+def font_width(font_file: str | None):
+    """Width of a string in font sizes, measured from `font_file`'s letter widths, or estimated (text_width) without one."""
+    if not font_file:
+        return text_width
+    from .renderer import advances
+    adv, upem, _ = advances(font_file)
+    return lambda s: sum(adv.get(ord(ch), adv.get(-1, upem // 2)) for ch in s) / upem
+
+
+def wrap(text: str, size: float, width: float, text_width=text_width) -> list[str]:
+    """Greedy word wrap of `text` at font `size` into lines at most `width` wide (same units); over-long words are split.
+    `text_width` measures a string in font sizes."""
     lines, cur = [], ""
     for word in text.split():
         while text_width(word) * size > width:           # a word wider than a line: break it where it fills the line
@@ -72,12 +82,12 @@ def wrap(text: str, size: float, width: float) -> list[str]:
     return lines
 
 
-def fit(text: str, size: int, smallest: int, max_lines: int, width: float) -> tuple[str, int]:
+def fit(text: str, size: int, smallest: int, max_lines: int, width: float, text_width=text_width) -> tuple[str, int]:
     """Wrap `text` onto at most `max_lines` lines, shrinking the size (down to `smallest`) until it fits; if it still
     does not, the last line ends with an ellipsis. Returns the text with line breaks, and the size used."""
     s = size
     while True:
-        lines = wrap(text, s, width)
+        lines = wrap(text, s, width, text_width)
         if len(lines) <= max_lines:
             return "\n".join(lines), s
         if s <= smallest:
@@ -92,35 +102,40 @@ def fit(text: str, size: int, smallest: int, max_lines: int, width: float) -> tu
 
 
 def title_specs(title: str, subtitle: str = "", position: str = "bottom", color: str = "#ffffff",
-                width: int = 1920, height: int = 1080) -> list[TextSpec]:
+                width: int = 1920, height: int = 1080, font: str = "", bold: bool = False) -> list[TextSpec]:
     """The thumbnail's text: a bold title and, if given, a smaller subtitle below it, both on a dark box. Long text wraps
     to fit the picture (title up to 3 lines, subtitle up to 2) and shrinks if it still does not fit. The block is
-    centred on the usual top / middle / bottom line, nudged inwards when it would run off the picture."""
+    centred on the usual top / middle / bottom line, nudged inwards when it would run off the picture. `font` is a title
+    font key (GET /fonts, the font library or an uploaded font); lines are wrapped with its real letter widths."""
     title, subtitle = " ".join(title.split()), " ".join(subtitle.split())
     if not title and not subtitle:
         return []
     avail = WIDTH * width / height * 1080           # usable line width, in the 1080-high units text sizes use
+    from . import fonts
+    measure = font_width(fonts.path(font, bold) if font else None)
     parts = []                                      # (content, size, block height as a fraction of the picture)
     if title and subtitle:
         for text, size, small, kind in ((title, TITLE_SIZE, MIN_TITLE, "title"), (subtitle, SUBTITLE_SIZE, MIN_SUBTITLE, "subtitle")):
-            body, sz = fit(text, size, small, MAX_LINES[kind], avail)
+            body, sz = fit(text, size, small, MAX_LINES[kind], avail, measure)
             parts.append((body, sz, (body.count("\n") + 1) * sz * LINE / 1080))
     else:                                           # one line of text: it sits on the usual line, at title size
-        body, sz = fit(title or subtitle, TITLE_SIZE, MIN_TITLE, MAX_LINES["title"], avail)
+        body, sz = fit(title or subtitle, TITLE_SIZE, MIN_TITLE, MAX_LINES["title"], avail, measure)
         parts.append((body, sz, (body.count("\n") + 1) * sz * LINE / 1080))
     anchor = {"top": 0.12, "center": 0.5, "bottom": 0.88}[position]
     total = sum(h for *_, h in parts) + GAP * (len(parts) - 1)
     centre = min(max(anchor, EDGE + total / 2), 1 - EDGE - total / 2)
     out, top = [], centre - total / 2
     for body, sz, h in parts:
-        out.append(TextSpec(content=body, size=sz, color=color, position=position, box=True, offset_y=round(top + h / 2 - anchor, 4)))
+        out.append(TextSpec(content=body, size=sz, color=color, position=position, box=True, offset_y=round(top + h / 2 - anchor, 4),
+                            font=font, bold=bold))
         top += h + GAP
     return out
 
 
-def with_title(tl: Timeline, title: str, dur: float, subtitle: str = "", position: str = "bottom", color: str = "#ffffff") -> Timeline:
+def with_title(tl: Timeline, title: str, dur: float, subtitle: str = "", position: str = "bottom", color: str = "#ffffff",
+               font: str = "", bold: bool = False) -> Timeline:
     """Add the title (and subtitle) on their own text track on top of everything."""
-    specs = title_specs(title, subtitle, position, color, tl.width, tl.height)
+    specs = title_specs(title, subtitle, position, color, tl.width, tl.height, font, bold)
     if not specs:
         return tl
     clips = [Clip(id=f"thumb-title-{i + 1}", start=0, duration=max(dur, 0.1), text=s) for i, s in enumerate(specs)]
@@ -129,14 +144,14 @@ def with_title(tl: Timeline, title: str, dur: float, subtitle: str = "", positio
 
 def make_still(tl: Timeline, refs: dict[str, AssetRef], at: float, out_jpg: Path, workdir: Path, ffmpeg: str, font: str | None,
                encoder: str, enc_args: list[str], title: str = "", quality: int = 3, subtitle: str = "", position: str = "bottom",
-               color: str = "#ffffff") -> None:
+               color: str = "#ffffff", font_key: str = "", bold: bool = False) -> None:
     """Write the frame at `at` seconds to out_jpg. Raises RuntimeError with FFmpeg's message on failure."""
     work = window_timeline(tl, at)
     seek = 0.0
     if work is None:                                # fallback: render from the start up to the moment and seek
         work, seek = tl, at
     if title.strip() or subtitle.strip():
-        work = with_title(work, title, max(work.total_duration(), SPAN), subtitle, position, color)
+        work = with_title(work, title, max(work.total_duration(), SPAN), subtitle, position, color, font_key, bold)
     if work.total_duration() <= 0:
         # nothing on screen at that moment and no title: a plain black frame at the project's size
         r = subprocess.run([ffmpeg, "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c=black:s={tl.width}x{tl.height}", "-frames:v", "1",

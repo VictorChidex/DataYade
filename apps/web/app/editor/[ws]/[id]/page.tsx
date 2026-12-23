@@ -92,6 +92,8 @@ export default function Editor() {
   const [thumbPos, setThumbPos] = useState<"top" | "center" | "bottom">("bottom");
   const [thumbSizeKey, setThumbSizeKey] = useState("");   // "" = the project's own shape
   const [thumbColor, setThumbColor] = useState("#ffffff");
+  const [thumbFont, setThumbFont] = useState("");
+  const [thumbBold, setThumbBold] = useState(false);
   const [thumbBusy, setThumbBusy] = useState(false);
   const [thumb, setThumb] = useState<{ id: string; at: number; error?: string } | null>(null);
   const [peaks, setPeaks] = useState<Record<string, number[]>>({});
@@ -200,7 +202,7 @@ export default function Editor() {
     setThumbBusy(true); setThumb(null);
     try {
       if (dirty && !(await save())) throw new Error("Could not save the project first");
-      const r = await api<{ id: string }>(`/workspaces/${ws}/projects/${id}/thumbnail`, { method: "POST", body: JSON.stringify({ at: Math.round(t * 100) / 100, title: thumbTitle.trim(), subtitle: thumbSub.trim(), position: thumbPos, color: thumbColor, ...(thumbSizeKey ? { preset: thumbSizeKey } : {}) }) });
+      const r = await api<{ id: string }>(`/workspaces/${ws}/projects/${id}/thumbnail`, { method: "POST", body: JSON.stringify({ at: Math.round(t * 100) / 100, title: thumbTitle.trim(), subtitle: thumbSub.trim(), position: thumbPos, color: thumbColor, font: thumbFont, bold: thumbBold, ...(thumbSizeKey ? { preset: thumbSizeKey } : {}) }) });
       setThumb({ id: r.id, at: t }); loadAssets();
     } catch (e) { setThumb({ id: "", at: t, error: (e as Error).message }); }
     finally { setThumbBusy(false); }
@@ -706,6 +708,18 @@ export default function Editor() {
                 <select aria-label="Text position" className="rounded border border-line bg-raised px-1 py-0.5" value={thumbPos} onChange={e => setThumbPos(e.target.value as typeof thumbPos)}>
                   <option value="top">Text at top</option><option value="center">Text in middle</option><option value="bottom">Text at bottom</option></select>
                 <label className="flex items-center gap-1 text-mute">Colour <input aria-label="Text colour" type="color" className="h-6 w-8 cursor-pointer rounded border border-line bg-raised" value={thumbColor} onChange={e => setThumbColor(e.target.value)} /></label>
+              </div>}
+              {(thumbTitle.trim() || thumbSub.trim()) && <div className="mb-2 flex items-center gap-1">
+                {(() => { // the installed families, and any library or uploaded font this project's titles use
+                  const used = [...new Set(tl.tracks.flatMap(tr => tr.clips.map(c => c.text?.font ?? "")).filter(isLibrary))];
+                  return <select aria-label="Thumbnail font" className="min-w-0 flex-1 rounded border border-line bg-raised p-1" value={thumbFont}
+                    style={{ fontFamily: fontCss(fontList.fonts, thumbFont) }} onChange={e => setThumbFont(e.target.value)} title="The title's font (the same fonts as titles in the video)">
+                    <option value="" style={{ fontFamily: DEFAULT_FONT_CSS }}>Default (Arial)</option>
+                    {!!used.length && <optgroup label="In this project">{used.map(k => <option key={k} value={k} style={{ fontFamily: fontCss(fontList.fonts, k) }}>{libFonts[k]?.name ?? (k.startsWith("up-") ? "Your font" : "Library font")}</option>)}</optgroup>}
+                    {fontGroups(fontList).map(g => <optgroup key={g.category} label={g.category}>
+                      {g.fonts.map(f => <option key={f.key} value={f.key} style={{ fontFamily: f.css }}>{f.name}</option>)}</optgroup>)}
+                  </select>; })()}
+                <button aria-label="Thumbnail bold" aria-pressed={thumbBold} title="Bold" className={`w-7 rounded border border-line py-1 font-bold ${thumbBold ? "bg-accent text-black" : "bg-raised"}`} onClick={() => setThumbBold(b => !b)}>B</button>
               </div>}
               <button className="rounded bg-accent px-3 py-1 font-medium text-black disabled:opacity-40" onClick={makeThumb} disabled={thumbBusy}>{thumbBusy ? "Creating…" : "Create thumbnail"}</button>
               {thumb?.error && <div className="mt-2 text-accent" role="alert">{thumb.error}</div>}

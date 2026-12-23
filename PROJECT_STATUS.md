@@ -63,6 +63,14 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Thumbnails in your title fonts (v1.228.0)
+- **API:** `POST /projects/{id}/thumbnail` takes `font` (validated as a title's font: installed family, `gf-` library or `up-` uploaded) and `bold`.
+  - `thumbnail.title_specs` puts them on the title and subtitle, and wraps with `font_width(file)`: the font's own advance widths (`renderer.advances`), or the old estimate without a font.
+- **Editor:** a "Thumbnail font" picker and a Bold button in the thumbnail form. It lists the installed families, plus library and uploaded fonts used by titles in the project.
+- **Checked:**
+  - Tests: both lines carry the font; every wrapped line fits by the font's measured widths (Arial Black and Impact); Arial Black measures wider than Impact; no font keeps the default; an Impact thumbnail differs from the default; unknown or malformed font names give 422. 15 thumbnail tests pass.
+  - In the browser: Impact + Bold from the form made a thumbnail drawn in Impact.
+
 ## Soft wipe edges in the preview (v1.227.0)
 - **Editor:** `clipWipe` in `lib/timeline.ts` returns CSS masks (`mask-image` gradients, applied with `maskCss`) instead of `clip-path` insets. The stops are the export's `_wipe_masks`:
   - a straight wipe fades from e−1.5% to e;
