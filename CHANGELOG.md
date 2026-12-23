@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.237.0 — Groups move together on the preview
+- Dragging a grouped title on the preview now moves the group's video and pictures with it, by the same amount, so the layout holds. A clip that already moves keeps its motion, shifted. The group's audio is left alone.
+
 ## 1.236.0 — Group any clips
 - Ctrl+G (or "Group N clips" in the panel) now groups video, audio and picture clips too, with titles or on their own. A click on any of them picks up the set, which moves together on the timeline. Alt-click picks one, and Ctrl+Shift+G ungroups.
 

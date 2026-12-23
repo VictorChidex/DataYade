@@ -114,9 +114,20 @@ export function dragTitle(tx: TextSpec, dx: number, dy: number, axis: "x" | "y" 
   return { ...p, offset_x: clampNudge(x) };
 }
 
+/** Move a video or picture clip across the frame by (dx, dy), fractions of the frame: every keyframe shifts, so any
+ * motion it has keeps its shape; one with no keyframes gets one at its start. Kept within the server's ±2. */
+export function shiftPlace(tl: Timeline, id: string, dx: number, dy: number): Timeline {
+  const c = findClip(tl, id)?.clip;
+  if (!c) return tl;
+  const r4 = (v: number) => Math.round(Math.max(-2, Math.min(2, v)) * 1e4) / 1e4;
+  const keys = c.keys?.length ? c.keys : [{ t: 0, opacity: 1, scale: 1, x: 0, y: 0 }];
+  return mapClip(tl, id, cl => ({ ...cl, keys: keys.map(k => ({ ...k, x: r4((k.x ?? 0) + dx), y: r4((k.y ?? 0) + dy) })) }));
+}
+
 /** Drag several titles together (the layers of a template, or any selected titles). The title under the pointer
  * (`lead`) moves as a single title would, snapping included; the others move by exactly the same amount, so they keep
- * their places relative to it. Clips that aren't titles, or are on a locked track, stay put. */
+ * their places relative to it. Video and pictures in the group move by the same amount too (every keyframe, or a new one at
+ * their start when they have none), so the set keeps its layout. Audio, and clips on a locked track, stay put. */
 export function dragTitles(tl: Timeline, ids: string[], lead: string, dx: number, dy: number, axis: "x" | "y" | null = null): Timeline {
   const l = findClip(tl, lead)?.clip.text;
   if (!l) return tl;
@@ -126,6 +137,7 @@ export function dragTitles(tl: Timeline, ids: string[], lead: string, dx: number
   let out = tl;
   for (const id of ids) {
     const f = findClip(tl, id), tx = f?.clip.text;
+    if (f && !tx && !f.track.locked && f.track.kind === "video" && (ddx || ddy)) { out = shiftPlace(out, id, ddx, ddy); continue; }
     if (!tx || f.track.locked) continue;
     if (id === lead) { out = setText(out, id, p); continue; }
     const target = Math.max(0.03, Math.min(0.97, TEXT_LINE[tx.position] + (tx.offset_y ?? 0) + ddy));

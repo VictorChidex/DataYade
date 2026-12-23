@@ -63,6 +63,13 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Groups move together on the preview (v1.237.0)
+- **Web:** `dragTitles` moves the video-track clips in the set by the lead title's own move (after its snapping), through a new `shiftPlace`. It shifts every keyframe's x and y, or adds one at the clip's start when there are none, within ±2.
+- **API:** only the `group` field's description changed.
+- **Checked:**
+  - Tests: a still picture gets a keyframe at the title's offset, a moving clip keeps its motion shifted, audio is untouched, and a drag that doesn't move adds nothing. The older drag test now expects the video to come along. 315 web tests pass.
+  - In the browser: dragging "GROUP ME" up and left took the video behind it along. The saved project held the title at (−0.22, −0.24) and the video's keyframe at the same, with the music unchanged.
+
 ## Group any clips (v1.236.0)
 - **Web:** `groupTitles` became `groupClips`, which takes any clip on an unlocked track. The panel button reads "Group N clips", and the messages and the shortcut list say clips. A preview drag of a mixed group moves its titles only (`dragTitles` skips other clips), and its tip counts titles.
 - **API:** no change; a clip's `group` was already free text.

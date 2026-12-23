@@ -788,6 +788,26 @@ test("video, audio and picture clips can be grouped with titles and move as one"
   assert.equal(T.ungroup(g.tl, [a]).count, 3);
 });
 
+test("dragging a group on the preview moves its video and pictures with its titles", () => {
+  let tl = T.addClip(T.emptyTimeline(), "V1", clip({ asset_id: "logo", start: 0 }));
+  tl = T.addClip(tl, "V1", clip({ asset_id: "moving", start: 5, keys: [{ t: 0, opacity: 1, scale: 1, x: -0.2, y: 0 }, { t: 2, opacity: 1, scale: 1, x: 0.2, y: 0.1 }] }));
+  tl = T.addTrack(tl, "audio");
+  const aud = tl.tracks.find(t => t.kind === "audio")!.id;
+  tl = T.addClip(tl, aud, clip({ asset_id: "music" }));
+  const t = T.addText(tl, 0); tl = t.tl;
+  const [still, moving] = tl.tracks.find(x => x.id === "V1")!.clips.map(c => c.id);
+  const music = tl.tracks.find(x => x.id === aud)!.clips[0].id;
+  const before = T.findClip(tl, t.id)!.clip.text!;
+  const out = T.dragTitles(tl, [t.id, still, moving, music], t.id, 0.1, 0.05);
+  const after = T.findClip(out, t.id)!.clip.text!;
+  const ddx = after.offset_x! - (before.offset_x ?? 0), ddy = T.TEXT_LINE[after.position] + after.offset_y! - (T.TEXT_LINE[before.position] + (before.offset_y ?? 0));
+  assert.ok(Math.abs(ddx - 0.1) < 1e-9 && Math.abs(ddy - 0.05) < 1e-9, "the title moved");
+  assert.deepEqual(T.findClip(out, still)!.clip.keys, [{ t: 0, opacity: 1, scale: 1, x: 0.1, y: 0.05 }], "a still picture gets a keyframe at its start");
+  assert.deepEqual(T.findClip(out, moving)!.clip.keys!.map(k => [k.x, k.y]), [[-0.1, 0.05], [0.3, 0.15]], "a moving one keeps its motion, shifted");
+  assert.equal(T.findClip(out, music)!.clip.keys, undefined, "audio stays as it was");
+  assert.equal(T.findClip(T.dragTitles(tl, [t.id, still], t.id, 0, 0), still)!.clip.keys, undefined, "no move, no keyframe");
+});
+
 test("clips snap to markers too", () => {
   let tl = T.emptyTimeline();
   tl = T.toggleMarker(tl, 7);
@@ -1284,7 +1304,7 @@ test("a title's box colour, solidness and padding, and where its box sits when l
   assert.equal(T.tooManySpaced({ content: "x".repeat(121), letter_spacing: 0 }), false);
 });
 
-test("dragging several titles moves each by the same amount and leaves locked or non-title clips alone", () => {
+test("dragging several titles moves each by the same amount (a video in the set too) and leaves locked clips alone", () => {
   let tl = T.emptyTimeline();
   const a = T.addText(tl, 0); tl = a.tl;
   tl = T.setText(tl, a.id, { position: "bottom", offset_x: -0.42, offset_y: -0.07, align: "left" });
@@ -1303,7 +1323,8 @@ test("dragging several titles moves each by the same amount and leaves locked or
   const line = (x: T.TextSpec) => T.TEXT_LINE[x.position] + (x.offset_y ?? 0);
   assert.equal(ma.position, "center"); assert.equal(ma.offset_y, 0);
   assert.ok(Math.abs(line(mb) - line(ma) - 0.072) < 1e-4);
-  assert.deepEqual(T.findClip(out, vid)!.clip, T.findClip(tl, vid)!.clip);
+  const k = T.findClip(out, vid)!.clip.keys!;   // the video comes along by the lead's move
+  assert.ok(Math.abs(k[0].x - (ta.offset_x! - -0.42)) < 1e-4 && Math.abs(k[0].y - (ta.offset_y! - -0.07)) < 1e-4, JSON.stringify(k));
   const locked = { ...tl, tracks: tl.tracks.map(t => t.clips.some(c => c.id === b.id) ? { ...t, locked: true } : t) };
   assert.equal(T.findClip(T.dragTitles(locked, [a.id, b.id], a.id, 0.2, 0), b.id)!.clip.text!.offset_x, -0.42);
 });
