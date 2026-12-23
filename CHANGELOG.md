@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.235.0 — Shaded 3D titles
+- A new **3D shade** slider under a 3D title's depth darkens the sides towards the back, for a deeper look. 0% keeps one flat colour, as before. The preview and the export draw the same shades.
+- Corrected the known issues: font uploads are on the font library page opened from the dashboard too, not only in the editor's picker.
+
 ## 1.234.0 — Tab stays in the font details panel
 - With a font's details open, Tab and Shift+Tab now go round the panel's own buttons and links, never out to the page behind.
 

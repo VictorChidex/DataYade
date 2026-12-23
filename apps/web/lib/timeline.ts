@@ -5,7 +5,7 @@ export type TextSpec = { content: string; size: number; color: string; position:
   /** Font family key from the server's list ("" or absent: the default font), and its style. */
   font?: string; bold?: boolean; italic?: boolean;
   /** Effects (px on a 1080-high canvas): extra space between lines, 3D extrusion (depth, side colour, direction), glow. */
-  line_spacing?: number; extrude?: number; extrude_color?: string; extrude_dir?: ExtrudeDir; glow?: number; glow_color?: string;
+  line_spacing?: number; extrude?: number; extrude_color?: string; extrude_dir?: ExtrudeDir; extrude_shade?: number; glow?: number; glow_color?: string;
   /** Fill the letters top to bottom with 2–4 colours (empty: the plain colour). */
   gradient?: string[]; gradient_dir?: "down" | "across" | "diagonal" | "radial";
   /** Colour of the word being spoken ("" or absent: no highlight). Needs `words`. */
@@ -233,6 +233,16 @@ export function extrusion(tx: Pick<TextSpec, "extrude" | "extrude_dir">): [numbe
   return Array.from({ length: n }, (_, k) => { const i = n - k; return [dx * i * step, dy * i * step] as [number, number]; });
 }
 
+/** The colour of each 3D side layer, farthest first (as `extrusion`): the side colour darkened towards black by
+ * `extrude_shade` times the layer's share of the depth (as the export draws them). */
+export function extrusionColors(tx: Pick<TextSpec, "extrude" | "extrude_dir" | "extrude_color" | "extrude_shade">): string[] {
+  const n = extrusion(tx).length, shade = tx.extrude_shade ?? 0, c = tx.extrude_color ?? "#7a1f0f";
+  const rgb = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+  // Python's round() rounds halves to even; match it so both sides give the same hex
+  const round = (v: number) => { const f = Math.floor(v), d = v - f; return d > 0.5 || (d === 0.5 && f % 2 === 1) ? f + 1 : f; };
+  return Array.from({ length: n }, (_, k) => { const i = n - k; return "#" + rgb.map(v => round(v * (1 - shade * i / n)).toString(16).padStart(2, "0")).join(""); });
+}
+
 /** CSS for a gradient fill of the letters (the export spreads the colours evenly over the lines, down, across or diagonally). */
 export function gradientCss(tx: Pick<TextSpec, "gradient" | "gradient_dir">): Record<string, string> | undefined {
   const g = tx.gradient ?? [];
@@ -254,7 +264,7 @@ export const TEXT_LOOKS: Record<string, { label: string; spec: Partial<TextSpec>
   flat: { label: "No effects", spec: { extrude: 0, glow: 0, gradient: [] } },
 };
 
-export function textShadowCss(tx: Pick<TextSpec, "outline" | "outline_color" | "shadow" | "extrude" | "extrude_color" | "extrude_dir" | "glow" | "glow_color">, unit: (px: number) => string): string | undefined {
+export function textShadowCss(tx: Pick<TextSpec, "outline" | "outline_color" | "shadow" | "extrude" | "extrude_color" | "extrude_dir" | "extrude_shade" | "glow" | "glow_color">, unit: (px: number) => string): string | undefined {
   const parts: string[] = [];
   const o = tx.outline ?? 0;
   if (o > 0) {
@@ -264,7 +274,8 @@ export function textShadowCss(tx: Pick<TextSpec, "outline" | "outline_color" | "
   const d = tx.shadow ?? 0;
   if (d > 0) parts.push(`${unit(d)} ${unit(d)} 0 #000c`);
   // CSS draws the first shadow on top: the 3D sides nearest first, then the glow under everything (as the export layers them)
-  for (const [x, y] of extrusion(tx).reverse()) parts.push(`${unit(x)} ${unit(y)} 0 ${tx.extrude_color ?? "#7a1f0f"}`);
+  const cols = extrusionColors(tx);
+  for (const [[x, y], col] of extrusion(tx).map((o, j) => [o, cols[j]] as const).reverse()) parts.push(`${unit(x)} ${unit(y)} 0 ${col}`);
   const g = tx.glow ?? 0;
   if (g > 0) { const c = tx.glow_color ?? "#00e5ff"; parts.push(`0 0 ${unit(g / 2)} ${c}`, `0 0 ${unit(g)} ${c}`); }
   return parts.length ? parts.join(", ") : undefined;
@@ -1153,10 +1164,10 @@ export function setFitAll(tl: Timeline, fit: "contain" | "cover"): Timeline {
 export function restyleTrack(tl: Timeline, id: string): Timeline {
   const f = findClip(tl, id);
   if (!f || f.track.locked || f.track.kind !== "text" || !f.clip.text) return tl;
-  const { size, color, position, box, outline, outline_color, shadow, offset_y, offset_x, highlight, font, bold, italic, line_spacing, extrude, extrude_color, extrude_dir, glow, glow_color, gradient,
+  const { size, color, position, box, outline, outline_color, shadow, offset_y, offset_x, highlight, font, bold, italic, line_spacing, extrude, extrude_color, extrude_dir, extrude_shade, glow, glow_color, gradient,
     letter_spacing, align, box_color, box_opacity, box_pad } = f.clip.text;
   const look = { size, color, position, box, outline, outline_color, shadow, offset_y, offset_x: offset_x ?? 0, highlight: highlight ?? "", font: font ?? "", bold: !!bold, italic: !!italic,
-    line_spacing: line_spacing ?? 0, extrude: extrude ?? 0, extrude_color, extrude_dir, glow: glow ?? 0, glow_color, gradient: gradient ?? [],
+    line_spacing: line_spacing ?? 0, extrude: extrude ?? 0, extrude_color, extrude_dir, extrude_shade: extrude_shade ?? 0, glow: glow ?? 0, glow_color, gradient: gradient ?? [],
     letter_spacing: letter_spacing ?? 0, align: align ?? "center", box_color: box_color ?? "#000000", box_opacity: box_opacity ?? 0.55, box_pad: box_pad ?? null };
   return { ...tl, tracks: tl.tracks.map(t => (t.id !== f.track.id ? t : { ...t, clips: t.clips.map(c => (c.text ? { ...c, text: { ...c.text, ...look } } : c)) })) };
 }

@@ -1234,9 +1234,9 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                          + f",gblur=sigma={max(0.5, sp.glow * px / 2):.2f},lutyuv=a='clip(val*2,0,255)',setpts=PTS+{t0:.3f}/TB[{g}]")
                 f.append(f"[{last}][{g}]overlay=0:0:eof_action=pass:{on}[t{k}gl]")
                 last = f"t{k}gl"
-            for j, (dx, dy) in enumerate(sp.extrusion()):   # the 3D sides, farthest first
-                side = f":borderw={max(1.0, sp.outline * px):.1f}:bordercolor=0x{sp.extrude_color[1:]}" if sp.outline else ""
-                f.append(f"[{last}]{draw(f'0x{sp.extrude_color[1:]}', dx, dy, ':' + on + side)}[t{k}x{j}]")
+            for j, ((dx, dy), col) in enumerate(zip(sp.extrusion(), sp.extrusion_colors())):   # the 3D sides, farthest first
+                side = f":borderw={max(1.0, sp.outline * px):.1f}:bordercolor=0x{col[1:]}" if sp.outline else ""
+                f.append(f"[{last}]{draw(f'0x{col[1:]}', dx, dy, ':' + on + side)}[t{k}x{j}]")
                 last = f"t{k}x{j}"
             f.append(f"[{last}]{draw('black@0' if sp.gradient else '0x' + sp.color[1:], extra=':' + on + box + deco)}[t{k}]")
             last = f"t{k}"

@@ -876,6 +876,16 @@ test("text nudge: centre, clamping, labels and restyle", () => {
   assert.deepEqual([fancy.tracks[0].clips[1].text!.font, fancy.tracks[0].clips[1].text!.bold, fancy.tracks[0].clips[1].text!.italic], ["georgia", true, true], "and the font");
 });
 
+test("3D sides can darken towards the back", () => {
+  assert.deepEqual(T.extrusionColors({ extrude: 3, extrude_color: "#ff8040" }), ["#ff8040", "#ff8040", "#ff8040"]);
+  // farthest first: full shade at the back, a third of it on the nearest layer
+  assert.deepEqual(T.extrusionColors({ extrude: 3, extrude_color: "#ff8040", extrude_shade: 1 }), ["#000000", "#552b15", "#aa552b"]);
+  assert.deepEqual(T.extrusionColors({ extrude: 4, extrude_color: "#7a1f0f", extrude_shade: 0.5 }), ["#3d1008", "#4c1309", "#5c170b", "#6b1b0d"]);
+  assert.deepEqual(T.extrusionColors({}), []);
+  const css = T.textShadowCss({ extrude: 2, extrude_color: "#ffffff", extrude_shade: 1 }, n => `${n}px`)!;
+  assert.equal(css, "1px 1px 0 #808080, 2px 2px 0 #000000");   // CSS paints the first on top: nearest, lighter
+});
+
 test("3D extrusion, glow and looks", () => {
   assert.deepEqual(T.extrusion({}), []);
   const e = T.extrusion({ extrude: 24, extrude_dir: "down-left" });

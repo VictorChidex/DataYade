@@ -1091,6 +1091,8 @@ export default function Editor() {
                       <input aria-label="3D side colour" type="color" value={tx.extrude_color ?? "#7a1f0f"} onChange={e => up({ extrude_color: e.target.value })} />
                       <select aria-label="3D direction" className="min-w-0 flex-1 rounded border border-line bg-raised p-1" value={tx.extrude_dir ?? "down-right"} onChange={e => up({ extrude_dir: e.target.value as T.ExtrudeDir })}>
                         {(Object.keys(T.EXTRUDE_DIRS) as T.ExtrudeDir[]).map(d => <option key={d} value={d}>{d.replace("-", " and ")}</option>)}</select></div>}
+                    {!!tx.extrude && <label className="block" title="Darken the sides towards the back, for depth">3D shade {Math.round((tx.extrude_shade ?? 0) * 100)}%
+                      <input aria-label="3D shade" type="range" min={0} max={100} step={5} value={Math.round((tx.extrude_shade ?? 0) * 100)} className="w-full" onChange={e => up({ extrude_shade: +e.target.value / 100 })} /></label>}
                     <div className="flex items-center gap-1.5"><span className="mr-auto">Gradient</span>
                       {(tx.gradient ?? []).map((g, i) => <input key={i} aria-label={`Gradient colour ${i + 1}`} type="color" value={g} onChange={e => up({ gradient: (tx.gradient ?? []).map((x, j) => (j === i ? e.target.value : x)) })} />)}
                       {(tx.gradient?.length ?? 0) < 4 && <button className="rounded border border-line px-1.5 text-[11px] hover:border-accent" title="Add a colour to the gradient"

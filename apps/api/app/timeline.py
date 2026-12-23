@@ -40,6 +40,7 @@ class TextSpec(BaseModel):
     extrude: int = Field(default=0, ge=0, le=60, description="3D extrusion depth in px on a 1080-high canvas (0 = flat)")
     extrude_color: str = Field(default="#7a1f0f", pattern=r"^#[0-9a-fA-F]{6}$", description="Colour of the 3D sides")
     extrude_dir: Literal["down-right", "down-left", "up-right", "up-left", "down", "up"] = "down-right"
+    extrude_shade: float = Field(default=0, ge=0, le=1, description="How much the 3D sides darken towards the back: 0 = one flat colour, 1 = black at the far end")
     glow: int = Field(default=0, ge=0, le=60, description="Glow radius in px on a 1080-high canvas (0 = none); neon is a bright glow")
     glow_color: str = Field(default="#00e5ff", pattern=r"^#[0-9a-fA-F]{6}$")
     gradient: list[str] = Field(default_factory=list, max_length=4,
@@ -87,6 +88,13 @@ class TextSpec(BaseModel):
         n = min(self.extrude, 16)
         step = self.extrude / n
         return [(dx * i * step, dy * i * step) for i in range(n, 0, -1)]
+
+    def extrusion_colors(self) -> list[str]:
+        """The colour of each 3D side layer, farthest first (as `extrusion`): the side colour darkened towards black by
+        `extrude_shade` times the layer's share of the depth (the editor's preview works them out the same way)."""
+        n = len(self.extrusion())
+        rgb = [int(self.extrude_color[i:i + 2], 16) for i in (1, 3, 5)]
+        return ["#" + "".join(f"{round(v * (1 - self.extrude_shade * i / n)):02x}" for v in rgb) for i in range(n, 0, -1)]
 
     @model_validator(mode="after")
     def _spin(self):

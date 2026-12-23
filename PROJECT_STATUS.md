@@ -63,6 +63,15 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Shaded 3D titles (v1.235.0)
+- **Timeline:** `extrude_shade` (0–1, default 0) on titles.
+- **Colours:** `TextSpec.extrusion_colors()` (API) and `extrusionColors()` (web) give each side layer's colour, farthest first. The side colour is scaled towards black by `shade × layer / layers`. The web rounds halves to even, as Python does, so both give the same hex.
+- **Export:** the renderer draws each side layer in its own colour, its outline too. **Preview:** `textShadowCss` uses the same colours. **Panel:** a "3D shade" slider (0–100%) shows when a title has depth. `restyleTrack` and templates carry the setting.
+- **Checked:**
+  - Tests: the same colours from both sides, the limits, and an export where unshaded sides stay bright red to the far end while shaded ones drop to 135 or less there. That export test has its own account, because the other effect tests already use the free plan's 10 exports. 313 web tests pass.
+  - In the browser: a "DEEP 3D" title at 90% shade matched its exported frame. The slider moved the preview from one colour (0%) to 16 shades, down to rgb(25, 9, 3).
+- **Docs:** corrected the stale known-issue lines about font uploads.
+
 ## Tab stays in the font details panel (v1.234.0)
 - **Web:** the details panel's capture-phase key listener also handles Tab. From the last control, Tab wraps to the first, and from the first (or from outside), Shift+Tab wraps to the last. Only visible, enabled controls count.
 - **Checked in the browser:** six Tabs then three Shift+Tabs visited Close, Add to favourites, Licence text, Source and back round, never the page behind.

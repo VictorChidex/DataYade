@@ -82,6 +82,43 @@ def test_3d_sides_are_drawn_in_their_colour_and_direction(ctx):
         assert (rx - wx) * sx > 3 and (ry - wy) * sy > 3, (d, rx - wx, ry - wy)                 # and the sides lie that way
 
 
+def test_3d_shade_colours_match_the_preview():
+    # the same layers as timeline.test.ts gives the editor's preview
+    assert TextSpec(content="Hi", extrude=3, extrude_color="#ff8040").extrusion_colors() == ["#ff8040"] * 3
+    assert TextSpec(content="Hi", extrude=3, extrude_color="#ff8040", extrude_shade=1).extrusion_colors() == ["#000000", "#552b15", "#aa552b"]
+    assert TextSpec(content="Hi", extrude=4, extrude_color="#7a1f0f", extrude_shade=0.5).extrusion_colors() == ["#3d1008", "#4c1309", "#5c170b", "#6b1b0d"]
+    assert TextSpec(content="Hi").extrusion_colors() == []
+    for bad in (-0.1, 1.5):
+        with pytest.raises(ValueError):
+            TextSpec(content="Hi", extrude=10, extrude_shade=bad)
+
+
+@pytest.fixture(scope="module")
+def ctx_shade():
+    """An account of its own: the free plan's 10 exports a month are used up by the other tests here."""
+    with TestClient(app) as c:
+        r = register(c, json={"email": "text-shade@x.com", "password": "correct-horse-1"})
+        h = {"Authorization": f"Bearer {r.json()['access_token']}"}
+        yield c, h, c.get("/api/v1/workspaces", headers=h).json()[0]["id"]
+
+
+def test_shaded_3d_sides_darken_towards_the_back(ctx_shade):
+    def reds(text):   # the brightest red of the side pixels (reddish: not the white letters) in each row, top to bottom
+        px, = _frames(ctx_shade, {"extrude": 40, "extrude_color": "#ff0000", "extrude_dir": "down", **text})
+        rows: dict[int, int] = {}
+        for i in range(0, len(px), 3):
+            r, g, b = px[i], px[i + 1], px[i + 2]
+            if r > 20 and g < 40 and b < 40:
+                rows[i // 3 // W] = max(rows.get(i // 3 // W, 0), r)
+        return [rows[y] for y in sorted(rows)]
+    flat, shaded = reds({}), reds({"extrude_shade": 1})
+    # the last two rows each way are the letters' smoothed edge, so the far end is looked at just before them
+    assert min(flat[-5:-2]) > 200, flat[-5:-2]           # unshaded: bright red to the far end
+    assert max(shaded[-5:-2]) < 150, shaded[-5:-2]       # shaded: well over a third darker at the back (measured 135, 107, 105)
+    assert max(shaded[:8]) > 180, shaded[:8]             # and still bright next to the letters
+    assert len(shaded) >= len(flat) - 8                  # the sides reach about as far (the blackest rows aren't counted)
+
+
 def test_glow_surrounds_the_letters_only_while_the_title_shows(ctx):
     before, during = _frames(ctx, {"glow": 40, "glow_color": "#00e5ff"}, start=0.4, at=(0.2, 0.7))
     small, = _frames(ctx, {"glow": 12, "glow_color": "#00e5ff"}, start=0.4, at=(0.7,))
