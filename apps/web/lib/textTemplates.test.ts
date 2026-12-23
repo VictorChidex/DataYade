@@ -176,8 +176,8 @@ test("titles grouped by hand move as one, survive a restyle, and come apart with
   const tr2 = tl.tracks.filter(t => t.kind === "text")[1].id;
   tl = T.addClip(tl, tr2, { asset_id: "", start: 0, duration: 3, in_point: 0, speed: 1, volume: 1, muted: false, text: { content: "sub line", size: 40, color: "#ffffff", position: "bottom", box: false } });
   const b = tl.tracks.find(t => t.id === tr2)!.clips[0].id;
-  assert.equal(T.groupTitles(tl, [a.id]), null, "one title is no group");
-  const g = T.groupTitles(tl, [a.id, b])!;
+  assert.equal(T.groupClips(tl, [a.id]), null, "one title is no group");
+  const g = T.groupClips(tl, [a.id, b])!;
   assert.deepEqual(g.ids, [a.id, b]);
   assert.equal(T.findClip(g.tl, b)!.clip.group, "+" + a.id, "marked as made by hand");
   assert.deepEqual(T.groupOf(g.tl, b), [a.id, b]);
@@ -191,7 +191,7 @@ test("titles grouped by hand move as one, survive a restyle, and come apart with
   assert.equal(T.groupOf(again.tl, a.id).length, 1 + exec.layers!.length + 1, "the title, its template layers and the hand-grouped title");
   // grouping a template's layer with another title joins the template's set under its title
   const made = addFromTemplate(T.addTrack(g.tl, "text"), 20, exec);
-  const joined = T.groupTitles(made.tl, [made.ids[1], a.id])!;
+  const joined = T.groupClips(made.tl, [made.ids[1], a.id])!;
   assert.equal(joined.ids[0], made.id, "the template's title leads");
   assert.equal(joined.ids.length, made.ids.length + 2);
   assert.deepEqual(new Set(layersOf(joined.tl, made.id)), new Set(made.ids.slice(1)), "its layers stay its template layers");

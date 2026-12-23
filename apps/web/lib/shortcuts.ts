@@ -26,7 +26,7 @@ export const SHORTCUT_GROUPS: { title: string; items: Shortcut[] }[] = [
     { keys: "Click", does: "Select a clip" },
     { keys: "Shift / Ctrl + click", does: "Add or remove a clip from the selection" },
     { keys: "Alt + click", does: "Pick one title of a group or template (a plain click picks up the whole set)" },
-    { keys: "Ctrl + G", does: "Group the selected titles (Ctrl + Shift + G: ungroup)" },
+    { keys: "Ctrl + G", does: "Group the selected clips (Ctrl + Shift + G: ungroup)" },
     { keys: "Shift + drag", does: "Draw a box to select the clips it touches" },
     { keys: "Double-click a selected clip", does: "Add a volume point there (height sets the level)" },
     { keys: "Drag a volume point", does: "Change its time and level (selected clip)" },

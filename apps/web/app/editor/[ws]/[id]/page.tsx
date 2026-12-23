@@ -340,14 +340,14 @@ export default function Editor() {
     },
     ripple: () => { if (sel) { commit(T.rippleDelete(h.present, sel)); setSel(null); } },
     group: () => {
-      const g = T.groupTitles(h.present, selIds);
-      if (!g) { setMsg("Select two or more titles to group them"); return; }
-      commit(g.tl); setSel(g.ids[0]); setMore(g.ids.slice(1)); setMsg(`Grouped ${g.ids.length} titles: a click on any of them picks them all up (Alt-click: one)`);
+      const g = T.groupClips(h.present, selIds);
+      if (!g) { setMsg("Select two or more clips to group them"); return; }
+      commit(g.tl); setSel(g.ids[0]); setMore(g.ids.slice(1)); setMsg(`Grouped ${g.ids.length} clips: a click on any of them picks them all up (Alt-click: one)`);
     },
     ungroup: () => {
       const u = T.ungroup(h.present, selIds.length ? selIds : sel ? [sel] : []);
       if (!u.count) { setMsg("Nothing selected is in a group"); return; }
-      commit(u.tl); setMsg(`Ungrouped ${u.count} titles`);
+      commit(u.tl); setMsg(`Ungrouped ${u.count} clips`);
     },
     undo: () => setH(T.undo), redo: () => setH(T.redo),
   };
@@ -635,7 +635,8 @@ export default function Editor() {
       moved = true;
       const dx = (ev.clientX - x0) / box.width, dy = (ev.clientY - y0) / box.height;   // Shift: only along the way it moved most
       const p = T.dragTitle(tx, dx, dy, ev.shiftKey ? (Math.abs(ev.clientX - x0) > Math.abs(ev.clientY - y0) ? "x" : "y") : null);
-      setNudgeTip(T.placeLabel(p) + (group.length > 1 ? ` · ${group.length} titles` : ""));
+      const titles = group.filter(id => !!T.findClip(base, id)?.clip.text).length;   // a group's video and pictures stay where they are
+      setNudgeTip(T.placeLabel(p) + (titles > 1 ? ` · ${titles} titles` : ""));
       setDraft(group.length > 1 ? T.dragTitles(base, group, c.id, dx, dy, ev.shiftKey ? (Math.abs(ev.clientX - x0) > Math.abs(ev.clientY - y0) ? "x" : "y") : null) : T.setText(base, c.id, p));
     };
     const up = () => {
@@ -1010,12 +1011,12 @@ export default function Editor() {
                 </div>);
               })()}
               {(() => {
-                const titles = selIds.filter(i => !!T.findClip(tl, i)?.clip.text);
+                const open = selIds.filter(i => { const f = T.findClip(tl, i); return !!f && !f.track.locked; });
                 const grouped = selIds.some(i => T.groupOf(tl, i).length > 1);
                 const whole = grouped && T.groupOf(tl, selIds[0]).length === selIds.length && selIds.every(i => T.groupOf(tl, selIds[0]).includes(i));
                 return <div className="flex gap-2" data-testid="group-buttons">
-                  {titles.length > 1 && !whole && <button className={btn + " flex-1"} title="Ctrl+G. A click on any of them will then pick them all up (Alt-click: just one)" onClick={act.group}>Group {titles.length} titles</button>}
-                  {grouped && <button className={btn + " flex-1"} title="Ctrl+Shift+G. Each becomes a title of its own (a template's layers too)" onClick={act.ungroup}>Ungroup</button>}
+                  {open.length > 1 && !whole && <button className={btn + " flex-1"} title="Ctrl+G. A click on any of them will then pick them all up (Alt-click: just one)" onClick={act.group}>Group {open.length} clips</button>}
+                  {grouped && <button className={btn + " flex-1"} title="Ctrl+Shift+G. Each becomes a clip of its own (a template's layers too)" onClick={act.ungroup}>Ungroup</button>}
                 </div>;
               })()}
               <button className={btn + " w-full"} onClick={act.dup}>Duplicate {selIds.length} clips</button>

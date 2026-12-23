@@ -1193,12 +1193,12 @@ export function groupOf(tl: Timeline, id: string): string[] {
   return ids.includes(id) ? ids : [id];
 }
 
-/** Group the selected titles (with any group they are already in) under one title, so a click on any of them picks up
- * them all; null with fewer than two titles on unlocked tracks. The lead is a title in no group of its own (a template's
- * title keeps its layers as they are), else the first. */
-export function groupTitles(tl: Timeline, ids: string[]): { tl: Timeline; ids: string[] } | null {
-  const isTitle = (id: string) => { const f = findClip(tl, id); return !!f?.clip.text && !f.track.locked; };
-  const all = [...new Set(ids.filter(isTitle).flatMap(id => groupOf(tl, id)).filter(isTitle))];
+/** Group the selected clips (titles, video, audio or pictures, with any group they are already in) under one clip, so a
+ * click on any of them picks up them all; null with fewer than two clips on unlocked tracks. The lead is a clip in no
+ * group of its own (a template's title keeps its layers as they are), else the first. */
+export function groupClips(tl: Timeline, ids: string[]): { tl: Timeline; ids: string[] } | null {
+  const open = (id: string) => { const f = findClip(tl, id); return !!f && !f.track.locked; };
+  const all = [...new Set(ids.filter(open).flatMap(id => groupOf(tl, id)).filter(open))];
   if (all.length < 2) return null;
   const head = all.find(id => !findClip(tl, id)!.clip.group) ?? all[0];
   const set = new Set(all);
@@ -1208,7 +1208,7 @@ export function groupTitles(tl: Timeline, ids: string[]): { tl: Timeline; ids: s
   return { tl: next, ids: [head, ...all.filter(x => x !== head)] };
 }
 
-/** Break up the groups the given clips are in (template layers too): each becomes a title of its own. */
+/** Break up the groups the given clips are in (template layers too): each becomes a clip of its own. */
 export function ungroup(tl: Timeline, ids: string[]): { tl: Timeline; count: number } {
   const all = new Set(ids.flatMap(id => groupOf(tl, id)));
   if (all.size < 2) return { tl, count: 0 };

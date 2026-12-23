@@ -63,6 +63,13 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Group any clips (v1.236.0)
+- **Web:** `groupTitles` became `groupClips`, which takes any clip on an unlocked track. The panel button reads "Group N clips", and the messages and the shortcut list say clips. A preview drag of a mixed group moves its titles only (`dragTitles` skips other clips), and its tip counts titles.
+- **API:** no change; a clip's `group` was already free text.
+- **Checked:**
+  - Test: a video, a music clip and a title grouped, a click on the title picks up all three, they move together, a locked track's clip is left out, and ungroup works. 314 web tests pass.
+  - In the browser: three clips selected with Ctrl-clicks, Ctrl+G said "Grouped 3 clips", and a drag of the music alone moved all three to 1.533 s. The saved project held "+vid" on the music and the title. Alt-click picked the video alone, and Ungroup showed for the group.
+
 ## Shaded 3D titles (v1.235.0)
 - **Timeline:** `extrude_shade` (0–1, default 0) on titles.
 - **Colours:** `TextSpec.extrusion_colors()` (API) and `extrusionColors()` (web) give each side layer's colour, farthest first. The side colour is scaled towards black by `shade × layer / layers`. The web rounds halves to even, as Python does, so both give the same hex.

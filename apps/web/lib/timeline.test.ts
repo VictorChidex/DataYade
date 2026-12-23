@@ -767,6 +767,27 @@ test("markers: toggle at the playhead, keep time order, label, remove, jump", ()
   assert.equal(T.normalize({ ...tl }).markers!.length, 3, "survive loading a saved project");
 });
 
+test("video, audio and picture clips can be grouped with titles and move as one", () => {
+  let tl = T.addClip(T.emptyTimeline(), "V1", clip({ asset_id: "cam", start: 1 }));
+  tl = T.addTrack(tl, "audio");
+  const aud = tl.tracks.find(t => t.kind === "audio")!.id;
+  tl = T.addClip(tl, aud, clip({ asset_id: "music", start: 1 }));
+  tl = T.addTrack(tl, "text");
+  const t = T.addText(tl, 1); tl = t.tl;
+  const v = tl.tracks.find(x => x.id === "V1")!.clips[0].id, a = tl.tracks.find(x => x.id === aud)!.clips[0].id;
+  assert.equal(T.groupClips(tl, [v]), null, "one clip is no group");
+  const g = T.groupClips(tl, [v, a, t.id])!;
+  assert.deepEqual(g.ids, [v, a, t.id], "the first clip leads");
+  assert.equal(T.findClip(g.tl, a)!.clip.group, "+" + v);
+  assert.deepEqual(T.groupOf(g.tl, t.id), [v, a, t.id], "a click on the title picks up the video and the music");
+  const moved = T.moveClips(g.tl, T.groupOf(g.tl, a), 2);
+  assert.deepEqual([v, a, t.id].map(id => T.findClip(moved, id)!.clip.start), [3, 3, 3]);
+  // a locked track's clip isn't grouped
+  const locked = { ...tl, tracks: tl.tracks.map(x => x.id === aud ? { ...x, locked: true } : x) };
+  assert.deepEqual(T.groupClips(locked, [v, a, t.id])!.ids, [v, t.id]);
+  assert.equal(T.ungroup(g.tl, [a]).count, 3);
+});
+
 test("clips snap to markers too", () => {
   let tl = T.emptyTimeline();
   tl = T.toggleMarker(tl, 7);

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.236.0 — Group any clips
+- Ctrl+G (or "Group N clips" in the panel) now groups video, audio and picture clips too, with titles or on their own. A click on any of them picks up the set, which moves together on the timeline. Alt-click picks one, and Ctrl+Shift+G ungroups.
+
 ## 1.235.0 — Shaded 3D titles
 - A new **3D shade** slider under a 3D title's depth darkens the sides towards the back, for a deeper look. 0% keeps one flat colour, as before. The preview and the export draw the same shades.
 - Corrected the known issues: font uploads are on the font library page opened from the dashboard too, not only in the editor's picker.
