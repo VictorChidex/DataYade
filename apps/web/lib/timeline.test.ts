@@ -808,6 +808,28 @@ test("dragging a group on the preview moves its video and pictures with its titl
   assert.equal(T.findClip(T.dragTitles(tl, [t.id, still], t.id, 0, 0), still)!.clip.keys, undefined, "no move, no keyframe");
 });
 
+test("a picture's place on the preview, and moving a set of clips together", () => {
+  const still = clip({ id: "s", asset_id: "logo" }) as T.Clip;
+  assert.deepEqual(T.placeBox(still, 1), { left: 0, top: 0, right: 1, bottom: 1 }, "no keyframes: the whole frame");
+  const small = clip({ id: "p", asset_id: "pip", keys: [{ t: 0, opacity: 1, scale: 0.4, x: 0.25, y: -0.2 }] }) as T.Clip;
+  const b = T.placeBox(small, 1);
+  assert.ok(Math.abs(b.left - 0.55) < 1e-9 && Math.abs(b.right - 0.95) < 1e-9 && Math.abs(b.top - 0.1) < 1e-9 && Math.abs(b.bottom - 0.5) < 1e-9, JSON.stringify(b));
+  let tl = T.addClip(T.emptyTimeline(), "V1", small);
+  tl = T.addTrack(tl, "audio");
+  const aud = tl.tracks.find(t => t.kind === "audio")!.id;
+  tl = T.addClip(tl, aud, clip({ asset_id: "music" }));
+  const t = T.addText(tl, 0); tl = t.tl;
+  const pip = tl.tracks.find(x => x.id === "V1")!.clips[0].id, music = tl.tracks.find(x => x.id === aud)!.clips[0].id;
+  const out = T.moveSet(tl, [pip, music, t.id], -0.1, 0.05);
+  assert.deepEqual(T.findClip(out, pip)!.clip.keys!.map(k => [k.x, k.y]), [[0.15, -0.15]]);
+  const tx = T.findClip(out, t.id)!.clip.text!, was = T.findClip(tl, t.id)!.clip.text!;
+  assert.ok(Math.abs(tx.offset_x! - ((was.offset_x ?? 0) - 0.1)) < 1e-9 && Math.abs((tx.offset_y ?? 0) - ((was.offset_y ?? 0) + 0.05)) < 1e-9, "the title came along");
+  assert.equal(T.findClip(out, music)!.clip.keys, undefined, "audio stays");
+  assert.equal(T.moveSet(tl, [pip], 0, 0), tl, "no move, nothing changes");
+  const locked = { ...tl, tracks: tl.tracks.map(x => x.id === "V1" ? { ...x, locked: true } : x) };
+  assert.deepEqual(T.findClip(T.moveSet(locked, [pip], 0.1, 0), pip)!.clip.keys!.map(k => k.x), [0.25], "a locked track's clip stays");
+});
+
 test("clips snap to markers too", () => {
   let tl = T.emptyTimeline();
   tl = T.toggleMarker(tl, 7);

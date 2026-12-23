@@ -648,6 +648,32 @@ export default function Editor() {
     };
     window.addEventListener("mousemove", move); window.addEventListener("mouseup", up);
   };
+  // A press on the preview inside the selected video or picture (not on a title) drags it across the frame, with the
+  // rest of its selection or group: their keyframes shift (one is added at the start of a clip with none).
+  const onPlaceDown = (e: React.MouseEvent) => {
+    const f = sel ? T.findClip(h.present, sel) : null;
+    if (!f || f.track.locked || f.track.kind !== "video" || f.clip.text || t < f.clip.start || t >= f.clip.start + f.clip.duration) return;
+    const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const px = (e.clientX - box.left) / box.width, py = (e.clientY - box.top) / box.height, b = T.placeBox(f.clip, t - f.clip.start);
+    if (px < b.left || px > b.right || py < b.top || py > b.bottom) return;
+    e.preventDefault(); setPlaying(false);
+    const set = selIds.length > 1 ? selIds : T.groupOf(h.present, f.clip.id);
+    const base = h.present, x0 = e.clientX, y0 = e.clientY;
+    let moved = false;
+    const move = (ev: MouseEvent) => {
+      if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 3) return;
+      moved = true;
+      let dx = (ev.clientX - x0) / box.width, dy = (ev.clientY - y0) / box.height;
+      if (ev.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }   // Shift: only along the way it moved most
+      setNudgeTip(`${dx >= 0 ? "→" : "←"} ${Math.round(Math.abs(dx) * 100)}%  ${dy >= 0 ? "↓" : "↑"} ${Math.round(Math.abs(dy) * 100)}%` + (set.length > 1 ? ` · ${set.length} clips` : ""));
+      setDraft(T.moveSet(base, set, dx, dy));
+    };
+    const up = () => {
+      window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up); setNudgeTip(null);
+      setDraft(cur => { if (cur && moved) commit(cur); return null; });
+    };
+    window.addEventListener("mousemove", move); window.addEventListener("mouseup", up);
+  };
   const [nudgeTip, setNudgeTip] = useState<string | null>(null);
   // Editing a title's words right on the preview: a click on the selected title (or a double-click) opens it.
   const [editing, setEditing] = useState<{ id: string; text: string; was: string } | null>(null);
@@ -904,7 +930,7 @@ export default function Editor() {
         </aside>
 
         <section className="flex min-w-0 flex-1 flex-col items-center justify-center bg-black p-3">
-          <div className="relative max-h-full max-w-full overflow-hidden bg-black ring-1 ring-line" style={{ aspectRatio: `${cw}/${ch}`, width: `min(100%, calc(46vh * ${cw / ch}))`, containerType: "size" }}>
+          <div data-testid="preview-frame" onMouseDown={onPlaceDown} className="relative max-h-full max-w-full overflow-hidden bg-black ring-1 ring-line" style={{ aspectRatio: `${cw}/${ch}`, width: `min(100%, calc(46vh * ${cw / ch}))`, containerType: "size" }}>
             <Player tl={tl} t={t} playing={playing && rate > 0} rate={Math.max(1, rate)} url={mediaUrl} assets={assetMap} ready={!!mtoken} />
             <div className="pointer-events-none absolute inset-0">
               {T.activeTexts(tl, t).map(c => c.text && (() => {

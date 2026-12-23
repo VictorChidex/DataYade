@@ -63,6 +63,15 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Drag pictures and video on the preview (v1.239.0)
+- **Web:**
+  - `placeBox` gives where a clip's frame is from its keyframes.
+  - `nudgeTitle` is split out of `dragTitles`, and `moveSet` moves a set of clips by (dx, dy): titles nudged, video and pictures shifted through `shiftPlace`.
+  - On the page, `onPlaceDown` on the preview frame picks up the selected video or picture when the press lands inside its box and not on a title. It moves the selection, or the clip's group, with a tip showing how far, Shift locking one direction.
+- **Checked:**
+  - Tests: the box of a full-frame and of a picture-in-picture clip, a set moved together (title along, audio left, locked track left), and no change for no move. 317 web tests pass.
+  - In the browser: with the small video selected, a drag on the empty part of the frame changed nothing (Undo stayed off). A drag inside it moved it by (−0.2, +0.2), to (0.05, 0.0), with its grouped caption, saved at (0.05, 0.25).
+
 ## Burst: words pop in (v1.238.0)
 - **Timeline:** `in_style` takes "burst" (titles only).
 - **Export:** `_rise` handles both "rise" and "burst" on the same word tiles and times. A bursting tile fades in over the first 30% of its time. It is scaled every frame (`scale` with `eval=frame`) by `burst_scale`, the same "ease out back" as the title zoom, and placed with `overlay` so the word's middle (`word_centres`) stays put. FFmpeg's `scale` with per-frame sizes was tried first: `pad` rejects changing sizes, `overlay` takes them.

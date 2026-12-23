@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.239.0 — Drag pictures and video on the preview
+- Select a video or picture clip, then drag it on the preview to move it across the frame. Its group, or the other selected clips, come along: titles shift with it, and audio stays put. Shift keeps the move straight across or up and down. A clip that already moves keeps its motion, shifted.
+
 ## 1.238.0 — Burst: words pop in
 - A new title entrance, **Burst** (✺), like Canva's: the words pop in one after another, each growing from its middle past full size and settling. A boxed title's box comes in piece by piece with its words. The preview and the export match.
 

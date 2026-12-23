@@ -133,19 +133,48 @@ export function dragTitles(tl: Timeline, ids: string[], lead: string, dx: number
   if (!l) return tl;
   const p = dragTitle(l, dx, dy, axis);
   const ddy = TEXT_LINE[p.position] + p.offset_y - (TEXT_LINE[l.position] + (l.offset_y ?? 0)), ddx = p.offset_x - (l.offset_x ?? 0);
-  const keys = Object.keys(TEXT_LINE) as TextSpec["position"][];
   let out = tl;
   for (const id of ids) {
     const f = findClip(tl, id), tx = f?.clip.text;
     if (f && !tx && !f.track.locked && f.track.kind === "video" && (ddx || ddy)) { out = shiftPlace(out, id, ddx, ddy); continue; }
     if (!tx || f.track.locked) continue;
     if (id === lead) { out = setText(out, id, p); continue; }
-    const target = Math.max(0.03, Math.min(0.97, TEXT_LINE[tx.position] + (tx.offset_y ?? 0) + ddy));
-    const pos = Math.abs(target - TEXT_LINE[tx.position]) <= MAX_TEXT_NUDGE ? tx.position
-      : keys.reduce((a, b) => (Math.abs(target - TEXT_LINE[b]) < Math.abs(target - TEXT_LINE[a]) ? b : a));
-    const fixed = !!tx.highlight && !!tx.words?.length;
-    out = setText(out, id, { position: pos, offset_y: Math.round((target - TEXT_LINE[pos]) * 1e4) / 1e4,
-      offset_x: fixed ? tx.offset_x ?? 0 : Math.round(Math.max(-0.47, Math.min(0.47, (tx.offset_x ?? 0) + ddx)) * 1e4) / 1e4 });
+    out = nudgeTitle(out, id, ddx, ddy);
+  }
+  return out;
+}
+
+/** Move a title by (dx, dy), fractions of the frame, keeping it inside: it changes to the nearest of top, middle and
+ * bottom when the move takes it further than a nudge allows. A spoken-word caption only moves up and down. */
+export function nudgeTitle(tl: Timeline, id: string, ddx: number, ddy: number): Timeline {
+  const tx = findClip(tl, id)?.clip.text;
+  if (!tx) return tl;
+  const keys = Object.keys(TEXT_LINE) as TextSpec["position"][];
+  const target = Math.max(0.03, Math.min(0.97, TEXT_LINE[tx.position] + (tx.offset_y ?? 0) + ddy));
+  const pos = Math.abs(target - TEXT_LINE[tx.position]) <= MAX_TEXT_NUDGE ? tx.position
+    : keys.reduce((a, b) => (Math.abs(target - TEXT_LINE[b]) < Math.abs(target - TEXT_LINE[a]) ? b : a));
+  const fixed = !!tx.highlight && !!tx.words?.length;
+  return setText(tl, id, { position: pos, offset_y: Math.round((target - TEXT_LINE[pos]) * 1e4) / 1e4,
+    offset_x: fixed ? tx.offset_x ?? 0 : Math.round(Math.max(-0.47, Math.min(0.47, (tx.offset_x ?? 0) + ddx)) * 1e4) / 1e4 });
+}
+
+/** Where a video or picture clip's frame is at clip time `local`, as fractions of the frame (its keyframes' place and
+ * size, about the middle): what a press on the preview can pick up. */
+export function placeBox(c: Clip, local: number): { left: number; top: number; right: number; bottom: number } {
+  const k = evalKeys(c, local), half = k.scale / 2;
+  return { left: 0.5 + k.x - half, top: 0.5 + k.y - half, right: 0.5 + k.x + half, bottom: 0.5 + k.y + half };
+}
+
+/** Move a set of clips across the frame by (dx, dy), fractions of the frame: video and pictures shift every keyframe
+ * (`shiftPlace`), titles are nudged (`nudgeTitle`). Audio, and clips on locked tracks, stay put. */
+export function moveSet(tl: Timeline, ids: string[], dx: number, dy: number): Timeline {
+  if (!dx && !dy) return tl;
+  let out = tl;
+  for (const id of ids) {
+    const f = findClip(tl, id);
+    if (!f || f.track.locked) continue;
+    if (f.clip.text) out = nudgeTitle(out, id, dx, dy);
+    else if (f.track.kind === "video") out = shiftPlace(out, id, dx, dy);
   }
   return out;
 }
