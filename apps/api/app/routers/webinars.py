@@ -559,21 +559,28 @@ def set_question(workspace_id: str, webinar_id: str, question_id: str, body: Que
 MAX_POLLS = 50
 
 
+def _picks(v) -> list[int]:
+    """A stored vote as a list of answer indexes (a single-answer poll stores one index)."""
+    return [i for i in (v if isinstance(v, list) else [v]) if isinstance(i, int) and not isinstance(i, bool)]
+
+
 def _tally(p: WebinarPoll) -> list[int]:
     n = [0] * len(p.options)
-    for i in (p.votes or {}).values():
-        if isinstance(i, int) and 0 <= i < len(n):
-            n[i] += 1
+    for v in (p.votes or {}).values():
+        for i in _picks(v):
+            if 0 <= i < len(n):
+                n[i] += 1
     return n
 
 
 def _p_out(p: WebinarPoll, me: str | None = None) -> dict:
     """me None: the host's view (always the counts). A viewer sees the counts once they've voted or the poll is closed."""
     o = {"id": p.id, "question": p.question, "options": list(p.options), "status": p.status, "total": len(p.votes or {}),
-         "created_at": _aware(p.created_at).isoformat()}
+         "multi": bool(p.multi), "created_at": _aware(p.created_at).isoformat()}
     mine = (p.votes or {}).get(me) if me else None
-    if me is not None:
-        o["my_vote"] = mine
+    if me is not None:   # total counts voters; with multi, the counts can add up to more
+        o["my_votes"] = _picks(mine) if mine is not None else []
+        o["my_vote"] = None if mine is None else (o["my_votes"][0] if o["my_votes"] and not p.multi else None)
     if me is None or mine is not None or p.status == "closed":
         o["counts"] = _tally(p)
     return o
@@ -591,6 +598,7 @@ def _polls(db, w: Webinar, drafts: bool) -> list[WebinarPoll]:
 class PollIn(BaseModel):
     question: str = Field(min_length=1, max_length=200)
     options: list[str] = Field(min_length=2, max_length=6)
+    multi: bool = Field(default=False, description="Viewers may pick more than one answer")
 
 
 class PollPatch(BaseModel):
@@ -613,7 +621,7 @@ def create_poll(workspace_id: str, webinar_id: str, body: PollIn, user: User = D
         raise HTTPException(422, "A poll needs a question and at least two different answers")
     if (db.scalar(select(func.count()).select_from(WebinarPoll).where(WebinarPoll.webinar_id == w.id)) or 0) >= MAX_POLLS:
         raise HTTPException(409, f"A webinar can have up to {MAX_POLLS} polls")
-    p = WebinarPoll(webinar_id=w.id, question=question, options=opts, votes={})
+    p = WebinarPoll(webinar_id=w.id, question=question, options=opts, votes={}, multi=body.multi)
     db.add(p)
     db.commit()
     return _p_out(p)
@@ -652,12 +660,13 @@ def public_polls(slug: str, t: str, db: Session = Depends(get_db)):
 
 class PollVoteIn(BaseModel):
     token: str = Field(min_length=10, max_length=80)
-    option: int = Field(ge=0, le=5)
+    option: int | None = Field(default=None, ge=0, le=5, description="The answer, for a single-answer poll")
+    options: list[int] | None = Field(default=None, max_length=6, description="The answers picked, for a poll that allows several (at least one)")
 
 
 @public.post("/{slug}/polls/{poll_id}/vote")
 def poll_vote(slug: str, poll_id: str, body: PollVoteIn, db: Session = Depends(get_db)):
-    """One vote per person; voting again changes it. Only while the poll is open."""
+    """One vote per person (on a multi poll, one set of answers); voting again changes it. Only while the poll is open."""
     w = _event(db, slug)
     r = _registration(db, w, body.token)
     ratelimit.hit(f"webinar-poll:{r.id}", 20, 60)
@@ -666,9 +675,14 @@ def poll_vote(slug: str, poll_id: str, body: PollVoteIn, db: Session = Depends(g
         raise HTTPException(404, "Poll not found")
     if p.status != "open":
         raise HTTPException(409, "This poll is closed")
-    if body.option >= len(p.options):
+    picks = body.options if body.options is not None else ([body.option] if body.option is not None else [])
+    if not picks:
+        raise HTTPException(422, "Pick an answer")
+    if any(i < 0 or i >= len(p.options) for i in picks):
         raise HTTPException(422, "No such answer")
-    p.votes = {**(p.votes or {}), r.id: body.option}
+    if not p.multi and len(picks) > 1:
+        raise HTTPException(422, "This poll takes one answer")
+    p.votes = {**(p.votes or {}), r.id: sorted(set(picks)) if p.multi else picks[0]}
     db.commit()
     return _p_out(p, r.id)
 

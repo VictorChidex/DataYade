@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.268.0 — Polls with more than one answer
+- A webinar poll can let viewers pick every answer that applies: tick "Viewers can pick more than one answer" when writing it in the studio.
+- On the event page such a poll says "pick any". Tapping an answer adds it and tapping again takes it off (at least one stays picked). Percentages are of the people who voted, so they can add up to more than 100. The stream banner reads "Poll (pick any): …".
+- API: `PollIn.multi`; a vote sends `options` (a list) for such a poll. Polls return `multi` and `my_votes`. Migration 0046.
+
 ## 1.267.0 — Folders inside folders
 - A "/" in a folder name puts it inside another folder: "Clients / Acme" is Acme inside Clients, up to 4 levels. This works for projects and media.
 - Folder buttons show the top level. Choosing a folder that holds others adds a row of its subfolders ("In Clients: Acme, Zed"), and a › marks folders that have subfolders. A folder lists what is in its subfolders too.

@@ -5,14 +5,14 @@ import { Room } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { parseStage } from "@/lib/stage";
-import { bannerStillMine, percents, Poll, pollBanner } from "@/lib/webinar";
+import { bannerStillMine, Poll, pollBanner, pollPercents } from "@/lib/webinar";
 
 type Web = { id: string; title: string; status: "scheduled" | "live" | "ended"; starts_at: string };
 
 export default function WebinarPolls({ ws, studio, room }: { ws: string; studio: string; room: Room | null }) {
   const [web, setWeb] = useState<Web | null>(null);
   const [polls, setPolls] = useState<Poll[]>([]);
-  const [q, setQ] = useState(""); const [opts, setOpts] = useState(["", ""]);
+  const [q, setQ] = useState(""); const [opts, setOpts] = useState(["", ""]); const [multi, setMulti] = useState(false);
   const [err, setErr] = useState("");
   const [onScreen, setOnScreen] = useState("");
   const before = useRef<{ visible: boolean; text: string } | null>(null);
@@ -43,8 +43,8 @@ export default function WebinarPolls({ ws, studio, room }: { ws: string; studio:
   const run = (f: () => Promise<unknown>) => f().then(load).catch(e => setErr((e as Error).message));
   async function create(e: React.FormEvent) {
     e.preventDefault();
-    await run(() => api(base, { method: "POST", body: JSON.stringify({ question: q, options: opts.filter(o => o.trim()) }) }));
-    setQ(""); setOpts(["", ""]);
+    await run(() => api(base, { method: "POST", body: JSON.stringify({ question: q, options: opts.filter(o => o.trim()), multi }) }));
+    setQ(""); setOpts(["", ""]); setMulti(false);
   }
   async function banner(p: Poll | null, refresh = false) {
     try {
@@ -69,9 +69,9 @@ export default function WebinarPolls({ ws, studio, room }: { ws: string; studio:
       <div className="flex items-center gap-2"><h3 className="font-medium">Polls</h3><span className="text-xs text-mute">{web.title}</span></div>
       <ul className="max-h-72 space-y-2 overflow-y-auto">
         {polls.map(p => {
-          const pc = percents(p.counts ?? []);
+          const pc = pollPercents(p);
           return <li key={p.id} className={`rounded border border-line p-2 ${p.status === "closed" ? "opacity-70" : ""}`} data-testid="host-poll">
-            <div className="text-xs text-mute">{p.status} · {p.total} vote{p.total === 1 ? "" : "s"}</div>
+            <div className="text-xs text-mute">{p.status}{p.multi ? " · pick any" : ""} · {p.total} {p.multi ? "voter" : "vote"}{p.total === 1 ? "" : "s"}</div>
             <p className="my-1 font-medium">{p.question}</p>
             <ul className="text-xs">{p.options.map((o, i) => <li key={i} className="flex justify-between"><span>{o}</span><span>{p.counts?.[i] ?? 0} · {pc[i] ?? 0}%</span></li>)}</ul>
             <div className="mt-1 flex flex-wrap gap-3 text-xs">
@@ -88,6 +88,8 @@ export default function WebinarPolls({ ws, studio, room }: { ws: string; studio:
         <input required maxLength={200} value={q} onChange={e => setQ(e.target.value)} placeholder="New poll question" aria-label="Poll question" className="w-full rounded border border-line bg-raised px-2 py-1" />
         {opts.map((o, i) => <input key={i} maxLength={80} value={o} onChange={e => setOpts(x => x.map((y, j) => j === i ? e.target.value : y))}
           placeholder={`Answer ${i + 1}`} aria-label={`Answer ${i + 1}`} className="w-full rounded border border-line bg-raised px-2 py-1" />)}
+        <label className="flex items-center gap-1 text-xs" title="Viewers can pick as many answers as apply; percentages are then of the people who voted, so they can add up to more than 100">
+          <input type="checkbox" checked={multi} onChange={e => setMulti(e.target.checked)} /> Viewers can pick more than one answer</label>
         <div className="flex gap-3 text-xs">
           {opts.length < 6 && <button type="button" className="underline" onClick={() => setOpts(x => [...x, ""])}>Add an answer</button>}
           <button disabled={!q.trim() || opts.filter(o => o.trim()).length < 2} className="rounded bg-accent px-3 py-1 font-medium text-black disabled:opacity-50">Save as draft</button>

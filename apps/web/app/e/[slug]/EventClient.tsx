@@ -8,7 +8,7 @@ import SceneStage, { partsFromRoom } from "@/components/SceneStage";
 import { BASE } from "@/lib/api";
 import { serverNow, syncServerTime } from "@/lib/servertime";
 import { DEFAULT_STAGE, parseStage } from "@/lib/stage";
-import { AudienceQuestion, calendarLinks, ChatMessage, EventInfo, ics, mergeChat, percents, toFloat, pickToken, Poll, startsIn, zoneAt } from "@/lib/webinar";
+import { AudienceQuestion, calendarLinks, ChatMessage, EventInfo, ics, mergeChat, myPicks, toFloat, pickToken, Poll, pollPercents, startsIn, togglePick, zoneAt } from "@/lib/webinar";
 import Linkified from "@/components/Linkified";
 
 type Watch = { mode: "live"; url: string; token: string; name: string } | { mode: "replay"; src: string; name: string } | { mode: "wait"; status: string; name: string } | { mode: "waitlist"; status: string; name: string; position: number };
@@ -135,7 +135,7 @@ function Polls({ slug, token }: { slug: string; token: string }) {
   const [err, setErr] = useState("");
   const load = useCallback(() => call<{ polls: Poll[] }>(`/events/${slug}/polls?t=${encodeURIComponent(token)}`).then(r => setPolls(r.polls)).catch(() => {}), [slug, token]);
   useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, [load]);
-  const vote = (p: Poll, i: number) => call<Poll>(`/events/${slug}/polls/${p.id}/vote`, { method: "POST", body: JSON.stringify({ token, option: i }) })
+  const vote = (p: Poll, i: number) => call<Poll>(`/events/${slug}/polls/${p.id}/vote`, { method: "POST", body: JSON.stringify(p.multi ? { token, options: togglePick(p, i) } : { token, option: i }) })
     .then(n => { setErr(""); setPolls(ps => ps.map(x => x.id === n.id ? n : x)); }).catch(x => setErr((x as Error).message));
   if (!polls.length) return null;
   return (
@@ -143,20 +143,21 @@ function Polls({ slug, token }: { slug: string; token: string }) {
       <h2 className="font-medium">Polls</h2>
       {err && <p className="text-xs text-accent" role="alert">{err}</p>}
       {polls.map(p => {
-        const pc = p.counts ? percents(p.counts) : null;
+        const pc = p.counts ? pollPercents(p) : null, mine = myPicks(p);
         return <div key={p.id} className="space-y-2" data-testid="poll">
           <div className="flex items-baseline gap-2"><p className="font-medium">{p.question}</p>
-            <span className="text-xs text-mute">{p.status === "closed" ? "Closed" : "Open"}{pc ? ` · ${p.total} vote${p.total === 1 ? "" : "s"}` : ""}</span></div>
+            <span className="text-xs text-mute">{p.status === "closed" ? "Closed" : "Open"}{p.multi ? " · pick any" : ""}{pc ? ` · ${p.total} ${p.multi ? "voter" : "vote"}${p.total === 1 ? "" : "s"}` : ""}</span></div>
           <ul className="space-y-1">
             {p.options.map((o, i) => <li key={i}>
-              <button disabled={p.status !== "open"} onClick={() => vote(p, i)} aria-pressed={p.my_vote === i}
-                className={`relative w-full overflow-hidden rounded border px-3 py-2 text-left disabled:cursor-default ${p.my_vote === i ? "border-accent" : "border-line"}`}>
+              <button disabled={p.status !== "open"} onClick={() => vote(p, i)} aria-pressed={mine.includes(i)}
+                className={`relative w-full overflow-hidden rounded border px-3 py-2 text-left disabled:cursor-default ${mine.includes(i) ? "border-accent" : "border-line"}`}>
                 {pc && <span aria-hidden className="absolute inset-y-0 left-0 bg-accent/20" style={{ width: `${pc[i]}%` }} />}
-                <span className="relative flex justify-between gap-3"><span>{o}{p.my_vote === i ? " ✓" : ""}</span>{pc && <span className="text-mute">{pc[i]}%</span>}</span>
+                <span className="relative flex justify-between gap-3"><span>{o}{mine.includes(i) ? " ✓" : ""}</span>{pc && <span className="text-mute">{pc[i]}%</span>}</span>
               </button>
             </li>)}
           </ul>
-          {p.status === "open" && p.my_vote == null && <p className="text-xs text-mute">Vote to see the results. You can change your answer while the poll is open.</p>}
+          {p.status === "open" && !mine.length && <p className="text-xs text-mute">{p.multi ? "Pick all that apply to see the results. " : "Vote to see the results. "}You can change your answer while the poll is open.</p>}
+          {p.status === "open" && p.multi && mine.length > 0 && <p className="text-xs text-mute">Tap an answer again to take it off; percentages are of the people who voted.</p>}
         </div>;
       })}
     </section>

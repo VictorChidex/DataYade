@@ -63,6 +63,17 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Polls with more than one answer (v1.268.0)
+- **How:**
+  - `webinar_polls.multi` (migration 0046). A multi poll stores each viewer's answers as a sorted list, and the tally counts every pick while `total` stays the number of voters.
+  - A single-answer poll accepts `option` as before, or a one-item `options`. Several answers on it are refused, as are an empty set and answers that don't exist.
+  - On the web, `pollPercents` (shares of voters for multi), `togglePick` and `myPicks` drive the event page; the studio panel has the checkbox, a "pick any" label and voter counts.
+- **Checked:**
+  - API test: creating a multi poll, refusing empty and missing answers, a set of answers [0, 2] tallied with 1 voter, a single answer on it, replacing the set, and a single-answer poll refusing two answers.
+  - Web tests: percentages, banner text, toggling (never down to none).
+  - In the browser: on a scratch webinar's event page, a registered viewer saw "Open · pick any". Tapping Cuts then Audio marked both at 100% with 1 voter; tapping Cuts again left only Audio, and the server had [2] with counts [0, 0, 1]. The scratch webinar was then deleted.
+  - Not checked: the studio's poll panel wasn't opened in the browser, since there's no live server here.
+
 ## Folders inside folders (v1.267.0)
 - **How:**
   - A folder is still one text field, now a path with " / " between levels. `clean_folder` (and the web `cleanFolder`) tidies each level, drops empty ones and keeps 4 levels at most, so no database change was needed.

@@ -370,6 +370,32 @@ def test_polls(c, monkeypatch):  # noqa: F811
     assert c.delete(purl, headers=h).status_code == 204 and c.get(url + "/polls", headers=h).json()["polls"] == []
 
 
+def test_polls_with_several_answers(c, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(mailer, "send", lambda to, subject, body: None)
+    h, w, s, _ = setup(c, "web10c@x.com")
+    ev, url = make(c, h, w, s)
+    pub = f"/api/v1/events/{ev['slug']}"
+    a, b = (c.post(pub + "/register", json={"name": n, "email": f"{n}10c@example.com"}).json()["token"] for n in ("amy", "bo"))
+    p = c.post(url + "/polls", headers=h, json={"question": "Which do you use?", "options": ["Cuts", "Colour", "Audio"], "multi": True}).json()
+    assert p["multi"] is True
+    c.patch(f"{url}/polls/{p['id']}", headers=h, json={"status": "open"})
+    vote = lambda t, **kw: c.post(pub + f"/polls/{p['id']}/vote", json={"token": t, **kw})  # noqa: E731
+    assert vote(a, options=[]).status_code == 422, "at least one answer"
+    assert vote(a, options=[0, 3]).status_code == 422, "only answers that exist"
+    r = vote(a, options=[2, 0, 0]).json()
+    assert r["my_votes"] == [0, 2] and r["my_vote"] is None and r["counts"] == [1, 0, 1] and r["total"] == 1
+    assert vote(b, option=0).json()["counts"] == [2, 0, 1], "a single answer counts too"
+    r = vote(a, options=[1]).json()                       # changing it replaces the whole set
+    assert r["counts"] == [1, 1, 0] and r["total"] == 2 and r["my_votes"] == [1]
+    one = c.post(url + "/polls", headers=h, json={"question": "One?", "options": ["Yes", "No"]}).json()
+    assert one["multi"] is False
+    c.patch(f"{url}/polls/{one['id']}", headers=h, json={"status": "open"})
+    v1 = lambda **kw: c.post(pub + f"/polls/{one['id']}/vote", json={"token": a, **kw})  # noqa: E731
+    assert v1(options=[0, 1]).status_code == 422, "a single-answer poll takes one"
+    r = v1(options=[1]).json()
+    assert r["my_vote"] == 1 and r["my_votes"] == [1] and r["counts"] == [0, 1]
+
+
 def test_replay_ready_emails(c, monkeypatch):  # noqa: F811
     from app.routers import webinars as wmod
     sent = []

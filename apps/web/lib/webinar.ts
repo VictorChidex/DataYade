@@ -92,7 +92,7 @@ export function eventMeta(ev: Pick<EventInfo, "title" | "description" | "starts_
 }
 
 export type Poll = { id: string; question: string; options: string[]; status: "draft" | "open" | "closed"; total: number;
-  created_at: string; counts?: number[]; my_vote?: number | null };
+  created_at: string; counts?: number[]; my_vote?: number | null; /** viewers may pick several answers */ multi?: boolean; my_votes?: number[] };
 
 /** Whole-number percentages for each answer that add up to 100 (largest remainders), or all 0 with no votes. */
 export function percents(counts: number[]): number[] {
@@ -105,9 +105,29 @@ export function percents(counts: number[]): number[] {
   return out;
 }
 
-/** "Poll: Which tip next? · Cuts 50% · Colour 33% · Audio 17%" for the stream's banner. */
-export function pollBanner(p: Pick<Poll, "question" | "options" | "counts">): string {
-  const pc = percents(p.counts ?? p.options.map(() => 0));
+/** A poll's percentages: shares of the votes (adding up to 100), or with several answers allowed, the share of voters who
+ *  picked each answer (so they can add up to more than 100). */
+export function pollPercents(p: Pick<Poll, "options" | "counts" | "multi" | "total">): number[] {
+  const counts = p.counts ?? p.options.map(() => 0);
+  if (!p.multi) return percents(counts);
+  return counts.map(c => (p.total > 0 ? Math.round((c * 100) / p.total) : 0));
+}
+
+/** The answers a viewer has picked: several on a multi poll, else the one. */
+export const myPicks = (p: Pick<Poll, "my_vote" | "my_votes">): number[] => p.my_votes ?? (p.my_vote == null ? [] : [p.my_vote]);
+
+/** A viewer's new set of answers after tapping one: a multi poll toggles it (never down to none); otherwise it replaces the vote. */
+export function togglePick(p: Pick<Poll, "my_vote" | "my_votes" | "multi">, i: number): number[] {
+  if (!p.multi) return [i];
+  const cur = myPicks(p);
+  const next = cur.includes(i) ? cur.filter(x => x !== i) : [...cur, i].sort((a, b) => a - b);
+  return next.length ? next : cur;
+}
+
+/** "Poll: Which tip next? · Cuts 50% · Colour 33% · Audio 17%" for the stream's banner (with several answers allowed: "(pick any)", shares of voters). */
+export function pollBanner(p: Pick<Poll, "question" | "options" | "counts"> & Partial<Pick<Poll, "multi" | "total">>): string {
+  const pc = pollPercents({ ...p, multi: !!p.multi, total: p.total ?? 0 });
+  if (p.multi) return [`Poll (pick any): ${p.question}`, ...p.options.map((o, i) => `${o} ${pc[i]}%`)].join(" · ").slice(0, 200);
   return [`Poll: ${p.question}`, ...p.options.map((o, i) => `${o} ${pc[i]}%`)].join(" · ").slice(0, 200);
 }
 

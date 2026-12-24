@@ -1248,6 +1248,12 @@
    },
    "PollIn": {
     "properties": {
+     "multi": {
+      "default": false,
+      "description": "Viewers may pick more than one answer",
+      "title": "Multi",
+      "type": "boolean"
+     },
      "options": {
       "items": {
        "type": "string"
@@ -1288,10 +1294,34 @@
    "PollVoteIn": {
     "properties": {
      "option": {
-      "maximum": 5.0,
-      "minimum": 0.0,
-      "title": "Option",
-      "type": "integer"
+      "anyOf": [
+       {
+        "maximum": 5.0,
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The answer, for a single-answer poll",
+      "title": "Option"
+     },
+     "options": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "maxItems": 6,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The answers picked, for a poll that allows several (at least one)",
+      "title": "Options"
      },
      "token": {
       "maxLength": 80,
@@ -1301,8 +1331,7 @@
      }
     },
     "required": [
-     "token",
-     "option"
+     "token"
     ],
     "title": "PollVoteIn",
     "type": "object"
@@ -5319,7 +5348,7 @@
   },
   "/api/v1/events/{slug}/polls/{poll_id}/vote": {
    "post": {
-    "description": "One vote per person; voting again changes it. Only while the poll is open.",
+    "description": "One vote per person (on a multi poll, one set of answers); voting again changes it. Only while the poll is open.",
     "operationId": "poll_vote_api_v1_events__slug__polls__poll_id__vote_post",
     "parameters": [
      {

@@ -70,6 +70,16 @@ test("poll percentages add up to 100 and the banner reads well", async () => {
   assert.deepEqual(percents([0, 0]), [0, 0]);
   assert.equal(percents([7, 3, 5, 1]).reduce((a, b) => a + b, 0), 100);
   assert.equal(pollBanner({ question: "Which tip next?", options: ["Cuts", "Colour", "Audio"], counts: [3, 2, 1] }), "Poll: Which tip next? · Cuts 50% · Colour 33% · Audio 17%");
+  const { pollPercents, togglePick, myPicks } = await import("./webinar.ts");
+  const multi = { question: "Which do you use?", options: ["Cuts", "Colour", "Audio"], counts: [4, 1, 3], multi: true, total: 4 };
+  assert.deepEqual(pollPercents(multi), [100, 25, 75], "with several answers: the share of voters, which can add past 100");
+  assert.equal(pollBanner(multi), "Poll (pick any): Which do you use? · Cuts 100% · Colour 25% · Audio 75%");
+  assert.deepEqual(pollPercents({ ...multi, total: 0, counts: [0, 0, 0] }), [0, 0, 0]);
+  assert.deepEqual(togglePick({ multi: true, my_votes: [0] }, 2), [0, 2]);
+  assert.deepEqual(togglePick({ multi: true, my_votes: [0, 2] }, 0), [2]);
+  assert.deepEqual(togglePick({ multi: true, my_votes: [2] }, 2), [2], "never down to no answer");
+  assert.deepEqual(togglePick({ multi: false, my_vote: 1 }, 0), [0], "a single-answer poll just changes the vote");
+  assert.deepEqual([myPicks({ my_vote: 1 }), myPicks({ my_vote: null }), myPicks({ my_votes: [0, 1] })], [[1], [], [0, 1]]);
 });
 
 test("mergeChat adds new messages once, in order, and drops removed ones", async () => {
