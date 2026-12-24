@@ -63,6 +63,15 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Coloured, soft shadows (v1.246.0)
+- **Timeline:** `shadow_color` (default black) and `shadow_blur` (0–30 px on 1080 high).
+- **Export (titles):** a sharp shadow is drawtext's own, now in its colour at 75%. A soft one is its own layer: the letters in the colour at 75%, moved by the shadow, blurred (sigma = half the softness), laid just under the letters. The title's tile is padded for it.
+- **Export (captions, libass):** the shadow colour goes in the style's BackColour. A soft shadow is one more copy on the 3D-sides layer, after the sides: moved, 75% (scaled by the fade), blurred like the glow.
+- **Preview:** `textShadowCss` uses the colour at 75% (it was 80% black) and the softness as the CSS blur. The panel has Shadow colour and Softness under Shadow. Copy look and templates carry and reset them.
+- **Checked:**
+  - Tests: real exports (no quota) with a red shadow at 189 of 255 (75% would be 191). A soft one spreads wider (1330 pixels against 1001) and fainter. A caption's soft shadow is about the same as a title's, and a black one shows no red.
+  - In the browser: a soft pink shadow on a title and on a caption matched the export frame. The panel showed the saved colour and softness.
+
 ## Spoken-word captions move sideways and turn (v1.245.0)
 - **Export (libass):** each event is placed at `offset_x` across and turned with `\frz` (clockwise in the timeline, so negated). Every copy (glow, 3D sides, spaced lines) turns about the caption's own middle (`\org`), so they turn together. Angle keyframes cut the events at every frame between the first and last key. `angle_at` works the angle out in Python with the keyframes' move shapes.
 - **Preview and editor:** `asCaption` keeps the angle and keyframes (it still drops sway and breathe). `textShiftX`, `dragTitle` and `nudgeTitle` no longer pin captions to the middle. The Sideways slider is enabled, and the turn handle and the turn panel show for captions too.

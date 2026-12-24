@@ -213,7 +213,7 @@ def title_bounds(sp, font_file: str, W: int, H: int) -> tuple[float, float, floa
     px = H / 1080
     lay = TextLayout(sp, font_file, W, H)
     tall = len(lay.lines) * lay.pitch - sp.line_spacing * px
-    pad = (box_pad(sp, H) if sp.box else 0) + (sp.outline + sp.extrude + sp.glow * (2 if sp.glow_outer else 1)) * px + 2
+    pad = (box_pad(sp, H) if sp.box else 0) + (sp.outline + sp.extrude + sp.glow * (2 if sp.glow_outer else 1) + (sp.shadow + 1.5 * sp.shadow_blur if sp.shadow else 0)) * px + 2
     mid = (lay.centres[0] + lay.centres[-1]) / 2
     return W / 2 - lay.block / 2 - pad, mid - tall / 2 - pad, W / 2 + lay.block / 2 + pad, mid + tall / 2 + pad
 
@@ -877,10 +877,10 @@ def highlight_ass(clips, W: int, H: int, family: str, cell: float, shift: float 
             border, outline, oc, shadow = 4, box_pad(sp, H), _ass_color("#000000", 0xFF), 0.0   # invisible glyph outline: its width pads the box
         else:
             border, outline, oc = 1, (max(1.0, sp.outline * H / 1080) if sp.outline else 0.0), _ass_color(sp.outline_color)
-            shadow = max(1.0, sp.shadow * H / 1080) if sp.shadow else 0.0
+            shadow = max(1.0, sp.shadow * H / 1080) if sp.shadow and not sp.shadow_blur else 0.0   # a soft one is a copy (below)
         b, i = (-1 if getattr(sp, "bold", False) else 0), (-1 if getattr(sp, "italic", False) else 0)
         # the box's colour and see-through-ness (ASS alpha: 0 solid, 255 clear); without a box, the shadow's
-        back = _ass_color(sp.box_color, round((1 - sp.box_opacity) * 255)) if sp.box else _ass_color("#000000", 0x40)
+        back = _ass_color(sp.box_color, round((1 - sp.box_opacity) * 255)) if sp.box else _ass_color(sp.shadow_color, 0x40)
         styles.append(f"Style: c{k},{fam},{px * cl:.1f},{_ass_color(sp.color)},{_ass_color(sp.color)},{oc},{back},"
                       f"{b},{i},0,0,100,100,{getattr(sp, 'letter_spacing', 0) * H / 1080:.1f},0,{border},{outline:.1f},{shadow:.1f},5,0,0,0,1")
         y = H * ({"top": 0.12, "center": 0.5, "bottom": 0.88}[sp.position] + sp.offset_y) - sh * px
@@ -925,6 +925,8 @@ def highlight_ass(clips, W: int, H: int, family: str, cell: float, shift: float 
         g = sp.glow * H / 1080 if sp.glow and not sp.box else 0.0
         glows = ([(4 * k, sp.glow_outer, g * GLOW_ASS_BLUR * 2)] if g and sp.glow_outer else []) + ([(4 * k + 1, sp.glow_color, g * GLOW_ASS_BLUR)] if g else [])
         sides = [] if sp.box else list(zip(sp.extrusion(), sp.extrusion_colors()))
+        # a soft shadow: one more copy, moved by the shadow, 75% solid and blurred, over the 3D sides (as the preview)
+        soft = (sp.shadow, sp.shadow_color, sp.shadow_blur * H / 1080 * GLOW_ASS_BLUR) if sp.shadow and sp.shadow_blur and not sp.box else None
         grow = (sp.outline * H / 1080 if sp.outline else 0.0) + GLOW_ASS_GROW * g ** 0.5
         # line spacing: ASS has none, so each line becomes its own event, centred on its own place, one font size
         # (libass's own line step: measured) plus the spacing apart. Not with a box: one box per line would differ from
@@ -958,11 +960,16 @@ def highlight_ass(clips, W: int, H: int, family: str, cell: float, shift: float 
                         gc = _ass_color(gcol)
                         gtxt = re.sub(r"\\c&H[0-9A-F]{8}&", f"\\\\c{gc}&", txt)
                         events.append((pa, pb, gl, k, "{" + tags + f"\\1c{gc}&\\3c{gc}&\\bord{grow:.2f}\\shad0\\blur{max(bl * px, sigma):.2f}" + "}" + gtxt))
-                    for (sx, sy), scol in sides:   # the 3D sides: the line in each side's colour, moved by its step
+                    copies = [((sx, sy), scol, "", 0.0) for (sx, sy), scol in sides]
+                    if soft:
+                        copies.append(((soft[0], soft[0]), soft[1], "75%", soft[2]))
+                    for (sx, sy), scol, alpha, sblur in copies:   # the 3D sides (the line in each side's colour, moved by its step), then a soft shadow
                         sc_ = _ass_color(scol)
                         stxt = re.sub(r"\\c&H[0-9A-F]{8}&", f"\\\\c{sc_}&", txt)
                         moved = re.sub(r"\\pos\(([-\d.]+),([-\d.]+)\)", lambda m: f"\\pos({float(m[1]) + sx * sc * H / 1080:.1f},{float(m[2]) + sy * sc * H / 1080:.1f})", tags)
-                        events.append((pa, pb, 4 * k + 2, k, "{" + moved + f"\\1c{sc_}&\\3c{sc_}&\\shad0" + (f"\\blur{bl * px:.2f}" if bl > 0.0005 else "") + "}" + stxt))
+                        half = f"\\1a&H{round(255 - 191 * op):02X}&\\3a&H{round(255 - 191 * op):02X}&" if alpha else ""   # 75% solid, faded with the caption
+                        sb = max(bl * px, sblur)
+                        events.append((pa, pb, 4 * k + 2, k, "{" + moved + f"\\1c{sc_}&\\3c{sc_}&\\shad0" + half + (f"\\blur{sb:.2f}" if sb > 0.0005 else "") + "}" + stxt))
                     if bl > 0.0005:
                         tags += f"\\blur{bl * px:.2f}"
                     events.append((pa, pb, 4 * k + 3, k, "{" + tags + "}" + txt))
@@ -1298,9 +1305,9 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
             deco = ""
             if sp.outline:
                 deco += f":borderw={max(1.0, sp.outline * H / 1080):.1f}:bordercolor=0x{sp.outline_color[1:]}"
-            if sp.shadow:
+            if sp.shadow and not sp.shadow_blur:   # a sharp shadow: drawtext's own (a soft one is a layer of its own, below)
                 off = max(1.0, sp.shadow * H / 1080)
-                deco += f":shadowx={off:.1f}:shadowy={off:.1f}:shadowcolor=black@0.75"
+                deco += f":shadowx={off:.1f}:shadowy={off:.1f}:shadowcolor=0x{sp.shadow_color[1:]}@0.75"
             # A title that comes in or goes out is drawn whole (box, glow, 3D, gradient) on a clear layer of its own,
             # in its own time from 0, and that layer is faded, moved, scaled or revealed, then laid over the picture.
             moving = c.fade_in > 0 or c.fade_out > 0 or title_turns(c) or sp.loop != "none"
@@ -1357,6 +1364,14 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                 side = f":borderw={max(1.0, sp.outline * px):.1f}:bordercolor=0x{col[1:]}" if sp.outline else ""
                 f.append(f"[{last}]{draw(f'0x{col[1:]}', dx, dy, ':' + on + side)}[t{k}x{j}]")
                 last = f"t{k}x{j}"
+            if sp.shadow and sp.shadow_blur:   # a soft shadow: the letters in its colour, moved, blurred, under the letters
+                s_ = f"t{k}s"
+                side = f":borderw={max(1.0, sp.outline * px):.1f}:bordercolor=0x{sp.shadow_color[1:]}@0.75" if sp.outline else ""
+                f.append(f"color=c=0x{sp.shadow_color[1:]}@0:s={W}x{H}:r={FPS}:d={c.duration:.3f},format=yuva420p,"
+                         + draw(f"0x{sp.shadow_color[1:]}@0.75", sp.shadow, sp.shadow, side)
+                         + f",gblur=sigma={max(0.5, sp.shadow_blur * px / 2):.2f},setpts=PTS+{t0:.3f}/TB[{s_}]")
+                f.append(f"[{last}][{s_}]overlay=0:0:eof_action=pass:{on}[t{k}sl]")
+                last = f"t{k}sl"
             f.append(f"[{last}]{draw('black@0' if sp.gradient else '0x' + sp.color[1:], extra=':' + on + box + deco)}[t{k}]")
             last = f"t{k}"
             if sp.gradient:   # the gradient, cut to the letters' shape (a white-on-black mask of them), laid over the letters

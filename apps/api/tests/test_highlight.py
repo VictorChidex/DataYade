@@ -308,3 +308,33 @@ def test_real_export_turns_and_moves_a_caption_like_a_title(tmp_path):
     assert ch > 3 * cw, "turned a quarter: taller than wide"
     assert abs(cx - tx) < 4 and abs(cy - ty) < 6, "in the same place as the title (a fifth right of the middle)"
     assert abs(ch - th) < 8 and abs(cw - tw) < 6, "the same size"
+
+
+@pytest.mark.skipif(not mediatools.available(), reason="FFmpeg not installed")
+def test_real_export_draws_coloured_soft_shadows_on_titles_and_captions(tmp_path):
+    ff = mediatools.find_bin("ffmpeg")
+
+    def frame(text, name):
+        (tmp_path / name).mkdir()
+        tl = Timeline(width=640, height=360, tracks=[Track(id="T1", kind="text", clips=[Clip(id="t", start=0, duration=2, text=text)])])
+        out = tmp_path / f"{name}.mp4"
+        cmd, _ = build_command(tl, {}, str(out), "libx264", ["-preset", "ultrafast"], ffmpeg=ff, font=mediatools.find_font(),
+                               workdir=str(tmp_path / name), chapters=False)
+        subprocess.run(cmd, check=True, capture_output=True, timeout=120)
+        raw = subprocess.run([ff, "-v", "error", "-ss", "1.5", "-i", str(out), "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                             capture_output=True, check=True).stdout
+        return np.frombuffer(raw, np.uint8).reshape(360, 640, 3).astype(int)
+
+    look = {"content": "Local first", "size": 90, "color": "#ffffff", "box": False, "outline": 0, "position": "center",
+            "shadow": 12, "shadow_color": "#ff0000"}
+    words = {"highlight": "#ffe600", "words": [(0.0, 0.9), (1.0, 1.9)]}
+    reddish = lambda img: (img[..., 0] > 40) & (img[..., 0] > img[..., 1] + 25) & (img[..., 0] > img[..., 2] + 25)  # noqa: E731
+    sharp, soft, cap_soft = frame(look, "sharp"), frame(look | {"shadow_blur": 24}, "soft"), frame(look | words | {"shadow_blur": 24}, "cap")
+    black = frame(look | {"shadow_color": "#000000"}, "black")
+    peak = lambda img: int(np.percentile(img[..., 0][reddish(img)], 90))  # noqa: E731   (most of a thin shadow is edges)
+    print("red pixels: sharp", int(reddish(sharp).sum()), "soft", int(reddish(soft).sum()), "caption", int(reddish(cap_soft).sum()),
+          "peaks", peak(sharp), peak(soft), peak(cap_soft))
+    assert reddish(black).sum() == 0 and reddish(sharp).sum() > 300, "the shadow takes its colour"
+    assert 170 < peak(sharp) < 215, "75% solid red (191) on black (measured 189)"
+    assert reddish(soft).sum() > 1.3 * reddish(sharp).sum() and peak(soft) < peak(sharp), "softness spreads it wider and fainter"
+    assert 0.6 < reddish(cap_soft).sum() / reddish(soft).sum() < 1.6, "a caption's soft shadow is about the same"

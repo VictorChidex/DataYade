@@ -1110,6 +1110,9 @@ export default function Editor() {
                       {!!tx.highlight && <input aria-label="Highlight colour" type="color" value={tx.highlight} onChange={e => up({ highlight: e.target.value })} />}</label>
                     {!!T.highlightProblem(tx) && <p role="status" className="text-[11px] text-amber-300">{T.highlightProblem(tx)}</p>}</div>}
                   <label className="block">Shadow {tx.shadow ?? 0}<input aria-label="Shadow offset" type="range" min={0} max={12} value={tx.shadow ?? 0} className="w-full" onChange={e => up({ shadow: +e.target.value })} /></label>
+                  {!!tx.shadow && <div className="space-y-1 pl-5" data-testid="shadow-style">
+                    <label className="flex items-center gap-2">Shadow colour <input aria-label="Shadow colour" type="color" value={tx.shadow_color ?? "#000000"} onChange={e => up({ shadow_color: e.target.value })} /></label>
+                    <label className="block">Softness {tx.shadow_blur ?? 0}<input aria-label="Shadow softness" type="range" min={0} max={30} value={tx.shadow_blur ?? 0} className="w-full" onChange={e => up({ shadow_blur: +e.target.value })} /></label></div>}
                   <div className="space-y-1.5 rounded border border-line p-2" data-testid="title-effects">
                     <div className="text-[11px] font-semibold uppercase tracking-wide text-mute">Effects</div>
                     <div className="flex flex-wrap gap-1">{Object.entries(T.TEXT_LOOKS).map(([k, l]) =>

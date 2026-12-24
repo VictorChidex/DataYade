@@ -76,7 +76,8 @@ test("text outline and shadow: preview CSS, presets and restyle carry them", () 
   assert.equal(o.split(", ").length, 12, "a ring of 12 shadows");
   assert.ok(o.includes("#ff0000") && o.startsWith("4.0px 0.0px 0 #ff0000"));
   const both = T.textShadowCss({ outline: 2, shadow: 3 }, u)!;
-  assert.equal(both.split(", ").length, 13); assert.ok(both.endsWith("3.0px 3.0px 0 #000c"));
+  assert.equal(both.split(", ").length, 13); assert.ok(both.endsWith("3.0px 3.0px 0 #000000bf"), "75% black, as the export");
+  assert.equal(T.textShadowCss({ shadow: 3, shadow_color: "#ff0000", shadow_blur: 10 }, u), "3.0px 3.0px 10.0px #ff0000bf", "a coloured, soft shadow");
   assert.equal(CAPTION_STYLES.pop.style.outline, 5); assert.equal(CAPTION_STYLES.outlined.style.box, false);
   for (const v of Object.values(CAPTION_STYLES)) { assert.ok((v.style.outline ?? 0) >= 0 && (v.style.outline ?? 0) <= 12); assert.ok((v.style.shadow ?? 0) <= 12); }
   const r = addCaptionTrack(T.addClip(T.emptyTimeline(), "V1", { asset_id: "a", start: 0, duration: 4, in_point: 0, speed: 1, volume: 1, muted: false }),

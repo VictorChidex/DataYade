@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.246.0 — Coloured, soft shadows
+- A title's or caption's drop shadow can have any colour and a softness (0–30). The panel shows both once the shadow is on. The preview and the export match, captions that highlight the spoken word included. Shadows are now 75% solid in the preview too, as in the export.
+- The known issues no longer say thumbnail titles wrap by estimated widths: they've measured the chosen font since thumbnail fonts were added.
+
 ## 1.245.0 — Spoken-word captions move sideways and turn
 - Captions that highlight the spoken word can now be dragged or slid left and right, and turned: a fixed angle, the turn handle on the preview, or angle keyframes with their move shapes. Their glow, 3D sides and spaced lines turn with them. The preview and the export match.
 
