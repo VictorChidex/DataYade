@@ -1394,6 +1394,7 @@ export type RampCurve = "linear" | "smooth" | "in" | "out";
 export function rampSpeed(tl: Timeline, id: string, to: number, steps = RAMP_STEPS, curve: RampCurve = "linear", others = false): Timeline {
   const f = findClip(tl, id);
   if (!f || f.track.locked || f.clip.text || f.clip.reverse || f.clip.freeze) return tl;
+  if (!Number.isInteger(steps) || steps < 2 || steps > 40 || !Number.isFinite(to)) return tl;   // 0 or NaN steps would make one piece at a wild speed
   const c = f.clip, s0 = c.speed || 1, s1 = Math.min(4, Math.max(0.25, to));
   if (Math.abs(s1 - s0) < 0.01 || c.duration < steps * MIN_CLIP * 2) return tl;
   const trackIds = (x: Timeline) => x.tracks.find(t => t.id === f.track.id)!.clips.map(k => k.id);

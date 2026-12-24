@@ -63,6 +63,13 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Smoother speed ramps (v1.250.3)
+- **How:** the Ramp steps list adds 40. `rampSpeed` now refuses a step count that isn't a whole number from 2 to 40, or a missing target speed.
+  - Found in the browser check: before the rebuild, the list had no 40, so the scripted choice gave 0 steps. The ramp then made one piece at 4×, because 0.5 / 0 is Infinity, clamped to the top speed.
+- **Checked:**
+  - Tests: 40 pieces on a 20 s clip using the same source, refused on a 7 s clip, and refused for 0, NaN, 1, 2.5 and 80 steps.
+  - In the browser: a 40-step ramp from 1× to 2× on a 10 s clip gave 40 pieces (1.0125× to 1.9875×) ending at 6.93 s. Its export finished in 9 s and is 6.93 s long.
+
 ## Markers in any colour (v1.250.2)
 - **How:** the timeline and the server already took any `#rrggbb` colour, so only the editor changed. Each marker gets a colour picker, and the menu adds a "Custom" entry for a colour outside the five names (`markerColorName`).
 - **Checked:**

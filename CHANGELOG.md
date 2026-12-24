@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.250.3 — Smoother speed ramps
+- Speed ramps can use 40 steps on clips of 8 s or more, for the smoothest change.
+- Fixed: a ramp given an impossible number of steps (0, a fraction or none) used to set the whole clip to a wild speed (4×). It's now refused.
+
 ## 1.250.2 — Markers in any colour
 - Each marker in the list has a colour swatch beside its colour menu: click it to pick any colour. A colour that isn't one of the five names shows as "Custom" in the menu, and the marker's flag on the ruler takes it.
 

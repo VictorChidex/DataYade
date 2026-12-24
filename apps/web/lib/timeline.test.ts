@@ -614,6 +614,13 @@ test("rampSpeed: smooth curve eases in and out, and more steps make more pieces"
     const ps = T.rampSpeed(tl, id, 3, 10, curve).tracks[0].clips;
     assert.ok(Math.abs(ps.reduce((n, c) => n + c.duration * c.speed, 0) - 20) < 0.05, "the same source");
   }
+  const finest = T.rampSpeed(tl, id, 3, 40, "smooth").tracks[0].clips;
+  assert.equal(finest.length, 40, "40 steps on a 20 s clip");
+  assert.ok(Math.abs(finest.reduce((n, c) => n + c.duration * c.speed, 0) - 20) < 0.05, "the same source at 40 steps");
+  const short = T.addClip(T.emptyTimeline(), "V1", { asset_id: "x", start: 0, duration: 7, in_point: 0, speed: 1, volume: 1, muted: false });
+  assert.equal(T.rampSpeed(short, short.tracks[0].clips[0].id, 3, 40), short, "40 steps need a clip of 8 s or more (40 x 0.1 s x 2)");
+  for (const bad of [0, NaN, 1, 2.5, 80]) assert.equal(T.rampSpeed(tl, id, 3, bad), tl, `refused: ${bad} steps`);
+  assert.equal(T.rampSpeed(tl, id, NaN, 10), tl, "refused: no target speed");
   const fine = T.rampSpeed(tl, id, 3, 20, "smooth").tracks[0].clips;
   assert.equal(fine.length, 20);
   assert.ok(Math.abs(fine.reduce((n, c) => n + c.duration * c.speed, 0) - 20) < 0.05, "same source whatever the steps");

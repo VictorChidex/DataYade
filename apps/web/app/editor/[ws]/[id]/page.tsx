@@ -1165,7 +1165,7 @@ export default function Editor() {
                     <option value="linear">Even change</option><option value="smooth">Ease in and out</option>
                     <option value="in">Change late (hold, then go)</option><option value="out">Change early (go, then hold)</option></select>
                   <select aria-label="Ramp steps" className="min-w-0 flex-1 rounded border border-line bg-raised p-1" value={rampSteps} onChange={e => setRampSteps(+e.target.value)}>
-                    <option value={10}>10 steps</option><option value={20}>20 steps (smoother)</option></select>
+                    <option value={10}>10 steps</option><option value={20}>20 steps (smoother)</option><option value={40}>40 steps (smoothest, clips of 8 s or more)</option></select>
                 </div>
                 <label className="flex items-center gap-1" title="Later clips on the other unlocked tracks move by as much as this clip grows or shrinks, so they stay in step with it">
                   <input type="checkbox" aria-label="All tracks follow the ramp" checked={rampAll} onChange={e => setRampAll(e.target.checked)} /> All tracks follow</label></>)}
