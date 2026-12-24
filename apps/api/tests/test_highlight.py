@@ -149,7 +149,7 @@ def test_glowing_captions_get_a_glow_layer_under_each_event():
     assert len(glow) == 2 * len(plain), "one glow event per caption event"
     under = [l for l in glow if l.startswith("Dialogue: 1,")]
     assert under and all("\\1c&H00FFE500&" in l and "\\blur10.00" in l and "\\shad0" in l for l in under)
-    assert all("FFE6" not in l.split("}", 1)[1] for l in under), "the spoken word glows in the glow colour, not its highlight"
+    assert all("0000E6FF" not in l.split("}", 1)[1] for l in under), "the spoken word glows in the glow colour, not its highlight"
     duo = lines({"glow": 20, "glow_color": "#00e5ff", "glow_outer": "#ff0000"})
     assert len(duo) == 3 * len(plain) and all("\\blur20.00" in l for l in duo if l.startswith("Dialogue: 0,"))
     assert len(lines({"glow": 20, "box": True})) == len(plain), "a box hides a glow, so none is drawn"
@@ -165,7 +165,7 @@ def test_3d_captions_get_side_copies_farthest_first():
     pos = lambda l: tuple(float(v) for v in l.split("\\pos(")[1].split(")")[0].split(","))  # noqa: E731
     cx, cy = pos(first[-1])
     assert [round(pos(l)[0] - cx, 1) for l in first[1:5]] == [4.0, 3.0, 2.0, 1.0], "stepped out to the full depth, farthest first"
-    assert all("\\1c&H000000FF&" in l and "FFE6" not in l for l in first[1:5]), "every side all in the side colour"
+    assert all("\\1c&H000000FF&" in l and "0000E6FF" not in l for l in first[1:5]), "every side all in the side colour"
     assert len(deep) == 6 * len(plain)
     assert len(lines({"extrude": 4, "box": True})) == len(plain), "a box would cover the sides"
 
@@ -222,3 +222,47 @@ def test_real_export_glows_a_highlighted_caption_like_a_title(tmp_path):
     assert 0.7 < cyan(caption) / cyan(title) < 1.4, "about as much glow as the same title drawn by drawtext (measured 1700 / 1606)"
     yellow = (caption[..., 0] > 180) & (caption[..., 1] > 170) & (caption[..., 2] < 110)
     assert yellow.sum() > 200, "the spoken word is still coloured on top"
+
+
+def test_spaced_captions_put_each_line_in_its_own_place():
+    def lines(spec):
+        return [l for l in highlight_ass([cap(text={"content": "Local\nfirst", "outline": 0, "shadow": 0} | spec)], 1920, 1080, "Arial", 1.0).splitlines()
+                if l.startswith("Dialogue:")]
+    ys = lambda ev: [float(l.split("\\pos(")[1].split(",")[1].split(")")[0]) for l in ev]  # noqa: E731
+    one = lines({})
+    assert len(one) == 4 and all("\\N" in l for l in one), "no spacing: one event per moment, as before"
+    spaced = lines({"line_spacing": 40})
+    assert len(spaced) == 8 and not any("\\N" in l for l in spaced), "a line each"
+    first = [l for l in spaced if ",0:00:01.00," in l]
+    assert "Local" in first[0] and "first" not in first[0] and first[1].endswith("first")
+    assert "0000E6FF" in first[0] and "0000E6FF" not in first[1], "the highlight stays on the word being said"
+    (y0, y1), mid = ys(first), ys(one)[0]
+    assert y1 - y0 == pytest.approx(60 + 40) and (y0 + y1) / 2 == pytest.approx(mid), "a font size plus the spacing apart, about the same middle"
+    assert len(lines({"line_spacing": 40, "box": True})) == 4, "a boxed caption keeps one box: no split"
+
+
+@pytest.mark.skipif(not mediatools.available(), reason="FFmpeg not installed")
+def test_real_export_spaces_caption_lines_like_a_title(tmp_path):
+    ff = mediatools.find_bin("ffmpeg")
+
+    def gaps(text, name):
+        (tmp_path / name).mkdir()
+        tl = Timeline(width=640, height=360, tracks=[Track(id="T1", kind="text", clips=[Clip(id="t", start=0, duration=2, text=text)])])
+        out = tmp_path / f"{name}.mp4"
+        cmd, _ = build_command(tl, {}, str(out), "libx264", ["-preset", "ultrafast"], ffmpeg=ff, font=mediatools.find_font(),
+                               workdir=str(tmp_path / name), chapters=False)
+        subprocess.run(cmd, check=True, capture_output=True, timeout=120)
+        raw = subprocess.run([ff, "-v", "error", "-ss", "1.5", "-i", str(out), "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                             capture_output=True, check=True).stdout
+        rows = np.nonzero((np.frombuffer(raw, np.uint8).reshape(360, 640, 3).max(axis=2) > 120).any(axis=1))[0]
+        breaks = [b for a, b in zip(rows, rows[1:]) if b > a + 1]
+        assert len(breaks) == 1, breaks           # two lines of text, one gap
+        return int(breaks[0] - rows[0])          # from the top of line 1 to the top of line 2
+
+    look = {"content": "HIGH\nHIGH", "size": 90, "color": "#ffffff", "box": False, "outline": 0, "shadow": 0, "position": "center"}
+    words = {"highlight": "#ffe600", "words": [(0.0, 0.9), (1.0, 1.9)]}
+    for ls, grow in ((60, 20), (-30, -9)):       # 60 and -30 px on a 1080-high canvas, at 360 high
+        title = gaps(look | {"line_spacing": ls}, f"t{ls}") - gaps(look, f"t0{ls}")
+        caption = gaps(look | words | {"line_spacing": ls}, f"c{ls}") - gaps(look | words, f"c0{ls}")
+        print("spacing", ls, "title grows", title, "caption grows", caption)
+        assert abs(title - grow) <= 1 and abs(caption - grow) <= 1, "the lines move apart (or together) as much as a title's"

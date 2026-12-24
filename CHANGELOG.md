@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.243.0 — Line spacing on spoken-word captions
+- Captions that highlight the spoken word now keep their line spacing in the export, like the preview. With a box they don't, and the panel's note now names every effect a box turns off.
+
 ## 1.242.0 — 3D spoken-word captions
 - Captions that highlight the spoken word now get their 3D sides in the export, shading included, like the preview already showed. A box covers them, and the panel says so.
 

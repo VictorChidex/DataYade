@@ -63,6 +63,14 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Line spacing on spoken-word captions (v1.243.0)
+- **How:** ASS has no line spacing, so a spaced multi-line caption (no box) has each line as its own event, trimmed and centred on its own place. Lines are one font size apart plus the spacing, about the old middle; one font size is libass's own line step, measured.
+- **Unchanged:** a caption without spacing stays one event, as before. Boxed captions aren't split: one box per line would differ from the preview's single box, and would overlap where the spacing is negative.
+- **Checked:**
+  - Tests: the events (a line each, the highlight on the right line, 100 px apart at size 60 with spacing 40, no split with a box). In a real export, the lines move apart as much as a title's: +20 px for spacing 60 and −9 (title −10) for −30, at 360 high.
+  - Two older checks in that test file looked for a colour code libass never writes, so they could never fail. They were fixed and pass.
+  - In the browser: "Wide / lines" with spacing 120 matched its export frame. The panel note appeared with the box on ("leaves out the line spacing") and went away with it off.
+
 ## 3D spoken-word captions (v1.242.0)
 - **Export:** each libass caption event gets one copy per 3D step on its own layer, between the glow and the caption (layers per clip: outer glow, glow, 3D sides, caption). Each copy is moved by that step (scaled with the caption's zoom) and drawn all in the step's shaded colour, with no shadow. Within the layer the farthest copy is written first, so it ends up underneath. A box covers the sides, so none are drawn with one.
 - **Checked:**

@@ -1136,7 +1136,10 @@ export default function Editor() {
                         <button className="text-[10px] text-mute hover:text-fg" onClick={() => up({ glow_outer: "" })}>None</button></>
                         : <button className="rounded border border-line px-1.5 text-[11px] hover:border-accent" title="Add a wider halo in a second colour, under the glow" onClick={() => up({ glow_outer: "#c026d3" })}>+ Outer colour</button>}</div>}
                     {tx.content.includes("\n") && <label className="block">Line spacing {tx.line_spacing ?? 0}<input aria-label="Line spacing" type="range" min={-60} max={200} value={tx.line_spacing ?? 0} className="w-full" onChange={e => up({ line_spacing: +e.target.value })} /></label>}
-                    {(!!tx.extrude || !!tx.glow) && !!tx.box && !!tx.highlight && !!tx.words?.length && !T.highlightProblem(tx) && <p className="text-[11px] text-mute">On a caption with a highlighted spoken word, the box covers the {tx.extrude ? "3D sides" : "glow"} in the export: turn the box off to see them.</p>}
+                    {!!tx.box && !!tx.highlight && !!tx.words?.length && !T.highlightProblem(tx) && (() => {
+                      const lost = [tx.extrude ? "3D sides" : "", tx.glow ? "glow" : "", tx.line_spacing && tx.content.includes("\n") ? "line spacing" : ""].filter(Boolean);
+                      return lost.length > 0 && <p className="text-[11px] text-mute">On a caption with a highlighted spoken word and a box, the export leaves out the {lost.join(" and ")}: turn the box off to keep {lost.length > 1 ? "them" : "it"}.</p>;
+                    })()}
                   </div>
                   {selInfo.track.clips.length > 1 && <button className={btn + " w-full"} title="Gives every title on this track the same font, size, colour, position, box and word highlight as this one. The words stay as they are." onClick={() => { commit(T.restyleTrack(h.present, id)); setMsg(`Applied this look to ${selInfo.track.clips.length} titles`); }}>Apply this look to all {selInfo.track.clips.length} titles on the track</button>}
                 </div>); })()}
