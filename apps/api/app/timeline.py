@@ -37,6 +37,8 @@ class TextSpec(BaseModel):
     shadow: int = Field(default=0, ge=0, le=12, description="Drop-shadow offset in px on a 1080-high canvas (0 = none)")
     shadow_color: str = Field(default="#000000", pattern=r"^#[0-9a-fA-F]{6}$", description="The drop shadow's colour (drawn 75% solid)")
     shadow_blur: int = Field(default=0, ge=0, le=30, description="How soft the drop shadow is, in px on a 1080-high canvas (0 = a sharp copy)")
+    shadow_dir: Literal["down-right", "down-left", "up-right", "up-left", "down", "up"] = Field(default="down-right", description="Which way the drop shadow falls")
+    shadow_opacity: float = Field(default=0.75, ge=0.1, le=1, description="How solid the drop shadow is (1 = solid)")
     offset_y: float = Field(default=0.0, ge=-0.5, le=0.5, description="Moves the text down (+) or up (-) from its position, as a fraction of the canvas height")
     offset_x: float = Field(default=0.0, ge=-0.5, le=0.5, description="Moves the text right (+) or left (-) from the middle, as a fraction of the canvas width (not spoken-word captions)")
     highlight: str = Field(default="", pattern=r"^(#[0-9a-fA-F]{6})?$", description="Colour of the word being spoken (empty: none); needs words")
@@ -96,6 +98,12 @@ class TextSpec(BaseModel):
         n = min(self.extrude, 16)
         step = self.extrude / n
         return [(dx * i * step, dy * i * step) for i in range(n, 0, -1)]
+
+    def shadow_xy(self) -> tuple[float, float]:
+        """The drop shadow's offset in px on a 1080-high canvas: its distance in its direction (the editor's preview
+        moves it the same way)."""
+        dx, dy = EXTRUDE_DIRS[self.shadow_dir]
+        return dx * self.shadow, dy * self.shadow
 
     def extrusion_colors(self) -> list[str]:
         """The colour of each 3D side layer, farthest first (as `extrusion`): the side colour darkened towards black by

@@ -63,6 +63,17 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Drop shadows can fall any way, at any strength (v1.259.0)
+- **How:** `TextSpec.shadow_xy()` gives the offset in the chosen direction (the 3D sides' table). The export uses it in four places:
+  - drawtext's own sharp shadow: `shadowx` / `shadowy` and the colour's `@opacity`.
+  - The soft shadow's blurred copy.
+  - libass captions: the style's BackColour alpha, `\xshad` / `\yshad` for a sharp shadow that isn't down-right, and the soft copy's position and alpha.
+  - The preview's CSS text-shadow uses the same direction and alpha.
+- **Checked:**
+  - Test on real exports of red shadows under white text. Titles: the shadow's middle sits +5 / +4 px from the letters' by default and −4 / −4 px with up-left, sharp and soft. Highlighted captions: it moves by the same amount between the two settings, sharp and soft. Strength 1 draws red at 253 against the usual 189. Strength 0 is refused.
+  - A web test covers the CSS.
+  - In the browser: a new title with shadow 8, "Falls: up and left" and "Strength 100%" saved `shadow_dir` up-left and `shadow_opacity` 1. The preview drew a solid black shadow moved up and left.
+
 ## The fade at audio cuts can be longer (v1.258.2)
 - **How:** the export's fade either side of a hard cut uses the project's `join_fade` in place of the fixed 12 ms (still capped at a quarter of the clip). The editor's "Cuts" menu offers 12, 50 and 150 ms.
 - **Checked:**

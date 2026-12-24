@@ -1140,7 +1140,10 @@ export default function Editor() {
                   <label className="block">Shadow {tx.shadow ?? 0}<input aria-label="Shadow offset" type="range" min={0} max={12} value={tx.shadow ?? 0} className="w-full" onChange={e => up({ shadow: +e.target.value })} /></label>
                   {!!tx.shadow && <div className="space-y-1 pl-5" data-testid="shadow-style">
                     <label className="flex items-center gap-2">Shadow colour <input aria-label="Shadow colour" type="color" value={tx.shadow_color ?? "#000000"} onChange={e => up({ shadow_color: e.target.value })} /></label>
-                    <label className="block">Softness {tx.shadow_blur ?? 0}<input aria-label="Shadow softness" type="range" min={0} max={30} value={tx.shadow_blur ?? 0} className="w-full" onChange={e => up({ shadow_blur: +e.target.value })} /></label></div>}
+                    <label className="block">Softness {tx.shadow_blur ?? 0}<input aria-label="Shadow softness" type="range" min={0} max={30} value={tx.shadow_blur ?? 0} className="w-full" onChange={e => up({ shadow_blur: +e.target.value })} /></label>
+                    <label className="flex items-center gap-2">Falls <select aria-label="Shadow direction" className="rounded border border-line bg-raised px-1 py-0.5" value={tx.shadow_dir ?? "down-right"}
+                      onChange={e => up({ shadow_dir: e.target.value as T.ExtrudeDir })}>{(Object.keys(T.EXTRUDE_DIRS) as T.ExtrudeDir[]).map(d => <option key={d} value={d}>{d.replace("-", " and ")}</option>)}</select></label>
+                    <label className="block">Strength {Math.round((tx.shadow_opacity ?? 0.75) * 100)}%<input aria-label="Shadow strength" type="range" min={10} max={100} step={5} value={Math.round((tx.shadow_opacity ?? 0.75) * 100)} className="w-full" onChange={e => up({ shadow_opacity: +e.target.value / 100 })} /></label></div>}
                   <div className="space-y-1.5 rounded border border-line p-2" data-testid="title-effects">
                     <div className="text-[11px] font-semibold uppercase tracking-wide text-mute">Effects</div>
                     <div className="flex flex-wrap gap-1">{Object.entries(T.TEXT_LOOKS).map(([k, l]) =>

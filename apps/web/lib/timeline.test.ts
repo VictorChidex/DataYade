@@ -1557,3 +1557,10 @@ test("the fade at audio cuts is one of the offered lengths, saved with the proje
   assert.equal(T.setJoinFade(tl, 0.3), tl, "an unoffered length changes nothing");
   assert.deepEqual(T.JOIN_FADES.map(f => f.s), [0.012, 0.05, 0.15]);
 });
+
+test("a title's drop shadow can fall any of six ways and be anything from faint to solid, as the export draws it", () => {
+  const px = (n: number) => `${n}px`;
+  assert.equal(T.textShadowCss({ shadow: 4 }, px), "4px 4px 0 #000000bf", "down-right and 75% unless set");
+  assert.equal(T.textShadowCss({ shadow: 4, shadow_dir: "up-left", shadow_opacity: 1 }, px), "-4px -4px 0 #000000ff");
+  assert.equal(T.textShadowCss({ shadow: 4, shadow_dir: "down", shadow_opacity: 0.3 }, px), "0px 4px 0 #0000004d");
+});

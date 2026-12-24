@@ -371,3 +371,49 @@ def test_real_export_keeps_a_boxed_captions_glow_over_its_box(tmp_path):
     assert cyan(plain) == 0 and cyan(img) > 800, "and the glow shows over it"
     yellow = (img[..., 0] > 180) & (img[..., 1] > 170) & (img[..., 2] < 110)
     assert yellow.sum() > 200, "with the spoken word coloured on top"
+
+
+@pytest.mark.skipif(not mediatools.available(), reason="FFmpeg not installed")
+def test_real_export_points_the_shadow_any_way_and_at_any_strength(tmp_path):
+    """shadow_dir moves the drop shadow: the red shadow's middle sits up-left of the white letters' middle with
+    "up-left" and down-right by default (in captions: moved the same amount between the two), for titles and highlighted captions, sharp and soft. shadow_opacity 1 draws it
+    solid (red near 255 where it shows) instead of 75%."""
+    ff = mediatools.find_bin("ffmpeg")
+
+    def frame(text, name):
+        (tmp_path / name).mkdir()
+        tl = Timeline(width=640, height=360, tracks=[Track(id="T1", kind="text", clips=[Clip(id="t", start=0, duration=2, text=text)])])
+        out = tmp_path / f"{name}.mp4"
+        cmd, _ = build_command(tl, {}, str(out), "libx264", ["-preset", "ultrafast"], ffmpeg=ff, font=mediatools.find_font(),
+                               workdir=str(tmp_path / name), chapters=False)
+        subprocess.run(cmd, check=True, capture_output=True, timeout=120)
+        raw = subprocess.run([ff, "-v", "error", "-ss", "1.5", "-i", str(out), "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                             capture_output=True, check=True).stdout
+        return np.frombuffer(raw, np.uint8).reshape(360, 640, 3).astype(int)
+
+    look = {"content": "Local first", "size": 90, "color": "#ffffff", "box": False, "outline": 0, "position": "center",
+            "shadow": 12, "shadow_color": "#ff0000"}
+    words = {"highlight": "#ffe600", "words": [(0.0, 0.9), (1.0, 1.9)]}
+    reddish = lambda img: (img[..., 0] > 40) & (img[..., 0] > img[..., 1] + 25) & (img[..., 0] > img[..., 2] + 25)  # noqa: E731
+    white = lambda img: (img > 200).all(axis=-1)  # noqa: E731
+
+    def offset(img):
+        ry, rx = np.nonzero(reddish(img))
+        wy, wx = np.nonzero(white(img))
+        return float(rx.mean() - wx.mean()), float(ry.mean() - wy.mean())
+
+    for kind, extra in (("title", {}), ("caption", words)):
+        for soft in (0, 12):
+            base = look | extra | {"shadow_blur": soft}
+            dr, ul = offset(frame(base, f"{kind}{soft}dr")), offset(frame(base | {"shadow_dir": "up-left"}, f"{kind}{soft}ul"))
+            print(kind, "soft" if soft else "sharp", "down-right", dr, "up-left", ul)
+            # (in a caption the highlighted word is yellow, so "white" is only part of the line: compare the two ways)
+            assert dr[0] - ul[0] > 6 and dr[1] - ul[1] > 6, (kind, soft, dr, ul)
+            if kind == "title":
+                assert dr[0] > 2 and dr[1] > 2 and ul[0] < -2 and ul[1] < -2, (dr, ul)
+    solid, usual = frame(look | {"shadow_opacity": 1.0}, "solid"), frame(look, "usual")
+    peak = lambda img: int(np.percentile(img[..., 0][reddish(img)], 90))  # noqa: E731
+    print("red peaks: solid", peak(solid), "usual", peak(usual))
+    assert peak(solid) > 235 and peak(usual) < 215
+    with pytest.raises(Exception):
+        TextSpec(content="x", shadow_opacity=0)

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.259.0 — Drop shadows can fall any way, at any strength
+- With a title's or caption's shadow on, "Falls" picks down and right (as before), down and left, up and right, up and left, down or up. "Strength" goes from 10% to solid; 75% is the old look.
+- This works for sharp and soft shadows, on plain titles and on captions that highlight the spoken word. The preview matches.
+- Timeline: `text.shadow_dir` and `text.shadow_opacity` (0.1–1, default 0.75). "Apply this look to every title" and templates carry them.
+
 ## 1.258.2 — The fade at audio cuts can be longer
 - A "Cuts" menu next to the export loudness: no click (12 ms), soft (50 ms) or gentle (150 ms). It sets how softly the sound changes where one clip cuts straight to another. It is saved with the project and used by the export.
 - Timeline: `join_fade` (0.005–0.25 s, default 0.012).
