@@ -249,6 +249,36 @@ def test_the_subtitle_can_have_its_own_colour(c, ctx, tmp_path, monkeypatch):
     assert c.post(f"/api/v1/workspaces/{w}/projects/{pid}/thumbnail", json={"at": 1, "subtitle_color": "blue;x"}, headers=h).status_code == 422
 
 
+def test_the_text_can_line_up_left_or_right(c, ctx, tmp_path, monkeypatch):
+    """side=left puts both lines against the left side (left-aligned, 6% in), right against the right; the default is
+    centred, as before. On a real thumbnail the text's dark box covers the left part of the picture only, or the right."""
+    for side, ox in (("left", -0.44), ("right", 0.44), ("center", 0.0)):
+        specs = thumbnail.title_specs("Big news", "Episode 12", "bottom", side=side)
+        assert [(s.align, s.offset_x) for s in specs] == [(side, pytest.approx(ox))] * 2, side
+    assert thumbnail.title_specs("Big news")[0].align == "center"
+    if not mediatools.find_font():
+        pytest.skip("no font")
+    import numpy as np
+    from app import ratelimit
+    monkeypatch.setattr(ratelimit, "hit", lambda *a, **k: None)
+
+    def dark_columns(side):
+        r, f = thumb(c, ctx, tmp_path, at=1.0, title="NEWS", position="center", side=side)
+        assert r.status_code == 201, r.text
+        wd, ht = r.json()["width"], r.json()["height"]
+        raw = subprocess.run([FF, "-v", "error", "-i", str(f), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+        row = np.frombuffer(raw, np.uint8).reshape(ht, wd, 3)[ht // 2].astype(int)
+        cols = np.nonzero(row.max(axis=1) < 140)[0]   # the box darkens the picture behind the text
+        return cols.min() / wd, cols.max() / wd
+    left, right, mid = dark_columns("left"), dark_columns("right"), dark_columns("center")
+    print("text box spans", {"left": left, "right": right, "center": mid})
+    assert 0.03 < left[0] < 0.09 and left[1] < 0.5, left
+    assert 0.91 < right[1] < 0.97 and right[0] > 0.5, right
+    assert mid[0] > 0.2 and mid[1] < 0.8 and abs((mid[0] + mid[1]) / 2 - 0.5) < 0.05, mid
+    h, w, pid, _ = ctx
+    assert c.post(f"/api/v1/workspaces/{w}/projects/{pid}/thumbnail", json={"at": 1, "side": "middle"}, headers=h).status_code == 422
+
+
 def test_text_offset_moves_editor_text_too():
     from app.renderer import build_command
     from app.timeline import TextSpec

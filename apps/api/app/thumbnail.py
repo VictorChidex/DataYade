@@ -50,6 +50,7 @@ LINE = 1.2                            # line height, in font sizes
 GAP = 0.04                            # between the title block and the subtitle block, fraction of the picture height
 EDGE = 0.04                           # text blocks keep this far from the top and bottom edges
 WIDTH = 0.88                          # text lines use at most this much of the picture width
+SIDE = (1 - WIDTH) / 2                # left- or right-placed text keeps this far from that side
 
 # Approximate advance widths of the server font (Arial-like sans), in font sizes, so lines can be wrapped without a
 # font-measuring library. Rounded up a little: a line estimated to fit really fits.
@@ -111,12 +112,14 @@ def fit(text: str, size: int, smallest: int, max_lines: int, width: float, text_
 
 
 def title_specs(title: str, subtitle: str = "", position: str = "bottom", color: str = "#ffffff",
-                width: int = 1920, height: int = 1080, font: str = "", bold: bool = False, subtitle_color: str = "") -> list[TextSpec]:
+                width: int = 1920, height: int = 1080, font: str = "", bold: bool = False, subtitle_color: str = "",
+                side: str = "center") -> list[TextSpec]:
     """The thumbnail's text: a bold title and, if given, a smaller subtitle below it, both on a dark box. Long text wraps
     to fit the picture (title up to 3 lines, subtitle up to 2) and shrinks if it still does not fit. The block is
     centred on the usual top / middle / bottom line, nudged inwards when it would run off the picture. `font` is a title
     font key (GET /fonts, the font library or an uploaded font); lines are wrapped with its real letter widths.
-    `subtitle_color` colours the subtitle under a title (empty: the title's colour)."""
+    `subtitle_color` colours the subtitle under a title (empty: the title's colour). `side` (center / left / right) lines
+    the block up against that side, keeping SIDE from the edge."""
     title, subtitle = " ".join(title.split()), " ".join(subtitle.split())
     if not title and not subtitle:
         return []
@@ -138,15 +141,15 @@ def title_specs(title: str, subtitle: str = "", position: str = "bottom", color:
     out, top = [], centre - total / 2
     for body, sz, h, col in parts:
         out.append(TextSpec(content=body, size=sz, color=col, position=position, box=True, offset_y=round(top + h / 2 - anchor, 4),
-                            font=font, bold=bold))
+                            font=font, bold=bold, align=side, offset_x={"center": 0.0, "left": SIDE - 0.5, "right": 0.5 - SIDE}[side]))
         top += h + GAP
     return out
 
 
 def with_title(tl: Timeline, title: str, dur: float, subtitle: str = "", position: str = "bottom", color: str = "#ffffff",
-               font: str = "", bold: bool = False, subtitle_color: str = "") -> Timeline:
+               font: str = "", bold: bool = False, subtitle_color: str = "", side: str = "center") -> Timeline:
     """Add the title (and subtitle) on their own text track on top of everything."""
-    specs = title_specs(title, subtitle, position, color, tl.width, tl.height, font, bold, subtitle_color)
+    specs = title_specs(title, subtitle, position, color, tl.width, tl.height, font, bold, subtitle_color, side)
     if not specs:
         return tl
     clips = [Clip(id=f"thumb-title-{i + 1}", start=0, duration=max(dur, 0.1), text=s) for i, s in enumerate(specs)]
@@ -155,14 +158,14 @@ def with_title(tl: Timeline, title: str, dur: float, subtitle: str = "", positio
 
 def make_still(tl: Timeline, refs: dict[str, AssetRef], at: float, out_jpg: Path, workdir: Path, ffmpeg: str, font: str | None,
                encoder: str, enc_args: list[str], title: str = "", quality: int = 3, subtitle: str = "", position: str = "bottom",
-               color: str = "#ffffff", font_key: str = "", bold: bool = False, subtitle_color: str = "") -> None:
+               color: str = "#ffffff", font_key: str = "", bold: bool = False, subtitle_color: str = "", side: str = "center") -> None:
     """Write the frame at `at` seconds to out_jpg. Raises RuntimeError with FFmpeg's message on failure."""
     work = window_timeline(tl, at)
     seek = 0.0
     if work is None:                                # fallback: render from the start up to the moment and seek
         work, seek = tl, at
     if title.strip() or subtitle.strip():
-        work = with_title(work, title, max(work.total_duration(), SPAN), subtitle, position, color, font_key, bold, subtitle_color)
+        work = with_title(work, title, max(work.total_duration(), SPAN), subtitle, position, color, font_key, bold, subtitle_color, side)
     if work.total_duration() <= 0:
         # nothing on screen at that moment and no title: a plain black frame at the project's size
         r = subprocess.run([ffmpeg, "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c=black:s={tl.width}x{tl.height}", "-frames:v", "1",

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.255.0 — Thumbnail text on the left or right
+- The thumbnail maker's text can line up on the left or the right as well as in the centre, with the lines aligned to that side.
+- API: `side` (`center`, `left` or `right`) on POST /workspaces/{ws}/projects/{id}/thumbnail.
+
 ## 1.254.0 — Overshoot a little or a lot
 - A keyframe's move can overshoot a little (about 5% past the target), as before (about 10%) or a lot (about 20%), in the editor preview and the export. This works for clip moves and title turns.
 - Fixed: a project whose keyframes were saved with only some settings (possible through the API) made the editor page fail when the clip was selected. The editor now fills the left-out settings as the server does.

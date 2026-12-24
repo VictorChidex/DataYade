@@ -91,6 +91,7 @@ export default function Editor() {
   const [thumbTitle, setThumbTitle] = useState("");
   const [thumbSub, setThumbSub] = useState("");
   const [thumbPos, setThumbPos] = useState<"top" | "center" | "bottom">("bottom");
+  const [thumbSide, setThumbSide] = useState<"center" | "left" | "right">("center");
   const [thumbSizeKey, setThumbSizeKey] = useState("");   // "" = the project's own shape
   const [thumbColor, setThumbColor] = useState("#ffffff");
   const [thumbSubColor, setThumbSubColor] = useState("");   // the subtitle's own colour ("" = the title's)
@@ -270,7 +271,7 @@ export default function Editor() {
     setThumbBusy(true); setThumb(null);
     try {
       if (dirty && !(await save())) throw new Error("Could not save the project first");
-      const r = await api<{ id: string }>(`/workspaces/${ws}/projects/${id}/thumbnail`, { method: "POST", body: JSON.stringify({ at: Math.round(t * 100) / 100, title: thumbTitle.trim(), subtitle: thumbSub.trim(), position: thumbPos, color: thumbColor, subtitle_color: thumbSub.trim() ? thumbSubColor : "", font: thumbFont, bold: thumbBold, ...(thumbSizeKey ? { preset: thumbSizeKey } : {}) }) });
+      const r = await api<{ id: string }>(`/workspaces/${ws}/projects/${id}/thumbnail`, { method: "POST", body: JSON.stringify({ at: Math.round(t * 100) / 100, title: thumbTitle.trim(), subtitle: thumbSub.trim(), position: thumbPos, side: thumbSide, color: thumbColor, subtitle_color: thumbSub.trim() ? thumbSubColor : "", font: thumbFont, bold: thumbBold, ...(thumbSizeKey ? { preset: thumbSizeKey } : {}) }) });
       setThumb({ id: r.id, at: t }); loadAssets();
     } catch (e) { setThumb({ id: "", at: t, error: (e as Error).message }); }
     finally { setThumbBusy(false); }
@@ -807,6 +808,8 @@ export default function Editor() {
               {(thumbTitle.trim() || thumbSub.trim()) && <div className="mb-2 flex items-center gap-2">
                 <select aria-label="Text position" className="rounded border border-line bg-raised px-1 py-0.5" value={thumbPos} onChange={e => setThumbPos(e.target.value as typeof thumbPos)}>
                   <option value="top">Text at top</option><option value="center">Text in middle</option><option value="bottom">Text at bottom</option></select>
+                <select aria-label="Text side" className="rounded border border-line bg-raised px-1 py-0.5" value={thumbSide} onChange={e => setThumbSide(e.target.value as typeof thumbSide)}>
+                  <option value="left">Left</option><option value="center">Centred</option><option value="right">Right</option></select>
                 <label className="flex items-center gap-1 text-mute">Colour <input aria-label="Text colour" type="color" className="h-6 w-8 cursor-pointer rounded border border-line bg-raised" value={thumbColor} onChange={e => setThumbColor(e.target.value)} /></label>
                 {thumbSub.trim() && <label className="flex items-center gap-1 text-mute" title="The subtitle's own colour">Subtitle <input aria-label="Subtitle colour" type="color" className="h-6 w-8 cursor-pointer rounded border border-line bg-raised" value={thumbSubColor || thumbColor} onChange={e => setThumbSubColor(e.target.value)} />
                   {thumbSubColor && <button type="button" className="text-xs underline" onClick={() => setThumbSubColor("")} title="Use the title's colour for the subtitle">same as title</button>}</label>}

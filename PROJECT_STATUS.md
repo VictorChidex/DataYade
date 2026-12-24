@@ -63,6 +63,12 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Thumbnail text on the left or right (v1.255.0)
+- **How:** `ThumbIn.side` goes to `title_specs`, which gives each line `align=side` and `offset_x` ±0.44, so the text's edge sits `SIDE` (6%) in from that side, inside the usual 88% line width. A "Text side" select (Left / Centred / Right) sits next to "Text position".
+- **Checked:**
+  - Test on real thumbnails: the text box spans about 4–26% of the width for left, 74–95% for right, and 39–61% centred. A bad side gives 422.
+  - In the browser: "Left" with "Text at top" made a portrait thumbnail with "BIG NEWS" and its subtitle lined up on the left.
+
 ## Overshoot a little or a lot (v1.254.0)
 - **How:** `back_small` and `back_big` are "ease out back" curves like `back`, with constants 1.1653 and 2.59239 (worked out so they peak at 1.05 and 1.20). They're in renderer.CURVES and BACK, and in the editor's `curveAt`. The move-shape lists show "Overshoot a little", "Overshoot" and "Overshoot a lot".
 - **Fixed:** `normalize` fills a keyframe's left-out opacity, scale, x and y (1, 1, 0, 0) as the server does. Keyframes written through the API with only `t` and `x` had crashed the editor's keyframe list (`toFixed` of undefined).

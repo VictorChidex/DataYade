@@ -2398,6 +2398,17 @@
       "description": "Picture size, e.g. 720p or vertical-1080. Default: the project's own shape, scaled so the short side is at most 720 px",
       "title": "Preset"
      },
+     "side": {
+      "default": "center",
+      "description": "Which side the text lines up against",
+      "enum": [
+       "center",
+       "left",
+       "right"
+      ],
+      "title": "Side",
+      "type": "string"
+     },
      "subtitle": {
       "default": "",
       "maxLength": 160,
