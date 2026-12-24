@@ -63,6 +63,13 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## The speed ramp remembers its curve and "All tracks follow" (v1.257.1)
+- **How:** two new preferences, `rampCurve` (linear / smooth / in / out) and `rampAll`, applied when the account's preferences arrive and saved with the others.
+- **Checked:**
+  - Tests: defaults (even, off), and bad values falling back.
+  - In the browser: choosing "change early" and ticking "All tracks follow" saved both to the account, and both were back after a reload. The test account was then reset.
+- **Docs:** five KNOWN_ISSUES entries (silence settings, media filter and sort, project sort, timeline follow, the Chapters switch) still said "remembered per browser". They now say they follow the account.
+
 ## Thumbnail outline and shadow in any colour (v1.257.0)
 - **How:** `ThumbIn.edge_color` goes to `thumbnail.edged`, which puts it in the chosen look's outline or shadow colour (the box look ignores it). With Outline or Soft shadow chosen, a colour picker appears next to "Text look". Its value is the `thumbEdge` preference.
 - **Checked:**

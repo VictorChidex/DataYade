@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.257.1 — The speed ramp remembers its curve and "All tracks follow"
+- The speed ramp keeps its curve (even, ease, change late or early) and its "All tracks follow" choice between visits, on your account. The number of steps still depends on the clip, so it isn't kept.
+- Docs: five known-issue entries still said settings were "remembered per browser". They follow the account since v1.251.0 and now say so.
+
 ## 1.257.0 — Thumbnail outline and shadow in any colour
 - The thumbnail text's outline or shadow can be any colour (for example yellow text with a red outline). The colour is remembered with the panel's other choices.
 - API: `edge_color` (`#rrggbb`, default black) on POST /workspaces/{ws}/projects/{id}/thumbnail.
