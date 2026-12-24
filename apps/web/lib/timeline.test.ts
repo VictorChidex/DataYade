@@ -604,6 +604,16 @@ test("rampSpeed: smooth curve eases in and out, and more steps make more pieces"
   assert.ok(smo[0] < lin[0] && smo[9] > lin[9], "smooth starts slower and finishes faster-settled: closer to the end values at both ends");
   assert.ok(smo[0] - 1 < lin[0] - 1 && 3 - smo[9] < 3 - lin[9], "ends sit closer to the start and target speeds");
   for (let i = 0; i < 10; i++) assert.ok(Math.abs(smo[i] + smo[9 - i] - 4) < 0.001, "symmetric around the middle speed");
+  const late = T.rampSpeed(tl, id, 3, 10, "in").tracks[0].clips.sort((a, b) => a.start - b.start).map(c => c.speed);
+  const early = T.rampSpeed(tl, id, 3, 10, "out").tracks[0].clips.sort((a, b) => a.start - b.start).map(c => c.speed);
+  assert.equal(late[0], 1.0003, "late: holds near the start speed (0.05³ of the change)");
+  assert.ok(late[4] < 1.2 && late[9] > 2.7, "and changes mostly at the end");
+  assert.ok(early[0] > 1.27 && early[5] > 2.7, "early: changes mostly at the start");
+  for (const sp of [late, early]) for (let i = 1; i < 10; i++) assert.ok(sp[i] > sp[i - 1], "still rising");
+  for (const curve of ["in", "out"] as const) {
+    const ps = T.rampSpeed(tl, id, 3, 10, curve).tracks[0].clips;
+    assert.ok(Math.abs(ps.reduce((n, c) => n + c.duration * c.speed, 0) - 20) < 0.05, "the same source");
+  }
   const fine = T.rampSpeed(tl, id, 3, 20, "smooth").tracks[0].clips;
   assert.equal(fine.length, 20);
   assert.ok(Math.abs(fine.reduce((n, c) => n + c.duration * c.speed, 0) - 20) < 0.05, "same source whatever the steps");

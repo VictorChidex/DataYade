@@ -1377,7 +1377,8 @@ export const RAMP_STEPS = 10;
  * faster (or slower) than the last, so the motion eases in or out. Every piece is an ordinary clip (preview, trim, render and
  * captions all keep working). `curve` "smooth" eases in and out instead of changing speed at a constant rate; more `steps` look smoother. The timeline length changes, so later clips on the same track move to follow. One undo step.
  */
-export type RampCurve = "linear" | "smooth";
+/** How a speed ramp spreads its change: evenly, eased in and out, mostly late ("in": holds, then changes) or mostly early ("out"). */
+export type RampCurve = "linear" | "smooth" | "in" | "out";
 export function rampSpeed(tl: Timeline, id: string, to: number, steps = RAMP_STEPS, curve: RampCurve = "linear"): Timeline {
   const f = findClip(tl, id);
   if (!f || f.track.locked || f.clip.text || f.clip.reverse || f.clip.freeze) return tl;
@@ -1398,7 +1399,7 @@ export function rampSpeed(tl: Timeline, id: string, to: number, steps = RAMP_STE
   let at = c.start;
   pieces.forEach((pid, i) => {
     const p = findClip(cur, pid)!.clip;
-    const f0 = (i + 0.5) / steps, frac = curve === "smooth" ? f0 * f0 * (3 - 2 * f0) : f0;   // smooth = eases in and out (slow start, slow finish)
+    const f0 = (i + 0.5) / steps, frac = curveAt(curve, f0);   // the keyframe curves: smooth eases in and out, in changes late, out early
     const v = Math.min(4, Math.max(0.25, Math.round((s0 + (s1 - s0) * frac) * 10000) / 10000));
     const nd = r3((p.duration * (p.speed || 1)) / v);
     spec.set(pid, { speed: v, start: r3(at), duration: nd });

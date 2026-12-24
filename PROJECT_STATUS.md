@@ -63,6 +63,12 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Speed ramps that change late or early (v1.248.0)
+- **How:** `RampCurve` gains "in" (change late) and "out" (change early). `rampSpeed` takes each piece's share from `curveAt`, the keyframe curves, so smooth is the same smoothstep as before. The Ramp curve list has the two new choices.
+- **Checked:**
+  - Tests: late holds at 1.0003 for the first piece and ends above 2.7, early is past 2.7 by the sixth piece, both keep rising, and the source used stays the same.
+  - In the browser: "Change late" from 1× to 2× on a clip made 10 pieces at 1.00, 1.00, 1.02, 1.04, 1.09, 1.17, 1.27, 1.42, 1.61 and 1.86.
+
 ## Boxed spoken-word captions keep their effects (v1.247.0)
 - **How:** when a boxed caption has a glow, 3D sides or a soft shadow, each moment gets the box alone first, on the lowest layer: style `c{k}` with see-through letters, faded and turned like the caption. The glow, sides, soft shadow and caption are then drawn with a second, box-free style, `c{k}n` (the outline and the sharp shadow are as without a box). A plain boxed caption is still one event.
 - **Still not done:** line spacing under a box (one box per line would differ from the preview's single box).

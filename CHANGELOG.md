@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.248.0 — Speed ramps that change late or early
+- A speed ramp can now change late (hold the speed, then go) or early (go, then hold), as well as evenly or eased in and out. These use the same curves as keyframe moves.
+
 ## 1.247.0 — Boxed spoken-word captions keep their effects
 - A caption that highlights the spoken word and has a background box now keeps its glow, 3D sides and soft shadow in the export, drawn over the box as the preview shows. Only line spacing is still dropped under a box, and the panel's note now says just that.
 

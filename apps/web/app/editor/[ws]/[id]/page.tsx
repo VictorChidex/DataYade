@@ -1161,7 +1161,8 @@ export default function Editor() {
                 </div>
                 <div className="flex items-center gap-1">
                   <select aria-label="Ramp curve" className="min-w-0 flex-1 rounded border border-line bg-raised p-1" value={rampCurve} onChange={e => setRampCurve(e.target.value as T.RampCurve)}>
-                    <option value="linear">Even change</option><option value="smooth">Ease in and out</option></select>
+                    <option value="linear">Even change</option><option value="smooth">Ease in and out</option>
+                    <option value="in">Change late (hold, then go)</option><option value="out">Change early (go, then hold)</option></select>
                   <select aria-label="Ramp steps" className="min-w-0 flex-1 rounded border border-line bg-raised p-1" value={rampSteps} onChange={e => setRampSteps(+e.target.value)}>
                     <option value={10}>10 steps</option><option value={20}>20 steps (smoother)</option></select>
                 </div></>)}
