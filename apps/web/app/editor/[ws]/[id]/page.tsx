@@ -8,7 +8,7 @@ import BookendsBox from "@/components/BookendsBox";
 import CaptionsPanel from "@/components/CaptionsPanel";
 import SilencePanel from "@/components/SilencePanel";
 import { uploadFile } from "@/lib/upload";
-import { addCaptionTrack, CAPTION_STYLES, HIGHLIGHTS } from "@/lib/captions";
+import { addCaptionTrack, CAPTION_STYLES, CAPTION_STYLE_KEYS, encodeCaptionStyle, HIGHLIGHTS } from "@/lib/captions";
 import { cleanArtist, DEFAULT_PREFS, LOUDNESS_TARGETS, savePrefs, setPrefsPusher, SNAP_DISTANCES, syncPrefsFromAccount } from "@/lib/prefs";
 import { SHORTCUT_GROUPS } from "@/lib/shortcuts";
 import { TagEditor } from "@/components/TagEditor";
@@ -724,16 +724,16 @@ export default function Editor() {
     // the account's preferences first (they follow the person between browsers), then saving resumes; until they arrive
     // nothing is saved, so this browser's older copy can't overwrite the account's
     const put = (prefs: Record<string, unknown>) => api("/auth/me/editor-prefs", { method: "PUT", body: JSON.stringify(prefs) });
-    syncPrefsFromAccount(Object.keys(CAPTION_STYLES), () => api("/auth/me/editor-prefs"), put).then(p => { if (!live) return; setPrefsPusher(put); setSnapOn(p.snap); setSnapPx(p.snapPx); setCutAll(p.cutAll); setPps(p.pps); setFollowOn(p.follow); setFollowCentre(p.follow && p.followCentre); setWithChapters(p.chapters); setLoudness(p.loudness); setArtist(p.artist); if (isMediaSort(p.mediaSort)) setMs(p.mediaSort); if (isMediaFilter(p.mediaFilter)) setMk(p.mediaFilter);
+    syncPrefsFromAccount(CAPTION_STYLE_KEYS, () => api("/auth/me/editor-prefs"), put).then(p => { if (!live) return; setPrefsPusher(put); setSnapOn(p.snap); setSnapPx(p.snapPx); setCutAll(p.cutAll); setPps(p.pps); setFollowOn(p.follow); setFollowCentre(p.follow && p.followCentre); setWithChapters(p.chapters); setLoudness(p.loudness); setArtist(p.artist); if (isMediaSort(p.mediaSort)) setMs(p.mediaSort); if (isMediaFilter(p.mediaFilter)) setMk(p.mediaFilter);
       setThumbPos(p.thumbPos as typeof thumbPos); setThumbSide(p.thumbSide as typeof thumbSide); setThumbLook(p.thumbLook as typeof thumbLook);
       setThumbColor(p.thumbColor); setThumbSubColor(p.thumbSubColor); setThumbBold(p.thumbBold); setThumbEdge(p.thumbEdge);
       setRampCurve(p.rampCurve as T.RampCurve); setRampAll(p.rampAll);
       if (!p.thumbFont || !isLibrary(p.thumbFont)) setThumbFont(p.thumbFont); if (T.THUMB_SIZES.some(s => s.key === p.thumbSize)) setThumbSizeKey(p.thumbSize);
       setPrefsLoaded(true); });
     return () => { live = false; setPrefsPusher(null); }; }, []);
-  useEffect(() => { if (prefsLoaded) savePrefs({ rampCurve, rampAll, thumbPos, thumbSide, thumbLook, thumbEdge, thumbColor, thumbSubColor, thumbBold, thumbSize: thumbSizeKey, thumbFont: isLibrary(thumbFont) ? "" : thumbFont }, Object.keys(CAPTION_STYLES)); },
+  useEffect(() => { if (prefsLoaded) savePrefs({ rampCurve, rampAll, thumbPos, thumbSide, thumbLook, thumbEdge, thumbColor, thumbSubColor, thumbBold, thumbSize: thumbSizeKey, thumbFont: isLibrary(thumbFont) ? "" : thumbFont }, CAPTION_STYLE_KEYS); },
     [prefsLoaded, rampCurve, rampAll, thumbPos, thumbSide, thumbLook, thumbEdge, thumbColor, thumbSubColor, thumbBold, thumbSizeKey, thumbFont]);
-  useEffect(() => { if (prefsLoaded) savePrefs({ snap: snapOn, snapPx, cutAll, pps, follow: followOn, followCentre, chapters: withChapters, loudness, artist: artist.trim() }, Object.keys(CAPTION_STYLES)); }, [prefsLoaded, snapOn, snapPx, cutAll, pps, followOn, followCentre, withChapters, loudness, artist]);
+  useEffect(() => { if (prefsLoaded) savePrefs({ snap: snapOn, snapPx, cutAll, pps, follow: followOn, followCentre, chapters: withChapters, loudness, artist: artist.trim() }, CAPTION_STYLE_KEYS); }, [prefsLoaded, snapOn, snapPx, cutAll, pps, followOn, followCentre, withChapters, loudness, artist]);
   const snapRef = useRef(true); snapRef.current = snapOn;
   const snapPxRef = useRef(snapPx); snapPxRef.current = snapPx;
   const [guide, setGuide] = useState<number | null>(null);
@@ -927,10 +927,10 @@ export default function Editor() {
               try { await api(`/workspaces/${ws}/assets/${id}/folder`, { method: "PUT", body: JSON.stringify({ folder }) }); setMsg(`Moved ${a.filename} to ${folder || "No folder"}`); loadAssets(); } catch (x) { setMsg((x as Error).message); } } : undefined} />
           {(assets.length > 1 || mk !== "all" || !!mq) && (<div className="mb-2 flex gap-1">
             <input aria-label="Search media" type="search" value={mq} onChange={e => setMq(e.target.value)} placeholder="Search media" className="min-w-0 flex-1 rounded border border-line bg-raised px-2 py-1 text-xs" />
-            <select aria-label="Filter media" value={mk} onChange={e => { if (isMediaFilter(e.target.value)) { setMk(e.target.value); savePrefs({ mediaFilter: e.target.value }, Object.keys(CAPTION_STYLES)); } }} className="rounded border border-line bg-raised px-1 py-1 text-xs">
+            <select aria-label="Filter media" value={mk} onChange={e => { if (isMediaFilter(e.target.value)) { setMk(e.target.value); savePrefs({ mediaFilter: e.target.value }, CAPTION_STYLE_KEYS); } }} className="rounded border border-line bg-raised px-1 py-1 text-xs">
               {(Object.keys(MEDIA_FILTER_LABELS) as MediaFilter[]).map(k => <option key={k} value={k}>{MEDIA_FILTER_LABELS[k]}</option>)}</select>
           </div>)}
-          {assets.length > 1 && <select aria-label="Sort media" value={ms} onChange={e => { if (isMediaSort(e.target.value)) { setMs(e.target.value); savePrefs({ mediaSort: e.target.value }, Object.keys(CAPTION_STYLES)); } }} className="mb-2 w-full rounded border border-line bg-raised px-1 py-1 text-xs">
+          {assets.length > 1 && <select aria-label="Sort media" value={ms} onChange={e => { if (isMediaSort(e.target.value)) { setMs(e.target.value); savePrefs({ mediaSort: e.target.value }, CAPTION_STYLE_KEYS); } }} className="mb-2 w-full rounded border border-line bg-raised px-1 py-1 text-xs">
             {(Object.keys(MEDIA_SORT_LABELS) as MediaSort[]).map(k => <option key={k} value={k}>{MEDIA_SORT_LABELS[k]}</option>)}</select>}
           <ul className="space-y-1">
             {sortAssets(filterAssets(inFolder(assets, validFolder(assets, mf)), mq, mk), ms).map(a => (
@@ -948,7 +948,7 @@ export default function Editor() {
                 <button className="rounded bg-accent/20 px-1.5 text-accent hover:bg-accent hover:text-black" title="Add at playhead" onClick={() => addAsset(a)}>+</button>
               </li>))}
             {!assets.length && <li className="text-xs text-mute">Upload media to begin.</li>}
-            {!!assets.length && !filterAssets(inFolder(assets, validFolder(assets, mf)), mq, mk).length && <li className="text-xs text-mute" data-testid="no-media-match">{validFolder(assets, mf) === ALL_FOLDERS ? noMatchText(mq, mk) : "Nothing here in this folder."} <button className="text-accent hover:underline" onClick={() => { setMq(""); setMk("all"); savePrefs({ mediaFilter: "all" }, Object.keys(CAPTION_STYLES)); chooseMf(ALL_FOLDERS); }}>Show all media ({assets.length})</button></li>}
+            {!!assets.length && !filterAssets(inFolder(assets, validFolder(assets, mf)), mq, mk).length && <li className="text-xs text-mute" data-testid="no-media-match">{validFolder(assets, mf) === ALL_FOLDERS ? noMatchText(mq, mk) : "Nothing here in this folder."} <button className="text-accent hover:underline" onClick={() => { setMq(""); setMk("all"); savePrefs({ mediaFilter: "all" }, CAPTION_STYLE_KEYS); chooseMf(ALL_FOLDERS); }}>Show all media ({assets.length})</button></li>}
           </ul>
           <BookendsBox ws={ws} assets={assets} canEdit={canTag} onAdd={(intro, outro) => {
             const r = T.addBookends(presentRef.current, intro, outro);
@@ -1181,6 +1181,8 @@ export default function Editor() {
                     })()}
                   </div>
                   {selInfo.track.clips.length > 1 && <button className={btn + " w-full"} title="Gives every title on this track the same font, size, colour, position, box and word highlight as this one. The words stay as they are." onClick={() => { commit(T.restyleTrack(h.present, id)); setMsg(`Applied this look to ${selInfo.track.clips.length} titles`); }}>Apply this look to all {selInfo.track.clips.length} titles on the track</button>}
+                  <button className={btn + " w-full"} title="Saves this title's size, colours, position, box, outline, shadow and font to your account as a caption style of your own: 'My style' in the captions panel"
+                    onClick={() => { savePrefs({ captionMine: encodeCaptionStyle(tx), captionStyle: "mine" }, CAPTION_STYLE_KEYS); setMsg("Saved as your caption style: choose “My style” when adding captions"); }}>Save as my caption style</button>
                 </div>); })()}
               {!selInfo.clip.text && <>
               <label className="block">Speed

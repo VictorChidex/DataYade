@@ -240,3 +240,30 @@ export const CAPTION_STYLES: Record<string, { label: string; style: Pick<T.TextS
   outlined: { label: "Outlined (white, black outline, no box)", style: { size: 56, color: "#ffffff", position: "bottom", box: false, outline: 4, outline_color: "#000000", shadow: 0 } },
   pop: { label: "Pop (yellow, outline and shadow)", style: { size: 64, color: "#ffe600", position: "bottom", box: false, outline: 5, outline_color: "#000000", shadow: 4 } },
 };
+
+/** Every caption style key the panel can choose: the presets, plus "mine" (a title's look saved to the account). */
+export const CAPTION_STYLE_KEYS = [...Object.keys(CAPTION_STYLES), "mine"];
+
+/** The look of a caption style of your own, saved as one short line in the editor preferences (the account keeps each
+ *  setting under 200 characters): size, colours, place, box, outline, shadow and font. */
+export type MyCaptionStyle = Pick<T.TextSpec, "size" | "color" | "position" | "box" | "outline" | "outline_color" | "shadow" | "shadow_color" | "font" | "bold" | "italic" | "box_color" | "box_opacity">;
+const HEX = /^#[0-9a-f]{6}$/;
+export function encodeCaptionStyle(tx: T.TextSpec): string {
+  const hex = (c: string | undefined, d: string) => (c && HEX.test(c.toLowerCase()) ? c.toLowerCase() : d);
+  return ["c1", Math.round(tx.size), hex(tx.color, "#ffffff"), tx.position, tx.box ? 1 : 0, Math.round(tx.outline ?? 0), hex(tx.outline_color, "#000000"),
+    Math.round(tx.shadow ?? 0), hex(tx.shadow_color, "#000000"), tx.font ?? "", tx.bold ? 1 : 0, tx.italic ? 1 : 0, hex(tx.box_color, "#000000"),
+    Math.round((tx.box_opacity ?? 0.55) * 100) / 100].join("|");
+}
+/** Read a saved style back, or null when it is missing or not one this editor wrote (every part is checked). */
+export function decodeCaptionStyle(s: string | undefined | null): MyCaptionStyle | null {
+  const p = (s ?? "").split("|");
+  if (p.length !== 14 || p[0] !== "c1") return null;
+  const [, size, color, position, box, outline, oc, shadow, sc, font, bold, italic, bc, bo] = p;
+  const n = (v: string, lo: number, hi: number) => (/^\d+(\.\d+)?$/.test(v) && +v >= lo && +v <= hi ? +v : null);
+  const pos = ["top", "center", "bottom"].includes(position) ? position as T.TextSpec["position"] : null;
+  const vals = [n(size, 8, 400), n(outline, 0, 20), n(shadow, 0, 12), n(bo, 0, 1)];
+  if (!pos || vals.some(v => v === null) || ![color, oc, sc, bc].every(c => HEX.test(c)) || !/^((gf|up)-[a-z0-9_-]+|[a-z0-9]*)$/.test(font) || font.length > 40
+    || !["0", "1"].includes(box) || !["0", "1"].includes(bold) || !["0", "1"].includes(italic)) return null;
+  return { size: vals[0]!, color, position: pos, box: box === "1", outline: vals[1]!, outline_color: oc, shadow: vals[2]!, shadow_color: sc,
+    font, bold: bold === "1", italic: italic === "1", box_color: bc, box_opacity: vals[3]! };
+}

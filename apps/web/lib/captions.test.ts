@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import * as T from "./timeline.ts";
 import { addCaptionTrack, captionsForClip, lineCaptions, CAPTION_STYLES, splitText, wordCaptions, alignWords, wordCutRanges, wordsInClip, wordOnTimeline, wordAt, findWords, bareWord } from "./captions.ts";
 import type { Word } from "./captions.ts";
+import * as C from "./captions.ts";
 
 const COLOR = /^#[0-9a-fA-F]{6}$/;
 const base = () => T.addClip(T.emptyTimeline(), "V1", { asset_id: "a", start: 0, duration: 10, in_point: 0, speed: 1, volume: 1, muted: false });
@@ -234,3 +235,16 @@ test("full-line captions can be timed word by word: one per transcript line, spl
   assert.deepEqual(lineCaptions(segs, words, { ...clip, reverse: true }), []);
 });
 
+
+test("a title's look can be saved as your own caption style and read back, in one short checked line", () => {
+  const tx = { content: "Hello", size: 64.4, color: "#FFE600", position: "center" as const, box: false, outline: 5, outline_color: "#000000", shadow: 4,
+    shadow_color: "#112233", font: "gf-roboto", bold: true, italic: false, box_color: "#000000", box_opacity: 0.555 };
+  const line = C.encodeCaptionStyle(tx);
+  assert.equal(line, "c1|64|#ffe600|center|0|5|#000000|4|#112233|gf-roboto|1|0|#000000|0.56");
+  assert.ok(line.length <= 200);
+  assert.deepEqual(C.decodeCaptionStyle(line), { size: 64, color: "#ffe600", position: "center", box: false, outline: 5, outline_color: "#000000", shadow: 4,
+    shadow_color: "#112233", font: "gf-roboto", bold: true, italic: false, box_color: "#000000", box_opacity: 0.56 });
+  for (const bad of ["", "c2|64", line.replace("center", "middle"), line.replace("#ffe600", "red"), line.replace("|64|", "|9999|"), line.replace("gf-roboto", "../x")])
+    assert.equal(C.decodeCaptionStyle(bad), null, bad);
+  assert.ok(C.CAPTION_STYLE_KEYS.includes("mine") && C.CAPTION_STYLE_KEYS.includes("classic"));
+});

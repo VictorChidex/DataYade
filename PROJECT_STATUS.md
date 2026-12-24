@@ -63,6 +63,16 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## A caption style of your own (v1.260.3)
+- **How:**
+  - `encodeCaptionStyle` writes the title's look as one short line (`c1|size|colour|position|box|…`), well under the account's 200-character limit for a preference. It is saved as `captionMine`, with `captionStyle` set to "mine".
+  - `decodeCaptionStyle` checks every part (numbers in range, #rrggbb colours, a known position, a valid font key). Anything else is ignored.
+  - "mine" is a valid caption style everywhere the editor reads preferences (`CAPTION_STYLE_KEYS`). The captions panel falls back to Classic when nothing valid is saved.
+- **Checked:**
+  - Web tests: the line round-trips. Bad versions, positions, colours, sizes and font keys are refused. The preference test lists the new key.
+  - In the browser: "Save as my caption style" on the Tint check title saved `c1|72|#ffffff|bottom|1|0|#000000|8|…` to the account. In another project, the captions panel for a transcribed voice clip opened on "My style". "Add captions to timeline" made 2 captions at size 72 with box and shadow 8, where Classic gives 44.
+  - The test account's caption settings were put back afterwards.
+
 ## Each silence can leave its own pause (v1.260.2)
 - **How:** `leaveEach(ranges, leaves, leave, speed)` applies `leavePause` to each pause with its own amount, or the shared one. The silence panel keeps the per-pause choices by list position and clears them when the list is found again or the clip changes.
 - **Checked:**
