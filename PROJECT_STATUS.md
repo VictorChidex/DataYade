@@ -63,6 +63,12 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## The fill-frame pan can start and stop smoothly (v1.258.1)
+- **How:** with `focus_ease`, `cover_focus` passes the clip's progress through `CURVES["smooth"]` (smoothstep), and the editor's `coverFocus` uses the same curve.
+- **Checked:**
+  - Test on real thumbnails at 0.6 s of a 2 s pan: the red/green edge sits at 440 px steady and 640 px eased, against 438 and 634 worked out. A web test covers the preview.
+  - In the browser: at 0.80 s of the 3 s clip, ticking "Smooth start and stop" moved the preview's focus from 26.7% to 17.5%, the smooth curve's value, and saved `focus_ease`.
+
 ## Fill frame can pan across the clip (v1.258.0)
 - **How:** `renderer.cover_focus` turns the focus into crop expressions of the clip's own time: `a + (b - a) * clip(t / duration, 0, 1)`, quoted in the graph. It stays a plain number when there is no end point. The editor's `coverFocus` moves the preview's object-position the same way.
   - Thumbnails: a panning clip that started before the chosen moment can't be shifted to start there, so it is rendered from the start and seeked.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.258.1 — The fill-frame pan can start and stop smoothly
+- "Smooth start and stop" eases the pan in and out, with the same smooth curve as keyframes, instead of a steady speed.
+- Timeline: `fx.focus_ease`.
+
 ## 1.258.0 — Fill frame can pan across the clip
 - With "Fill frame", tick "Pan to another focus by the end" and choose an end focus. The kept part of the picture moves there at a steady speed across the clip, a slow pan often called a Ken Burns effect. The preview and the export match.
 - Timeline: `fx.focus_x_end` and `fx.focus_y_end` (0–1, or none for a still focus).

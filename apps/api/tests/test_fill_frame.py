@@ -202,3 +202,29 @@ def test_the_focus_can_pan_across_the_clip(c, ctx, monkeypatch):
     assert seen[1.9][2] > 200 and seen[1.9][0] < 60, "near the end: the blue right part"
     with pytest.raises(ValidationError):
         Fx(fit="cover", focus_x_end=1.5)
+
+
+def test_the_pan_can_start_and_stop_smoothly(c, ctx, monkeypatch):
+    """focus_ease uses the smooth curve: 30% of the way through the clip the steady pan is 30% across, the eased one only
+    21.6%, so the red/green edge of the picture sits further right in the eased frame."""
+    from app import ratelimit
+    from app.renderer import CURVES, cover_focus
+    monkeypatch.setattr(ratelimit, "hit", lambda *a, **k: None)
+    assert CURVES["smooth"].format(u="clip(t/2.0000,0,1)") in cover_focus(Fx(fit="cover", focus_x=0, focus_x_end=1, focus_ease=True), 2)[0]
+    h, w, aid, d = ctx
+    seen = {}
+    for ease in (False, True):
+        tl = Timeline(width=1080, height=1920, tracks=[Track(id="V1", kind="video", clips=[
+            Clip(id="a", asset_id=aid, start=0, duration=2, fx=Fx(fit="cover", focus_x=0.0, focus_x_end=1.0, focus_ease=ease))])])
+        pr = c.post(f"/api/v1/workspaces/{w}/projects", json={"name": f"ease{ease}"}, headers=h).json()
+        c.patch(f"/api/v1/workspaces/{w}/projects/{pr['id']}", json={"document": tl.model_dump(), "base_revision": pr["revision"]}, headers=h)
+        r = c.post(f"/api/v1/workspaces/{w}/projects/{pr['id']}/thumbnail", json={"at": 0.6, "preset": "vertical-1080"}, headers=h)
+        assert r.status_code == 201, r.text
+        f = d / f"ease{ease}.jpg"
+        f.write_bytes(c.get(f"/api/v1/workspaces/{w}/assets/{r.json()['id']}/content", headers=h).content)
+        # where the red/green edge is: the frame is 1080 wide and shows a 1080-wide window of the 3413-wide scaled picture
+        row = [pixel(f, x, 960) for x in range(0, 1080, 20)]
+        seen[ease] = next((x * 20 for x, p in enumerate(row) if p[1] > 128), 1080)
+    print("red/green edge at 0.6 s: steady", seen[False], "eased", seen[True])
+    # steady: 30% across (offset 0.3*2333=700, edge at 1138-700=438); eased: 21.6% (offset 504, edge at 634)
+    assert abs(seen[False] - 438) < 40 and abs(seen[True] - 634) < 40, seen

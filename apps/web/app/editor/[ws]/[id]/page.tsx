@@ -1653,6 +1653,7 @@ function FxPanel(p: { clip: T.Clip; playheadLocal: number; btn: string; onFx: (x
         {(fx.focus_x_end != null || fx.focus_y_end != null) && <>
           {slider("End focus left ↔ right", fx.focus_x_end ?? fx.focus_x, 0, 1, 0.01, n => p.onFx({ focus_x_end: n }))}
           {slider("End focus top ↔ bottom", fx.focus_y_end ?? fx.focus_y, 0, 1, 0.01, n => p.onFx({ focus_y_end: n }))}
+          <label className="flex items-center gap-2"><input type="checkbox" aria-label="Smooth start and stop of the pan" checked={!!fx.focus_ease} onChange={e => p.onFx({ focus_ease: e.target.checked })} /> Smooth start and stop</label>
         </>}
         <div className="text-mute">Choose which part of the picture stays in view, and if you like a second part to move to at a steady speed by the clip's end. Only has an effect when the clip's shape differs from the canvas.</div>
       </>}

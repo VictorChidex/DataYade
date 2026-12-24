@@ -1543,3 +1543,10 @@ test("a filled clip's focus can pan at a steady speed to its end point, as the e
   assert.deepEqual(T.coverFocus(fx, 5, 2), { x: 1, y: 0.5 }, "held at the end point");
   assert.deepEqual(T.coverFocus({ focus_x: 0.3, focus_y: 0.7 }, 1, 2), { x: 0.3, y: 0.7 }, "no end point: still");
 });
+
+test("the pan can start and stop smoothly: the keyframes' smooth curve, as the export does", () => {
+  const fx = { focus_x: 0, focus_y: 0.5, focus_x_end: 1, focus_ease: true };
+  assert.equal(T.coverFocus(fx, 0.5, 2).x, T.curveAt("smooth", 0.25), "a quarter in: only about 16% of the way");
+  assert.equal(T.coverFocus(fx, 1, 2).x, 0.5, "half-way is still half-way");
+  assert.equal(T.coverFocus({ ...fx, focus_ease: false }, 0.5, 2).x, 0.25);
+});

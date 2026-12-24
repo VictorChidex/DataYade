@@ -1139,9 +1139,12 @@ def prepare_reversed(tl: Timeline, refs: dict[str, AssetRef], ffmpeg: str, workd
 
 
 def cover_focus(fx, dur: float) -> tuple[str, str]:
-    """The focus point of a filled clip as crop expressions of the clip's own time t: still, or moving at a steady speed
-    from focus_x/y to focus_x_end/y_end across the clip (a slow pan). The editor's preview (`coverFocus`) matches."""
+    """The focus point of a filled clip as crop expressions of the clip's own time t: still, or moving from focus_x/y to
+    focus_x_end/y_end across the clip (a slow pan), at a steady speed or, with focus_ease, starting and stopping smoothly
+    (the keyframes' smooth curve). The editor's preview (`coverFocus`) matches."""
     u = f"clip(t/{max(dur, 0.001):.4f},0,1)"
+    if fx.focus_ease:
+        u = CURVES["smooth"].format(u=u)
     def one(a: float, b: float | None) -> str:
         return f"{a:.4f}" if b is None or abs(b - a) < 1e-6 else f"({a:.4f}+({b - a:.4f})*{u})"
     return one(fx.focus_x, fx.focus_x_end), one(fx.focus_y, fx.focus_y_end)
