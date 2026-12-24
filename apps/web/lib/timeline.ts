@@ -331,7 +331,7 @@ export type Fx = { brightness: number; contrast: number; saturation: number; blu
 export const DEFAULT_FX: Fx = { brightness: 0, contrast: 1, saturation: 1, blur: 0, rotate: 0, flip_h: false, flip_v: false, crop_x: 0, crop_y: 0, crop_w: 1, crop_h: 1, key_color: "", key_similarity: 0.15, key_blend: 0.05, key_despill: 0, fit: "contain", bg_blur: 40, bg_dim: 0, focus_x: 0.5, focus_y: 0.5 };
 export const MAX_REVERSE_SECONDS = 600;   // the server reverses more than 10 s in pieces on disk
 export type VolKey = { t: number; gain: number };
-export type Clip = { group?: string; vol_keys?: VolKey[]; fx?: Fx; keys?: Keyframe[]; reverse?: boolean; freeze?: boolean; enhance?: boolean; duck?: boolean; text?: TextSpec; id: string; asset_id: string; start: number; duration: number; in_point: number; speed: number; volume: number; muted: boolean; fade_in?: number; fade_out?: number; in_style?: InStyle; out_style?: OutStyle; wipe_color?: string };
+export type Clip = { group?: string; vol_keys?: VolKey[]; fx?: Fx; keys?: Keyframe[]; reverse?: boolean; freeze?: boolean; enhance?: boolean; duck?: boolean; duck_depth?: DuckDepth; text?: TextSpec; id: string; asset_id: string; start: number; duration: number; in_point: number; speed: number; volume: number; muted: boolean; fade_in?: number; fade_out?: number; in_style?: InStyle; out_style?: OutStyle; wipe_color?: string };
 export type Track = { id: string; kind: "video" | "audio" | "text"; clips: Clip[]; locked?: boolean; hidden?: boolean };
 export type Timeline = { version: 1; width: number; height: number; fps: number; tracks: Track[]; mark_in?: number | null; mark_out?: number | null; markers?: Marker[] };
 export type Marker = { t: number; label: string; color?: string };
@@ -908,7 +908,7 @@ export const duplicateClip = (tl: Timeline, id: string): Timeline => {
   return addClip(tl, f.track.id, { ...clip, start: f.clip.start + f.clip.duration });
 };
 
-export const setClip = (tl: Timeline, id: string, patch: Partial<Pick<Clip, "volume" | "muted" | "enhance" | "duck" | "speed" | "fade_in" | "fade_out" | "in_style" | "out_style" | "wipe_color">>): Timeline => {
+export const setClip = (tl: Timeline, id: string, patch: Partial<Pick<Clip, "volume" | "muted" | "enhance" | "duck" | "duck_depth" | "speed" | "fade_in" | "fade_out" | "in_style" | "out_style" | "wipe_color">>): Timeline => {
   const f = findClip(tl, id);
   if (!f || f.track.locked) return tl;
   if (patch.speed !== undefined) { // keep source span constant: duration scales inversely
@@ -996,6 +996,12 @@ export function activeVideoClip(tl: Timeline, t: number) {
 /** How far the preview lowers a ducked clip while something else is audible: a fixed stand-in for the exporter's
  * compressor (ratio 6), which lowers it by about this much under ordinary speech. */
 export const PREVIEW_DUCK_GAIN = 0.35;
+/** How far a ducked clip dips: light (about half as far, a third kept un-ducked), full (the usual), deep (twice as far). */
+export type DuckDepth = "light" | "full" | "deep";
+/** The preview's stand-in level for each depth, built from PREVIEW_DUCK_GAIN the way the export builds each depth. */
+export function previewDuckGain(depth: DuckDepth = "full"): number {
+  return depth === "light" ? 1 / 3 + (2 / 3) * PREVIEW_DUCK_GAIN : depth === "deep" ? PREVIEW_DUCK_GAIN ** 2 : PREVIEW_DUCK_GAIN;
+}
 
 /** What the preview mixes at t: the clip playing on every visible audio track (bottom to top), each with whether it is
  * ducked right now. A ducked clip dips while another audio clip, or a video clip with sound, is audible: as in the

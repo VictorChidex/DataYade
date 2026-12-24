@@ -63,6 +63,17 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## How far music ducks (v1.250.0)
+- **How:** `Clip.duck_depth` is "light", "full" (default) or "deep".
+  - Full is the old compressor, unchanged.
+  - Deep runs the compressor twice from the same voice, so the dip in dB doubles.
+  - Light splits the clip, ducks two thirds and mixes a third back in un-ducked. With no voice they add back to the clip. Under a voice the dip is about half and never past 9.5 dB.
+  - The preview builds the same three levels from its fixed stand-in (0.35): 0.57, 0.35 and 0.12. The panel shows the picker once "Lower under speech" is ticked.
+- **Checked:**
+  - Tests: a real WAV export with a 220 Hz "music" tone under a steady 1 kHz "voice" at 0.5. Full dipped 20.2 dB, deep 40.4 and light 8.0, measured on the tone alone. With no voice, none of them changed the music.
+  - Along the way: FFmpeg's `sine` source is 1/8 amplitude before any volume. Probes that forgot this put the voice under the ducking threshold and showed almost no dip.
+  - In the browser: the picker showed "Usual" for an existing ducked clip, and choosing Deep saved "deep".
+
 ## Darker blurred backdrop (v1.249.2)
 - **How:** `Fx.bg_dim` (0–0.9, default 0). The export scales the backdrop's red, green and blue by `1 − bg_dim` after the blur, and the preview adds CSS `brightness(1 − bg_dim)`.
 - **Checked:**

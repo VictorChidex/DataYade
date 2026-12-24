@@ -718,6 +718,9 @@ ENHANCE_CHAIN = "highpass=f=80,afftdn=nr=14:nf=-45:tn=1,loudnorm=I=-16:TP=-1.5:L
 
 # "Duck": dip a clip (music) by roughly 12-14 dB while the voice is above about -34 dB; quick attack, 0.3 s release so it is back up within a short pause.
 DUCK_FILTER = "sidechaincompress=threshold=0.02:ratio=6:attack=20:release=300:makeup=1"
+# light ducking keeps this share of the clip un-ducked and mixes it back in: about half the dip in dB (-12 dB -> -6),
+# and never more than 9.5 dB
+DUCK_LIGHT = 1 / 3
 
 
 def _atempo(speed: float) -> str:
@@ -1187,6 +1190,7 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
     last, n = "v0", 0
     audio_labels = []
     duck_labels = []  # music-like clips that dip under the rest of the audio
+    duck_depth = {}   # their labels' depths
     for t, c, a, i in inputs:
         if t.kind == "video" and a.media_type in ("video", "image") and not audio_only:
             n += 1
@@ -1289,6 +1293,8 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                      f"{_atempo(c.speed) + "," if _atempo(c.speed) else ""}{ENHANCE_CHAIN + ',' if c.enhance else ''}volume={c.volume}{_envelope(c)}{afade},aresample=48000,"
                      f"aformat=channel_layouts=stereo,adelay={delay}|{delay}[{lbl}]")
             (duck_labels if c.duck and t.kind == "audio" else audio_labels).append(lbl)
+            if c.duck and t.kind == "audio":
+                duck_depth[lbl] = c.duck_depth
     # Burned-in text: content goes through a file (no filtergraph escaping of user text).
     texts = [] if audio_only else [c for t in tl.tracks if t.kind == "text" and not t.hidden for c in t.clips
                                    if not window or _touches_window(c, float(seek), float(seek) + out_dur)]
@@ -1432,7 +1438,17 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
         outs = "[vm]" + "".join(f"[vs{k}]" for k in range(n))
         f.append("".join(f"[{l}]" for l in audio_labels) + f"amix=inputs={len(audio_labels)}:normalize=0,asplit={n + 1}{outs}")
         for k, l in enumerate(duck_labels):
-            f.append(f"[{l}][vs{k}]{DUCK_FILTER}[{l}d]")
+            depth = duck_depth.get(l, "full")
+            if depth == "light":   # a dry copy plus the ducked copy: with no voice they add back up to the clip
+                f.append(f"[{l}]asplit=2[{l}dry][{l}wet]")
+                f.append(f"[{l}wet][vs{k}]{DUCK_FILTER}[{l}cmp]")
+                f.append(f"[{l}dry][{l}cmp]amix=inputs=2:weights='{DUCK_LIGHT:.4f} {1 - DUCK_LIGHT:.4f}':normalize=0[{l}d]")
+            elif depth == "deep":   # the compressor twice, from the same voice: twice the dip in dB
+                f.append(f"[vs{k}]asplit=2[vs{k}a][vs{k}b]")
+                f.append(f"[{l}][vs{k}a]{DUCK_FILTER}[{l}c1]")
+                f.append(f"[{l}c1][vs{k}b]{DUCK_FILTER}[{l}d]")
+            else:
+                f.append(f"[{l}][vs{k}]{DUCK_FILTER}[{l}d]")
         mix_labels = ["vm"] + [f"{l}d" for l in duck_labels]
     else:
         mix_labels += duck_labels  # nothing to duck under: the clip just plays normally

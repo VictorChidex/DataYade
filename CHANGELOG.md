@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.250.0 — How far music ducks
+- Music set to "Lower under speech" now has a "How far" choice: Light (about half as far, never more than 9.5 dB), Usual (as before) or Deep (twice as far). The preview's dip follows the choice approximately.
+
 ## 1.249.2 — Darker blurred backdrop
 - A Backdrop darkness slider (0–90%) dims the blurred copy behind the picture, so the picture stands out. The blur slider's number is now a whole number (it showed "8.00").
 

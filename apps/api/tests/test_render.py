@@ -358,6 +358,42 @@ def test_ducking_graph():
     assert g2.count("sidechaincompress") == 2 and "asplit=3" in g2
 
 
+@pytest.mark.skipif(not mediatools.available(), reason="FFmpeg not installed")
+def test_ducking_depth_limits_how_far_music_dips(tmp_path):
+    """A real WAV export of music (a steady 220 Hz tone) under a "voice" (a steady 1 kHz tone at 0.5; FFmpeg's sine source is 1/8 before the volume), at each depth: full ducks it as before,
+    deep twice as far (in dB) and light much less (at most 9.5 dB: a third is kept un-ducked); with no voice, none changes it."""
+    import numpy as np
+    ff = mediatools.find_bin("ffmpeg")
+    mu, vo = tmp_path / "mu.wav", tmp_path / "vo.wav"
+    subprocess.run([ff, "-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=220:d=6,volume=0.4", "-ac", "2", str(mu)], check=True)
+    subprocess.run([ff, "-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=1000:d=6,volume=4", "-ac", "2", str(vo)], check=True)
+
+    def music_db(depth, voice=True, duck=True):
+        tracks = [Track(id="m", kind="audio", clips=[Clip(id="m1", asset_id="mu", start=0, duration=6, duck=duck, duck_depth=depth)])]
+        if voice:
+            tracks.insert(0, Track(id="v", kind="audio", clips=[Clip(id="v1", asset_id="vo", start=0, duration=6)]))
+        out = tmp_path / f"{depth}{voice}{duck}.wav"
+        cmd, _ = build_command(Timeline(tracks=tracks), {"mu": AssetRef(str(mu), "audio", True), "vo": AssetRef(str(vo), "audio", True)},
+                               str(out), "", [], ffmpeg=ff, audio_only="wav", chapters=False)
+        subprocess.run(cmd, check=True, capture_output=True, timeout=120)
+        raw = subprocess.run([ff, "-v", "error", "-i", str(out), "-f", "f32le", "-ac", "1", "-ar", "48000", "-"], capture_output=True, check=True).stdout
+        a = np.frombuffer(raw, np.float32)[48000 * 2:48000 * 5].astype(float)   # the steady middle
+        tone = np.exp(-2j * np.pi * 220 * np.arange(len(a)) / 48000)
+        return 20 * np.log10(2 * abs((a * tone).mean()) + 1e-9)   # the 220 Hz tone's own level: the noise averages out
+
+    alone = music_db("full", voice=False)
+    # the reference is the same mix without ducking: the export's limiter (a loud voice) then acts on both alike
+    ref = music_db("full", duck=False)
+    dips = {d: ref - music_db(d) for d in ("light", "full", "deep")}
+    print("dips (dB)", {k: round(v, 1) for k, v in dips.items()}, "light alone", round(alone - music_db("light", voice=False), 2))
+    assert abs(alone - music_db("light", voice=False)) < 0.5 and abs(alone - music_db("deep", voice=False)) < 0.5, "no voice: no dip"
+    assert dips["full"] > 15, "full: the usual dip, deep under a loud voice"
+    assert abs(dips["deep"] - dips["full"] * 2) < 2, "deep: twice"
+    assert 0.3 * dips["full"] < dips["light"] < 9.6, "light: much less, never past 9.5 dB"
+    # light with an ordinary dip of 12 dB: a third dry plus two thirds at a quarter -> half the level, 6 dB
+    assert abs(20 * np.log10(1 / 3 + 2 / 3 * 10 ** (-12 / 20)) + 6.0) < 0.1
+
+
 def test_export_length_limit_and_time_limit(c, ctx, monkeypatch):
     """Plans cap how long one export may be (refused before a job exists); a running export that overruns its time
     limit is stopped and marked failed, so nothing is charged."""

@@ -1189,7 +1189,11 @@ export default function Editor() {
                 <input type="range" min={0} max={selInfo.clip.duration} step={0.1} value={selInfo.clip.fade_out ?? 0} className="w-full" onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { fade_out: +e.target.value }))} /></label></>}
               <label className="flex items-center gap-2"><input type="checkbox" checked={selInfo.clip.muted} onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { muted: e.target.checked }))} />Mute</label>
               <label className="flex items-start gap-2" title="Removes rumble, reduces steady background noise and evens out loudness to about -16 LUFS. The preview applies the rumble filter and levelling; noise reduction is heard only in the export."><input type="checkbox" aria-label="Enhance audio" className="mt-0.5" checked={!!selInfo.clip.enhance} onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { enhance: e.target.checked }))} /><span>Enhance audio <span className="text-mute">(noise reduction on export)</span></span></label>
-              {selInfo.track.kind === "audio" && <label className="flex items-start gap-2" title="For music: it dips by about 12 dB while any other audio (the voice) is playing, then comes back. Applied when you export."><input type="checkbox" aria-label="Lower under speech" className="mt-0.5" checked={!!selInfo.clip.duck} onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { duck: e.target.checked }))} /><span>Lower under speech <span className="text-mute">(on export)</span></span></label>}</>}
+              {selInfo.track.kind === "audio" && <label className="flex items-start gap-2" title="For music: it dips (about 12 dB under ordinary speech; choose how far below) while any other audio (the voice) is playing, then comes back. Applied when you export."><input type="checkbox" aria-label="Lower under speech" className="mt-0.5" checked={!!selInfo.clip.duck} onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { duck: e.target.checked }))} /><span>Lower under speech <span className="text-mute">(on export)</span></span></label>}
+              {selInfo.track.kind === "audio" && selInfo.clip.duck && <label className="flex items-center gap-2" title="How far the music dips while the voice plays. Usual: about 12 dB under ordinary speech (more under a loud voice). Light: about half as far, never more than 9.5 dB. Deep: twice as far. The preview's dip is a rough stand-in.">
+                <span className="whitespace-nowrap">How far</span>
+                <select aria-label="Ducking depth" className="min-w-0 flex-1 rounded border border-line bg-raised p-1" value={selInfo.clip.duck_depth ?? "full"} onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { duck_depth: e.target.value as T.DuckDepth }))}>
+                  <option value="light">Light (about half)</option><option value="full">Usual</option><option value="deep">Deep (twice as far)</option></select></label>}</>}
               {!selInfo.clip.text && selInfo.track.kind !== "text" && (() => { const a = assetMap.get(selInfo.clip.asset_id); return a && a.media_type !== "image" && a.meta?.has_audio !== false
                 && h.present.tracks.some(tr => tr.id !== selInfo.track.id && !tr.locked && tr.clips.length > 0)
                 ? <label className="flex items-start gap-2 rounded border border-line p-2" title="When you cut silences, fillers or transcript text from this clip, the same moments are cut from every other unlocked track too, so the picture, music and titles stay in sync. Lock a track to leave it alone.">
@@ -1356,7 +1360,7 @@ function Player({ tl, t, playing, rate, url, assets, ready }: { tl: T.Timeline; 
   return (
     <div className="h-full w-full">
       {stack.map(c => <Layer key={c.id} clip={c} asset={assets.get(c.asset_id)} tl={tl} t={t} playing={playing} rate={rate} url={url} ready={ready} />)}
-      {mix.map(m => <AudioTrack key={m.trackId} trackId={m.trackId} clip={m.clip} gain={m.ducked ? T.PREVIEW_DUCK_GAIN : 1} t={t} playing={playing} rate={rate} src={ready ? url(m.clip.asset_id) : ""} />)}
+      {mix.map(m => <AudioTrack key={m.trackId} trackId={m.trackId} clip={m.clip} gain={m.ducked ? T.previewDuckGain(m.clip.duck_depth) : 1} t={t} playing={playing} rate={rate} src={ready ? url(m.clip.asset_id) : ""} />)}
     </div>
   );
 }

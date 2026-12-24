@@ -1163,6 +1163,9 @@ test("the preview mixes every audio track and ducks music under the rest", () =>
   const mutedVoice: T.Timeline = { ...tl, tracks: tl.tracks.map(tr => tr.id === "A1" ? { ...tr, clips: [{ ...tr.clips[0], muted: true }] } : tr) };
   assert.deepEqual(T.previewAudio(mutedVoice, 3, silentCam).map(x => x.ducked), [false, false], "a muted clip doesn't duck anything");
   assert.ok(T.PREVIEW_DUCK_GAIN > 0 && T.PREVIEW_DUCK_GAIN < 1);
+  assert.equal(T.previewDuckGain(), T.PREVIEW_DUCK_GAIN);
+  assert.ok(T.previewDuckGain("deep") < T.PREVIEW_DUCK_GAIN && T.PREVIEW_DUCK_GAIN < T.previewDuckGain("light") && T.previewDuckGain("light") < 1, "light dips less, deep more");
+  assert.ok(Math.abs(T.previewDuckGain("light") - (1 / 3 + (2 / 3) * 0.35)) < 1e-9 && Math.abs(T.previewDuckGain("deep") - 0.35 ** 2) < 1e-9, "built as the export builds them");
 });
 
 test("the preview draws layers down to the first one that covers the frame", () => {
