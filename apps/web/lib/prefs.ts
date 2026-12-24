@@ -1,7 +1,7 @@
 /** Editor preferences kept in this browser between visits (never sensitive: no tokens, no project data). */
 export type Prefs = { snap: boolean; pps: number; captionStyle: string; projectSort: string; mediaFilter: string; follow: boolean; followCentre: boolean; chapters: boolean; mediaSort: string; silenceLevel: string; silenceLeave: number; snapPx: number; cutAll: boolean; captionWords: number; captionHighlight: string; loudness: string; artist: string;
   // the thumbnail maker's last choices (the size key and font are checked against the editor's lists when applied)
-  thumbPos: string; thumbSide: string; thumbLook: string; thumbColor: string; thumbSubColor: string; thumbFont: string; thumbBold: boolean; thumbSize: string };
+  thumbPos: string; thumbSide: string; thumbLook: string; thumbColor: string; thumbSubColor: string; thumbFont: string; thumbBold: boolean; thumbSize: string; thumbEdge: string };
 /** Allowed values, kept here so every caller validates the same way (a test checks they match lib/projects.ts and lib/media.ts). */
 export const PROJECT_SORTS = ["recent", "oldest", "name", "name-desc"];
 export const MEDIA_FILTERS = ["all", "video", "audio", "image", "render"];
@@ -21,7 +21,7 @@ export const THUMB_POSITIONS = ["top", "center", "bottom"];
 export const THUMB_SIDES = ["left", "center", "right"];
 export const THUMB_LOOKS = ["box", "outline", "shadow"];
 export const PREFS_KEY = "dy_editor_prefs";
-export const DEFAULT_PREFS: Prefs = { snap: true, pps: 60, captionStyle: "classic", projectSort: "recent", mediaFilter: "all", follow: true, followCentre: false, chapters: true, mediaSort: "newest", silenceLevel: "normal", silenceLeave: 0, snapPx: 8, cutAll: false, captionWords: 0, captionHighlight: "", loudness: "", artist: "", thumbPos: "bottom", thumbSide: "center", thumbLook: "box", thumbColor: "#ffffff", thumbSubColor: "", thumbFont: "", thumbBold: false, thumbSize: "" };
+export const DEFAULT_PREFS: Prefs = { snap: true, pps: 60, captionStyle: "classic", projectSort: "recent", mediaFilter: "all", follow: true, followCentre: false, chapters: true, mediaSort: "newest", silenceLevel: "normal", silenceLeave: 0, snapPx: 8, cutAll: false, captionWords: 0, captionHighlight: "", loudness: "", artist: "", thumbPos: "bottom", thumbSide: "center", thumbLook: "box", thumbColor: "#ffffff", thumbSubColor: "", thumbFont: "", thumbBold: false, thumbSize: "", thumbEdge: "#000000" };
 
 const pick = (v: unknown, allowed: string[], d: string) => typeof v === "string" && allowed.includes(v) ? v : d;
 
@@ -59,11 +59,12 @@ export function parsePrefs(raw: string | null | undefined, styles: string[]): Pr
     thumbFont: typeof o.thumbFont === "string" && /^[a-z0-9]{0,40}$/.test(o.thumbFont) ? o.thumbFont : DEFAULT_PREFS.thumbFont,
     thumbBold: typeof o.thumbBold === "boolean" ? o.thumbBold : DEFAULT_PREFS.thumbBold,
     thumbSize: typeof o.thumbSize === "string" && /^[a-z0-9-]{0,30}$/.test(o.thumbSize) ? o.thumbSize : DEFAULT_PREFS.thumbSize,
+    thumbEdge: typeof o.thumbEdge === "string" && /^#[0-9a-f]{6}$/i.test(o.thumbEdge) ? o.thumbEdge.toLowerCase() : DEFAULT_PREFS.thumbEdge,
   };
 }
 
 export const serializePrefs = (p: Prefs): string => JSON.stringify({ snap: p.snap, pps: p.pps, captionStyle: p.captionStyle, projectSort: p.projectSort, mediaFilter: p.mediaFilter, follow: p.follow, followCentre: p.followCentre, chapters: p.chapters, mediaSort: p.mediaSort, silenceLevel: p.silenceLevel, silenceLeave: p.silenceLeave, snapPx: p.snapPx, cutAll: p.cutAll, captionWords: p.captionWords, captionHighlight: p.captionHighlight, loudness: p.loudness, artist: p.artist,
-  thumbPos: p.thumbPos, thumbSide: p.thumbSide, thumbLook: p.thumbLook, thumbColor: p.thumbColor, thumbSubColor: p.thumbSubColor, thumbFont: p.thumbFont, thumbBold: p.thumbBold, thumbSize: p.thumbSize });
+  thumbPos: p.thumbPos, thumbSide: p.thumbSide, thumbLook: p.thumbLook, thumbColor: p.thumbColor, thumbSubColor: p.thumbSubColor, thumbFont: p.thumbFont, thumbBold: p.thumbBold, thumbSize: p.thumbSize, thumbEdge: p.thumbEdge });
 
 export function loadPrefs(styles: string[]): Prefs {
   try { return parsePrefs(typeof localStorage !== "undefined" ? localStorage.getItem(PREFS_KEY) : null, styles); } catch { return { ...DEFAULT_PREFS }; }

@@ -314,6 +314,32 @@ def test_the_text_can_have_an_outline_or_a_shadow_instead_of_a_box(c, ctx, tmp_p
     assert c.post(f"/api/v1/workspaces/{w}/projects/{pid}/thumbnail", json={"at": 1, "look": "glow"}, headers=h).status_code == 422
 
 
+def test_the_outline_or_shadow_can_be_any_colour(c, ctx, tmp_path, monkeypatch):
+    """edge_color colours the outline or the shadow; the box look ignores it. On a real thumbnail (a red picture) a green
+    outline puts strong green pixels around the white letters, where the black outline put none."""
+    assert thumbnail.title_specs("A", look="outline", edge_color="#ff0000")[0].outline_color == "#ff0000"
+    assert thumbnail.title_specs("A", look="shadow", edge_color="#0000ff")[0].shadow_color == "#0000ff"
+    assert thumbnail.title_specs("A", look="box", edge_color="#ff0000")[0].box is True
+    if not mediatools.find_font():
+        pytest.skip("no font")
+    import numpy as np
+    from app import ratelimit
+    monkeypatch.setattr(ratelimit, "hit", lambda *a, **k: None)
+
+    def greens(edge):
+        r, f = thumb(c, ctx, tmp_path, at=1.0, title="NEWS", position="center", look="outline", edge_color=edge)
+        assert r.status_code == 201, r.text
+        wd, ht = r.json()["width"], r.json()["height"]
+        raw = subprocess.run([FF, "-v", "error", "-i", str(f), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+        b = np.frombuffer(raw, np.uint8).reshape(ht, wd, 3).astype(int)[int(ht * 0.44):int(ht * 0.56), int(wd * 0.3):int(wd * 0.7)]
+        return ((b[..., 1] > 200) & (b[..., 0] < 60) & (b[..., 2] < 60)).mean(), (b.max(axis=2) < 60).mean()
+    black, green = greens("#000000"), greens("#00ff00")
+    print("green share, black share: black outline", black, "green outline", green)
+    assert black[0] < 0.005 and green[0] > 0.05 and green[1] < black[1] - 0.05, (black, green)
+    h, w, pid, _ = ctx
+    assert c.post(f"/api/v1/workspaces/{w}/projects/{pid}/thumbnail", json={"at": 1, "edge_color": "red"}, headers=h).status_code == 422
+
+
 def test_text_offset_moves_editor_text_too():
     from app.renderer import build_command
     from app.timeline import TextSpec

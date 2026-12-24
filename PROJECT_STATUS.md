@@ -63,6 +63,12 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Thumbnail outline and shadow in any colour (v1.257.0)
+- **How:** `ThumbIn.edge_color` goes to `thumbnail.edged`, which puts it in the chosen look's outline or shadow colour (the box look ignores it). With Outline or Soft shadow chosen, a colour picker appears next to "Text look". Its value is the `thumbEdge` preference.
+- **Checked:**
+  - Test on a real thumbnail of a red picture: a green outline turns about 13% of the text area green with no black. The black outline gives no green and 14% black. A bad colour gives 422; the preference is checked too.
+  - In the browser: yellow text with a red outline came out as chosen. The test account's choices were then put back to the defaults.
+
 ## The thumbnail maker remembers your choices (v1.256.1)
 - **How:** eight new preferences (`thumbPos`, `thumbSide`, `thumbLook`, `thumbColor`, `thumbSubColor`, `thumbFont`, `thumbBold`, `thumbSize`), each checked like the others. The editor applies them when the account's preferences arrive and saves changes the same way.
   - Fonts: only an installed family is kept; a library or uploaded font belongs to one workspace.

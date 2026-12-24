@@ -93,6 +93,7 @@ export default function Editor() {
   const [thumbPos, setThumbPos] = useState<"top" | "center" | "bottom">("bottom");
   const [thumbSide, setThumbSide] = useState<"center" | "left" | "right">("center");
   const [thumbLook, setThumbLook] = useState<"box" | "outline" | "shadow">("box");
+  const [thumbEdge, setThumbEdge] = useState("#000000");   // the outline's or shadow's colour
   const [thumbSizeKey, setThumbSizeKey] = useState("");   // "" = the project's own shape
   const [thumbColor, setThumbColor] = useState("#ffffff");
   const [thumbSubColor, setThumbSubColor] = useState("");   // the subtitle's own colour ("" = the title's)
@@ -272,7 +273,7 @@ export default function Editor() {
     setThumbBusy(true); setThumb(null);
     try {
       if (dirty && !(await save())) throw new Error("Could not save the project first");
-      const r = await api<{ id: string }>(`/workspaces/${ws}/projects/${id}/thumbnail`, { method: "POST", body: JSON.stringify({ at: Math.round(t * 100) / 100, title: thumbTitle.trim(), subtitle: thumbSub.trim(), position: thumbPos, side: thumbSide, look: thumbLook, color: thumbColor, subtitle_color: thumbSub.trim() ? thumbSubColor : "", font: thumbFont, bold: thumbBold, ...(thumbSizeKey ? { preset: thumbSizeKey } : {}) }) });
+      const r = await api<{ id: string }>(`/workspaces/${ws}/projects/${id}/thumbnail`, { method: "POST", body: JSON.stringify({ at: Math.round(t * 100) / 100, title: thumbTitle.trim(), subtitle: thumbSub.trim(), position: thumbPos, side: thumbSide, look: thumbLook, edge_color: thumbEdge, color: thumbColor, subtitle_color: thumbSub.trim() ? thumbSubColor : "", font: thumbFont, bold: thumbBold, ...(thumbSizeKey ? { preset: thumbSizeKey } : {}) }) });
       setThumb({ id: r.id, at: t }); loadAssets();
     } catch (e) { setThumb({ id: "", at: t, error: (e as Error).message }); }
     finally { setThumbBusy(false); }
@@ -725,12 +726,12 @@ export default function Editor() {
     const put = (prefs: Record<string, unknown>) => api("/auth/me/editor-prefs", { method: "PUT", body: JSON.stringify(prefs) });
     syncPrefsFromAccount(Object.keys(CAPTION_STYLES), () => api("/auth/me/editor-prefs"), put).then(p => { if (!live) return; setPrefsPusher(put); setSnapOn(p.snap); setSnapPx(p.snapPx); setCutAll(p.cutAll); setPps(p.pps); setFollowOn(p.follow); setFollowCentre(p.follow && p.followCentre); setWithChapters(p.chapters); setLoudness(p.loudness); setArtist(p.artist); if (isMediaSort(p.mediaSort)) setMs(p.mediaSort); if (isMediaFilter(p.mediaFilter)) setMk(p.mediaFilter);
       setThumbPos(p.thumbPos as typeof thumbPos); setThumbSide(p.thumbSide as typeof thumbSide); setThumbLook(p.thumbLook as typeof thumbLook);
-      setThumbColor(p.thumbColor); setThumbSubColor(p.thumbSubColor); setThumbBold(p.thumbBold);
+      setThumbColor(p.thumbColor); setThumbSubColor(p.thumbSubColor); setThumbBold(p.thumbBold); setThumbEdge(p.thumbEdge);
       if (!p.thumbFont || !isLibrary(p.thumbFont)) setThumbFont(p.thumbFont); if (T.THUMB_SIZES.some(s => s.key === p.thumbSize)) setThumbSizeKey(p.thumbSize);
       setPrefsLoaded(true); });
     return () => { live = false; setPrefsPusher(null); }; }, []);
-  useEffect(() => { if (prefsLoaded) savePrefs({ thumbPos, thumbSide, thumbLook, thumbColor, thumbSubColor, thumbBold, thumbSize: thumbSizeKey, thumbFont: isLibrary(thumbFont) ? "" : thumbFont }, Object.keys(CAPTION_STYLES)); },
-    [prefsLoaded, thumbPos, thumbSide, thumbLook, thumbColor, thumbSubColor, thumbBold, thumbSizeKey, thumbFont]);
+  useEffect(() => { if (prefsLoaded) savePrefs({ thumbPos, thumbSide, thumbLook, thumbEdge, thumbColor, thumbSubColor, thumbBold, thumbSize: thumbSizeKey, thumbFont: isLibrary(thumbFont) ? "" : thumbFont }, Object.keys(CAPTION_STYLES)); },
+    [prefsLoaded, thumbPos, thumbSide, thumbLook, thumbEdge, thumbColor, thumbSubColor, thumbBold, thumbSizeKey, thumbFont]);
   useEffect(() => { if (prefsLoaded) savePrefs({ snap: snapOn, snapPx, cutAll, pps, follow: followOn, followCentre, chapters: withChapters, loudness, artist: artist.trim() }, Object.keys(CAPTION_STYLES)); }, [prefsLoaded, snapOn, snapPx, cutAll, pps, followOn, followCentre, withChapters, loudness, artist]);
   const snapRef = useRef(true); snapRef.current = snapOn;
   const snapPxRef = useRef(snapPx); snapPxRef.current = snapPx;
@@ -818,7 +819,8 @@ export default function Editor() {
                 <select aria-label="Text side" className="rounded border border-line bg-raised px-1 py-0.5" value={thumbSide} onChange={e => setThumbSide(e.target.value as typeof thumbSide)}>
                   <option value="left">Left</option><option value="center">Centred</option><option value="right">Right</option></select>
                 <select aria-label="Text look" className="rounded border border-line bg-raised px-1 py-0.5" value={thumbLook} onChange={e => setThumbLook(e.target.value as typeof thumbLook)}>
-                  <option value="box">On a dark box</option><option value="outline">Black outline</option><option value="shadow">Soft shadow</option></select>
+                  <option value="box">On a dark box</option><option value="outline">Outline</option><option value="shadow">Soft shadow</option></select>
+                {thumbLook !== "box" && <input aria-label={thumbLook === "outline" ? "Outline colour" : "Shadow colour"} title={thumbLook === "outline" ? "Outline colour" : "Shadow colour"} type="color" className="h-6 w-8 cursor-pointer rounded border border-line bg-raised" value={thumbEdge} onChange={e => setThumbEdge(e.target.value)} />}
                 <label className="flex items-center gap-1 text-mute">Colour <input aria-label="Text colour" type="color" className="h-6 w-8 cursor-pointer rounded border border-line bg-raised" value={thumbColor} onChange={e => setThumbColor(e.target.value)} /></label>
                 {thumbSub.trim() && <label className="flex items-center gap-1 text-mute" title="The subtitle's own colour">Subtitle <input aria-label="Subtitle colour" type="color" className="h-6 w-8 cursor-pointer rounded border border-line bg-raised" value={thumbSubColor || thumbColor} onChange={e => setThumbSubColor(e.target.value)} />
                   {thumbSubColor && <button type="button" className="text-xs underline" onClick={() => setThumbSubColor("")} title="Use the title's colour for the subtitle">same as title</button>}</label>}

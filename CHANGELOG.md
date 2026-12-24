@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.257.0 — Thumbnail outline and shadow in any colour
+- The thumbnail text's outline or shadow can be any colour (for example yellow text with a red outline). The colour is remembered with the panel's other choices.
+- API: `edge_color` (`#rrggbb`, default black) on POST /workspaces/{ws}/projects/{id}/thumbnail.
+
 ## 1.256.1 — The thumbnail maker remembers your choices
 - The thumbnail panel keeps its text position, side, look, colours, font, bold and size between visits, on your account like the editor's other preferences. The title and subtitle text are not kept.
 

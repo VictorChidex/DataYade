@@ -2368,6 +2368,13 @@
       "title": "Color",
       "type": "string"
      },
+     "edge_color": {
+      "default": "#000000",
+      "description": "The outline's or shadow's colour",
+      "pattern": "^#[0-9a-fA-F]{6}$",
+      "title": "Edge Color",
+      "type": "string"
+     },
      "font": {
       "default": "",
       "description": "The title's font, as a title's font (GET /fonts, the font library or an uploaded font); empty: the default font",
@@ -2378,7 +2385,7 @@
      },
      "look": {
       "default": "box",
-      "description": "How the text stands out: on a dark box, with a thick black outline, or with a soft shadow",
+      "description": "How the text stands out: on a dark box, with a thick outline, or with a soft shadow",
       "enum": [
        "box",
        "outline",
