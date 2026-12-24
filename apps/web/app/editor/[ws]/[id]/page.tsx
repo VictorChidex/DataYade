@@ -1633,8 +1633,9 @@ function FxPanel(p: { clip: T.Clip; playheadLocal: number; btn: string; onFx: (x
       {p.clip.keys?.map((k, i) => (
         <div key={i} className="rounded border border-line bg-raised p-1.5" data-testid="keyframe">
           <div className="mb-1 flex items-center justify-between"><span>◆ {k.t.toFixed(2)}s</span>
-            {i < (p.clip.keys?.length ?? 0) - 1 && <label className="flex items-center gap-1 text-mute" title="Slow start and stop on the way to the next keyframe, instead of a constant speed">
-              <input type="checkbox" aria-label={`Ease keyframe ${i + 1} to the next`} checked={!!k.ease} onChange={e => p.onKeyEdit(i, { ease: e.target.checked || undefined })} />Ease</label>}
+            {i < (p.clip.keys?.length ?? 0) - 1 && <label className="flex items-center gap-1 text-mute" title="How it moves on to the next keyframe">Move
+              <select aria-label={`How keyframe ${i + 1} moves to the next`} className="rounded border border-line bg-raised p-0.5 text-[11px]" value={T.shapeOf(k)} onChange={e => p.onKeyEdit(i, T.curveFields(e.target.value))}>
+                {T.CURVE_CHOICES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
             <button aria-label={`Delete keyframe ${i + 1}`} className="text-accent" onClick={() => p.onKeyDel(i)}>✕</button></div>
           <div className="grid grid-cols-2 gap-1">
             {(["opacity", "scale", "x", "y"] as const).map(f => (
@@ -1703,7 +1704,9 @@ function TitleTurn({ tx, dur, turn }: { tx: T.TextSpec; dur: number; turn: Turn 
         <li key={i} className="flex items-center gap-1 text-[11px]"><span className="w-14 text-mute">◆ {k.t.toFixed(2)} s</span>
           <input aria-label={`Angle at ${k.t.toFixed(2)} s`} type="number" min={-3600} max={3600} value={k.angle} className="w-16 rounded border border-line bg-raised p-0.5"
             onChange={e => Number.isFinite(+e.target.value) && turn.setText({ spin: tx.spin!.map((x, j) => j === i ? { ...x, angle: Math.max(-3600, Math.min(3600, +e.target.value)) } : x) })} />°
-          <label className="flex items-center gap-0.5" title="Slow start and stop on the way to the next keyframe"><input type="checkbox" checked={!!k.ease} onChange={e => turn.setText({ spin: tx.spin!.map((x, j) => j === i ? { ...x, ease: e.target.checked } : x) })} />ease</label>
+          <select aria-label={`How the turn from ${k.t.toFixed(2)} s moves on`} title="How it turns on to the next keyframe" className="rounded border border-line bg-raised p-0.5" value={T.shapeOf(k)}
+            onChange={e => turn.setText({ spin: tx.spin!.map((x, j) => j === i ? { ...x, ...T.curveFields(e.target.value) } : x) })}>
+            {T.CURVE_CHOICES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
           <button aria-label={`Remove the angle keyframe at ${k.t.toFixed(2)} s`} className="ml-auto px-1 hover:text-accent" onClick={() => turn.setText({ spin: tx.spin!.filter((_, j) => j !== i) })}>×</button></li>)}</ul>}
       <p className="text-[11px] text-mute">Or drag the round handle above the title in the preview (Shift: 15° steps). With keyframes, the angle you set is the one at the playhead. Over 360° spins round more than once.</p>
     </div>

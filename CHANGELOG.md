@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.244.0 — Keyframe move shapes
+- Each keyframe can choose how it moves on to the next: Steady, Smooth, Speed up, Slow down or Overshoot (goes about 10% past, then settles back). It works for clip keyframes (position, size, opacity) and a title's turn keyframes, in the preview and the export. The "Ease" tick boxes became a "Move" choice; projects that used Ease read as Smooth.
+
 ## 1.243.0 — Line spacing on spoken-word captions
 - Captions that highlight the spoken word now keep their line spacing in the export, like the preview. With a box they don't, and the panel's note now names every effect a box turns off.
 

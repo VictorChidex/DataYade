@@ -29,16 +29,33 @@ class AssetRef:
     has_audio: bool
 
 
-def _interp(points: list[tuple[float, float]], var: str, eases: list[bool] | None = None) -> str:
-    """FFmpeg expression of `var` through (time, value) points; holds the ends. Each segment is linear, or eased (smoothstep:
-    slow start and stop) when `eases[i]` is set for the point it starts from. Same maths as the editor preview."""
+# a keyframe move's shape as an FFmpeg expression of u (0..1, given as "{u}"); the editor's preview (`curveAt`) matches
+CURVES = {
+    "smooth": "({u})*({u})*(3-2*({u}))",                                      # slow start and stop (smoothstep)
+    "in": "pow({u},3)",                                                         # starts slow, arrives fast
+    "out": "(1-pow(1-({u}),3))",                                                # leaves fast, slows to a stop
+    "back": "(1+2.70158*pow({u}-1,3)+1.70158*pow({u}-1,2))",                   # past the target by about 10%, then back
+}
+
+
+def curve_at(shape: str, u: float) -> float:
+    """The same curves in Python (tests and anything worked out here)."""
+    return {"smooth": u * u * (3 - 2 * u), "in": u ** 3, "out": 1 - (1 - u) ** 3,
+            "back": 1 + 2.70158 * (u - 1) ** 3 + 1.70158 * (u - 1) ** 2}.get(shape, u)
+
+
+def _interp(points: list[tuple[float, float]], var: str, eases: list | None = None) -> str:
+    """FFmpeg expression of `var` through (time, value) points; holds the ends. Each segment is linear, or shaped by the
+    curve given in `eases[i]` for the point it starts from (a CURVES name; True means smooth, as older callers pass).
+    Same maths as the editor preview."""
     if len(points) == 1:
         return f"{points[0][1]:.5f}"
     expr = f"{points[-1][1]:.5f}"
     for i, ((t0, v0), (t1, v1)) in reversed(list(enumerate(zip(points, points[1:])))):
         u = f"({var}-{t0:.4f})/{t1 - t0:.4f}"
-        if eases and eases[i]:
-            u = f"({u})*({u})*(3-2*({u}))"
+        shape = ("smooth" if eases[i] is True else eases[i]) if eases else None
+        if shape in CURVES:
+            u = CURVES[shape].replace("{u}", f"({u})")
         expr = f"if(lt({var},{t1:.4f}),{v0:.5f}+({v1 - v0:.5f})*{u},{expr})"
     return f"if(lte({var},{points[0][0]:.4f}),{points[0][1]:.5f},{expr})"
 
@@ -48,7 +65,7 @@ def angle_expr(sp, t: str = "t") -> str:
     ends) or its fixed angle. The editor's preview (`titleAngle`) uses the same maths."""
     if not sp.spin:
         return f"{sp.rotate:.3f}"
-    return _interp([(k.t, k.angle) for k in sp.spin], t, [k.ease for k in sp.spin])
+    return _interp([(k.t, k.angle) for k in sp.spin], t, [k.shape() for k in sp.spin])
 
 
 def _title_motion(f: list[str], k: int, c, layer: str, under: str, font_file: str, W: int, H: int, FPS: int, yc: float, bounds, xc: float = 0.0) -> str:
@@ -1201,11 +1218,11 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
             ox += sx.replace("{S}", "main_w")
             oy += sy.replace("{S}", "main_h")
             if animated:
-                ez = [k.ease for k in ks]
+                ez = [k.shape() for k in ks]
                 sc = _interp([(k.t, k.scale) for k in ks], "t", ez)
                 chain += f",scale=w='trunc({W}*max(0.05,{sc})/2)*2':h='trunc({H}*max(0.05,{sc})/2)*2':eval=frame"
                 if anim_opacity:
-                    op = _interp([(k.t, k.opacity) for k in ks], "T", ez)
+                    op = f"clip({_interp([(k.t, k.opacity) for k in ks], 'T', ez)},0,1)"   # an overshoot mustn't pass solid or clear
                     chain += f",geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='alpha(X,Y)*({op})'"
                 lt = f"(t-{c.start:.3f})"
                 ox += f"+({_interp([(k.t, k.x) for k in ks], lt, ez)})*main_w"

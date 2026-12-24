@@ -1021,6 +1021,22 @@ test("several dropped files go on one after another as one change", () => {
   assert.equal(none.ids.length, 0);
 });
 
+test("keyframe curves: speed up, slow down and overshoot, the same maths as the exporter", () => {
+  assert.equal(T.curveAt("in", 0.5), 0.125); assert.equal(T.curveAt("out", 0.5), 0.875); assert.equal(T.curveAt("linear", 0.3), 0.3);
+  assert.equal(T.curveAt("smooth", 0.25), T.easeInOut(0.25));
+  const peak = Math.max(...Array.from({ length: 101 }, (_, i) => T.curveAt("back", i / 100)));
+  assert.ok(Math.abs(peak - 1.1) < 0.005 && Math.abs(T.curveAt("back", 1) - 1) < 1e-9, "back passes the target by about 10%");
+  assert.equal(T.shapeOf({ ease: true }), "smooth"); assert.equal(T.shapeOf({ ease: true, curve: "out" }), "out"); assert.equal(T.shapeOf({}), "linear");
+  assert.deepEqual(T.curveFields("smooth"), { ease: true, curve: undefined }, "smooth keeps the older switch");
+  assert.deepEqual(T.curveFields("back"), { ease: undefined, curve: "back" });
+  const k = (t: number, x: number, opacity: number, curve?: T.Curve): T.Keyframe => ({ t, opacity, scale: 1, x, y: 0, ...(curve ? { curve } : {}) });
+  const clip = (keys: T.Keyframe[]) => ({ id: "c", asset_id: "a", start: 0, duration: 2, in_point: 0, speed: 1, volume: 1, muted: false, keys });
+  const back = clip([k(0, 0, 1, "back"), k(2, 0.25, 0)]);
+  assert.ok(T.evalKeys(back, 1.4).x > 0.265, "goes past the target on the way");
+  assert.equal(T.evalKeys(back, 1.4).opacity, 0, "opacity can't go past clear");
+  assert.equal(T.spinAt({ content: "x", size: 1, color: "#fff", position: "center", box: false, spin: [{ t: 0, angle: 0, curve: "in" }, { t: 2, angle: 80 }] }, 1), 10, "turns use the curves too");
+});
+
 test("eased keyframes start and stop slowly, the same curve as the exporter", () => {
   const k = (t: number, opacity: number, ease?: boolean): T.Keyframe => ({ t, opacity, scale: 1, x: 0, y: 0, ...(ease ? { ease } : {}) });
   const clip = (keys: T.Keyframe[]) => ({ id: "c", asset_id: "a", start: 0, duration: 2, in_point: 0, speed: 1, volume: 1, muted: false, keys });

@@ -63,6 +63,15 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Keyframe move shapes (v1.244.0)
+- **Timeline:** `curve` on Keyframe and SpinKey ("", in, out, back). `ease` still means smooth, so older projects don't change; `shape()` gives the effective one.
+- **Export:** `CURVES` FFmpeg expressions in `_interp`: cubic in, cubic out, and ease-out-back for overshoot (the same constant as the title pop). An overshooting opacity is clipped to 0..1.
+- **Preview:** `curveAt`/`shapeOf` give the same maths. The keyframe list and the title-turn list have a "Move" choice (Steady, Smooth, Speed up, Slow down, Overshoot); Smooth keeps writing `ease`.
+- **Checked:**
+  - Tests: each FFmpeg curve matches its Python twin. Real exports: a quarter of the way into a fade, "speed up" was red 250 and "slow down" 102. An overshooting slide's left edge reached 332 px (333 predicted) and settled at 320.
+  - The web tests cover the curves, the fields written, the overshoot clamp and turns.
+  - In the browser: an overshooting clip's export frame at 1.63 s matched the preview. The panel listed the five choices, and picking "Slow down" saved `curve: "out"`.
+
 ## Line spacing on spoken-word captions (v1.243.0)
 - **How:** ASS has no line spacing, so a spaced multi-line caption (no box) has each line as its own event, trimmed and centred on its own place. Lines are one font size apart plus the spacing, about the old middle; one font size is libass's own line step, measured.
 - **Unchanged:** a caption without spacing stays one event, as before. Boxed captions aren't split: one box per line would differ from the preview's single box, and would overlap where the spacing is negative.

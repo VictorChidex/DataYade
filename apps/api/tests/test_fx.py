@@ -173,6 +173,39 @@ def test_ease_expression_matches_smoothstep():
     assert "3-2*" not in _interp([(0, 0.0), (2, 1.0)], "t"), "linear unless asked"
 
 
+def test_every_curve_expression_matches_its_python_twin():
+    from app.renderer import CURVES, _interp, curve_at
+    env = {"_if": lambda c, a, b: a if c else b, "_lt": lambda a, b: a < b, "_lte": lambda a, b: a <= b, "pow": pow}
+    for shape in CURVES:
+        e = _interp([(0, 0.0), (2, 1.0)], "t", [shape, ""])
+        for t in (0.3, 0.5, 1, 1.4, 1.9):
+            got = eval(e.replace("if(", "_if(").replace("lte(", "_lte(").replace("lt(", "_lt("), env | {"t": t})
+            assert abs(got - curve_at(shape, t / 2)) < 1e-4, (shape, t)
+    assert curve_at("in", 0.5) == 0.125 and curve_at("out", 0.5) == 0.875
+    assert max(curve_at("back", u / 100) for u in range(101)) == pytest.approx(1.1, abs=0.005), "back passes the target by about 10%"
+    assert curve_at("back", 1) == pytest.approx(1) and curve_at("linear", 0.3) == 0.3
+
+
+def test_curved_keyframes_speed_up_slow_down_and_overshoot(c, media):
+    ws = Ws(c, media, 41)
+    fade = lambda shape: ws.render([clip(ws.ids["red"], muted=True, keys=[{"t": 0, "opacity": 1, "curve": shape}, {"t": 2, "opacity": 0}])])  # noqa: E731
+    r = lambda f, t: px(f, t, 320, 180)[0]  # noqa: E731
+    slow_start, slow_end = fade("in"), fade("out")
+    print("a quarter in: speed up", r(slow_start, 0.5), "slow down", r(slow_end, 0.5))
+    assert r(slow_start, 0.5) > 230, "speed up: has hardly started a quarter of the way in (1.6% done)"
+    assert r(slow_end, 0.5) < 140, "slow down: over half done a quarter of the way in (58%)"
+
+    def left_edge(path, t):   # the first red column on the middle row
+        raw = subprocess.run([FF, "-v", "error", "-ss", str(t), "-i", str(path), "-frames:v", "1", "-vf", "crop=640:2:0:180",
+                              "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+        return next(x for x in range(640) if raw[3 * x] > 128)
+    back = ws.render([clip(ws.ids["red"], muted=True, keys=[{"t": 0, "scale": 0.5, "x": 0, "curve": "back"}, {"t": 2, "scale": 0.5, "x": 0.25}])])
+    over, settled = left_edge(back, 1.4), left_edge(back, 1.95)
+    print("left edge: overshoot", over, "settled", settled)
+    assert settled == pytest.approx(320, abs=3), "ends where the keyframe says (a quarter of the width right of centre)"
+    assert over > settled + 8, "on the way it goes past (about 8% further at 70%: 13 px)"
+
+
 def test_reverse_and_freeze(c, media):
     ws = Ws(c, media, 5)
     fwd = ws.render([clip(ws.ids["seq"], muted=True)])

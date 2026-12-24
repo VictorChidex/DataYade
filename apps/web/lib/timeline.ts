@@ -24,7 +24,9 @@ export type TextSpec = { content: string; size: number; color: string; position:
   box_color?: string; box_opacity?: number; box_pad?: number | null };
 export type TextAlign = "center" | "left" | "right";
 export const MAX_SPACED_LETTERS = 120;
-export type SpinKey = { t: number; angle: number; ease?: boolean };
+/** A keyframe move's shape: "in" starts slow, "out" ends slow, "back" overshoots and settles; unset = linear, or smooth with `ease`. */
+export type Curve = "" | "in" | "out" | "back";
+export type SpinKey = { t: number; angle: number; ease?: boolean; curve?: Curve };
 
 /** The words of a title's text that the highlight counts (anything between spaces). */
 export const titleWords = (content: string) => content.split(/\s+/).filter(Boolean);
@@ -324,7 +326,7 @@ export function textShadowCss(tx: Pick<TextSpec, "outline" | "outline_color" | "
   if (g > 0 && tx.glow_outer) parts.push(`0 0 ${unit(2 * g)} ${tx.glow_outer}`, `0 0 ${unit(2 * g)} ${tx.glow_outer}`);
   return parts.length ? parts.join(", ") : undefined;
 }
-export type Keyframe = { t: number; opacity: number; scale: number; x: number; y: number; ease?: boolean };
+export type Keyframe = { t: number; opacity: number; scale: number; x: number; y: number; ease?: boolean; curve?: Curve };
 export type Fx = { brightness: number; contrast: number; saturation: number; blur: number; rotate: 0 | 90 | 180 | 270; flip_h: boolean; flip_v: boolean; crop_x: number; crop_y: number; crop_w: number; crop_h: number; key_color: string; key_similarity: number; key_blend: number; key_despill?: number; fit: "contain" | "cover" | "blur"; focus_x: number; focus_y: number };
 export const DEFAULT_FX: Fx = { brightness: 0, contrast: 1, saturation: 1, blur: 0, rotate: 0, flip_h: false, flip_v: false, crop_x: 0, crop_y: 0, crop_w: 1, crop_h: 1, key_color: "", key_similarity: 0.15, key_blend: 0.05, key_despill: 0, fit: "contain", focus_x: 0.5, focus_y: 0.5 };
 export const MAX_REVERSE_SECONDS = 600;   // the server reverses more than 10 s in pieces on disk
@@ -623,6 +625,18 @@ const WIPE_DIRS: Record<string, [number, number]> = { "wipe-left": [-1, 0], "wip
 const FLICKER: [number, number][] = [[0.10, 0.16], [0.28, 0.34], [0.45, 0.52], [0.62, 1.01]];
 const SOFT = 0.015, BAND = 0.3;
 const smooth = (u: number) => u * u * (3 - 2 * u);
+/** A move's shape name: its curve, else smooth when eased, else linear (the export's Keyframe.shape). */
+export const shapeOf = (k: { ease?: boolean; curve?: Curve }) => k.curve || (k.ease ? "smooth" : "linear");
+/** How far along (0..1, "back" passes 1) a move is at u, for each shape (the export's CURVES). */
+export function curveAt(shape: string, u: number): number {
+  return shape === "smooth" ? smooth(u) : shape === "in" ? u ** 3 : shape === "out" ? 1 - (1 - u) ** 3
+    : shape === "back" ? 1 + 2.70158 * (u - 1) ** 3 + 1.70158 * (u - 1) ** 2 : u;
+}
+/** The move-shape choices, as the panels list them. */
+export const CURVE_CHOICES: [string, string][] = [["linear", "Steady"], ["smooth", "Smooth"], ["in", "Speed up"], ["out", "Slow down"], ["back", "Overshoot"]];
+/** The keyframe fields for a chosen shape (smooth keeps the older `ease` switch, so older saves read the same). */
+export const curveFields = (shape: string): { ease?: boolean; curve?: Curve } =>
+  shape === "smooth" ? { ease: true, curve: undefined } : { ease: undefined, curve: shape === "linear" ? undefined : shape as Curve };
 const isWipe = (s?: string) => !!s && (s in WIPE_DIRS || s === "circle");
 const bounceOut = (u: number) => { const n = 7.5625, d = 2.75;
   return u < 1 / d ? n * u * u : u < 2 / d ? n * (u - 1.5 / d) ** 2 + 0.75 : u < 2.5 / d ? n * (u - 2.25 / d) ** 2 + 0.9375 : n * (u - 2.625 / d) ** 2 + 0.984375; };
@@ -635,7 +649,7 @@ export function spinAt(tx: TextSpec, local: number): number {
   if (local <= ks[0].t) return ks[0].angle;
   for (let i = 0; i < ks.length - 1; i++) {
     const a = ks[i], b = ks[i + 1];
-    if (local < b.t) { const u = (local - a.t) / (b.t - a.t); return a.angle + (b.angle - a.angle) * (a.ease ? smooth(u) : u); }
+    if (local < b.t) { const u = (local - a.t) / (b.t - a.t); return a.angle + (b.angle - a.angle) * curveAt(shapeOf(a), u); }
   }
   return ks[ks.length - 1].angle;
 }
@@ -1037,7 +1051,7 @@ export function evalKeys(c: Clip, tl: number): Omit<Keyframe, "t" | "ease"> {
   if (tl <= ks[0].t) return look(ks[0]);
   for (let i = 0; i < ks.length - 1; i++) {
     const a = ks[i], b = ks[i + 1];
-    if (tl < b.t) { const lin = (tl - a.t) / (b.t - a.t), u = a.ease ? easeInOut(lin) : lin; const L = (p: number, q: number) => p + (q - p) * u; return { opacity: L(a.opacity, b.opacity), scale: L(a.scale, b.scale), x: L(a.x, b.x), y: L(a.y, b.y) }; }
+    if (tl < b.t) { const lin = (tl - a.t) / (b.t - a.t), u = curveAt(shapeOf(a), lin); const L = (p: number, q: number) => p + (q - p) * u; return { opacity: Math.max(0, Math.min(1, L(a.opacity, b.opacity))), scale: L(a.scale, b.scale), x: L(a.x, b.x), y: L(a.y, b.y) }; }
   }
   return look(ks[ks.length - 1]);
 }
