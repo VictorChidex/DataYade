@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.258.2 — The fade at audio cuts can be longer
+- A "Cuts" menu next to the export loudness: no click (12 ms), soft (50 ms) or gentle (150 ms). It sets how softly the sound changes where one clip cuts straight to another. It is saved with the project and used by the export.
+- Timeline: `join_fade` (0.005–0.25 s, default 0.012).
+
 ## 1.258.1 — The fill-frame pan can start and stop smoothly
 - "Smooth start and stop" eases the pan in and out, with the same smooth curve as keyframes, instead of a steady speed.
 - Timeline: `fx.focus_ease`.

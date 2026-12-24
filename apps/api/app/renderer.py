@@ -1004,7 +1004,7 @@ def highlight_ass(clips, W: int, H: int, family: str, cell: float, shift: float 
         *(f"Dialogue: {layer},{_ass_time(a)},{_ass_time(b)},{style},,0,0,0,,{txt}" for a, b, layer, style, txt in sorted(events, key=lambda e: (e[0], e[2]))), ""])
 
 
-JOIN_FADE = 0.012  # seconds: tiny fade either side of a cut so the waveform jump does not click
+JOIN_FADE = 0.012  # seconds: the usual fade either side of a cut so the waveform jump does not click (Timeline.join_fade)
 
 
 def _join_edges(t, c) -> tuple[bool, bool]:
@@ -1309,8 +1309,9 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
         if has_audio and not c.muted and not c.freeze:
             src = c.duration * c.speed
             cut_in, cut_out = _join_edges(t, c)
-            fin = c.fade_in if c.fade_in > 0 else (min(JOIN_FADE, c.duration / 4) if cut_in else 0)
-            fout = c.fade_out if c.fade_out > 0 else (min(JOIN_FADE, c.duration / 4) if cut_out else 0)
+            jf = getattr(tl, "join_fade", JOIN_FADE)
+            fin = c.fade_in if c.fade_in > 0 else (min(jf, c.duration / 4) if cut_in else 0)
+            fout = c.fade_out if c.fade_out > 0 else (min(jf, c.duration / 4) if cut_out else 0)
             afade = (f",afade=t=in:st=0:d={fin:.3f}" if fin > 0 else "") + \
                 (f",afade=t=out:st={max(0.0, c.duration - fout):.3f}:d={fout:.3f}" if fout > 0 else "")
             lbl = f"a{len(audio_labels)}"

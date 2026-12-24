@@ -333,7 +333,7 @@ export const MAX_REVERSE_SECONDS = 600;   // the server reverses more than 10 s 
 export type VolKey = { t: number; gain: number };
 export type Clip = { group?: string; vol_keys?: VolKey[]; fx?: Fx; keys?: Keyframe[]; reverse?: boolean; freeze?: boolean; enhance?: boolean; duck?: boolean; duck_depth?: DuckDepth; duck_sense?: DuckSense; text?: TextSpec; id: string; asset_id: string; start: number; duration: number; in_point: number; speed: number; volume: number; muted: boolean; fade_in?: number; fade_out?: number; in_style?: InStyle; out_style?: OutStyle; wipe_color?: string };
 export type Track = { id: string; kind: "video" | "audio" | "text"; clips: Clip[]; locked?: boolean; hidden?: boolean };
-export type Timeline = { version: 1; width: number; height: number; fps: number; tracks: Track[]; mark_in?: number | null; mark_out?: number | null; markers?: Marker[] };
+export type Timeline = { version: 1; width: number; height: number; fps: number; tracks: Track[]; mark_in?: number | null; mark_out?: number | null; markers?: Marker[]; join_fade?: number };
 export type Marker = { t: number; label: string; color?: string };
 /** Marker colours offered in the editor (the server accepts any #rrggbb). */
 export const MARKER_COLORS: { name: string; hex: string }[] = [{ name: "Yellow", hex: "#facc15" }, { name: "Red", hex: "#f87171" }, { name: "Green", hex: "#4ade80" }, { name: "Blue", hex: "#60a5fa" }, { name: "Purple", hex: "#c084fc" }];
@@ -1836,3 +1836,8 @@ export function addBookends(tl: Timeline, intro: Bookend | null, outro: Bookend 
   }
   return added.length ? { tl: cur, added } : { error: "The intro and outro are already in place." };
 }
+
+/** How long the fade at a hard audio cut between two clips is (the export's Timeline.join_fade, in seconds). */
+export const JOIN_FADES: { s: number; label: string }[] = [
+  { s: 0.012, label: "Cuts: no click (12 ms)" }, { s: 0.05, label: "Cuts: soft (50 ms)" }, { s: 0.15, label: "Cuts: gentle (150 ms)" }];
+export const setJoinFade = (tl: Timeline, s: number): Timeline => JOIN_FADES.some(f => f.s === s) ? { ...tl, join_fade: s } : tl;

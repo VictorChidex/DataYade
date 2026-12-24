@@ -867,6 +867,10 @@ export default function Editor() {
           title="Level the whole export to a loudness standard, so it plays as loud as other shows on that platform. As mixed: leave the levels as they are.">
           {LOUDNESS_TARGETS.map(o => <option key={o.key} value={o.key}>{o.label}</option>)}
         </select>
+        <select aria-label="Fade at audio cuts" className={btn} value={String(tl.join_fade ?? 0.012)} onChange={e => commit(T.setJoinFade(h.present, +e.target.value))}
+          title="How softly the sound changes where one clip cuts straight to another (export only). 12 ms just stops the click; longer smooths the jump between two takes. Saved with the project.">
+          {T.JOIN_FADES.map(f => <option key={f.s} value={String(f.s)}>{f.label}</option>)}
+        </select>
         <button className="rounded bg-accent px-3 py-1 text-xs font-medium text-black disabled:opacity-40" onClick={() => render()} disabled={total <= 0 || (!!job && ["queued", "running"].includes(job.status))}>Export {exportFmt.toUpperCase()}</button>
       </header>
 

@@ -63,6 +63,12 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## The fade at audio cuts can be longer (v1.258.2)
+- **How:** the export's fade either side of a hard cut uses the project's `join_fade` in place of the fixed 12 ms (still capped at a quarter of the clip). The editor's "Cuts" menu offers 12, 50 and 150 ms.
+- **Checked:**
+  - Test on a real export of a tone cut between two places: 75 ms before and after the cut, the usual fade is back at full level (1.00). The 150 ms fade is half-way (0.56 and 0.49), with full level 200 ms away. Lengths outside 5–250 ms are refused. A web test covers the menu's choices.
+  - In the browser: choosing "Cuts: gentle (150 ms)" saved `join_fade` 0.15 with the project, and it was still chosen after a reload.
+
 ## The fill-frame pan can start and stop smoothly (v1.258.1)
 - **How:** with `focus_ease`, `cover_focus` passes the clip's progress through `CURVES["smooth"]` (smoothstep), and the editor's `coverFocus` uses the same curve.
 - **Checked:**

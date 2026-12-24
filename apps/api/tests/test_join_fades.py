@@ -37,10 +37,10 @@ def test_edges_cut_vs_continuous_vs_gap():
     assert _join_edges(lone, lone.clips[0]) == (False, False)
 
 
-def render(tmp_path, clips):
+def render(tmp_path, clips, join_fade=None):
     tone = tmp_path / "tone.wav"
     subprocess.run([FF, "-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=440:d=12:sample_rate=44100", "-ac", "1", str(tone)], check=True)
-    tl = Timeline(tracks=[Track(id="A1", kind="audio", clips=clips)])
+    tl = Timeline(tracks=[Track(id="A1", kind="audio", clips=clips)], **({"join_fade": join_fade} if join_fade else {}))
     out = tmp_path / "o.mp4"
     cmd, _ = build_command(tl, {"t": AssetRef(str(tone), "audio", True)}, str(out), "libx264", ["-preset", "ultrafast"], FF, None, str(tmp_path), None)
     r = subprocess.run(cmd, capture_output=True, text=True)
@@ -69,3 +69,19 @@ def test_explicit_fades_are_respected_and_the_edges_of_the_timeline_are_untouche
     body = peak(x, sr, 0.5, 1.0)
     assert peak(x, sr, 1.95, 1.99) < body * 0.2, "the user's 0.5 s fade-out still applies"
     assert peak(x, sr, 0.0, 0.01) > 0.3 * body, "a clip with no neighbour starts immediately (no fade added at the very start)"
+
+
+def test_the_fade_at_cuts_can_be_longer(tmp_path):
+    """join_fade 0.15 softens a hard cut over about 150 ms either side: 75 ms before the cut the sound is about half,
+    where the usual 12 ms fade is already back at full level. The default stays 12 ms."""
+    assert Timeline().join_fade == 0.012
+    usual, sr = render(tmp_path, [C("a", 0, 2, 0), C("b", 2, 2, 5)])
+    soft, _ = render(tmp_path, [C("a", 0, 2, 0), C("b", 2, 2, 5)], join_fade=0.15)
+    body = peak(usual, sr, 0.5, 1.5)
+    at = lambda x, t: peak(x, sr, t - 0.005, t + 0.005) / body  # noqa: E731
+    print("level 75 ms before / after the cut: usual", at(usual, 1.925), at(usual, 2.075), "soft", at(soft, 1.925), at(soft, 2.075))
+    assert at(usual, 1.925) > 0.9 and at(usual, 2.075) > 0.9
+    assert 0.3 < at(soft, 1.925) < 0.7 and 0.3 < at(soft, 2.075) < 0.7, "half-way through the 150 ms fades"
+    assert at(soft, 1.8) > 0.9 and at(soft, 2.2) > 0.9, "full level outside them"
+    with pytest.raises(Exception):
+        Timeline(join_fade=1.0)

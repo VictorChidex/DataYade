@@ -236,6 +236,7 @@ class Timeline(BaseModel):
     mark_in: float | None = Field(default=None, ge=0, le=3600, description="Editor In mark (seconds), kept so it survives a reload")
     mark_out: float | None = Field(default=None, ge=0, le=3600, description="Editor Out mark (seconds)")
     markers: list[Marker] = Field(default_factory=list, max_length=200)
+    join_fade: float = Field(default=0.012, ge=0.005, le=0.25, description="Seconds of fade either side of a hard audio cut between clips (12 ms just stops the click; longer softens the jump between two takes)")
 
     @model_validator(mode="after")
     def _check(self):

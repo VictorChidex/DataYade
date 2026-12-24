@@ -1550,3 +1550,10 @@ test("the pan can start and stop smoothly: the keyframes' smooth curve, as the e
   assert.equal(T.coverFocus(fx, 1, 2).x, 0.5, "half-way is still half-way");
   assert.equal(T.coverFocus({ ...fx, focus_ease: false }, 0.5, 2).x, 0.25);
 });
+
+test("the fade at audio cuts is one of the offered lengths, saved with the project", () => {
+  const tl = T.emptyTimeline();
+  assert.equal(T.setJoinFade(tl, 0.05).join_fade, 0.05);
+  assert.equal(T.setJoinFade(tl, 0.3), tl, "an unoffered length changes nothing");
+  assert.deepEqual(T.JOIN_FADES.map(f => f.s), [0.012, 0.05, 0.15]);
+});
