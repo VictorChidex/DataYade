@@ -63,6 +63,13 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Each silence can leave its own pause (v1.260.2)
+- **How:** `leaveEach(ranges, leaves, leave, speed)` applies `leavePause` to each pause with its own amount, or the shared one. The silence panel keeps the per-pause choices by list position and clears them when the list is found again or the clip changes.
+- **Checked:**
+  - A web test: three pauses with the shared 0.4 s, cut all and 0.8 s give the expected ranges. A pause no longer than its amount is left alone, and speed applies.
+  - In the browser: a scratch project "Silence check" from an earlier export with a 3 s pause, searched with "Tight" and the shared "cut completely". The row's choice offered as above / cut all / leave 0.2 / 0.4 / 0.8 s. "leave 0.8 s" turned "Remove 1 silence (3.0s)" into "(2.2s)", and "as above" turned it back.
+  - The test account's silence settings were put back to Normal / cut completely.
+
 ## Chapter lists follow the In/Out range (v1.260.1)
 - **How:** `chapterText(tl, range)` keeps only the markers in the range, takes the range's start off their times, and checks YouTube's rules against the range's length. The editor passes the In/Out range when both marks are set, and its message says "for the In/Out range".
 - **Checked:**

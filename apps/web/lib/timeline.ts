@@ -1720,6 +1720,11 @@ export function leavePause(ranges: [number, number][], leave: number, speed = 1)
   return ranges.map(([a, b]) => [a + half, b - half] as [number, number]).filter(([a, b]) => b - a > 0.05);
 }
 
+/** As `leavePause`, with each pause's own amount to leave (`leaves[i]`, or `leave` where that is undefined). */
+export function leaveEach(ranges: [number, number][], leaves: (number | undefined)[], leave: number, speed = 1): [number, number][] {
+  return ranges.flatMap((r, i) => leavePause([r], leaves[i] ?? leave, speed));
+}
+
 export function silencesInClip(found: [number, number][], c: Clip): { src: [number, number]; at: number; len: number }[] {
   const sp = c.speed || 1, w0 = c.in_point, w1 = c.in_point + c.duration * sp;
   return found.map(([a, b]) => [Math.max(a, w0), Math.min(b, w1)] as [number, number]).filter(([a, b]) => b - a > 0.05)

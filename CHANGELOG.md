@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.260.2 — Each silence can leave its own pause
+- In the silence list, each ticked pause has a small choice: "as above" (the shared amount), cut all, or leave 0.2 / 0.4 / 0.8 s. You can keep a longer beat before a big point and cut the rest tight. The remove button's total follows.
+
 ## 1.260.1 — Chapter lists follow the In/Out range
 - With an In and Out mark set, "Copy as chapters" lists only the markers inside that part, timed from its start. That matches the chapters a range export writes, so the list fits the clip you post. With no range it covers the whole timeline, as before.
 

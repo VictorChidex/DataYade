@@ -1581,3 +1581,9 @@ test("with an In/Out range, the chapter list covers only that part, timed from i
   assert.deepEqual(T.chapterText(tl, [10, 20]).problems, ["No markers inside the In/Out range"]);
   assert.equal(T.chapterText(tl).text.split("\n").length, 6, "without a range: the whole timeline (with Start), as before");
 });
+
+test("each pause can leave its own amount, the rest the shared one", () => {
+  assert.deepEqual(T.leaveEach([[2, 5], [10, 12], [20, 21]], [undefined, 0, 0.8], 0.4), [[2.2, 4.8], [10, 12], [20.4, 20.6]]);
+  assert.deepEqual(T.leaveEach([[2, 3]], [1.2], 0), [], "a pause no longer than what it leaves is left alone");
+  assert.deepEqual(T.leaveEach([[2, 5]], [0.4], 0, 2), [[2.4, 4.6]], "as played: speed applies");
+});
