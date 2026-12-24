@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.267.0 — Folders inside folders
+- A "/" in a folder name puts it inside another folder: "Clients / Acme" is Acme inside Clients, up to 4 levels. This works for projects and media.
+- Folder buttons show the top level. Choosing a folder that holds others adds a row of its subfolders ("In Clients: Acme, Zed"), and a › marks folders that have subfolders. A folder lists what is in its subfolders too.
+- Renaming a folder moves its subfolders along. Changing the path ("Old clients / Acme") moves the folder into another one, and an empty name lifts the subfolders up a level.
+- The dashboard's project folders now use the same buttons as the media folders.
+
 ## 1.266.0 — Template previews
 - Each template card on the dashboard, and the "Start from" starter picker, shows a small preview. It has the frame's shape (vertical, wide or square) and the titles on screen at the first title's moment, in their colours and places. Below that is a strip with each track's clips and the markers.
 - API: `GET /starters` also returns each starter's `document`.

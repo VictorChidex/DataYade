@@ -52,9 +52,25 @@ class WorkspaceOut(ORM):
     recording_retention_days: int = 0
 
 
+FOLDER_SEP = " / "
+FOLDER_DEPTH = 4
+
+
 def clean_folder(v: str) -> str:
-    """Folder names: spaces collapsed and trimmed; "" means no folder."""
-    return " ".join(v.split())
+    """Folder names: spaces collapsed and trimmed; "" means no folder. A "/" puts a folder inside another ("Clients / Acme",
+    up to 4 levels deep; empty levels are dropped)."""
+    parts = [" ".join(p.split()) for p in v.split("/")]
+    return FOLDER_SEP.join([p for p in parts if p][:FOLDER_DEPTH])[:80].strip(" /")
+
+
+def moved_folder(folder: str, old: str, new: str) -> str | None:
+    """Where something filed in `folder` goes when the folder `old` is renamed to `new` (its subfolders move with it, and
+    with new = "" they move up a level), or None when it isn't in `old` or below it."""
+    if folder == old:
+        return new
+    if folder.startswith(old + FOLDER_SEP):
+        return clean_folder(new + FOLDER_SEP + folder[len(old) + len(FOLDER_SEP):])
+    return None
 
 
 class ProjectIn(BaseModel):

@@ -28,7 +28,7 @@ StreamYard parity and differentiation, with availability (functional, needs cred
 | M11-01 | Upload with size limit and type sniffing | done | `test_api.py::test_upload_rules` |
 | M11-02 | Duplicate detection (SHA-256 per workspace) | done | `test_api.py` |
 | M11-03 | Metadata probe (duration, size, audio) | done | `test_render.py::test_probe_on_upload` |
-| M11-04 | Search, filter, sort, tags | partial | name and tag search, kind filter, sort (`media.test.ts`), tags API with rename/remove everywhere (`test_asset_tags.py`); no folders |
+| M11-04 | Search, filter, sort, tags | partial | name and tag search, kind filter, sort (`media.test.ts`), tags API with rename/remove everywhere (`test_asset_tags.py`); folders, which can hold folders since v1.267.0 (`test_folders.py`, `projects.test.ts`) |
 | M11-05 | S3-compatible storage | partial | storage interface with the local implementation only |
 | M11-06 | Chunked, resumable uploads | done | `test_uploads.py` |
 | M11-07 | Thumbnails, waveforms, proxies | done | `test_render.py::test_thumbnail_and_waveform`, `test_proxy_generated_for_large_video` |
@@ -86,6 +86,7 @@ StreamYard parity and differentiation, with availability (functional, needs cred
 | M3-65 | Gradient titles (2–4 colours, top to bottom), Chrome, Gold and Sunset looks | done (phase 3b of 7) | `test_text_effects.py` (red above blue in a real export, no plain letters left showing, colour checks), `lib/timeline.test.ts` (CSS, looks, apply-to-all); v1.200.0 browser check: Gold exported, the frame matches the preview |
 | M3-66 | Upload your own fonts (TTF, OTF, WOFF): checked, grouped into families, private to the workspace, used in previews and exports | done (phase 3c of 7) | `test_font_upload.py` (families from styles, WOFF unpacking, restricted / WOFF2 / damaged refused, other workspaces can't see or export with it, export, delete), `lib/fontLibrary.test.ts` (file checks before upload); v1.201.0 browser check: a WOFF uploaded, previewed, used on a title and exported |
 | M3-76 | Text templates gallery (35 styled templates in 6 groups, multi-layer lower thirds and titles, restyle one title or a whole subtitle track) | done | `textTemplates.test.ts`; export of every template checked frame by frame in the browser (v1.212.0) |
+| M3-152 | Folders inside folders (projects and media) | done | `test_folders.py`, `projects.test.ts`; checked in the browser (v1.267.0) |
 | M3-151 | Template and starter previews | done | `templatePreview.test.ts`, `test_starters.py`; checked in the browser (v1.266.0) |
 | M3-150 | Caption style keeps the shadow angle | done | `captions.test.ts`; checked in the browser (v1.265.1) |
 | M3-149 | Title shadow at any angle | done | `test_highlight.py`, `timeline.test.ts`; checked in the browser (v1.265.0) |

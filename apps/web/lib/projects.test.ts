@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ALL_FOLDERS, cleanFolder, filterSortProjects, folderList, inFolder, isSortKey, loadFolder, NO_FOLDER, saveFolder, validFolder } from "./projects.ts";
+import { ALL_FOLDERS, cleanFolder, filterSortProjects, folderLeaf, folderList, folderTrail, inFolder, isSortKey, loadFolder, NO_FOLDER, saveFolder, validFolder } from "./projects.ts";
 
 const ps = [{ name: "Summer Vlog 10" }, { name: "podcast intro" }, { name: "Summer Vlog 2" }, { name: "Brand reel" }]; // newest first, as the server sends them
 const names = (x: { name: string }[]) => x.map(p => p.name);
@@ -36,6 +36,22 @@ test("project folders", () => {
   assert.equal(validFolder(ps, NO_FOLDER), NO_FOLDER);
   assert.equal(cleanFolder("  Client \t work "), "Client work");
   assert.equal(cleanFolder("x".repeat(90)).length, 80);
+});
+
+test("folders can hold folders", () => {
+  const ps = [{ name: "a", folder: "Clients / Acme" }, { name: "b", folder: "Clients" }, { name: "c", folder: "Clients / Acme / Raw" }, { name: "d", folder: "Clients / Zed" },
+    { name: "e", folder: "Clientsville" }, { name: "f" }];
+  assert.deepEqual(folderList(ps), { folders: [{ name: "Clients", count: 4, sub: true }, { name: "Clientsville", count: 1 }], loose: 1 }, "the top level counts what's inside");
+  assert.deepEqual(folderList(ps, "Clients").folders, [{ name: "Clients / Acme", count: 2, sub: true }, { name: "Clients / Zed", count: 1 }]);
+  assert.deepEqual(folderList(ps, "Clients / Acme").folders, [{ name: "Clients / Acme / Raw", count: 1 }]);
+  assert.deepEqual(inFolder(ps, "Clients").map(p => p.name), ["a", "b", "c", "d"], "a folder shows its subfolders' items too, not a look-alike name");
+  assert.deepEqual(inFolder(ps, "Clients / Acme").map(p => p.name), ["a", "c"]);
+  assert.equal(validFolder([{ folder: "Clients / Acme" }], "Clients"), "Clients", "a folder holding only a subfolder still exists");
+  assert.equal(cleanFolder(" Clients//Acme /  Raw  "), "Clients / Acme / Raw");
+  assert.equal(cleanFolder("a/b/c/d/e"), "a / b / c / d", "4 levels at most");
+  assert.equal(cleanFolder(" / "), "");
+  assert.deepEqual([folderLeaf("Clients / Acme"), folderLeaf("Solo")], ["Acme", "Solo"]);
+  assert.deepEqual(folderTrail("A / B / C"), ["A", "A / B", "A / B / C"]);
 });
 
 test("the chosen folder is remembered per workspace", () => {

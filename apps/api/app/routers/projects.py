@@ -13,7 +13,7 @@ from ..deps import current_user, require_role
 from .. import notify
 from ..models import AuditLog, Membership, Project, User
 from ..timeline import Timeline
-from ..schemas import ProjectIn, ProjectOut, ProjectUpdate, clean_folder
+from ..schemas import ProjectIn, ProjectOut, ProjectUpdate, clean_folder, moved_folder
 from ..starters import STARTERS
 
 router = APIRouter(prefix="/workspaces/{workspace_id}/projects", tags=["projects"])
@@ -204,15 +204,22 @@ class FolderRenameIn(BaseModel):
 @router.post("/folders/rename")
 def rename_folder(workspace_id: str, body: FolderRenameIn, user: User = Depends(current_user),
                   db: Session = Depends(get_db)):
-    """Rename a folder for every project in it (also merges it into another folder of that name; "" empties it)."""
+    """Rename a folder for every project in it and its subfolders, which move along (also merges it into another folder of
+    that name; "" empties it and lifts its subfolders up a level)."""
     require_role(db, user, workspace_id, "editor")
     old = clean_folder(body.old)
     if not old:
         raise HTTPException(422, "Choose a folder to rename")
-    res = db.execute(update(Project).where(Project.workspace_id == workspace_id, Project.folder == old)
-                     .values(folder=clean_folder(body.new), updated_at=Project.updated_at))
+    new = clean_folder(body.new)
+    rows = db.execute(select(Project.id, Project.folder).where(Project.workspace_id == workspace_id, Project.folder != "")).all()
+    moved = 0
+    for pid, folder in rows:
+        to = moved_folder(folder, old, new)
+        if to is not None:
+            db.execute(update(Project).where(Project.id == pid).values(folder=to, updated_at=Project.updated_at))
+            moved += 1
     db.commit()
-    return {"moved": res.rowcount}
+    return {"moved": moved}
 
 
 class DuplicateIn(BaseModel):

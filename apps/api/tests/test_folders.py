@@ -1,4 +1,4 @@
-"""Project folders: one level, filing does not count as editing."""
+"""Project and media folders (folders can hold folders), filing does not count as editing."""
 import pytest
 from fastapi.testclient import TestClient
 
@@ -47,6 +47,12 @@ def test_filing_projects_in_folders(c):
     assert {p["folder"] for p in c.get(base, headers=h).json()} == {""}
     assert c.post(f"{base}/folders/rename", json={"old": " ", "new": "x"}, headers=h).status_code == 422
     assert c.put(f"{base}/{a['id']}/folder", json={"folder": "x" * 81}, headers=h).status_code == 422
+    c.put(f"{base}/{a['id']}/folder", json={"folder": "Clients / Acme"}, headers=h)
+    c.put(f"{base}/{b['id']}/folder", json={"folder": "Clients"}, headers=h)
+    order = [p["id"] for p in c.get(base, headers=h).json()]
+    assert c.post(f"{base}/folders/rename", json={"old": "Clients", "new": "Work"}, headers=h).json() == {"moved": 2}
+    assert {p["id"]: p["folder"] for p in c.get(base, headers=h).json()}[a["id"]] == "Work / Acme", "the subfolder moves along"
+    assert [p["id"] for p in c.get(base, headers=h).json()] == order, "renaming isn't editing either"
 
 
 def test_only_editors_file_projects(c):
@@ -76,4 +82,13 @@ def test_media_folders(c):
     assert c.post(f"{base}/folders/rename", json={"old": "", "new": "x"}, headers=h).status_code == 422
     assert c.put(f"{base}/nope/folder", json={"folder": "x"}, headers=h).status_code == 404
     h2, _ = account(c, "fold5@x.com")
+    assert c.put(f"{base}/{a['id']}/folder", json={"folder": " Clients//Acme /  Raw  "}, headers=h).json()["folder"] == "Clients / Acme / Raw"
+    c.put(f"{base}/{b['id']}/folder", json={"folder": "Clients / Acme"}, headers=h)
+    assert c.post(f"{base}/folders/rename", json={"old": "Clients/Acme", "new": "Old clients / Acme"}, headers=h).json() == {"moved": 2}
+    assert {x["folder"] for x in c.get(base, headers=h).json()} == {"Old clients / Acme / Raw", "Old clients / Acme"}, "subfolders move along"
+    assert c.post(f"{base}/folders/rename", json={"old": "Old clients / Acme", "new": ""}, headers=h).json() == {"moved": 2}
+    assert {x["folder"] for x in c.get(base, headers=h).json()} == {"Raw", ""}, "with no name, the subfolder moves up a level"
+    assert c.put(f"{base}/{a['id']}/folder", json={"folder": "a/b/c/d/e"}, headers=h).json()["folder"] == "a / b / c / d", "4 levels at most"
+    assert c.post(f"{base}/folders/rename", json={"old": "a / b / c / d", "new": ""}, headers=h).json() == {"moved": 1}
+    assert c.post(f"{base}/folders/rename", json={"old": "Ra", "new": "x"}, headers=h).json() == {"moved": 0}, "only whole folder names match"
     assert c.put(f"{base}/{a['id']}/folder", json={"folder": "x"}, headers=h2).status_code in (403, 404)

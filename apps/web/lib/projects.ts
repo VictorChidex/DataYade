@@ -18,22 +18,43 @@ export function filterSortProjects<P extends { name: string }>(projects: P[], qu
 
 /** Folder filter: every project, those in no folder, or one folder by name. */
 export const ALL_FOLDERS = "\u0000all", NO_FOLDER = "";
-export const cleanFolder = (v: string) => v.split(/\s+/).filter(Boolean).join(" ").slice(0, 80);
+/** Folders can hold folders: "Clients / Acme" is Acme inside Clients (up to 4 levels, as the server keeps them). */
+export const FOLDER_SEP = " / ";
+export const cleanFolder = (v: string) =>
+  v.split("/").map(p => p.split(/\s+/).filter(Boolean).join(" ")).filter(Boolean).slice(0, 4).join(FOLDER_SEP).slice(0, 80).replace(/^[ /]+|[ /]+$/g, "");
 
-/** The workspace's folders (A–Z) with how many projects each holds, plus how many are in no folder. */
-export function folderList<P extends { folder?: string }>(projects: P[]): { folders: { name: string; count: number }[]; loose: number } {
-  const m = new Map<string, number>(); let loose = 0;
-  for (const p of projects) { const f = p.folder || ""; if (f) m.set(f, (m.get(f) ?? 0) + 1); else loose++; }
-  const folders = [...m].map(([name, count]) => ({ name, count })).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
+/** Whether something filed in `folder` is in `under` or one of its subfolders. */
+export const isUnder = (folder: string, under: string) => folder === under || folder.startsWith(under + FOLDER_SEP);
+/** The folder's own name, without the folders it is in. */
+export const folderLeaf = (folder: string) => folder.split(FOLDER_SEP).pop() ?? folder;
+/** The folder and the folders it is in, outermost first: "A / B" gives ["A", "A / B"]. */
+export const folderTrail = (folder: string) => folder.split(FOLDER_SEP).map((_, i, a) => a.slice(0, i + 1).join(FOLDER_SEP));
+
+/** The folders (A–Z) directly inside `parent` (the top level by default), each with how many projects it and its
+ *  subfolders hold and whether it has subfolders, plus how many are in no folder. */
+export function folderList<P extends { folder?: string }>(projects: P[], parent = ""): { folders: { name: string; count: number; sub?: boolean }[]; loose: number } {
+  const m = new Map<string, { count: number; sub: boolean }>(); let loose = 0;
+  for (const p of projects) {
+    const f = p.folder || "";
+    if (!f) { loose++; continue; }
+    if (parent && !f.startsWith(parent + FOLDER_SEP)) continue;
+    const rest = parent ? f.slice(parent.length + FOLDER_SEP.length) : f, cut = rest.indexOf(FOLDER_SEP);
+    const name = (parent ? parent + FOLDER_SEP : "") + (cut < 0 ? rest : rest.slice(0, cut));
+    const e = m.get(name) ?? { count: 0, sub: false };
+    m.set(name, { count: e.count + 1, sub: e.sub || cut >= 0 });
+  }
+  const folders = [...m].map(([name, e]) => ({ name, count: e.count, ...(e.sub ? { sub: true } : {}) }))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
   return { folders, loose };
 }
 
+/** The projects in a folder, its subfolders included. */
 export const inFolder = <P extends { folder?: string }>(projects: P[], folder: string): P[] =>
-  folder === ALL_FOLDERS ? projects : projects.filter(p => (p.folder || "") === folder);
+  folder === ALL_FOLDERS ? projects : folder === NO_FOLDER ? projects.filter(p => !p.folder) : projects.filter(p => isUnder(p.folder || "", folder));
 
 /** A folder filter that still makes sense once projects have moved (a folder that emptied falls back to All). */
 export const validFolder = <P extends { folder?: string }>(projects: P[], folder: string): string =>
-  folder === ALL_FOLDERS || folder === NO_FOLDER || projects.some(p => p.folder === folder) ? folder : ALL_FOLDERS;
+  folder === ALL_FOLDERS || folder === NO_FOLDER || projects.some(p => isUnder(p.folder || "", folder)) ? folder : ALL_FOLDERS;
 
 /** The folder last chosen on the dashboard, remembered per workspace in this browser ("All" is the default and is not stored). */
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;

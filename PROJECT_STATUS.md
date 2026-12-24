@@ -63,6 +63,16 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Folders inside folders (v1.267.0)
+- **How:**
+  - A folder is still one text field, now a path with " / " between levels. `clean_folder` (and the web `cleanFolder`) tidies each level, drops empty ones and keeps 4 levels at most, so no database change was needed.
+  - Renaming goes through `moved_folder`: whatever is in the folder or below it moves, and only whole level names match ("Ra" isn't "Raw"). Renaming a project folder still leaves the projects' edit times alone.
+  - On the web, `folderList(items, parent)` gives the folders directly inside `parent` with counts that include subfolders; `inFolder` includes subfolders, and `FolderChips` draws a row for each level of the chosen folder. The dashboard's project folders were a copy of that code and now use the component.
+- **Checked:**
+  - API tests: tidying, 4 levels, renaming with subfolders for media and projects (and Recently edited unchanged), lifting up a level, whole-name matching.
+  - Web tests: lists per level, counts, inFolder, validFolder for a folder that only holds a subfolder, the path helpers.
+  - In the browser: with Tint check in "Checks" and Gradient check in "Checks / Colour", the top row showed "Checks 2 ›". Choosing it showed both projects and a row "In Checks: Colour 1"; choosing Colour showed only Gradient check. Renaming Checks to "Scratch" on the page filed them as "Scratch" and "Scratch / Colour", and the page followed. Both were then taken out of folders again.
+
 ## Template previews (v1.266.0)
 - **How:** `lib/templatePreview.previewOf(doc)` turns a timeline document into a sketch:
   - the shape, and up to 4 titles showing at the earliest title's start, with first line, place, size and colour;

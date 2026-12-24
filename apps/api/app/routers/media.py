@@ -15,7 +15,7 @@ from ..deps import current_user, require_role
 from ..models import Asset, AuditLog, Plan, Transcript, UsageEvent, User, Workspace
 from pydantic import BaseModel, Field
 
-from ..schemas import AssetOut, clean_folder
+from ..schemas import AssetOut, clean_folder, moved_folder
 from .. import mediatools, privacy, proxies, transcribe
 from .. import peaks as peaks_mod
 from .. import quota as quota_mod
@@ -265,14 +265,16 @@ class FolderRenameIn(BaseModel):
 
 @router.post("/folders/rename")
 def rename_folder(workspace_id: str, body: FolderRenameIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Rename a media folder for every file in it (merges into a folder of that name; "" takes the files out of any folder)."""
+    """Rename a media folder for every file in it and its subfolders, which move along (merges into a folder of that name;
+    "" takes the files out of any folder and lifts its subfolders up a level)."""
     require_role(db, user, workspace_id, "editor")
     old = clean_folder(body.old)
     if not old:
         raise HTTPException(422, "Choose a folder to rename")
-    files = list(db.scalars(select(Asset).where(Asset.workspace_id == workspace_id, Asset.folder == old)))
+    new = clean_folder(body.new)
+    files = [a for a in db.scalars(select(Asset).where(Asset.workspace_id == workspace_id, Asset.folder != "")) if moved_folder(a.folder, old, new) is not None]
     for a in files:
-        a.folder = clean_folder(body.new)
+        a.folder = moved_folder(a.folder, old, new)
     db.commit()
     return {"moved": len(files)}
 

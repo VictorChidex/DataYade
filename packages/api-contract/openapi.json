@@ -7687,7 +7687,7 @@
   },
   "/api/v1/workspaces/{workspace_id}/assets/folders/rename": {
    "post": {
-    "description": "Rename a media folder for every file in it (merges into a folder of that name; \"\" takes the files out of any folder).",
+    "description": "Rename a media folder for every file in it and its subfolders, which move along (merges into a folder of that name;\n\"\" takes the files out of any folder and lifts its subfolders up a level).",
     "operationId": "rename_folder_api_v1_workspaces__workspace_id__assets_folders_rename_post",
     "parameters": [
      {
@@ -10388,7 +10388,7 @@
   },
   "/api/v1/workspaces/{workspace_id}/projects/folders/rename": {
    "post": {
-    "description": "Rename a folder for every project in it (also merges it into another folder of that name; \"\" empties it).",
+    "description": "Rename a folder for every project in it and its subfolders, which move along (also merges it into another folder of\nthat name; \"\" empties it and lifts its subfolders up a level).",
     "operationId": "rename_folder_api_v1_workspaces__workspace_id__projects_folders_rename_post",
     "parameters": [
      {
