@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.261.4 — A range button on each marker
+- Each marker in the markers list has a ⇥ button. It sets In and Out to that marker's chapter, up to the next marker or the end, without moving the playhead.
+
 ## 1.261.3 — Shift+X sets the range to a chapter
 - Shift+X sets the In and Out marks to the section the playhead is in: from the marker before it, or the start, to the next marker, or the end. Then Export range, Cut range, the sound dip or "Copy as chapters" work on that one chapter. It's listed in the Keys panel.
 

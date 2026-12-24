@@ -63,6 +63,12 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## A range button on each marker (v1.261.4)
+- **How:** the ⇥ button calls `sectionAt` at the marker's own time.
+- **Checked:**
+  - A web test: markers at 0, 4 and 7 s on a 10 s timeline give the sections 0–4, 4–7 and 7–10.
+  - In the browser: on Gradient check, marker 3's ⇥ (Demo, 3.6 s) set the range to 0:03.60 → 0:06.00 (2.4s), and the message said so.
+
 ## Shift+X sets the range to a chapter (v1.261.3)
 - **How:** `sectionAt(tl, t, end)` finds the last marker at or before the playhead (or 0) and the next one after it (or the end). Markers at 0 or at the end don't split anything.
 - **Checked:**

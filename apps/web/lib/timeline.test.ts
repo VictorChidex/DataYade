@@ -1623,3 +1623,8 @@ test("the section around the playhead runs from the marker before it to the next
   assert.deepEqual(T.sectionAt({ ...tl, markers: [] }, 4, 12), [0, 12], "no markers: the whole timeline");
   assert.equal(T.sectionAt({ ...tl, markers: [] }, 0, 0), null);
 });
+
+test("each marker's own section, as the marker list's range button sets it", () => {
+  const tl = { version: 1, width: 1280, height: 720, fps: 30, tracks: [], markers: [{ t: 0 }, { t: 4 }, { t: 7 }] } as unknown as T.Timeline;
+  assert.deepEqual(T.sortedMarkers(tl).map(m => T.sectionAt(tl, m.t, 10)), [[0, 4], [4, 7], [7, 10]]);
+});

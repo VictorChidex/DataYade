@@ -1314,6 +1314,8 @@ export default function Editor() {
                   {T.MARKER_COLORS.map(c => <option key={c.hex} value={c.hex} style={{ color: c.hex }}>{c.name}</option>)}
                   {T.markerColorName(T.markerColor(m)) === "Custom" && <option value={T.markerColor(m)} style={{ color: T.markerColor(m) }}>Custom</option>}</select>
                 <input type="color" aria-label={`Marker ${i + 1} custom colour`} title="Any colour" value={T.markerColor(m)} className="h-5 w-5 cursor-pointer rounded border border-line bg-raised p-0" onChange={e => commit(T.colorMarker(h.present, i, e.target.value))} />
+                <button aria-label={`Range to marker ${i + 1}'s section`} title="Set In and Out to this marker's section, up to the next marker (Shift+X at the playhead)" className="text-mute hover:text-accent"
+                  onClick={() => { const s = T.sectionAt(h.present, m.t, total); if (s) { setMarks({ a: s[0], b: s[1] }); setMsg(`Range set to the section ${T.fmt(s[0])} – ${T.fmt(s[1])}`); } }}>⇥</button>
                 <button aria-label={`Remove marker ${i + 1}`} className="text-mute hover:text-accent" onClick={() => commit(T.removeMarker(h.present, i))}>✕</button>
               </div>))}
               {chapters !== null && <div className="space-y-1 pt-1">
