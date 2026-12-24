@@ -63,6 +63,15 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Renames and uploads in the activity history (v1.263.1)
+- **How:**
+  - `update_project` notes the old name before its compare-and-set and writes `project.renamed` (from / to) only when the name really changed.
+  - `register_asset` writes `asset.uploaded` in the same commit as a new upload. Files a recording made, and duplicates of a file already in the library, add nothing.
+- **Checked:**
+  - An API test: a rename lists from "Draft" to "Launch video", and saving the same name again adds nothing. An uploaded PNG lists once; the same file uploaded again under another name is a duplicate and adds nothing. `kind=files` shows it.
+  - A web test covers the two new wordings.
+  - In the browser: Silence check was renamed and renamed back through the API, and a small PNG was uploaded. The Activity panel showed "uploaded the file “activity-check.png”" above both renames. The PNG was deleted afterwards.
+
 ## Filter and search the activity history (v1.263.0)
 - **How:**
   - The server's `kind` maps to action prefixes (projects `project.`, files `asset.`/`assets.`/`transcript.`/`ai.`/`image.`, and so on). `actor` keeps one member's entries. Paging with `before` works inside a filter.

@@ -44,3 +44,9 @@ test("AI, studio template and recording pause entries read as plain words", asyn
   assert.equal(activityText(item("studio_template.saved", { name: "Talk show" })), "saved the studio template “Talk show”");
   assert.equal(activityText(item("workspace.bookends")), "changed the workspace intro and outro");
 });
+
+test("renames and uploads read as plain words", async () => {
+  const { activityText } = await import("./activity.ts");
+  assert.equal(activityText(item("project.renamed", { from: "Draft", to: "Launch video" })), "renamed project “Draft” to “Launch video”");
+  assert.equal(activityText(item("asset.uploaded", { name: "intro.mp4" })), "uploaded the file “intro.mp4”");
+});

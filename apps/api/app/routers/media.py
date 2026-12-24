@@ -105,6 +105,8 @@ def register_asset(db: Session, workspace_id: str, user: User, key: str, filenam
             db.flush()
             link(db, asset)
         db.add(UsageEvent(workspace_id=workspace_id, user_id=user.id, kind="storage.upload", quantity=size))
+        if source == "upload":   # for the activity history (files made by recordings or AI have their own entries)
+            db.add(AuditLog(actor_id=user.id, action="asset.uploaded", detail={"workspace": workspace_id, "name": asset.filename}))
         db.commit()
     proxies.request(db, asset)
     peaks_mod.schedule(asset)

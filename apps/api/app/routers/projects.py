@@ -94,6 +94,7 @@ def get_project(workspace_id: str, project_id: str, user: User = Depends(current
 def update_project(workspace_id: str, project_id: str, body: ProjectUpdate,
                    user: User = Depends(current_user), db: Session = Depends(get_db)):
     p = _get(db, user, workspace_id, project_id, "editor")
+    old = p.name   # before the update below refreshes it
     values = {"revision": Project.revision + 1}
     if body.name is not None:
         values["name"] = body.name
@@ -111,6 +112,10 @@ def update_project(workspace_id: str, project_id: str, body: ProjectUpdate,
     if res.rowcount == 0:
         raise HTTPException(409, "Project was modified elsewhere; reload and retry")
     db.refresh(p)
+    if body.name is not None and p.name != old:
+        db.add(AuditLog(actor_id=user.id, action="project.renamed", detail={"workspace": workspace_id, "from": old, "to": p.name}))
+        db.commit()
+        db.refresh(p)
     return p
 
 

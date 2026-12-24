@@ -14,6 +14,7 @@ export function activityText(i: ActivityItem): string {
   const member = d.member ? d.member.name : "a member";
   switch (i.action) {
     case "project.created": return `created project ${q(d.name)}`;
+    case "project.renamed": return `renamed project ${q(d.from)} to ${q(d.to)}`;
     case "project.trashed": return `moved project ${q(d.name)} to the trash`;
     case "project.restored": return `restored project ${q(d.name)} from the trash`;
     case "project.deleted": return `deleted project ${q(d.name)} for good`;
@@ -22,6 +23,7 @@ export function activityText(i: ActivityItem): string {
     case "project.approved": return `approved ${q(d.name)}`;
     case "project.changes_requested": return `asked for changes to ${q(d.name)}`;
     case "project.trash_emptied": return `emptied the trash (${d.count} project${d.count === 1 ? "" : "s"})`;
+    case "asset.uploaded": return `uploaded the file ${q(d.name)}`;
     case "asset.deleted": return `deleted the file ${q(d.name)}`;
     case "asset.proxy_retry": return "retried a preview copy";
     case "assets.tag_rename": return `renamed a tag (${d.files} file${d.files === 1 ? "" : "s"})`;

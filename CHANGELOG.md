@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.263.1 — Renames and uploads in the activity history
+- The workspace activity history now lists project renames ("renamed project “Draft” to “Launch video”") and file uploads ("uploaded the file “logo.png”"). Uploads also appear under the "Files, transcripts and AI" filter.
+
 ## 1.263.0 — Filter and search the activity history
 - The workspace Activity panel has a kind menu (projects; files, transcripts and AI; members; studios; live, recordings and webinars; brand kits), a person menu and a search box. Every search word must match who did it, their email or what happened. The search covers the entries loaded so far, and the panel says how many of them match.
 - Activity entries that showed as codes now read as words: AI voiceovers, sound clean-ups and pictures, studio templates, recording pause and resume, and the workspace intro and outro.

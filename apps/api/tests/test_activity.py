@@ -119,3 +119,25 @@ def test_activity_can_be_narrowed_to_a_kind_and_a_person(c):
     both = c.get(f"{base}/activity?actor={gil}&kind=projects", headers=h).json()["items"]
     assert [i["detail"]["name"] for i in both] == ["Gil's cut"]
     assert c.get(base + "/activity?kind=nonsense", headers=h).status_code == 422
+
+
+def test_renames_and_uploads_are_listed(c):
+    import io
+    import subprocess
+    from app.mediatools import find_bin
+    h, w = reg(c, "actr1@x.com", "Ren Owner")
+    base = f"/api/v1/workspaces/{w}"
+    p = c.post(base + "/projects", json={"name": "Draft"}, headers=h).json()
+    assert c.patch(f"{base}/projects/{p['id']}", json={"name": "Launch video", "base_revision": p["revision"]}, headers=h).status_code == 200
+    p2 = c.get(f"{base}/projects/{p['id']}", headers=h).json()
+    c.patch(f"{base}/projects/{p['id']}", json={"name": "Launch video", "base_revision": p2["revision"]}, headers=h)   # same name: nothing to list
+    png = subprocess.run([find_bin("ffmpeg"), "-v", "error", "-f", "lavfi", "-i", "color=c=red:s=16x16", "-frames:v", "1", "-f", "image2", "-c:v", "png", "-"],
+                         capture_output=True, check=True).stdout
+    assert c.post(base + "/assets", files={"file": ("logo.png", io.BytesIO(png))}, headers=h).status_code in (200, 201)
+    c.post(base + "/assets", files={"file": ("again.png", io.BytesIO(png))}, headers=h)   # the same file again: a duplicate, not a new upload
+    items = c.get(base + "/activity", headers=h).json()["items"]
+    renames = [i for i in items if i["action"] == "project.renamed"]
+    assert [i["detail"] for i in renames] == [{"from": "Draft", "to": "Launch video"}]
+    ups = [i["detail"]["name"] for i in items if i["action"] == "asset.uploaded"]
+    assert ups == ["logo.png"]
+    assert [i["action"] for i in c.get(base + "/activity?kind=files", headers=h).json()["items"]] == ["asset.uploaded"]
