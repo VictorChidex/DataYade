@@ -63,6 +63,13 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Fill frame can pan across the clip (v1.258.0)
+- **How:** `renderer.cover_focus` turns the focus into crop expressions of the clip's own time: `a + (b - a) * clip(t / duration, 0, 1)`, quoted in the graph. It stays a plain number when there is no end point. The editor's `coverFocus` moves the preview's object-position the same way.
+  - Thumbnails: a panning clip that started before the chosen moment can't be shifted to start there, so it is rendered from the start and seeked.
+- **Checked:**
+  - Test on real thumbnails of a red / green / blue picture, panning left to right over 2 s: red at 0.1 s, green at 1.0 s, blue at 1.9 s. An end point outside 0–1 is refused. A web test covers the preview maths.
+  - In the browser: the clip panel's "Pan to another focus by the end" box and end sliders saved `focus_x_end` 1. The preview showed 4% at the start and 96% near the end, with the right-hand side of the picture in view.
+
 ## The speed ramp remembers its curve and "All tracks follow" (v1.257.1)
 - **How:** two new preferences, `rampCurve` (linear / smooth / in / out) and `rampAll`, applied when the account's preferences arrive and saved with the others.
 - **Checked:**

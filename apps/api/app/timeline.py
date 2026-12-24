@@ -159,6 +159,8 @@ class Fx(BaseModel):
     bg_tint_amount: float = Field(default=0.3, ge=0, le=1, description="With bg_tint: how strongly (0 = not at all, 1 = only the colour)")
     focus_x: float = Field(default=0.5, ge=0, le=1, description="With fit=cover: which part of a too-wide picture stays (0 left, 0.5 centre, 1 right)")
     focus_y: float = Field(default=0.5, ge=0, le=1, description="With fit=cover: which part of a too-tall picture stays (0 top, 1 bottom)")
+    focus_x_end: float | None = Field(default=None, ge=0, le=1, description="With fit=cover: where focus_x has moved to by the clip's end, at a steady speed (a slow pan); none = it stays")
+    focus_y_end: float | None = Field(default=None, ge=0, le=1, description="With fit=cover: where focus_y has moved to by the clip's end; none = it stays")
     key_color: str = Field(default="", pattern=r"^(#[0-9a-fA-F]{6})?$", description="Chroma key (green screen): this colour becomes transparent. Empty = off")  # validated: goes into a filtergraph
     key_similarity: float = Field(default=0.15, ge=0.01, le=0.6, description="How far from key_color still counts as background")
     key_blend: float = Field(default=0.05, ge=0, le=0.5, description="Soft edge between kept and removed pixels")

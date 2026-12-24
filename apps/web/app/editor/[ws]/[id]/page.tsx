@@ -1417,7 +1417,8 @@ function Layer({ clip, asset, tl, t, playing, rate, url, ready }: { clip: T.Clip
   const ps = T.previewStyle(clip, t - clip.start, tl.height), wipe = T.clipWipe(clip, t);
   // the export blurs by about bg_blur px of the canvas; the preview shows it at roughly its own scale (40 → the old 28px)
   const bgStyle = { objectFit: "cover", filter: `blur(${(fx.bg_blur ?? 40) * 0.7}px)${fx.bg_dim ? ` brightness(${1 - fx.bg_dim})` : ""}`, transform: "scale(1.15)" } as const;
-  const fit = { objectFit: fx.fit === "cover" ? "cover" : "contain", objectPosition: `${fx.focus_x * 100}% ${fx.focus_y * 100}%` } as const;
+  const focus = T.coverFocus(fx, t - clip.start, clip.duration);   // a panning fill moves across the clip
+  const fit = { objectFit: fx.fit === "cover" ? "cover" : "contain", objectPosition: `${focus.x * 100}% ${focus.y * 100}%` } as const;
   return (
     <div className="absolute inset-0" style={(m => ({ opacity: m.opacity * ps.opacity, transform: m.dx || m.dy || m.scale !== 1 ? `translate(${m.dx * 100}%, ${m.dy * 100}%) scale(${m.scale})` : undefined }))(T.clipMotion(clip, t))}>
       <div className="absolute inset-0" style={T.maskCss(wipe?.show)}><div className="h-full w-full" style={{ transform: ps.transform, filter: ps.filter, clipPath: ps.clipPath }}>
@@ -1647,7 +1648,13 @@ function FxPanel(p: { clip: T.Clip; playheadLocal: number; btn: string; onFx: (x
       {fx.fit === "cover" && <>
         {slider("Focus left ↔ right", fx.focus_x, 0, 1, 0.01, n => p.onFx({ focus_x: n }))}
         {slider("Focus top ↔ bottom", fx.focus_y, 0, 1, 0.01, n => p.onFx({ focus_y: n }))}
-        <div className="text-mute">Choose which part of the picture stays in view. Only has an effect when the clip's shape differs from the canvas.</div>
+        <label className="flex items-center gap-2"><input type="checkbox" aria-label="Pan to another focus by the end" checked={fx.focus_x_end != null || fx.focus_y_end != null}
+          onChange={e => p.onFx(e.target.checked ? { focus_x_end: fx.focus_x, focus_y_end: fx.focus_y } : { focus_x_end: null, focus_y_end: null })} /> Pan to another focus by the end</label>
+        {(fx.focus_x_end != null || fx.focus_y_end != null) && <>
+          {slider("End focus left ↔ right", fx.focus_x_end ?? fx.focus_x, 0, 1, 0.01, n => p.onFx({ focus_x_end: n }))}
+          {slider("End focus top ↔ bottom", fx.focus_y_end ?? fx.focus_y, 0, 1, 0.01, n => p.onFx({ focus_y_end: n }))}
+        </>}
+        <div className="text-mute">Choose which part of the picture stays in view, and if you like a second part to move to at a steady speed by the clip's end. Only has an effect when the clip's shape differs from the canvas.</div>
       </>}
       {fx.fit === "blur" && <>
         {slider("Backdrop blur", fx.bg_blur ?? 40, 0, 100, 1, n => p.onFx({ bg_blur: n }), n => String(Math.round(n)))}

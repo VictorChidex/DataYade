@@ -1138,6 +1138,14 @@ def prepare_reversed(tl: Timeline, refs: dict[str, AssetRef], ffmpeg: str, workd
     return (tl.model_copy(update={"tracks": tracks}), refs2) if n else (tl, refs)
 
 
+def cover_focus(fx, dur: float) -> tuple[str, str]:
+    """The focus point of a filled clip as crop expressions of the clip's own time t: still, or moving at a steady speed
+    from focus_x/y to focus_x_end/y_end across the clip (a slow pan). The editor's preview (`coverFocus`) matches."""
+    u = f"clip(t/{max(dur, 0.001):.4f},0,1)"
+    def one(a: float, b: float | None) -> str:
+        return f"{a:.4f}" if b is None or abs(b - a) < 1e-6 else f"({a:.4f}+({b - a:.4f})*{u})"
+    return one(fx.focus_x, fx.focus_x_end), one(fx.focus_y, fx.focus_y_end)
+
 def backdrop_tint(color: str, amount: float) -> str:
     """A filter (with its trailing comma) that mixes each pixel towards `color`: out = in * (1 - amount) + colour * amount,
     as a colour laid over at that opacity. `color` is a validated #rrggbb."""
@@ -1265,8 +1273,9 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                 f.append(f"[bgb{n}][fgb{n}]overlay=(W-w)/2:(H-h)/2[bl{n}]")
                 inlabel, chain = f"[bl{n}]", f"null,setsar=1,fps={FPS},format={pix}{fade}"
             elif fx and fx.fit == "cover":  # fill the canvas: scale up until both sides are covered, then keep the chosen part
+                fxs, fys = cover_focus(fx, c.duration)
                 chain += (f",scale={W}:{H}:force_original_aspect_ratio=increase,"
-                          f"crop={W}:{H}:(in_w-out_w)*{fx.focus_x:.4f}:(in_h-out_h)*{fx.focus_y:.4f},setsar=1,fps={FPS},format={pix}{fade}")
+                          f"crop={W}:{H}:'(in_w-out_w)*{fxs}':'(in_h-out_h)*{fys}',setsar=1,fps={FPS},format={pix}{fade}")
             else:
                 chain += (f",scale={W}:{H}:force_original_aspect_ratio=decrease,"
                           f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:{'black@0' if keyed else 'black'},setsar=1,fps={FPS},format={pix}{fade}")

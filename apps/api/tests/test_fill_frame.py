@@ -173,3 +173,32 @@ def test_backdrop_tint_mixes_in_a_colour(c, ctx):
     import pytest
     with pytest.raises(Exception):
         Fx(fit="blur", bg_tint="blue;drawbox")
+
+
+def test_the_focus_can_pan_across_the_clip(c, ctx, monkeypatch):
+    """focus_x_end moves the kept part at a steady speed: from the red left third at the start to the blue right third at
+    the end. A thumbnail half-way (1.0 s of 2) sees the middle; one at 0.1 s sees mostly red, at 1.9 s mostly blue.
+    Without an end point nothing moves, and the crop expression stays a plain number."""
+    from app import ratelimit
+    from app.renderer import cover_focus
+    monkeypatch.setattr(ratelimit, "hit", lambda *a, **k: None)   # this module makes more than 20 thumbnails a minute
+    assert cover_focus(Fx(fit="cover", focus_x=0.2), 2) == ("0.2000", "0.5000")
+    assert cover_focus(Fx(fit="cover", focus_x=0.0, focus_x_end=1.0), 2)[0] == "(0.0000+(1.0000)*clip(t/2.0000,0,1))"
+    h, w, aid, d = ctx
+    tl = Timeline(width=1080, height=1920, tracks=[Track(id="V1", kind="video", clips=[
+        Clip(id="a", asset_id=aid, start=0, duration=2, fx=Fx(fit="cover", focus_x=0.0, focus_x_end=1.0))])])
+    pr = c.post(f"/api/v1/workspaces/{w}/projects", json={"name": "pan"}, headers=h).json()
+    c.patch(f"/api/v1/workspaces/{w}/projects/{pr['id']}", json={"document": tl.model_dump(), "base_revision": pr["revision"]}, headers=h)
+    seen = {}
+    for at in (0.1, 1.0, 1.9):
+        r = c.post(f"/api/v1/workspaces/{w}/projects/{pr['id']}/thumbnail", json={"at": at, "preset": "vertical-1080"}, headers=h)
+        assert r.status_code == 201, r.text
+        f = d / f"pan{at}.jpg"
+        f.write_bytes(c.get(f"/api/v1/workspaces/{w}/assets/{r.json()['id']}/content", headers=h).content)
+        seen[at] = pixel(f, 540, 960)
+    print("middle of the frame as it pans", seen)
+    assert seen[0.1][0] > 200 and seen[0.1][2] < 60, "near the start: the red left part"
+    assert seen[1.0][1] > 200 and seen[1.0][0] < 60 and seen[1.0][2] < 60, "half-way: the green middle"
+    assert seen[1.9][2] > 200 and seen[1.9][0] < 60, "near the end: the blue right part"
+    with pytest.raises(ValidationError):
+        Fx(fit="cover", focus_x_end=1.5)

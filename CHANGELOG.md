@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.258.0 — Fill frame can pan across the clip
+- With "Fill frame", tick "Pan to another focus by the end" and choose an end focus. The kept part of the picture moves there at a steady speed across the clip, a slow pan often called a Ken Burns effect. The preview and the export match.
+- Timeline: `fx.focus_x_end` and `fx.focus_y_end` (0–1, or none for a still focus).
+
 ## 1.257.1 — The speed ramp remembers its curve and "All tracks follow"
 - The speed ramp keeps its curve (even, ease, change late or early) and its "All tracks follow" choice between visits, on your account. The number of steps still depends on the clip, so it isn't kept.
 - Docs: five known-issue entries still said settings were "remembered per browser". They follow the account since v1.251.0 and now say so.

@@ -327,7 +327,7 @@ export function textShadowCss(tx: Pick<TextSpec, "outline" | "outline_color" | "
   return parts.length ? parts.join(", ") : undefined;
 }
 export type Keyframe = { t: number; opacity: number; scale: number; x: number; y: number; ease?: boolean; curve?: Curve };
-export type Fx = { brightness: number; contrast: number; saturation: number; blur: number; rotate: 0 | 90 | 180 | 270; flip_h: boolean; flip_v: boolean; crop_x: number; crop_y: number; crop_w: number; crop_h: number; key_color: string; key_similarity: number; key_blend: number; key_despill?: number; fit: "contain" | "cover" | "blur"; bg_blur?: number; bg_dim?: number; bg_tint?: string; bg_tint_amount?: number; focus_x: number; focus_y: number };
+export type Fx = { brightness: number; contrast: number; saturation: number; blur: number; rotate: 0 | 90 | 180 | 270; flip_h: boolean; flip_v: boolean; crop_x: number; crop_y: number; crop_w: number; crop_h: number; key_color: string; key_similarity: number; key_blend: number; key_despill?: number; fit: "contain" | "cover" | "blur"; bg_blur?: number; bg_dim?: number; bg_tint?: string; bg_tint_amount?: number; focus_x_end?: number | null; focus_y_end?: number | null; focus_x: number; focus_y: number };
 export const DEFAULT_FX: Fx = { brightness: 0, contrast: 1, saturation: 1, blur: 0, rotate: 0, flip_h: false, flip_v: false, crop_x: 0, crop_y: 0, crop_w: 1, crop_h: 1, key_color: "", key_similarity: 0.15, key_blend: 0.05, key_despill: 0, fit: "contain", bg_blur: 40, bg_dim: 0, focus_x: 0.5, focus_y: 0.5 };
 export const MAX_REVERSE_SECONDS = 600;   // the server reverses more than 10 s in pieces on disk
 export type VolKey = { t: number; gain: number };
@@ -631,6 +631,13 @@ const SOFT = 0.015, BAND = 0.3;
 const smooth = (u: number) => u * u * (3 - 2 * u);
 /** A move's shape name: its curve, else smooth when eased, else linear (the export's Keyframe.shape). */
 export const shapeOf = (k: { ease?: boolean; curve?: Curve }) => k.curve || (k.ease ? "smooth" : "linear");
+/** A filled clip's focus point at `local` seconds into it: still, or moving at a steady speed to its end point (the
+ *  export's cover_focus). */
+export function coverFocus(fx: Pick<Fx, "focus_x" | "focus_y" | "focus_x_end" | "focus_y_end">, local: number, duration: number): { x: number; y: number } {
+  const u = Math.min(1, Math.max(0, duration > 0 ? local / duration : 0));
+  const at = (a: number, b?: number | null) => b === undefined || b === null ? a : a + (b - a) * u;
+  return { x: at(fx.focus_x, fx.focus_x_end), y: at(fx.focus_y, fx.focus_y_end) };
+}
 /** How far along (0..1, "back" passes 1) a move is at u, for each shape (the export's CURVES). */
 export function curveAt(shape: string, u: number): number {
   const s = BACK[shape];

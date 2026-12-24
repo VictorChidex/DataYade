@@ -1535,3 +1535,11 @@ test("keyframes saved with only some settings get the server's defaults, so the 
   assert.deepEqual(keys[1], { t: 2, scale: 0.6, curve: "back_big", opacity: 1, x: 0, y: 0 });
   assert.equal(T.normalize({ tracks: [{ id: "V1", kind: "video", clips: [{ id: "a", asset_id: "x", start: 0, duration: 2 }] }] } as never).tracks[0].clips[0].keys, undefined, "no keys: left alone");
 });
+
+test("a filled clip's focus can pan at a steady speed to its end point, as the export does", () => {
+  const fx = { focus_x: 0, focus_y: 0.5, focus_x_end: 1, focus_y_end: null };
+  assert.deepEqual(T.coverFocus(fx, 0, 2), { x: 0, y: 0.5 });
+  assert.deepEqual(T.coverFocus(fx, 1, 2), { x: 0.5, y: 0.5 }, "half-way");
+  assert.deepEqual(T.coverFocus(fx, 5, 2), { x: 1, y: 0.5 }, "held at the end point");
+  assert.deepEqual(T.coverFocus({ focus_x: 0.3, focus_y: 0.7 }, 1, 2), { x: 0.3, y: 0.7 }, "no end point: still");
+});

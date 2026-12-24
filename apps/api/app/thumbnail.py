@@ -20,7 +20,8 @@ def _clocked(c: Clip, t: float) -> bool:
     of coming in or going out, or a title that loops, turns on keyframes or highlights words at set times."""
     local, tx = t - c.start, c.text
     return (local < c.fade_in - EPS or (c.fade_out > 0 and local > c.duration - c.fade_out + EPS)
-            or bool(tx and (tx.loop != "none" or tx.spin or tx.words)))
+            or bool(tx and (tx.loop != "none" or tx.spin or tx.words))
+            or bool(c.fx and c.fx.fit == "cover" and (c.fx.focus_x_end is not None or c.fx.focus_y_end is not None)))   # a panning fill
 
 
 def window_timeline(tl: Timeline, t: float, span: float = SPAN) -> Timeline | None:
