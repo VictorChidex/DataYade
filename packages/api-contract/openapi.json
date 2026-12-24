@@ -2376,6 +2376,17 @@
       "title": "Font",
       "type": "string"
      },
+     "look": {
+      "default": "box",
+      "description": "How the text stands out: on a dark box, with a thick black outline, or with a soft shadow",
+      "enum": [
+       "box",
+       "outline",
+       "shadow"
+      ],
+      "title": "Look",
+      "type": "string"
+     },
      "position": {
       "default": "bottom",
       "enum": [

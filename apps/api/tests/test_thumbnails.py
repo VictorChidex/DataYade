@@ -279,6 +279,41 @@ def test_the_text_can_line_up_left_or_right(c, ctx, tmp_path, monkeypatch):
     assert c.post(f"/api/v1/workspaces/{w}/projects/{pid}/thumbnail", json={"at": 1, "side": "middle"}, headers=h).status_code == 422
 
 
+def test_the_text_can_have_an_outline_or_a_shadow_instead_of_a_box(c, ctx, tmp_path, monkeypatch):
+    """look=outline and look=shadow drop the dark box: the picture around the letters keeps its colours, and the letters
+    get a black edge (outline) or a dark soft spot beside them (shadow). The default keeps the box."""
+    assert thumbnail.title_specs("A")[0].box is True
+    o = thumbnail.title_specs("A", look="outline")[0]
+    assert (o.box, o.outline, o.outline_color) == (False, 8, "#000000")
+    sh = thumbnail.title_specs("A", look="shadow")[0]
+    assert (sh.box, sh.shadow, sh.shadow_blur) == (False, 8, 6)
+    if not mediatools.find_font():
+        pytest.skip("no font")
+    import numpy as np
+    from app import ratelimit
+    monkeypatch.setattr(ratelimit, "hit", lambda *a, **k: None)
+
+    def middle_band(look):
+        r, f = thumb(c, ctx, tmp_path, at=1.0, title="NEWS" if look else "", position="center", look=look or "box")
+        assert r.status_code == 201, r.text
+        wd, ht = r.json()["width"], r.json()["height"]
+        raw = subprocess.run([FF, "-v", "error", "-i", str(f), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+        img = np.frombuffer(raw, np.uint8).reshape(ht, wd, 3).astype(int)
+        band = img[int(ht * 0.44):int(ht * 0.56), int(wd * 0.3):int(wd * 0.7)]
+        return band
+    plain = middle_band("")
+    bands = {k: middle_band(k) for k in ("box", "outline", "shadow")}
+    # share of near-black, share of near-white, share made much darker than the picture without text
+    looks = {k: ((b.max(axis=2) < 60).mean(), (b.min(axis=2) > 200).mean(), ((plain - b).sum(axis=2) > 120).mean()) for k, b in bands.items()}
+    print("near-black, near-white, darkened share of the text area", looks)
+    # the box darkens the whole area (little pure black, as it is 55% see-through); the outline draws solid black edges
+    assert looks["outline"][0] > looks["box"][0] + 0.03, looks
+    assert looks["outline"][1] > 0.05 and looks["shadow"][1] > 0.05, "white letters in both"
+    assert 0.04 < looks["shadow"][2] < looks["box"][2] - 0.3, "a dark soft shadow beside the letters, not a box over everything"
+    h, w, pid, _ = ctx
+    assert c.post(f"/api/v1/workspaces/{w}/projects/{pid}/thumbnail", json={"at": 1, "look": "glow"}, headers=h).status_code == 422
+
+
 def test_text_offset_moves_editor_text_too():
     from app.renderer import build_command
     from app.timeline import TextSpec

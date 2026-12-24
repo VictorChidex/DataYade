@@ -63,6 +63,13 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Thumbnail text with an outline or a shadow (v1.256.0)
+- **How:** `thumbnail.LOOKS` maps `box` (as before), `outline` (no box, 8 px black outline) and `shadow` (no box, 8 px black shadow, 6 px soft) onto each text line. A "Text look" select sits in the Thumbnail panel.
+- **Checked:**
+  - Test on real thumbnails, measured in the text area against the same frame with no text. The box darkens about 41% of it; the outline adds solid black edges (14% near-black); the shadow darkens about 5% beside the letters. A bad look gives 422.
+  - A first shadow (6 px, 12 soft) darkened only 2%, too faint on a busy picture, so it was made stronger.
+  - In the browser: "Black outline" and "Soft shadow" each made a thumbnail with "BIG NEWS" and no box.
+
 ## Thumbnail text on the left or right (v1.255.0)
 - **How:** `ThumbIn.side` goes to `title_specs`, which gives each line `align=side` and `offset_x` ±0.44, so the text's edge sits `SIDE` (6%) in from that side, inside the usual 88% line width. A "Text side" select (Left / Centred / Right) sits next to "Text position".
 - **Checked:**

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.256.0 — Thumbnail text with an outline or a shadow
+- Thumbnail text can stand out with a thick black outline or a soft shadow instead of the dark box ("Text look").
+- API: `look` (`box`, `outline` or `shadow`) on POST /workspaces/{ws}/projects/{id}/thumbnail.
+
 ## 1.255.0 — Thumbnail text on the left or right
 - The thumbnail maker's text can line up on the left or the right as well as in the centre, with the lines aligned to that side.
 - API: `side` (`center`, `left` or `right`) on POST /workspaces/{ws}/projects/{id}/thumbnail.
