@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.249.2 — Darker blurred backdrop
+- A Backdrop darkness slider (0–90%) dims the blurred copy behind the picture, so the picture stands out. The blur slider's number is now a whole number (it showed "8.00").
+
 ## 1.249.1 — Adjustable backdrop blur
 - With "Whole picture over a blurred copy", a Backdrop blur slider (0–100) sets how blurred the copy behind the picture is. 40 is the old fixed look, so existing projects don't change, and 0 gives a sharp, enlarged copy.
 

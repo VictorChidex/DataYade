@@ -1383,7 +1383,7 @@ function Layer({ clip, asset, tl, t, playing, rate, url, ready }: { clip: T.Clip
   useEffect(() => { const m = bgRef.current; if (m) { m.muted = true; m.volume = 0; } }); // the backdrop copy must never add sound (runs after useSync's own setup, every render)
   const ps = T.previewStyle(clip, t - clip.start, tl.height), wipe = T.clipWipe(clip, t);
   // the export blurs by about bg_blur px of the canvas; the preview shows it at roughly its own scale (40 → the old 28px)
-  const bgStyle = { objectFit: "cover", filter: `blur(${(fx.bg_blur ?? 40) * 0.7}px)`, transform: "scale(1.15)" } as const;
+  const bgStyle = { objectFit: "cover", filter: `blur(${(fx.bg_blur ?? 40) * 0.7}px)${fx.bg_dim ? ` brightness(${1 - fx.bg_dim})` : ""}`, transform: "scale(1.15)" } as const;
   const fit = { objectFit: fx.fit === "cover" ? "cover" : "contain", objectPosition: `${fx.focus_x * 100}% ${fx.focus_y * 100}%` } as const;
   return (
     <div className="absolute inset-0" style={(m => ({ opacity: m.opacity * ps.opacity, transform: m.dx || m.dy || m.scale !== 1 ? `translate(${m.dx * 100}%, ${m.dy * 100}%) scale(${m.scale})` : undefined }))(T.clipMotion(clip, t))}>
@@ -1617,7 +1617,8 @@ function FxPanel(p: { clip: T.Clip; playheadLocal: number; btn: string; onFx: (x
       </>}
       {fx.fit === "blur" && <>
         {slider("Backdrop blur", fx.bg_blur ?? 40, 0, 100, 1, n => p.onFx({ bg_blur: n }), n => String(Math.round(n)))}
-        <div className="text-mute">How blurred the copy behind the picture is (0 sharp, 40 the usual look). The preview shows it approximately; use Thumbnail to see the exact result.</div>
+        {slider("Backdrop darkness", fx.bg_dim ?? 0, 0, 0.9, 0.05, n => p.onFx({ bg_dim: n }), n => `${Math.round(n * 100)}%`)}
+        <div className="text-mute">How blurred the copy behind the picture is (0 sharp, 40 the usual look), and how much darker, so the picture stands out. The preview shows it approximately; use Thumbnail to see the exact result.</div>
       </>}
       <div className="text-mute">Green screen (chroma key)</div>
       <div className="flex items-center gap-2">

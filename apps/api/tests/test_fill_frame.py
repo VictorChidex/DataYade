@@ -144,3 +144,14 @@ def test_backdrop_blur_strength_is_adjustable(c, ctx):
         assert pixel(f, 540, 540)[1] > 200, "the sharp picture in the middle is unchanged"
     print("red past the backdrop's edge", reds)
     assert reds[0] < 30 and reds[0] + 15 < reds[40] < reds[100] - 15, reds
+
+
+def test_backdrop_darkness_scales_its_colours(c, ctx):
+    """bg_dim darkens only the backdrop: half darkness halves the green above the picture, and the picture keeps its own."""
+    g = {}
+    for d in (0.0, 0.5):
+        f, _ = still(c, ctx, Fx(fit="blur", bg_dim=d), name=f"bgdim{d}")
+        g[d] = pixel(f, 540, 100)[1]
+        assert pixel(f, 540, 960)[1] > 200, "the picture itself isn't darkened"
+    print("backdrop green", g)
+    assert g[0.0] > 150 and abs(g[0.5] - g[0.0] / 2) < 20, g

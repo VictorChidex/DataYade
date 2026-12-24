@@ -63,6 +63,12 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Darker blurred backdrop (v1.249.2)
+- **How:** `Fx.bg_dim` (0–0.9, default 0). The export scales the backdrop's red, green and blue by `1 − bg_dim` after the blur, and the preview adds CSS `brightness(1 − bg_dim)`.
+- **Checked:**
+  - Tests: at 50% the backdrop's green went from 255 to 128, and the picture's own green stayed above 200.
+  - In the browser: the slider read "50%", the backdrop's style became `blur(70px) brightness(0.5)`, and 0.5 was saved. The blur slider read "100".
+
 ## Adjustable backdrop blur (v1.249.1)
 - **How:** `Fx.bg_blur` (0–100, default 40). The export blurs the 1/8-size backdrop copy with sigma `bg_blur / 8` (the old fixed sigma 5 was 40), and skips the blur at 0. The preview's CSS blur is `bg_blur × 0.7` px (40 gives the old 28 px). The panel shows the slider only with that fit.
 - **Checked:**
