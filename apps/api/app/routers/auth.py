@@ -1,8 +1,10 @@
 import hashlib
+import math
+import re
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
@@ -269,6 +271,40 @@ def sessions(user: User = Depends(current_user), db: Session = Depends(get_db)):
 @router.get("/me", response_model=UserOut)
 def me(user: User = Depends(current_user)):
     return _user_out(user)
+
+
+# The editor's preferences: a small flat object of plain values. The editor checks each one when it reads them (as it does
+# for its local copy); the server only keeps the shape and size sane.
+PREFS_MAX_KEYS, PREFS_MAX_TEXT = 40, 200
+
+
+def _clean_prefs(raw) -> dict:
+    if not isinstance(raw, dict) or len(raw) > PREFS_MAX_KEYS:
+        raise HTTPException(422, f"Preferences must be an object of at most {PREFS_MAX_KEYS} settings")
+    out = {}
+    for k, v in raw.items():
+        if not (isinstance(k, str) and re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,39}", k)):
+            raise HTTPException(422, "A preference name must be letters, digits or _ (up to 40)")
+        if isinstance(v, bool) or (isinstance(v, (int, float)) and math.isfinite(v)):
+            out[k] = v
+        elif isinstance(v, str) and len(v) <= PREFS_MAX_TEXT:
+            out[k] = v
+        else:
+            raise HTTPException(422, f"Preference {k} must be true/false, a number or text of at most {PREFS_MAX_TEXT} characters")
+    return out
+
+
+@router.get("/me/editor-prefs")
+def get_editor_prefs(user: User = Depends(current_user)):
+    """The editor's saved preferences ({} if never saved): they follow the account between browsers."""
+    return user.editor_prefs or {}
+
+
+@router.put("/me/editor-prefs")
+def put_editor_prefs(body: dict = Body(...), user: User = Depends(current_user), db: Session = Depends(get_db)):
+    user.editor_prefs = _clean_prefs(body)
+    db.commit()
+    return user.editor_prefs
 
 
 @router.get("/media-token", response_model=TokenOut)

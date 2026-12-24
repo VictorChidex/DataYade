@@ -545,6 +545,7 @@ unique(room_name)
 | totp_enabled_at | datetime | yes |  |
 | totp_last_step | bigint | no |  |
 | recovery_hashes | json | no |  |
+| editor_prefs | json | no | the editor's preferences (snap, zoom, caption style...), a flat object of up to 40 plain values; migration 0044 (v1.251.0) |
 | created_at | datetime | no |  |
 
 ### `workspace_invites`

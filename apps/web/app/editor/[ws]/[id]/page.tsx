@@ -9,7 +9,7 @@ import CaptionsPanel from "@/components/CaptionsPanel";
 import SilencePanel from "@/components/SilencePanel";
 import { uploadFile } from "@/lib/upload";
 import { addCaptionTrack, CAPTION_STYLES, HIGHLIGHTS } from "@/lib/captions";
-import { cleanArtist, DEFAULT_PREFS, LOUDNESS_TARGETS, loadPrefs, savePrefs, SNAP_DISTANCES } from "@/lib/prefs";
+import { cleanArtist, DEFAULT_PREFS, LOUDNESS_TARGETS, savePrefs, setPrefsPusher, SNAP_DISTANCES, syncPrefsFromAccount } from "@/lib/prefs";
 import { SHORTCUT_GROUPS } from "@/lib/shortcuts";
 import { TagEditor } from "@/components/TagEditor";
 import ProxyBadge from "@/components/ProxyBadge";
@@ -716,7 +716,12 @@ export default function Editor() {
   const [snapPx, setSnapPx] = useState(DEFAULT_PREFS.snapPx);
   const [cutAll, setCutAll] = useState(DEFAULT_PREFS.cutAll);   // transcript/silence cuts also cut the other unlocked tracks   // how close (screen pixels) counts as near a snap point
   // Remember snap and zoom in this browser: read once after the first render (so the server and client markup match), then save on change.
-  useEffect(() => { const p = loadPrefs(Object.keys(CAPTION_STYLES)); setSnapOn(p.snap); setSnapPx(p.snapPx); setCutAll(p.cutAll); setPps(p.pps); setFollowOn(p.follow); setFollowCentre(p.follow && p.followCentre); setWithChapters(p.chapters); setLoudness(p.loudness); setArtist(p.artist); if (isMediaSort(p.mediaSort)) setMs(p.mediaSort); if (isMediaFilter(p.mediaFilter)) setMk(p.mediaFilter); setPrefsLoaded(true); }, []);
+  useEffect(() => { let live = true;
+    // the account's preferences first (they follow the person between browsers), then saving resumes; until they arrive
+    // nothing is saved, so this browser's older copy can't overwrite the account's
+    const put = (prefs: Record<string, unknown>) => api("/auth/me/editor-prefs", { method: "PUT", body: JSON.stringify(prefs) });
+    syncPrefsFromAccount(Object.keys(CAPTION_STYLES), () => api("/auth/me/editor-prefs"), put).then(p => { if (!live) return; setPrefsPusher(put); setSnapOn(p.snap); setSnapPx(p.snapPx); setCutAll(p.cutAll); setPps(p.pps); setFollowOn(p.follow); setFollowCentre(p.follow && p.followCentre); setWithChapters(p.chapters); setLoudness(p.loudness); setArtist(p.artist); if (isMediaSort(p.mediaSort)) setMs(p.mediaSort); if (isMediaFilter(p.mediaFilter)) setMk(p.mediaFilter); setPrefsLoaded(true); });
+    return () => { live = false; setPrefsPusher(null); }; }, []);
   useEffect(() => { if (prefsLoaded) savePrefs({ snap: snapOn, snapPx, cutAll, pps, follow: followOn, followCentre, chapters: withChapters, loudness, artist: artist.trim() }, Object.keys(CAPTION_STYLES)); }, [prefsLoaded, snapOn, snapPx, cutAll, pps, followOn, followCentre, withChapters, loudness, artist]);
   const snapRef = useRef(true); snapRef.current = snapOn;
   const snapPxRef = useRef(snapPx); snapPxRef.current = snapPx;

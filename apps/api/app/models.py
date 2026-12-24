@@ -35,6 +35,7 @@ class User(Base):
     totp_secret: Mapped[str | None] = mapped_column(String(400), nullable=True)  # encrypted; pending until totp_enabled_at is set
     totp_enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     totp_last_step: Mapped[int] = mapped_column(BigInteger, default=0)  # last accepted 30 s step: a code can't be used twice
+    editor_prefs: Mapped[dict] = mapped_column(JSON, default=dict)  # the editor's preferences (snap, zoom, caption style...), so they follow the account
     recovery_hashes: Mapped[list] = mapped_column(JSON, default=list)   # SHA-256 of unused recovery codes
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 

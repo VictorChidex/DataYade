@@ -63,6 +63,16 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Editor preferences follow your account (v1.251.0)
+- **Server:** `users.editor_prefs` (JSON, migration 0044). `GET /auth/me/editor-prefs` returns it (`{}` when never saved), and `PUT` replaces it. A PUT must be a flat object of at most 40 values, each true/false, a finite number or text of at most 200 characters, with names of letters, digits or `_`. The editor checks each value when reading, as it does its local copy. The privacy export carries it like any other user column.
+- **Editor:**
+  - On opening, `syncPrefsFromAccount` runs before anything is applied or saved. If the account has preferences they win and replace the local copy; if not, the local copy is sent up.
+  - After that, `savePrefs` also sends the whole set to the account, a second after the last change.
+  - A failure keeps the browser copy.
+- **Checked:**
+  - Tests: per account, starts empty, a save replaces the set, signed-in only, nine kinds of bad input refused with nothing stored. Web: the account wins over the local copy, an empty account gets the local one, offline keeps the local one, and two quick changes make one send of the whole set.
+  - In the browser: the account started empty and got 17 settings when the editor opened. Changing the snap distance to 16 px saved 16 to the account. With the browser copy set back to 4 px, a reload showed 16 px and stored 16 locally.
+
 ## Smoother speed ramps (v1.250.3)
 - **How:** the Ramp steps list adds 40. `rampSpeed` now refuses a step count that isn't a whole number from 2 to 40, or a missing target speed.
   - Found in the browser check: before the rebuild, the list had no 40, so the scripted choice gave 0 steps. The ramp then made one piece at 4×, because 0.5 / 0 is Infinity, clamped to the top speed.

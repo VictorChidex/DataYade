@@ -4555,6 +4555,99 @@
     ]
    }
   },
+  "/api/v1/auth/me/editor-prefs": {
+   "get": {
+    "description": "The editor's saved preferences ({} if never saved): they follow the account between browsers.",
+    "operationId": "get_editor_prefs_api_v1_auth_me_editor_prefs_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Editor Prefs",
+    "tags": [
+     "auth"
+    ]
+   },
+   "put": {
+    "operationId": "put_editor_prefs_api_v1_auth_me_editor_prefs_put",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": true,
+        "title": "Body",
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Put Editor Prefs",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
   "/api/v1/auth/media-token": {
    "get": {
     "description": "Short-lived, media-read-only token so <video>/<img> tags can stream without the API token.",

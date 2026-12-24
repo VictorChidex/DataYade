@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.251.0 — Editor preferences follow your account
+- The editor's preferences now follow your account to any browser or computer you sign in on. These are snapping and its distance, zoom, timeline follow, chapters, loudness, artist name, cutting all tracks, and the media filter and sort. The account starts with this browser's set the first time the editor opens.
+- New: `GET` and `PUT /auth/me/editor-prefs`, and a user column `editor_prefs` (migration 0044). The data export includes it.
+- Docs: the known issues no longer say admins get no email when the budget is passed. They're emailed at 50%, 80% and 100%.
+
 ## 1.250.3 — Smoother speed ramps
 - Speed ramps can use 40 steps on clips of 8 s or more, for the smoothest change.
 - Fixed: a ramp given an impossible number of steps (0, a fraction or none) used to set the whole clip to a wild speed (4×). It's now refused.

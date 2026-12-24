@@ -49,7 +49,35 @@ export const serializePrefs = (p: Prefs): string => JSON.stringify({ snap: p.sna
 export function loadPrefs(styles: string[]): Prefs {
   try { return parsePrefs(typeof localStorage !== "undefined" ? localStorage.getItem(PREFS_KEY) : null, styles); } catch { return { ...DEFAULT_PREFS }; }
 }
-/** Merge a change into the saved preferences. Storage being full or blocked is ignored (the setting just is not remembered). */
+/** Merge a change into the saved preferences. Storage being full or blocked is ignored (the setting just is not remembered).
+ *  When a pusher is set (the editor sets one), the whole set is also sent to the account, at most once a second. */
 export function savePrefs(patch: Partial<Prefs>, styles: string[]): void {
-  try { if (typeof localStorage !== "undefined") localStorage.setItem(PREFS_KEY, serializePrefs({ ...loadPrefs(styles), ...patch })); } catch { /* not remembered */ }
+  const next = { ...loadPrefs(styles), ...patch };
+  try { if (typeof localStorage !== "undefined") localStorage.setItem(PREFS_KEY, serializePrefs(next)); } catch { /* not remembered */ }
+  if (pusher) {
+    if (pushTimer) clearTimeout(pushTimer);
+    pushTimer = setTimeout(() => { pushTimer = null; pusher?.(JSON.parse(serializePrefs(next))).catch(() => { /* kept in this browser */ }); }, 1000);
+  }
+}
+
+type Pusher = (prefs: Record<string, unknown>) => Promise<unknown>;
+let pusher: Pusher | null = null;
+let pushTimer: ReturnType<typeof setTimeout> | null = null;
+/** Where savePrefs also sends the preferences (the account), or null to keep them in this browser only. */
+export function setPrefsPusher(fn: Pusher | null): void { pusher = fn; }
+
+/** Bring the account's preferences into this browser: if the account has some, they win (checked like the local copy)
+ *  and replace it; if it has none yet, this browser's are sent up so the account starts with them. A failure leaves
+ *  the local copy as it is. */
+export async function syncPrefsFromAccount(styles: string[], get: () => Promise<unknown>, put: Pusher): Promise<Prefs> {
+  const local = loadPrefs(styles);
+  let remote: unknown;
+  try { remote = await get(); } catch { return local; }
+  if (remote && typeof remote === "object" && !Array.isArray(remote) && Object.keys(remote).length) {
+    const p = parsePrefs(JSON.stringify(remote), styles);
+    try { if (typeof localStorage !== "undefined") localStorage.setItem(PREFS_KEY, serializePrefs(p)); } catch { /* not remembered here */ }
+    return p;
+  }
+  try { await put(JSON.parse(serializePrefs(local))); } catch { /* kept in this browser */ }
+  return local;
 }

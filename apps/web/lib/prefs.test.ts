@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_PREFS, MEDIA_FILTERS, MEDIA_SORTS, PROJECT_SORTS, parsePrefs, serializePrefs, LOUDNESS_TARGETS, cleanArtist } from "./prefs.ts";
+import { DEFAULT_PREFS, MEDIA_FILTERS, MEDIA_SORTS, PROJECT_SORTS, parsePrefs, serializePrefs, LOUDNESS_TARGETS, cleanArtist, PREFS_KEY, savePrefs, setPrefsPusher, syncPrefsFromAccount } from "./prefs.ts";
 import { SORT_LABELS } from "./projects.ts";
 import { MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS } from "./media.ts";
 
@@ -76,4 +76,43 @@ test("the artist name is one line of at most 120 characters", () => {
   assert.equal(cleanArtist("x".repeat(200)).length, 120);
   assert.equal(parsePrefs(JSON.stringify({ artist: 5 }), styles).artist, "");
   assert.equal(parsePrefs(JSON.stringify({ artist: "  DataYade Radio" }), styles).artist, "DataYade Radio");
+});
+
+// a stand-in for the browser's localStorage, for the account sync tests
+const store = new Map<string, string>();
+(globalThis as { localStorage?: unknown }).localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+
+test("syncPrefsFromAccount: the account's preferences win and replace this browser's", async () => {
+  store.set(PREFS_KEY, serializePrefs({ ...DEFAULT_PREFS, snap: true, pps: 60 }));
+  let sent: unknown = null;
+  const p = await syncPrefsFromAccount(styles, async () => ({ snap: false, pps: 120, captionStyle: "gone" }), async x => { sent = x; });
+  assert.equal(p.snap, false); assert.equal(p.pps, 120);
+  assert.equal(p.captionStyle, "classic", "checked like the local copy: an unknown style falls back");
+  assert.equal(parsePrefs(store.get(PREFS_KEY), styles).pps, 120, "stored in this browser too");
+  assert.equal(sent, null, "nothing sent back");
+});
+
+test("syncPrefsFromAccount: an account with none gets this browser's; a failure keeps the local copy", async () => {
+  store.set(PREFS_KEY, serializePrefs({ ...DEFAULT_PREFS, pps: 33, artist: "The Show" }));
+  let sent: Record<string, unknown> | null = null;
+  const p = await syncPrefsFromAccount(styles, async () => ({}), async x => { sent = x as Record<string, unknown>; });
+  assert.equal(p.pps, 33);
+  assert.equal(sent!.pps, 33); assert.equal(sent!.artist, "The Show");
+  const off = await syncPrefsFromAccount(styles, async () => { throw new Error("offline"); }, async () => { throw new Error("no"); });
+  assert.equal(off.pps, 33, "offline: this browser's copy");
+});
+
+test("savePrefs sends the whole set to the account once, a second after the last change", async () => {
+  store.set(PREFS_KEY, serializePrefs(DEFAULT_PREFS));
+  const sent: Record<string, unknown>[] = [];
+  setPrefsPusher(async x => { sent.push(x); });
+  savePrefs({ pps: 90 }, styles); savePrefs({ snap: false }, styles);
+  assert.equal(sent.length, 0, "not at once");
+  await new Promise(r => setTimeout(r, 1100));
+  assert.equal(sent.length, 1, "one send for both changes");
+  assert.equal(sent[0].pps, 90); assert.equal(sent[0].snap, false); assert.equal(sent[0].projectSort, "recent", "the whole set");
+  setPrefsPusher(null);
+  savePrefs({ pps: 100 }, styles);
+  await new Promise(r => setTimeout(r, 1100));
+  assert.equal(sent.length, 1, "no pusher: this browser only");
 });
