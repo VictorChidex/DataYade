@@ -1058,6 +1058,12 @@ export default function Editor() {
                   <div className="text-mute">Applies to all {media.length} media clips (titles are skipped)</div>
                   <label className="block">Volume {Math.round((main.volume ?? 1) * 100)}%
                     <input aria-label="Group volume" type="range" min={0} max={2} step={0.05} value={main.volume} className="w-full" onChange={e => commit(T.setClips(h.present, selIds, { volume: +e.target.value }))} /></label>
+                  <div className="flex items-center gap-1" title="Lowers the sound of every selected media clip between the In and Out marks, with 0.3 s ramps either side. Set In and Out with I and O.">
+                    <button className={btn + " min-w-0 flex-1"} disabled={!range} onClick={() => { if (!range) return; const r = T.dipVolumeMany(h.present, selIds, range[0], range[1], dipLevel);
+                      if (r.count) { commit(r.tl); setMsg(`Lowered the sound of ${r.count} clip${r.count === 1 ? "" : "s"} to ${Math.round(dipLevel * 100)}% from ${T.fmt(range[0])} to ${T.fmt(range[1])}`); } else setMsg("None of the selected clips play between In and Out"); }}>
+                      {range ? "Dip the In–Out part" : "Dip (set In and Out first)"}</button>
+                    <select aria-label="Group dip level" className="rounded border border-line bg-raised px-1 py-0.5" value={dipLevel} onChange={e => setDipLevel(+e.target.value)}>
+                      {[0, 0.1, 0.2, 0.3, 0.5, 0.7].map(v => <option key={v} value={v}>{v ? `to ${Math.round(v * 100)}%` : "silent"}</option>)}</select></div>
                   <label className="flex items-center gap-2"><input aria-label="Group mute" type="checkbox" checked={!!main.muted} onChange={e => commit(T.setClips(h.present, selIds, { muted: e.target.checked }))} />Mute</label>
                   <label className="block">Fade in {(main.fade_in ?? 0).toFixed(1)}s<input aria-label="Group fade in" type="range" min={0} max={Math.min(5, main.duration)} step={0.1} value={main.fade_in ?? 0} className="w-full" onChange={e => commit(T.setClips(h.present, selIds, { fade_in: +e.target.value }))} /></label>
                   <label className="block">Fade out {(main.fade_out ?? 0).toFixed(1)}s<input aria-label="Group fade out" type="range" min={0} max={Math.min(5, main.duration)} step={0.1} value={main.fade_out ?? 0} className="w-full" onChange={e => commit(T.setClips(h.present, selIds, { fade_out: +e.target.value }))} /></label>

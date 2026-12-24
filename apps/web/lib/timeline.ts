@@ -1117,6 +1117,13 @@ export function dipVolume(tl: Timeline, id: string, from: number, to: number, ga
   return mapClip(tl, id, c => fit({ ...c, vol_keys: [...keep, ...pts].sort((x, y) => x.t - y.t).slice(0, 50) }));
 }
 
+/** dipVolume on several clips (titles, locked tracks and clips the stretch misses are skipped); `count` says how many changed. */
+export function dipVolumeMany(tl: Timeline, ids: string[], from: number, to: number, gain: number, ramp = 0.3): { tl: Timeline; count: number } {
+  let out = tl, count = 0;
+  for (const id of ids) { const next = dipVolume(out, id, from, to, gain, ramp); if (next !== out) { out = next; count++; } }
+  return { tl: out, count };
+}
+
 export function addVolKey(tl: Timeline, id: string, local: number, gain?: number): Timeline {
   const f = findClip(tl, id);
   if (!f || f.track.locked || f.clip.text) return tl;

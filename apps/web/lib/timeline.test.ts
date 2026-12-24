@@ -1599,3 +1599,17 @@ test("a clip's sound can dip between two times, with short ramps, leaving the re
   assert.equal(T.evalVol(two, 7), 0.3); assert.equal(T.evalVol(two, 18), 0.5); assert.equal(T.evalVol(two, 20), 0.5);
   assert.equal(T.dipVolume(tl, "m", 40, 50, 0.3), tl, "a stretch outside the clip changes nothing");
 });
+
+test("a dip can be applied to several selected clips at once, skipping titles and clips it misses", () => {
+  const tl: T.Timeline = { version: 1, width: 1280, height: 720, fps: 30, tracks: [
+    { id: "A1", kind: "audio", clips: [{ id: "voice", asset_id: "a", start: 0, duration: 10, in_point: 0, speed: 1, volume: 1, muted: false },
+                                      { id: "late", asset_id: "a", start: 30, duration: 5, in_point: 0, speed: 1, volume: 1, muted: false }] },
+    { id: "A2", kind: "audio", clips: [{ id: "music", asset_id: "b", start: 2, duration: 10, in_point: 0, speed: 1, volume: 1, muted: false }] },
+    { id: "T1", kind: "video", clips: [{ id: "title", asset_id: "", start: 0, duration: 10, in_point: 0, speed: 1, volume: 1, muted: false, text: { content: "Hi" } as T.TextSpec }] }] };
+  const r = T.dipVolumeMany(tl, ["voice", "music", "late", "title"], 4, 6, 0.2);
+  assert.equal(r.count, 2);
+  assert.equal(T.evalVol(T.findClip(r.tl, "voice")!.clip.vol_keys, 5), 0.2, "voice dips at 4–6 s of the timeline");
+  assert.equal(T.evalVol(T.findClip(r.tl, "music")!.clip.vol_keys, 3), 0.2, "music (starting at 2 s) dips at its own 2–4 s");
+  assert.equal(T.findClip(r.tl, "late")!.clip.vol_keys, undefined);
+  assert.equal(T.findClip(r.tl, "title")!.clip.vol_keys, undefined);
+});

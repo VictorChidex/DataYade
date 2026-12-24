@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.261.2 — Dip several clips at once
+- With several clips selected, the group panel has "Dip the In–Out part" too. It lowers every selected media clip's sound between the In and Out marks; titles and clips that don't play in that stretch are skipped, and the message says how many changed.
+
 ## 1.261.1 — Dip a clip's sound between In and Out
 - In the clip panel's Volume points, "Dip the In–Out part" lowers the selected clip's sound between the In and Out marks, to silent or 10–70%, with 0.3 s ramps either side. It's for talking over music, or hiding a cough in a guest's track. The points it adds can be changed or deleted like any others, and Undo removes them.
 

@@ -63,6 +63,12 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Dip several clips at once (v1.261.2)
+- **How:** `dipVolumeMany(tl, ids, from, to, gain)` runs `dipVolume` on each selected clip and counts the ones that changed. Each clip dips at its own part of the same timeline stretch.
+- **Checked:**
+  - A web test: a voice clip from 0 s and music from 2 s both dip at timeline 4–6 s (the music at its own 2–4 s). A clip that starts later and a title are left alone, and the count is 2.
+  - In the browser: on Silence check, with the video clip and the voice clip selected and In/Out at 1.57–3.13 s, the group "Dip the In–Out part" (30%) gave both clips the same points: 1.27 s at 100%, 1.57 and 3.13 s at 30%, 3.43 s at 100%. The video clip had none before.
+
 ## Dip a clip's sound between In and Out (v1.261.1)
 - **How:** `dipVolume(tl, id, from, to, gain, ramp)` adds points at the clip's current level 0.3 s before and after the stretch and at the chosen level across it. Points already in that span are replaced, anchors at the clip's ends keep the rest of the level as it was, and everything is clipped to the clip.
 - **Checked:**
