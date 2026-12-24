@@ -63,6 +63,13 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Spoken-word captions move sideways and turn (v1.245.0)
+- **Export (libass):** each event is placed at `offset_x` across and turned with `\frz` (clockwise in the timeline, so negated). Every copy (glow, 3D sides, spaced lines) turns about the caption's own middle (`\org`), so they turn together. Angle keyframes cut the events at every frame between the first and last key. `angle_at` works the angle out in Python with the keyframes' move shapes.
+- **Preview and editor:** `asCaption` keeps the angle and keyframes (it still drops sway and breathe). `textShiftX`, `dragTitle` and `nudgeTitle` no longer pin captions to the middle. The Sideways slider is enabled, and the turn handle and the turn panel show for captions too.
+- **Checked:**
+  - Tests: the events (place, `\frz` and `\org` on every copy, an event per frame while turning, with the curve). A real export of a caption turned 90° and moved a fifth right matched the same title drawn by drawtext: centre 448 against 447.5 px, size 14×83 against 13×82.
+  - In the browser: a turning, moved caption with 3D sides matched its export frame. The handle, turn keyframes and enabled sideways slider showed, and a 90 px drag moved it 0.15 across.
+
 ## Keyframe move shapes (v1.244.0)
 - **Timeline:** `curve` on Keyframe and SpinKey ("", in, out, back). `ease` still means smooth, so older projects don't change; `shape()` gives the effective one.
 - **Export:** `CURVES` FFmpeg expressions in `_interp`: cubic in, cubic out, and ease-out-back for overshoot (the same constant as the title pop). An overshooting opacity is clipped to 0..1.

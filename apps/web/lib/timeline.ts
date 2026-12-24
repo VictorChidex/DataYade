@@ -102,15 +102,15 @@ export function dragPlace(position: TextSpec["position"], start: number, dy: num
 
 /** How far right (+) of the middle a title is drawn, fraction of the width: its sideways nudge, except on spoken-word
  * captions (the export lays those out in the middle). */
-export const textShiftX = (tx: TextSpec) => (tx.highlight && tx.words?.length ? 0 : clampNudge(tx.offset_x ?? 0));
+export const textShiftX = (tx: TextSpec) => clampNudge(tx.offset_x ?? 0);
 
 /** Where a title goes when dragged by (`dx`, `dy`) (fractions of the width and height) from `tx`: up and down as
  * `dragPlace`, and sideways with its centre kept between 3% and 97% of the width, snapping back to the middle within
- * 1.5%. `axis` keeps it to one direction (Shift while dragging). Spoken-word captions only move up and down. */
+ * 1.5%. `axis` keeps it to one direction (Shift while dragging). */
 export function dragTitle(tx: TextSpec, dx: number, dy: number, axis: "x" | "y" | null = null):
   { position: TextSpec["position"]; offset_y: number; offset_x: number } {
   const p = axis === "x" ? { position: tx.position, offset_y: tx.offset_y ?? 0 } : dragPlace(tx.position, tx.offset_y ?? 0, dy);
-  const fixed = axis === "y" || (!!tx.highlight && !!tx.words?.length);
+  const fixed = axis === "y";
   let x = fixed ? (tx.offset_x ?? 0) : Math.max(-0.47, Math.min(0.47, (tx.offset_x ?? 0) + dx));
   if (!fixed && Math.abs(x) < 0.015) x = 0;
   return { ...p, offset_x: clampNudge(x) };
@@ -147,7 +147,7 @@ export function dragTitles(tl: Timeline, ids: string[], lead: string, dx: number
 }
 
 /** Move a title by (dx, dy), fractions of the frame, keeping it inside: it changes to the nearest of top, middle and
- * bottom when the move takes it further than a nudge allows. A spoken-word caption only moves up and down. */
+ * bottom when the move takes it further than a nudge allows. */
 export function nudgeTitle(tl: Timeline, id: string, ddx: number, ddy: number): Timeline {
   const tx = findClip(tl, id)?.clip.text;
   if (!tx) return tl;
@@ -155,9 +155,8 @@ export function nudgeTitle(tl: Timeline, id: string, ddx: number, ddy: number): 
   const target = Math.max(0.03, Math.min(0.97, TEXT_LINE[tx.position] + (tx.offset_y ?? 0) + ddy));
   const pos = Math.abs(target - TEXT_LINE[tx.position]) <= MAX_TEXT_NUDGE ? tx.position
     : keys.reduce((a, b) => (Math.abs(target - TEXT_LINE[b]) < Math.abs(target - TEXT_LINE[a]) ? b : a));
-  const fixed = !!tx.highlight && !!tx.words?.length;
   return setText(tl, id, { position: pos, offset_y: Math.round((target - TEXT_LINE[pos]) * 1e4) / 1e4,
-    offset_x: fixed ? tx.offset_x ?? 0 : Math.round(Math.max(-0.47, Math.min(0.47, (tx.offset_x ?? 0) + ddx)) * 1e4) / 1e4 });
+    offset_x: Math.round(Math.max(-0.47, Math.min(0.47, (tx.offset_x ?? 0) + ddx)) * 1e4) / 1e4 });
 }
 
 /** Where a video or picture clip's frame is at clip time `local`, as fractions of the frame (its keyframes' place and
@@ -610,12 +609,12 @@ export const CAPTION_IN: InStyle[] = ["fade", "slide-left", "slide-right", "slid
 export const CAPTION_OUT: InStyle[] = ["fade", "slide-left", "slide-right", "slide-up", "slide-down", "zoom", "flicker", "blur"];
 export const isSpokenCaption = (c: Clip) => !!c.text?.highlight && !!c.text?.words?.length;
 /** A spoken-word caption as it animates (the export's caption_motion): a style captions don't have fades instead, and
- * it doesn't turn, breathe, sway or float. */
+ * it doesn't breathe, sway or float (it does turn: its angle and angle keyframes, since v1.245.0). */
 export function asCaption(c: Clip): Clip {
   if (!c.text) return c;
   const pick = (s: InStyle | undefined, ok: InStyle[]) => (s && ok.includes(s) ? s : "fade");
   return { ...c, in_style: pick(c.in_style, CAPTION_IN), out_style: pick(c.out_style, CAPTION_OUT) as Clip["out_style"],
-    text: { ...c.text, loop: "none", rotate: 0, spin: [] } };
+    text: { ...c.text, loop: "none" } };
 }
 
 export const STYLE_NAMES: Record<InStyle, string> = { ...OUT_STYLES, ...TITLE_OUT_STYLES, ...TITLE_IN_STYLES } as Record<InStyle, string>;

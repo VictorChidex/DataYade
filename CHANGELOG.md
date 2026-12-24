@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.245.0 — Spoken-word captions move sideways and turn
+- Captions that highlight the spoken word can now be dragged or slid left and right, and turned: a fixed angle, the turn handle on the preview, or angle keyframes with their move shapes. Their glow, 3D sides and spaced lines turn with them. The preview and the export match.
+
 ## 1.244.0 — Keyframe move shapes
 - Each keyframe can choose how it moves on to the next: Steady, Smooth, Speed up, Slow down or Overshoot (goes about 10% past, then settles back). It works for clip keyframes (position, size, opacity) and a title's turn keyframes, in the preview and the export. The "Ease" tick boxes became a "Move" choice; projects that used Ease read as Smooth.
 

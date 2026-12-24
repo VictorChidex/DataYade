@@ -934,8 +934,8 @@ export default function Editor() {
             <Player tl={tl} t={t} playing={playing && rate > 0} rate={Math.max(1, rate)} url={mediaUrl} assets={assetMap} ready={!!mtoken} />
             <div className="pointer-events-none absolute inset-0">
               {T.activeTexts(tl, t).map(c => c.text && (() => {
-                // spoken-word captions come in and go out (fade, slide, pop, stomp, bounce, flicker, blur) but don't turn,
-                // wipe or reveal their words, as in the export
+                // spoken-word captions come in and go out (fade, slide, pop, stomp, bounce, flicker, blur) and turn, but
+                // don't wipe or reveal their words, as in the export
                 const moving = !T.isSpokenCaption(c), cap = moving ? c : T.asCaption(c);
                 const m = T.clipMotion(cap, t);
                 const w = moving ? T.clipWipe(c, t) : null;
@@ -951,7 +951,7 @@ export default function Editor() {
                   {sel === c.id && ([["-left-1.5 -top-1.5", "nwse"], ["-right-1.5 -top-1.5", "nesw"], ["-left-1.5 -bottom-1.5", "nesw"], ["-right-1.5 -bottom-1.5", "nwse"]] as const).map(([at, cur]) =>
                     <span key={at} data-testid="resize-handle" title="Drag to make the title bigger or smaller" onMouseDown={e => onResizeDown(e, c)}
                       className={`pointer-events-auto absolute ${at} h-2.5 w-2.5 border border-accent bg-white`} style={{ cursor: `${cur}-resize` }} />)}
-                  {sel === c.id && moving && <span data-testid="turn-handle" title="Drag to turn the title (Shift: 15° steps)" onMouseDown={e => onTurnDown(e, c)}
+                  {sel === c.id && <span data-testid="turn-handle" title="Drag to turn the title (Shift: 15° steps)" onMouseDown={e => onTurnDown(e, c)}
                     className="pointer-events-auto absolute left-1/2 top-0 h-3 w-3 -translate-x-1/2 -translate-y-[170%] cursor-grab rounded-full border border-white bg-accent" />}
                   {editing?.id === c.id ? <textarea data-testid="title-editor" aria-label="Edit the title's words" autoFocus maxLength={500} value={editing.text}
                     onFocus={e => e.currentTarget.select()} onMouseDown={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}
@@ -1084,7 +1084,7 @@ export default function Editor() {
                     <span className="flex items-center gap-1"><input aria-label="Nudge up or down" type="range" min={-40} max={40} value={Math.round((tx.offset_y ?? 0) * 100)} className="w-full" onChange={e => up({ offset_y: T.clampNudge(+e.target.value / 100) })} />
                     {!!tx.offset_y && <button className="text-[10px] text-mute hover:text-fg" title="Back on the position line" onClick={() => up({ offset_y: 0 })}>Reset</button>}</span></label>
                   <label className="block">Sideways {T.sideLabel(tx.offset_x) || "Middle"}
-                    <span className="flex items-center gap-1"><input aria-label="Move left or right" type="range" min={-47} max={47} value={Math.round((tx.offset_x ?? 0) * 100)} className="w-full" disabled={!!tx.highlight && !!tx.words?.length} title={tx.highlight && tx.words?.length ? "Spoken-word captions stay in the middle" : undefined} onChange={e => up({ offset_x: T.clampNudge(+e.target.value / 100) })} />
+                    <span className="flex items-center gap-1"><input aria-label="Move left or right" type="range" min={-47} max={47} value={Math.round((tx.offset_x ?? 0) * 100)} className="w-full" onChange={e => up({ offset_x: T.clampNudge(+e.target.value / 100) })} />
                     {!!tx.offset_x && <button className="text-[10px] text-mute hover:text-fg" title="Back to the middle" onClick={() => up({ offset_x: 0 })}>Reset</button>}</span></label>
                   {!(tx.highlight && tx.words?.length) && <div className="flex items-center gap-1" role="radiogroup" aria-label="Line up">
                     <span className="mr-auto">Line up</span>
@@ -1679,8 +1679,8 @@ function Transitions({ clip, title, set, crossfade, boxRef, turn }: { clip: T.Cl
       {banded && <label className="flex items-center gap-2"><span className="w-16 shrink-0">Wipe colour</span>
         <input type="color" aria-label="Wipe colour" value={clip.wipe_color ?? "#ffffff"} onChange={e => set({ wipe_color: e.target.value })} /></label>}
       {crossfade && <button className="w-full rounded border border-line px-2 py-1 text-xs hover:border-accent" title="Overlap the previous clip by 1 s and fade this one in" onClick={crossfade}>Crossfade with previous clip</button>}
-      {title && turn && clip.text && !spoken && <TitleTurn tx={clip.text} dur={clip.duration} turn={turn} />}
-      {title && spoken && <p className="text-[11px] text-mute">Captions that highlight the spoken word come in and go out with the styles above (any other fades), and don't turn.</p>}
+      {title && turn && clip.text && <TitleTurn tx={clip.text} dur={clip.duration} turn={turn} />}
+      {title && spoken && <p className="text-[11px] text-mute">Captions that highlight the spoken word come in and go out with the styles above (any other fades). They turn, but don't sway or tumble.</p>}
     </div>
   );
 }

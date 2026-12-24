@@ -60,6 +60,19 @@ def _interp(points: list[tuple[float, float]], var: str, eases: list | None = No
     return f"if(lte({var},{points[0][0]:.4f}),{points[0][1]:.5f},{expr})"
 
 
+def angle_at(sp, t: float) -> float:
+    """A title's angle in degrees clockwise at clip time `t` (angle_expr worked out here, for libass captions)."""
+    ks = sp.spin
+    if not ks:
+        return sp.rotate
+    if t <= ks[0].t:
+        return ks[0].angle
+    for a, b in zip(ks, ks[1:]):
+        if t < b.t:
+            return a.angle + (b.angle - a.angle) * curve_at(a.shape(), (t - a.t) / (b.t - a.t))
+    return ks[-1].angle
+
+
 def angle_expr(sp, t: str = "t") -> str:
     """A title's angle in degrees clockwise at clip time `t`: its keyframes (linear, or smoothstep when eased, held at the
     ends) or its fixed angle. The editor's preview (`titleAngle`) uses the same maths."""
@@ -903,6 +916,9 @@ def highlight_ass(clips, W: int, H: int, family: str, cell: float, shift: float 
             cuts += [c.start + j * step for j in range(1, int(c.fade_in / step) + 2)]
         if c.fade_out > 0:
             cuts += [end - c.fade_out + j * step for j in range(0, int(c.fade_out / step) + 1)]
+        if len(sp.spin) > 1:   # and every frame while it turns between angle keyframes
+            k0, k1 = c.start + sp.spin[0].t, min(end, c.start + sp.spin[-1].t)
+            cuts += [k0 + j * step for j in range(0, int(max(0.0, k1 - k0) / step) + 2)]
         base = {"1": 0, "3": 0xFF if sp.box else 0, "4": int(back[2:4], 16)}
         # glow layers (layer, colour, blur), under the caption's own (4k+3): the outer halo lowest. A box would cover
         # the glow and the 3D sides, so a boxed caption gets neither
@@ -921,6 +937,9 @@ def highlight_ass(clips, W: int, H: int, family: str, cell: float, shift: float 
                 op, dx, dy, sc, bl = caption_motion(c, pa - c.start)
                 if op <= 0.002 or _ass_time(pa) == _ass_time(pb):
                     continue
+                cx, cy = W / 2 + (sp.offset_x + dx) * W, y + dy * H
+                ang = angle_at(sp, pa - c.start)
+                turn = f"\\org({cx:.1f},{cy:.1f})\\frz{-ang:.2f}" if abs(ang) > 0.005 else ""
                 looks = ""
                 if op < 0.998:
                     looks += "".join(f"\\{n}a&H{round(255 - (255 - v) * op):02X}&" for n, v in base.items())
@@ -932,7 +951,9 @@ def highlight_ass(clips, W: int, H: int, family: str, cell: float, shift: float 
                         if not txt:
                             continue
                     ly = (i - (n_lines - 1) / 2) * pitch * sc if pitch else 0.0
-                    tags = f"\\an5\\pos({W / 2 + dx * W:.1f},{y + dy * H + ly:.1f})" + looks
+                    # turned (clockwise; ASS turns the other way) about the middle of the whole caption, so its lines, glow
+                    # and 3D copies turn together
+                    tags = f"\\an5\\pos({cx:.1f},{cy + ly:.1f})" + turn + looks
                     for gl, gcol, sigma in glows:   # the glow under the caption: the whole line in its colour, blurred
                         gc = _ass_color(gcol)
                         gtxt = re.sub(r"\\c&H[0-9A-F]{8}&", f"\\\\c{gc}&", txt)

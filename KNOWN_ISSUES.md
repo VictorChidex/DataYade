@@ -41,13 +41,13 @@
 - Canva-style animation and turning titles (v1.204.0):
   - Per-letter motion and the other per-word styles (Canva's Tectonic, Block, Shift, Scrapbook) and the Flow, Stack, Chop and Match-and-move transitions aren't built. "Rise word by word" (Ascend) is, since v1.206.0, and "Burst" (words pop in) since v1.238.0.
   - Burst (v1.238.0): each word grows from its middle. A word past full size can overlap its neighbour by a pixel or two, and a title with more than 60 word pieces falls back to word by word, as rise does.
-  - Spoken-word captions (highlighted words) stay in the middle across; only their height can be changed (v1.209.0).
+  - Spoken-word captions (highlighted words) can be moved anywhere and turned (an angle, or angle keyframes) since v1.245.0. They don't sway or tumble, and they stay centred line by line (no left or right alignment).
   - Letter by letter (v1.208.0): the export works out each letter's place from an even spread across the line, so in very uneven words (a "W" next to an "i") the fade can run a little ahead or behind a letter. The preview fades the same way, box included, since v1.230.0. A line that wraps on its own in the preview (one too long for the frame) is faded as one line.
   - Rise word by word (v1.206.0):
     - A title's box comes in piece by piece with its words, in the preview too since v1.231.0. The preview cuts the pieces where the browser lays out the words, so a cut can sit a pixel or two from the export's.
     - Titles with more than 60 pieces (words, plus lines with no words) appear word by word instead, without rising.
     - Each word is cut out half-way through the spaces around it, so a long outline or glow from one word can ride along with the next.
-  - Captions that highlight the spoken word don't turn, wipe, reveal their words or move while they show (in and out motion works since v1.215.0).
+  - Captions that highlight the spoken word don't wipe, reveal their words or move while they show (in and out motion works since v1.215.0; turning since v1.245.0).
   - A wipe's edge is soft over 1.5% of what it crosses in both the preview and the export (the preview since v1.227.0). The export works the wipe out on a quarter-size frame, so its edge can be a pixel or two off.
   - A title wipe crosses the letters' measured area (font widths plus box and effects); the preview crosses the text's own box, so the edge can be a little ahead or behind.
 - Uploaded fonts (v1.201.0):

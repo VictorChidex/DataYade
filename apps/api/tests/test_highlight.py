@@ -266,3 +266,45 @@ def test_real_export_spaces_caption_lines_like_a_title(tmp_path):
         caption = gaps(look | words | {"line_spacing": ls}, f"c{ls}") - gaps(look | words, f"c0{ls}")
         print("spacing", ls, "title grows", title, "caption grows", caption)
         assert abs(title - grow) <= 1 and abs(caption - grow) <= 1, "the lines move apart (or together) as much as a title's"
+
+
+def test_captions_move_sideways_and_turn():
+    from app.renderer import angle_at
+    lines = lambda spec, **kw: [l for l in highlight_ass([cap(text=spec, **kw)], 1920, 1080, "Arial", 1.117, fps=10).splitlines() if l.startswith("Dialogue:")]  # noqa: E731
+    side = lines({"offset_x": -0.25})
+    assert all("\\pos(480.0," in l for l in side) and not any("\\frz" in l for l in side), "a quarter left, not turned"
+    tilted = lines({"rotate": 30, "extrude": 3, "glow": 8})
+    assert all("\\frz-30.00" in l and "\\org(960.0,950.4)" in l for l in tilted), "every copy turns about the caption's middle"
+    spun = lines({"spin": [{"t": 0, "angle": 0, "curve": "out"}, {"t": 0.5, "angle": 90}]})
+    starts = [l.split(",")[1] for l in spun]
+    assert starts[:6] == ["0:00:01.00", "0:00:01.10", "0:00:01.20", "0:00:01.30", "0:00:01.40", "0:00:01.50"], "an event per frame while it turns"
+    turns = [float(l.split("\\frz")[1].split("}")[0].split("\\")[0]) if "\\frz" in l else 0.0 for l in spun]
+    assert turns[0] == 0 and turns[1] == pytest.approx(-90 * (1 - 0.8 ** 3), abs=0.01) and turns[-1] == -90.0, "with its curve, held at the end"
+    sp = TextSpec(content="x", spin=[{"t": 1, "angle": 10}, {"t": 2, "angle": 50, "curve": "back"}, {"t": 3, "angle": 0}])
+    assert (angle_at(sp, 0), angle_at(sp, 1.5), angle_at(sp, 9)) == (10, 30, 0)
+
+
+@pytest.mark.skipif(not mediatools.available(), reason="FFmpeg not installed")
+def test_real_export_turns_and_moves_a_caption_like_a_title(tmp_path):
+    ff = mediatools.find_bin("ffmpeg")
+
+    def shape(text, name):
+        (tmp_path / name).mkdir()
+        tl = Timeline(width=640, height=360, tracks=[Track(id="T1", kind="text", clips=[Clip(id="t", start=0, duration=2, text=text)])])
+        out = tmp_path / f"{name}.mp4"
+        cmd, _ = build_command(tl, {}, str(out), "libx264", ["-preset", "ultrafast"], ffmpeg=ff, font=mediatools.find_font(),
+                               workdir=str(tmp_path / name), chapters=False)
+        subprocess.run(cmd, check=True, capture_output=True, timeout=120)
+        raw = subprocess.run([ff, "-v", "error", "-ss", "1.5", "-i", str(out), "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                             capture_output=True, check=True).stdout
+        ys, xs = np.nonzero(np.frombuffer(raw, np.uint8).reshape(360, 640, 3).max(axis=2) > 120)
+        return (xs.min() + xs.max()) / 2, (ys.min() + ys.max()) / 2, xs.max() - xs.min(), ys.max() - ys.min()
+
+    look = {"content": "Local first", "size": 60, "color": "#ffffff", "box": False, "outline": 0, "shadow": 0, "position": "center",
+            "offset_x": 0.2, "rotate": 90}
+    words = {"highlight": "#ffe600", "words": [(0.0, 0.9), (1.0, 1.9)]}
+    (tx, ty, tw, th), (cx, cy, cw, ch) = shape(look, "title"), shape(look | words, "caption")
+    print("title", tx, ty, tw, th, "caption", cx, cy, cw, ch)
+    assert ch > 3 * cw, "turned a quarter: taller than wide"
+    assert abs(cx - tx) < 4 and abs(cy - ty) < 6, "in the same place as the title (a fifth right of the middle)"
+    assert abs(ch - th) < 8 and abs(cw - tw) < 6, "the same size"

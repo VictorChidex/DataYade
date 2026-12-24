@@ -1328,8 +1328,8 @@ test("titles can be dragged sideways too, anywhere across the picture", () => {
   assert.deepEqual(T.dragTitle(tx, 0.2, 0.3, "y"), { position: "top", offset_y: 0.3, offset_x: 0.1 }, "Shift: straight down");
   assert.deepEqual(T.dragTitle(tx, 0.2, 0.3, "x"), { position: "top", offset_y: 0, offset_x: 0.3 }, "Shift: straight across");
   const cap = { ...tx, highlight: "#ff0", words: [[0, 1], [1, 2]] } as unknown as T.TextSpec;
-  assert.equal(T.dragTitle(cap, 0.3, 0).offset_x, 0.1, "spoken-word captions only move up and down");
-  assert.equal(T.textShiftX(cap), 0); assert.equal(T.textShiftX(tx), 0.1);
+  assert.equal(T.dragTitle(cap, 0.3, 0).offset_x, 0.4, "spoken-word captions move sideways too (since v1.245.0)");
+  assert.equal(T.textShiftX(cap), 0.1); assert.equal(T.textShiftX(tx), 0.1);
   assert.equal(T.placeLabel({ position: "bottom", offset_y: -0.06, offset_x: -0.2 } as never), "Bottom, up 6%, left 20%");
   assert.equal(T.sideLabel(0), ""); assert.equal(T.sideLabel(0.05), "Right 5%");
 });
@@ -1384,19 +1384,21 @@ test("dragging several titles moves each by the same amount (a video in the set 
   assert.equal(T.findClip(T.dragTitles(locked, [a.id, b.id], a.id, 0.2, 0), b.id)!.clip.text!.offset_x, -0.42);
 });
 
-test("spoken-word captions animate with the caption styles; any other fades, and they don't turn or breathe", () => {
+test("spoken-word captions animate with the caption styles; any other fades, and they turn but don't breathe", () => {
   const cap: T.Clip = { id: "c", asset_id: "", start: 2, duration: 3, in_point: 0, speed: 1, volume: 1, muted: false, fade_in: 1, fade_out: 1,
     in_style: "typewriter", out_style: "letters",
     text: { ...T.emptyTimeline().tracks[0].clips[0]?.text as T.TextSpec, content: "hello there", size: 60, color: "#ffffff", position: "bottom",
       highlight: "#ffe600", words: [[0, 0.5], [0.5, 1]], loop: "breathe", rotate: 20 } as T.TextSpec };
   assert.ok(T.isSpokenCaption(cap));
   const a = T.asCaption(cap);
-  assert.equal(a.in_style, "fade"); assert.equal(a.out_style, "fade"); assert.equal(a.text!.loop, "none"); assert.equal(a.text!.rotate, 0);
+  assert.equal(a.in_style, "fade"); assert.equal(a.out_style, "fade"); assert.equal(a.text!.loop, "none"); assert.equal(a.text!.rotate, 20, "keeps its angle");
   assert.equal(T.clipMotion(a, 2.5).opacity, 0.5);
   const slid = T.asCaption({ ...cap, in_style: "slide-up" });
   assert.equal(slid.in_style, "slide-up");
   assert.ok(T.clipMotion(slid, 2.25).dy > 0 && T.clipMotion(slid, 3).dy === 0);
-  assert.equal(T.clipMotion(T.asCaption(cap), 3.5).angle, 0);
+  assert.equal(T.clipMotion(T.asCaption(cap), 3.5).angle, 20);
+  const spun = T.asCaption({ ...cap, text: { ...cap.text!, rotate: 0, spin: [{ t: 0, angle: 0 }, { t: 2, angle: 90 }] } });
+  assert.equal(T.clipMotion(spun, 3).angle, 45, "and its angle keyframes");
   assert.ok(!T.isSpokenCaption({ ...cap, text: { ...cap.text!, highlight: "" } }));
   assert.ok(T.CAPTION_OUT.every(s => T.CAPTION_IN.includes(s)));
 });
