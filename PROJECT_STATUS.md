@@ -63,6 +63,12 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Chapter lists follow the In/Out range (v1.260.1)
+- **How:** `chapterText(tl, range)` keeps only the markers in the range, takes the range's start off their times, and checks YouTube's rules against the range's length. The editor passes the In/Out range when both marks are set, and its message says "for the In/Out range".
+- **Checked:**
+  - A web test: markers at 5, 70, 100.6, 130 and 200 s with the range 60–180 s give "0:00 Start / 0:10 Setup / 0:40 Demo / 1:10 Q&A". A range with no markers says so. No range gives the whole list.
+  - In the browser: markers at 0.5, 2, 3.6 and 6 s, In near 1.5 s and Out near 4.5 s. "Copy as chapters" gave "0:00 Setup / 0:02 Demo" with "Copied 2 chapters for the In/Out range" (plus YouTube's warnings for so short a part).
+
 ## Gradient titles at any angle (v1.260.0)
 - **How:** `gradient_line` takes an angle and lays the line out as CSS does: through the block's middle in that direction, |w·sin| + |h·cos| long, so the corners sit on the end colours. FFmpeg's `gradients` source draws it, and the preview uses `linear-gradient(Ndeg, …)`.
 - **Checked:**

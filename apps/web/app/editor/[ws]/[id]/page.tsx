@@ -1266,9 +1266,9 @@ export default function Editor() {
             {T.sortedMarkers(tl).length > 0 && (<div className="mt-4 space-y-1" data-testid="marker-list">
               <div className="flex items-center justify-between text-xs uppercase tracking-wide text-mute">Markers
                 <button className="normal-case tracking-normal text-accent hover:underline" data-testid="copy-chapters"
-                  title="Copies the markers as a chapter list (0:00 Start, 1:05 Intro…) to paste into a YouTube description"
+                  title="Copies the markers as a chapter list (0:00 Start, 1:05 Intro…) to paste into a YouTube description. With an In/Out range set: only that part, timed from its start, as a range export"
                   onClick={async () => {
-                    const c = T.chapterText(tl);
+                    const c = T.chapterText(tl, range);
                     if (!c.text) { setMsg(c.problems[0]); setChapters(null); return; }
                     setChapters(c.text);
                     const n = c.text.split("\n").length, note = c.problems.length ? `. Note: ${c.problems.join("; ")}` : "";
@@ -1278,7 +1278,8 @@ export default function Editor() {
                       const box = document.querySelector<HTMLTextAreaElement>("[data-testid=chapter-text]");
                       if (box) { box.value = c.text; box.select(); try { ok = document.execCommand("copy"); } catch { ok = false; } }
                     }
-                    setMsg(ok ? `Copied ${n} chapters${note}` : `${n} chapters are in the box below the markers: copy them from there (the browser blocked the clipboard)${note}`);
+                    const part = range ? " for the In/Out range" : "";
+                    setMsg(ok ? `Copied ${n} chapters${part}${note}` : `${n} chapters${part} are in the box below the markers: copy them from there (the browser blocked the clipboard)${note}`);
                   }}>Copy as chapters</button></div>
               {T.sortedMarkers(tl).map((m, i) => (<div key={`${i}-${m.t}`} className="flex items-center gap-1 text-xs">
                 <button className="font-mono text-accent hover:underline" onClick={() => { setPlaying(false); setT(m.t); }} title="Jump here">{T.fmt(m.t).slice(0, -3)}</button>

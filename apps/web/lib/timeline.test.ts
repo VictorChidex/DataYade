@@ -1570,3 +1570,14 @@ test("a gradient title can run at any angle (CSS degrees), unless it spreads out
   assert.equal(T.gradientCss({ gradient: ["#ff0000", "#0000ff"], gradient_dir: "across", gradient_angle: null })!.backgroundImage, "linear-gradient(to right, #ff0000, #0000ff)");
   assert.match(T.gradientCss({ gradient: ["#ff0000", "#0000ff"], gradient_dir: "radial", gradient_angle: 30 })!.backgroundImage, /^radial-gradient/);
 });
+
+test("with an In/Out range, the chapter list covers only that part, timed from its start (as a range export)", () => {
+  const tl: T.Timeline = { version: 1, width: 1280, height: 720, fps: 30,
+    markers: [{ t: 5, label: "Before" }, { t: 70, label: "Setup" }, { t: 100.6, label: "Demo" }, { t: 130, label: "Q&A" }, { t: 200, label: "After" }],
+    tracks: [{ id: "V1", kind: "video", clips: [{ id: "c", asset_id: "a", start: 0, duration: 300, in_point: 0, speed: 1, volume: 1, muted: false }] }] };
+  const r = T.chapterText(tl, [60, 180]);
+  assert.equal(r.text, "0:00 Start\n0:10 Setup\n0:40 Demo\n1:10 Q&A");
+  assert.deepEqual(r.problems, []);
+  assert.deepEqual(T.chapterText(tl, [10, 20]).problems, ["No markers inside the In/Out range"]);
+  assert.equal(T.chapterText(tl).text.split("\n").length, 6, "without a range: the whole timeline (with Start), as before");
+});

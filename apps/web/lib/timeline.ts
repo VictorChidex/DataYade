@@ -1735,15 +1735,16 @@ export const chapterClock = (sec: number) => {
 /** The markers as a chapter list to paste into a video description, one "0:00 Label" line each, following the same rules
  * as the chapters written into exports: a "Start" chapter is added when the first marker is not at 0:00, markers past the
  * end are left out, and two markers less than a second apart count once. `problems` lists why YouTube would ignore it. */
-export function chapterText(tl: Timeline): { text: string; problems: string[] } {
-  const end = totalDuration(tl), pts: { t: number; label: string }[] = [];
+export function chapterText(tl: Timeline, range: [number, number] | null = null): { text: string; problems: string[] } {
+  // with an In/Out range: only its markers, timed from its start, as a range export writes its chapters
+  const from = range ? range[0] : 0, end = range ? Math.min(range[1], totalDuration(tl)) - from : totalDuration(tl), pts: { t: number; label: string }[] = [];
   for (const m of sortedMarkers(tl)) {
-    if (m.t >= end - 0.05) continue;
-    const t = Math.floor(m.t + 1e-6);                       // whole seconds, as they are written
+    if (m.t < from - 1e-6 || m.t - from >= end - 0.05) continue;
+    const t = Math.floor(m.t - from + 1e-6);                // whole seconds, as they are written
     if (pts.length && t - pts[pts.length - 1].t < 1) continue;
     pts.push({ t, label: m.label.trim() });
   }
-  if (!pts.length) return { text: "", problems: ["No markers inside the video"] };
+  if (!pts.length) return { text: "", problems: [range ? "No markers inside the In/Out range" : "No markers inside the video"] };
   if (pts[0].t > 0) pts.unshift({ t: 0, label: "Start" });
   const text = pts.map((p, i) => `${chapterClock(p.t)} ${p.label || `Chapter ${i + 1}`}`).join("\n");
   const problems: string[] = [];
