@@ -9,6 +9,7 @@ import { BASE } from "@/lib/api";
 import { serverNow, syncServerTime } from "@/lib/servertime";
 import { DEFAULT_STAGE, parseStage } from "@/lib/stage";
 import { AudienceQuestion, calendarLinks, ChatMessage, EventInfo, ics, mergeChat, percents, toFloat, pickToken, Poll, startsIn, zoneAt } from "@/lib/webinar";
+import Linkified from "@/components/Linkified";
 
 type Watch = { mode: "live"; url: string; token: string; name: string } | { mode: "replay"; src: string; name: string } | { mode: "wait"; status: string; name: string } | { mode: "waitlist"; status: string; name: string; position: number };
 
@@ -115,7 +116,7 @@ function Chat({ slug, token }: { slug: string; token: string }) {
     <section className="space-y-2 rounded-lg border border-line bg-panel p-4 text-sm" data-testid="chat">
       <h2 className="font-medium">Chat</h2>
       <ul ref={box} className="max-h-64 space-y-1 overflow-y-auto">
-        {msgs.map(m => <li key={m.id} data-testid="chat-message"><span className={`mr-1 font-medium ${m.host ? "text-accent" : ""}`}>{m.mine ? "You" : m.name}{m.host ? " (host)" : ""}</span>{m.text}</li>)}
+        {msgs.map(m => <li key={m.id} data-testid="chat-message"><span className={`mr-1 font-medium ${m.host ? "text-accent" : ""}`}>{m.mine ? "You" : m.name}{m.host ? " (host)" : ""}</span><Linkified text={m.text} /></li>)}
         {!msgs.length && <li className="text-xs text-mute">Say hello.</li>}
       </ul>
       {open ? <form onSubmit={send} className="flex gap-2">

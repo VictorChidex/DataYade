@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { ChatMessage, mergeChat, reactionStrip } from "@/lib/webinar";
+import Linkified from "@/components/Linkified";
 
 type Web = { id: string; title: string; status: "scheduled" | "live" | "ended"; starts_at: string };
 
@@ -50,7 +51,7 @@ export default function WebinarChatPanel({ ws, studio }: { ws: string; studio: s
       </div>
       <ul className="max-h-60 space-y-1 overflow-y-auto">
         {msgs.map(m => <li key={m.id} className={`flex gap-2 ${m.hidden ? "opacity-50 line-through" : ""}`}>
-          <span className="flex-1"><span className={`mr-1 font-medium ${m.host ? "text-accent" : ""}`}>{m.name}</span>{m.text}</span>
+          <span className="flex-1"><span className={`mr-1 font-medium ${m.host ? "text-accent" : ""}`}>{m.name}</span><Linkified text={m.text} /></span>
           {!m.host && <button className="text-xs text-mute underline" onClick={() => hide(m, !m.hidden)}>{m.hidden ? "Show" : "Hide"}</button>}
         </li>)}
         {!msgs.length && <li className="text-xs text-mute">No messages yet.</li>}

@@ -63,6 +63,12 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Clickable links in chat (v1.263.2)
+- **How:** `linkParts` splits a message into text and link pieces. Only http/https, or www. turned into https; the host must have a dot. Trailing sentence punctuation and unmatched closing brackets are cut off. The `Linkified` component renders the links with `target=_blank rel="noopener noreferrer nofollow ugc"`. It's used in the viewer's webinar chat, the host's audience chat panel and the studio chat (after the word filter).
+- **Checked:**
+  - Web tests: two addresses in one message, nothing lost; Wikipedia-style brackets; javascript:, data:, ftp:, localhost and empty text stay plain; shortening.
+  - In the browser: the live chats need a running broadcast or LiveKit, which aren't running here, so the same component was put on a temporary page (removed afterwards). Both addresses in "Slides at https://example.com/deck?id=4 (see www.datayade.test/help). Thanks!" became links with the right href, target and rel. The www. one points to https://, "javascript:alert(1)" stayed text, and a 100-character address showed shortened with its full href.
+
 ## Renames and uploads in the activity history (v1.263.1)
 - **How:**
   - `update_project` notes the old name before its compare-and-set and writes `project.renamed` (from / to) only when the name really changed.

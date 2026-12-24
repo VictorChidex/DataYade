@@ -3,6 +3,7 @@ import { Participant, Room, RoomEvent } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { loadHostMemory, saveHostMemory } from "@/lib/hostmemory";
 import { addChat, CHAT_TOPIC, ChatMsg, chatTime, cleanChat, MAX_CHAT, MOD_TOPIC, readMod, removeChat, sameSender, showFrom, SLOW_CHOICES, slowOk, slowWait, cleanWords, maskWords, historyOf, mergeHistory, SYNC_REQUEST } from "@/lib/chat";
+import Linkified from "@/components/Linkified";
 
 /** Text chat for everyone in the live room. Messages go over the room's data channel; nothing is stored on the server.
  * Someone who joins late gets the last messages from the host's browser (HISTORY_MAX). The host can delete any message, turn a guest's chat off and set
@@ -160,7 +161,7 @@ export default function StudioChat({ room, role = "guest", onMuted }: { room: Ro
               {host && !m.host && <button className="ml-auto text-[10px] text-mute underline opacity-0 hover:text-accent focus:opacity-100 group-hover:opacity-100" onClick={() => toggleMute(m.from)}
                 aria-label={`Turn off chat for ${m.name}`}>Mute</button>}</div>}
             <div className="flex items-start gap-1">
-              <p className="min-w-0 flex-1 whitespace-pre-wrap break-words">{maskWords(m.text, words)}</p>
+              <p className="min-w-0 flex-1 whitespace-pre-wrap break-words"><Linkified text={maskWords(m.text, words)} /></p>
               {host && <button className="text-[10px] text-mute underline opacity-0 hover:text-accent focus:opacity-100 group-hover:opacity-100" onClick={() => del(m)}
                 aria-label={`Delete message: ${m.text.slice(0, 40)}`}>Delete</button>}</div>
           </li>))}

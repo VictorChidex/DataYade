@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.263.2 — Clickable links in chat
+- Web addresses in the webinar chat (viewer and host side) and the studio chat are now links that open in a new tab. Only http(s) and "www." addresses become links: `javascript:` and other kinds stay plain text. Punctuation that ends the sentence isn't part of the link, and very long addresses are shortened on screen.
+
 ## 1.263.1 — Renames and uploads in the activity history
 - The workspace activity history now lists project renames ("renamed project “Draft” to “Launch video”") and file uploads ("uploaded the file “logo.png”"). Uploads also appear under the "Files, transcripts and AI" filter.
 
