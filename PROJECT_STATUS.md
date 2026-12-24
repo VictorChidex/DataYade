@@ -63,6 +63,17 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Template previews (v1.266.0)
+- **How:** `lib/templatePreview.previewOf(doc)` turns a timeline document into a sketch:
+  - the shape, and up to 4 titles showing at the earliest title's start, with first line, place, size and colour;
+  - up to 6 track rows of clip bars across the whole length;
+  - the markers.
+  `components/TemplatePreview` draws it. A document that isn't a timeline shows nothing. The starters list now carries each starter's timeline; the templates already came with theirs.
+- **Checked:**
+  - Web tests: the sketch of a vertical short and refusing non-timelines.
+  - API test: the starters list carries the documents.
+  - In the browser: picking "Vertical short" showed a 1080×1920 preview with "Your hook goes here". The 3 template cards showed 1920×1080 previews with "Welcome to the Sunday show." and "Video title", with their clip strips.
+
 ## Your caption style keeps the shadow's angle (v1.265.1)
 - **How:** the saved line is now `c3`, which adds an 18th part: the angle, empty unless set. c1 and c2 lines still read, and an angle past 359 or not a number makes the line unreadable, as with any other bad part.
 - **Checked:**

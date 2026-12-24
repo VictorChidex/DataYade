@@ -68,6 +68,6 @@ router = APIRouter(tags=["projects"])
 
 @router.get("/starters")
 def list_starters(user: User = Depends(current_user)):
-    """The built-in starter templates for the "New project" form."""
+    """The built-in starter templates for the "New project" form, with their timeline (for the form's preview picture)."""
     return [{"key": k, "label": s["label"], "description": s["description"], "kind": s.get("kind", "video"),
-             "width": s["document"]["width"], "height": s["document"]["height"]} for k, s in STARTERS.items()]
+             "width": s["document"]["width"], "height": s["document"]["height"], "document": s["document"]} for k, s in STARTERS.items()]

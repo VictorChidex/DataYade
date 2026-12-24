@@ -30,6 +30,7 @@ def test_starters_are_listed_and_valid(c):
     listed = c.get("/api/v1/starters", headers=h).json()
     assert [s["key"] for s in listed] == ["short", "youtube", "podcast", "square"]
     shapes = {s["key"]: (s["width"], s["height"]) for s in listed}
+    assert all(s["document"] == STARTERS[s["key"]]["document"] for s in listed), "the timeline comes along, for the preview"
     assert shapes == {"short": (1080, 1920), "youtube": (1920, 1080), "podcast": (1920, 1080), "square": (1080, 1080)}
     for k, s in STARTERS.items():
         tl = Timeline.model_validate(s["document"])

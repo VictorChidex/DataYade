@@ -21,6 +21,7 @@ import FolderChips from "@/components/FolderChips";
 import { MEDIA_DRAG, pickDropped, noMatchText, captionBadge, captionsPending, proxyWaiting, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagCounts, tagQuery } from "@/lib/media";
 import { ALL_FOLDERS, cleanFolder, filterSortProjects, folderList, inFolder, isSortKey, loadFolder, NO_FOLDER, PROJECT_DRAG, saveFolder, SORT_LABELS, SortKey, splitTemplates, validFolder, byType, typeCounts, typeLabel, TYPE_LABELS, ProjectType, TypeFilter } from "@/lib/projects";
 import { api, Asset, ensureSession, Project, signOut, Usage, Workspace } from "@/lib/api";
+import TemplatePreview from "@/components/TemplatePreview";
 
 /** Choices for deleting old studio recordings (days; 0 = keep). Must match RETENTION_CHOICES in the API. */
 const RETENTION = [0, 7, 14, 30, 60, 90, 180, 365];
@@ -64,7 +65,7 @@ export default function Dashboard() {
   const [voice, setVoice] = useState(false);
   const [cal, setCal] = useState(false);
   const [name, setName] = useState("");
-  const [starters, setStarters] = useState<{ key: string; label: string; description: string; width: number; height: number }[]>([]);
+  const [starters, setStarters] = useState<{ key: string; label: string; description: string; width: number; height: number; document?: unknown }[]>([]);
   const [starter, setStarter] = useState("");
   const [newKind, setNewKind] = useState<ProjectType>("video");
   useEffect(() => { api<typeof starters>("/starters").then(setStarters).catch(() => setStarters([])); }, []);
@@ -245,12 +246,14 @@ export default function Dashboard() {
               {(Object.keys(TYPE_LABELS) as ProjectType[]).map(k => <option key={k} value={k}>{TYPE_LABELS[k]}</option>)}</select>}
             <button className="rounded-md bg-accent px-4 text-sm font-medium text-black">Create</button>
           </form>
-          {starter && <p className="-mt-3 mb-4 text-xs text-mute" data-testid="starter-note">{starters.find(s => s.key === starter)?.description} Replace the placeholder titles with your own and drop your media on the timeline.</p>}
+          {starter && <div className="-mt-3 mb-4 flex items-center gap-3"><TemplatePreview doc={starters.find(s => s.key === starter)?.document} />
+            <p className="text-xs text-mute" data-testid="starter-note">{starters.find(s => s.key === starter)?.description} Replace the placeholder titles with your own and drop your media on the timeline.</p></div>}
           {(templates.length > 0 || tplMsg) && <div className="mb-4" data-testid="templates">
             <div className="mb-2 flex items-center gap-3 text-xs"><span className="font-medium uppercase tracking-wide text-mute">Templates</span>
               <span className="text-mute" aria-live="polite">{tplMsg || "Start a new project from one: same tracks, titles, captions, markers and media."}</span></div>
             <ul className="flex flex-wrap gap-2">
               {templates.map(t => <li key={t.id} className="flex items-center gap-2 rounded-lg border border-dashed border-line bg-panel px-3 py-2 text-sm" data-testid="template-card">
+                <TemplatePreview doc={t.document} height={56} />
                 {renaming?.id === t.id ? <form onSubmit={renameProject} className="flex gap-1">
                   <input aria-label="Template name" autoFocus maxLength={160} className="w-40 rounded border border-line bg-raised px-2 py-0.5 text-sm" value={renaming.name} onChange={e => setRenaming({ id: t.id, name: e.target.value })} onKeyDown={e => { if (e.key === "Escape") setRenaming(null); }} />
                   <button className="rounded bg-accent px-2 text-xs font-medium text-black">Save</button></form>

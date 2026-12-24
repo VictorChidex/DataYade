@@ -7006,7 +7006,7 @@
   },
   "/api/v1/starters": {
    "get": {
-    "description": "The built-in starter templates for the \"New project\" form.",
+    "description": "The built-in starter templates for the \"New project\" form, with their timeline (for the form's preview picture).",
     "operationId": "list_starters_api_v1_starters_get",
     "parameters": [
      {

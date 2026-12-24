@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.266.0 — Template previews
+- Each template card on the dashboard, and the "Start from" starter picker, shows a small preview. It has the frame's shape (vertical, wide or square) and the titles on screen at the first title's moment, in their colours and places. Below that is a strip with each track's clips and the markers.
+- API: `GET /starters` also returns each starter's `document`.
+
 ## 1.265.1 — Your caption style keeps the shadow's angle
 - "Save as my caption style" on a title now keeps a shadow set to fall at any angle, so captions made with "My style" get the same shadow. Styles saved earlier still work.
 
