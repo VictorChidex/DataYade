@@ -63,6 +63,12 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Your caption style keeps the shadow's angle (v1.265.1)
+- **How:** the saved line is now `c3`, which adds an 18th part: the angle, empty unless set. c1 and c2 lines still read, and an angle past 359 or not a number makes the line unreadable, as with any other bad part.
+- **Checked:**
+  - A web test: the round trip with angle 200, an old c2 line, and refusing 400.
+  - In the browser: the Tint check title at 200° saved the style "…|up-left|1|200". On Silence check, "Add captions to timeline" with My style made a caption track T3 whose captions had shadow_angle 200. Undo removed it, and the test account's caption style was reset.
+
 ## A title's shadow can fall at any angle (v1.265.0)
 - **How:** `TextSpec.shadow_unit()` (web `shadowUnit`) gives the step per px of distance: shadow_dir's step, or at an angle a step of length √2 in that direction. Every place that read the direction uses it: drawtext's shadowx/y, the soft shadow layer, the ASS \xshad/\yshad and the preview's text-shadow.
 - **Checked:**

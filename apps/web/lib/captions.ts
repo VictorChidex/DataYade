@@ -247,21 +247,23 @@ export const CAPTION_STYLE_KEYS = [...Object.keys(CAPTION_STYLES), "mine"];
 /** The look of a caption style of your own, saved as one short line in the editor preferences (the account keeps each
  *  setting under 200 characters): size, colours, place, box, outline, shadow and font. */
 export type MyCaptionStyle = Pick<T.TextSpec, "size" | "color" | "position" | "box" | "outline" | "outline_color" | "shadow" | "shadow_color" | "font" | "bold" | "italic" | "box_color" | "box_opacity">
-  & Partial<Pick<T.TextSpec, "shadow_blur" | "shadow_dir" | "shadow_opacity">>;
+  & Partial<Pick<T.TextSpec, "shadow_blur" | "shadow_dir" | "shadow_opacity" | "shadow_angle">>;
 const DIRS = ["down-right", "down-left", "up-right", "up-left", "down", "up"];
 const HEX = /^#[0-9a-f]{6}$/;
 export function encodeCaptionStyle(tx: T.TextSpec): string {
   const hex = (c: string | undefined, d: string) => (c && HEX.test(c.toLowerCase()) ? c.toLowerCase() : d);
-  // c2: c1 plus the shadow's softness, direction and strength
-  return ["c2", Math.round(tx.size), hex(tx.color, "#ffffff"), tx.position, tx.box ? 1 : 0, Math.round(tx.outline ?? 0), hex(tx.outline_color, "#000000"),
+  // c3: c1 plus the shadow's softness, direction, strength and (empty unless set) angle
+  const angle = tx.shadow_angle == null ? "" : String(Math.round(tx.shadow_angle) % 360);
+  return ["c3", Math.round(tx.size), hex(tx.color, "#ffffff"), tx.position, tx.box ? 1 : 0, Math.round(tx.outline ?? 0), hex(tx.outline_color, "#000000"),
     Math.round(tx.shadow ?? 0), hex(tx.shadow_color, "#000000"), tx.font ?? "", tx.bold ? 1 : 0, tx.italic ? 1 : 0, hex(tx.box_color, "#000000"),
     Math.round((tx.box_opacity ?? 0.55) * 100) / 100, Math.round(tx.shadow_blur ?? 0), tx.shadow_dir ?? "down-right",
-    Math.round((tx.shadow_opacity ?? 0.75) * 100) / 100].join("|");
+    Math.round((tx.shadow_opacity ?? 0.75) * 100) / 100, angle].join("|");
 }
 /** Read a saved style back, or null when it is missing or not one this editor wrote (every part is checked). */
 export function decodeCaptionStyle(s: string | undefined | null): MyCaptionStyle | null {
   const p = (s ?? "").split("|");
-  if (!((p.length === 14 && p[0] === "c1") || (p.length === 17 && p[0] === "c2"))) return null;   // c1: saved before the shadow parts
+  // c1: saved before the shadow parts; c2: before the angle
+  if (!((p.length === 14 && p[0] === "c1") || (p.length === 17 && p[0] === "c2") || (p.length === 18 && p[0] === "c3"))) return null;
   const [, size, color, position, box, outline, oc, shadow, sc, font, bold, italic, bc, bo] = p;
   const n = (v: string, lo: number, hi: number) => (/^\d+(\.\d+)?$/.test(v) && +v >= lo && +v <= hi ? +v : null);
   const pos = ["top", "center", "bottom"].includes(position) ? position as T.TextSpec["position"] : null;
@@ -269,10 +271,14 @@ export function decodeCaptionStyle(s: string | undefined | null): MyCaptionStyle
   if (!pos || vals.some(v => v === null) || ![color, oc, sc, bc].every(c => HEX.test(c)) || !/^((gf|up)-[a-z0-9_-]+|[a-z0-9]*)$/.test(font) || font.length > 40
     || !["0", "1"].includes(box) || !["0", "1"].includes(bold) || !["0", "1"].includes(italic)) return null;
   let more: Partial<MyCaptionStyle> = {};
-  if (p[0] === "c2") {
+  if (p[0] !== "c1") {
     const blur = n(p[14], 0, 30), op = n(p[16], 0.1, 1);
     if (blur === null || op === null || !DIRS.includes(p[15])) return null;
     more = { shadow_blur: blur, shadow_dir: p[15] as T.ExtrudeDir, shadow_opacity: op };
+    if (p[0] === "c3" && p[17] !== "") {
+      if (!/^\d{1,3}$/.test(p[17]) || +p[17] > 359) return null;
+      more.shadow_angle = +p[17];
+    }
   }
   return { ...more, size: vals[0]!, color, position: pos, box: box === "1", outline: vals[1]!, outline_color: oc, shadow: vals[2]!, shadow_color: sc,
     font, bold: bold === "1", italic: italic === "1", box_color: bc, box_opacity: vals[3]! };

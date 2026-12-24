@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.265.1 — Your caption style keeps the shadow's angle
+- "Save as my caption style" on a title now keeps a shadow set to fall at any angle, so captions made with "My style" get the same shadow. Styles saved earlier still work.
+
 ## 1.265.0 — A title's shadow can fall at any angle
 - The title panel's "Falls" menu has "at any angle", with a 0–359° slider (0° right, 90° down, 180° left, 270° up). The shadow reaches as far as the diagonal directions do, so 45° lands exactly where "down and right" does. It works for sharp and soft shadows, titles and captions, in the preview and the export.
 - API: `TextSpec.shadow_angle`.
