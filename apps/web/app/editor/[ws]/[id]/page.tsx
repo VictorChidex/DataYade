@@ -723,8 +723,14 @@ export default function Editor() {
     // the account's preferences first (they follow the person between browsers), then saving resumes; until they arrive
     // nothing is saved, so this browser's older copy can't overwrite the account's
     const put = (prefs: Record<string, unknown>) => api("/auth/me/editor-prefs", { method: "PUT", body: JSON.stringify(prefs) });
-    syncPrefsFromAccount(Object.keys(CAPTION_STYLES), () => api("/auth/me/editor-prefs"), put).then(p => { if (!live) return; setPrefsPusher(put); setSnapOn(p.snap); setSnapPx(p.snapPx); setCutAll(p.cutAll); setPps(p.pps); setFollowOn(p.follow); setFollowCentre(p.follow && p.followCentre); setWithChapters(p.chapters); setLoudness(p.loudness); setArtist(p.artist); if (isMediaSort(p.mediaSort)) setMs(p.mediaSort); if (isMediaFilter(p.mediaFilter)) setMk(p.mediaFilter); setPrefsLoaded(true); });
+    syncPrefsFromAccount(Object.keys(CAPTION_STYLES), () => api("/auth/me/editor-prefs"), put).then(p => { if (!live) return; setPrefsPusher(put); setSnapOn(p.snap); setSnapPx(p.snapPx); setCutAll(p.cutAll); setPps(p.pps); setFollowOn(p.follow); setFollowCentre(p.follow && p.followCentre); setWithChapters(p.chapters); setLoudness(p.loudness); setArtist(p.artist); if (isMediaSort(p.mediaSort)) setMs(p.mediaSort); if (isMediaFilter(p.mediaFilter)) setMk(p.mediaFilter);
+      setThumbPos(p.thumbPos as typeof thumbPos); setThumbSide(p.thumbSide as typeof thumbSide); setThumbLook(p.thumbLook as typeof thumbLook);
+      setThumbColor(p.thumbColor); setThumbSubColor(p.thumbSubColor); setThumbBold(p.thumbBold);
+      if (!p.thumbFont || !isLibrary(p.thumbFont)) setThumbFont(p.thumbFont); if (T.THUMB_SIZES.some(s => s.key === p.thumbSize)) setThumbSizeKey(p.thumbSize);
+      setPrefsLoaded(true); });
     return () => { live = false; setPrefsPusher(null); }; }, []);
+  useEffect(() => { if (prefsLoaded) savePrefs({ thumbPos, thumbSide, thumbLook, thumbColor, thumbSubColor, thumbBold, thumbSize: thumbSizeKey, thumbFont: isLibrary(thumbFont) ? "" : thumbFont }, Object.keys(CAPTION_STYLES)); },
+    [prefsLoaded, thumbPos, thumbSide, thumbLook, thumbColor, thumbSubColor, thumbBold, thumbSizeKey, thumbFont]);
   useEffect(() => { if (prefsLoaded) savePrefs({ snap: snapOn, snapPx, cutAll, pps, follow: followOn, followCentre, chapters: withChapters, loudness, artist: artist.trim() }, Object.keys(CAPTION_STYLES)); }, [prefsLoaded, snapOn, snapPx, cutAll, pps, followOn, followCentre, withChapters, loudness, artist]);
   const snapRef = useRef(true); snapRef.current = snapOn;
   const snapPxRef = useRef(snapPx); snapPxRef.current = snapPx;

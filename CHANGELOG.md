@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.256.1 — The thumbnail maker remembers your choices
+- The thumbnail panel keeps its text position, side, look, colours, font, bold and size between visits, on your account like the editor's other preferences. The title and subtitle text are not kept.
+
 ## 1.256.0 — Thumbnail text with an outline or a shadow
 - Thumbnail text can stand out with a thick black outline or a soft shadow instead of the dark box ("Text look").
 - API: `look` (`box`, `outline` or `shadow`) on POST /workspaces/{ws}/projects/{id}/thumbnail.

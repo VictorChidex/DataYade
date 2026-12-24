@@ -11,17 +11,18 @@ test("parsePrefs returns defaults for missing or corrupt data", () => {
 });
 
 test("parsePrefs keeps valid values and repairs invalid ones field by field", () => {
-  assert.deepEqual(parsePrefs(JSON.stringify({ snap: false, pps: 120, captionStyle: "pop", projectSort: "name", mediaFilter: "audio", follow: false, followCentre: false, chapters: false, mediaSort: "size", silenceLevel: "normal", silenceLeave: 0, snapPx: 16, cutAll: true, captionWords: 2, captionHighlight: "#39ff14", loudness: "podcast", artist: "The Show" }), styles), { snap: false, pps: 120, captionStyle: "pop", projectSort: "name", mediaFilter: "audio", follow: false, followCentre: false, chapters: false, mediaSort: "size", silenceLevel: "normal", silenceLeave: 0, snapPx: 16, cutAll: true, captionWords: 2, captionHighlight: "#39ff14", loudness: "podcast", artist: "The Show" });
-  assert.deepEqual(parsePrefs(JSON.stringify({ snap: "no", pps: 9999, captionStyle: "gone" }), styles), { snap: true, pps: 240, captionStyle: "classic", projectSort: "recent", mediaFilter: "all", follow: true, followCentre: false, chapters: true, mediaSort: "newest", silenceLevel: "normal", silenceLeave: 0, snapPx: 8, cutAll: false, captionWords: 0, captionHighlight: "", loudness: "", artist: "" });
+  assert.deepEqual(parsePrefs(JSON.stringify({ snap: false, pps: 120, captionStyle: "pop", projectSort: "name", mediaFilter: "audio", follow: false, followCentre: false, chapters: false, mediaSort: "size", silenceLevel: "normal", silenceLeave: 0, snapPx: 16, cutAll: true, captionWords: 2, captionHighlight: "#39ff14", loudness: "podcast", artist: "The Show" }), styles), { snap: false, pps: 120, captionStyle: "pop", projectSort: "name", mediaFilter: "audio", follow: false, followCentre: false, chapters: false, mediaSort: "size", silenceLevel: "normal", silenceLeave: 0, snapPx: 16, cutAll: true, captionWords: 2, captionHighlight: "#39ff14", loudness: "podcast", artist: "The Show" , thumbPos: "bottom", thumbSide: "center", thumbLook: "box", thumbColor: "#ffffff", thumbSubColor: "", thumbFont: "", thumbBold: false, thumbSize: "" });
+  assert.deepEqual(parsePrefs(JSON.stringify({ snap: "no", pps: 9999, captionStyle: "gone" }), styles), { snap: true, pps: 240, captionStyle: "classic", projectSort: "recent", mediaFilter: "all", follow: true, followCentre: false, chapters: true, mediaSort: "newest", silenceLevel: "normal", silenceLeave: 0, snapPx: 8, cutAll: false, captionWords: 0, captionHighlight: "", loudness: "", artist: "" , thumbPos: "bottom", thumbSide: "center", thumbLook: "box", thumbColor: "#ffffff", thumbSubColor: "", thumbFont: "", thumbBold: false, thumbSize: "" });
   assert.equal(parsePrefs(JSON.stringify({ pps: 1 }), styles).pps, 10);
   assert.equal(parsePrefs(JSON.stringify({ pps: "fast" }), styles).pps, 60);
   assert.equal(parsePrefs(JSON.stringify({ pps: null }), styles).pps, 60);
 });
 
 test("serialize then parse round-trips and stores nothing else", () => {
-  const p = { snap: false, pps: 33, captionStyle: "minimal", projectSort: "oldest", mediaFilter: "image", follow: false, followCentre: true, chapters: true, mediaSort: "duration", silenceLevel: "gentle", silenceLeave: 0.8, snapPx: 24, cutAll: true, captionWords: 1, captionHighlight: "#ffe600", loudness: "youtube", artist: "" };
+  const p = { snap: false, pps: 33, captionStyle: "minimal", projectSort: "oldest", mediaFilter: "image", follow: false, followCentre: true, chapters: true, mediaSort: "duration", silenceLevel: "gentle", silenceLeave: 0.8, snapPx: 24, cutAll: true, captionWords: 1, captionHighlight: "#ffe600", loudness: "youtube", artist: "",
+    thumbPos: "top", thumbSide: "left", thumbLook: "outline", thumbColor: "#ffcc00", thumbSubColor: "#00e5ff", thumbFont: "georgia", thumbBold: true, thumbSize: "720p" };
   assert.deepEqual(parsePrefs(serializePrefs(p), styles), p);
-  assert.deepEqual(Object.keys(JSON.parse(serializePrefs(p))).sort(), ["captionStyle", "chapters", "follow", "followCentre", "mediaFilter", "mediaSort", "pps", "projectSort", "captionWords", "captionHighlight", "cutAll", "silenceLeave", "silenceLevel", "snap", "snapPx", "loudness", "artist"].sort());
+  assert.deepEqual(Object.keys(JSON.parse(serializePrefs(p))).sort(), ["captionStyle", "chapters", "follow", "followCentre", "mediaFilter", "mediaSort", "pps", "projectSort", "captionWords", "captionHighlight", "cutAll", "silenceLeave", "silenceLevel", "snap", "snapPx", "loudness", "artist", "thumbPos", "thumbSide", "thumbLook", "thumbColor", "thumbSubColor", "thumbFont", "thumbBold", "thumbSize"].sort());
 });
 
 test("dashboard choices are validated and the allowed lists match the real sort and filter keys", () => {
@@ -125,4 +126,12 @@ test("pages without the caption styles keep the saved caption style instead of r
   store.set(PREFS_KEY, raw);
   savePrefs({ silenceLevel: "tight" }, []);
   assert.equal(parsePrefs(store.get(PREFS_KEY), styles).captionStyle, "pop", "changing the silence level no longer forgets the caption style");
+});
+
+test("the thumbnail maker's remembered choices are checked like the rest", () => {
+  const bad = parsePrefs(JSON.stringify({ thumbPos: "left", thumbSide: "top", thumbLook: "glow", thumbColor: "red", thumbSubColor: "#12345", thumbFont: "gf-roboto", thumbBold: "yes", thumbSize: "<script>" }), styles);
+  assert.deepEqual([bad.thumbPos, bad.thumbSide, bad.thumbLook, bad.thumbColor, bad.thumbSubColor, bad.thumbFont, bad.thumbBold, bad.thumbSize],
+    ["bottom", "center", "box", "#ffffff", "", "", false, ""], "unknown values fall back; a library font isn't kept (it belongs to one workspace)");
+  assert.equal(parsePrefs(JSON.stringify({ thumbColor: "#FFCC00" }), styles).thumbColor, "#ffcc00");
+  assert.equal(parsePrefs(null, styles).thumbSubColor, "", "no subtitle colour: the title's");
 });

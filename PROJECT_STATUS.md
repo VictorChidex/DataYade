@@ -63,6 +63,14 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## The thumbnail maker remembers your choices (v1.256.1)
+- **How:** eight new preferences (`thumbPos`, `thumbSide`, `thumbLook`, `thumbColor`, `thumbSubColor`, `thumbFont`, `thumbBold`, `thumbSize`), each checked like the others. The editor applies them when the account's preferences arrive and saves changes the same way.
+  - Fonts: only an installed family is kept; a library or uploaded font belongs to one workspace.
+  - Sizes: a size is applied only if it is on the editor's list.
+- **Checked:**
+  - Tests: the round trip and stored keys, and bad values falling back (a library font, a bad colour, unknown position, side or look).
+  - In the browser: top / right / soft shadow / yellow / YouTube size saved to the account (25 settings) and were back after a reload. The test account was then put back to the defaults.
+
 ## Thumbnail text with an outline or a shadow (v1.256.0)
 - **How:** `thumbnail.LOOKS` maps `box` (as before), `outline` (no box, 8 px black outline) and `shadow` (no box, 8 px black shadow, 6 px soft) onto each text line. A "Text look" select sits in the Thumbnail panel.
 - **Checked:**

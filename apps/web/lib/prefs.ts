@@ -1,5 +1,7 @@
 /** Editor preferences kept in this browser between visits (never sensitive: no tokens, no project data). */
-export type Prefs = { snap: boolean; pps: number; captionStyle: string; projectSort: string; mediaFilter: string; follow: boolean; followCentre: boolean; chapters: boolean; mediaSort: string; silenceLevel: string; silenceLeave: number; snapPx: number; cutAll: boolean; captionWords: number; captionHighlight: string; loudness: string; artist: string };
+export type Prefs = { snap: boolean; pps: number; captionStyle: string; projectSort: string; mediaFilter: string; follow: boolean; followCentre: boolean; chapters: boolean; mediaSort: string; silenceLevel: string; silenceLeave: number; snapPx: number; cutAll: boolean; captionWords: number; captionHighlight: string; loudness: string; artist: string;
+  // the thumbnail maker's last choices (the size key and font are checked against the editor's lists when applied)
+  thumbPos: string; thumbSide: string; thumbLook: string; thumbColor: string; thumbSubColor: string; thumbFont: string; thumbBold: boolean; thumbSize: string };
 /** Allowed values, kept here so every caller validates the same way (a test checks they match lib/projects.ts and lib/media.ts). */
 export const PROJECT_SORTS = ["recent", "oldest", "name", "name-desc"];
 export const MEDIA_FILTERS = ["all", "video", "audio", "image", "render"];
@@ -15,8 +17,13 @@ export const LOUDNESS_TARGETS: { key: string; label: string }[] = [
   { key: "youtube", label: "YouTube / social (-14 LUFS)" }, { key: "broadcast", label: "TV broadcast (-23 LUFS)" }];
 /** The artist / show name for an export's tags: one line, at most 120 characters (the server trims the same way). */
 export const cleanArtist = (s: string) => s.replace(/[\x00-\x1f\x7f]/g, " ").replace(/\s+/g, " ").trimStart().slice(0, 120);
+export const THUMB_POSITIONS = ["top", "center", "bottom"];
+export const THUMB_SIDES = ["left", "center", "right"];
+export const THUMB_LOOKS = ["box", "outline", "shadow"];
 export const PREFS_KEY = "dy_editor_prefs";
-export const DEFAULT_PREFS: Prefs = { snap: true, pps: 60, captionStyle: "classic", projectSort: "recent", mediaFilter: "all", follow: true, followCentre: false, chapters: true, mediaSort: "newest", silenceLevel: "normal", silenceLeave: 0, snapPx: 8, cutAll: false, captionWords: 0, captionHighlight: "", loudness: "", artist: "" };
+export const DEFAULT_PREFS: Prefs = { snap: true, pps: 60, captionStyle: "classic", projectSort: "recent", mediaFilter: "all", follow: true, followCentre: false, chapters: true, mediaSort: "newest", silenceLevel: "normal", silenceLeave: 0, snapPx: 8, cutAll: false, captionWords: 0, captionHighlight: "", loudness: "", artist: "", thumbPos: "bottom", thumbSide: "center", thumbLook: "box", thumbColor: "#ffffff", thumbSubColor: "", thumbFont: "", thumbBold: false, thumbSize: "" };
+
+const pick = (v: unknown, allowed: string[], d: string) => typeof v === "string" && allowed.includes(v) ? v : d;
 
 /** Read saved preferences defensively: anything missing, of the wrong type, out of range or unknown falls back to the default for that field. */
 export function parsePrefs(raw: string | null | undefined, styles: string[]): Prefs {
@@ -43,10 +50,20 @@ export function parsePrefs(raw: string | null | undefined, styles: string[]): Pr
     snapPx: typeof o.snapPx === "number" && SNAP_DISTANCES.includes(o.snapPx) ? o.snapPx : DEFAULT_PREFS.snapPx,
     loudness: typeof o.loudness === "string" && LOUDNESS_TARGETS.some(t => t.key === o.loudness) ? o.loudness : DEFAULT_PREFS.loudness,
     artist: typeof o.artist === "string" ? cleanArtist(o.artist) : DEFAULT_PREFS.artist,
+    thumbPos: pick(o.thumbPos, THUMB_POSITIONS, DEFAULT_PREFS.thumbPos),
+    thumbSide: pick(o.thumbSide, THUMB_SIDES, DEFAULT_PREFS.thumbSide),
+    thumbLook: pick(o.thumbLook, THUMB_LOOKS, DEFAULT_PREFS.thumbLook),
+    thumbColor: typeof o.thumbColor === "string" && /^#[0-9a-f]{6}$/i.test(o.thumbColor) ? o.thumbColor.toLowerCase() : DEFAULT_PREFS.thumbColor,
+    thumbSubColor: typeof o.thumbSubColor === "string" && /^(#[0-9a-f]{6})?$/i.test(o.thumbSubColor) ? o.thumbSubColor.toLowerCase() : DEFAULT_PREFS.thumbSubColor,
+    // installed families only (a library or uploaded font belongs to one workspace and may be gone)
+    thumbFont: typeof o.thumbFont === "string" && /^[a-z0-9]{0,40}$/.test(o.thumbFont) ? o.thumbFont : DEFAULT_PREFS.thumbFont,
+    thumbBold: typeof o.thumbBold === "boolean" ? o.thumbBold : DEFAULT_PREFS.thumbBold,
+    thumbSize: typeof o.thumbSize === "string" && /^[a-z0-9-]{0,30}$/.test(o.thumbSize) ? o.thumbSize : DEFAULT_PREFS.thumbSize,
   };
 }
 
-export const serializePrefs = (p: Prefs): string => JSON.stringify({ snap: p.snap, pps: p.pps, captionStyle: p.captionStyle, projectSort: p.projectSort, mediaFilter: p.mediaFilter, follow: p.follow, followCentre: p.followCentre, chapters: p.chapters, mediaSort: p.mediaSort, silenceLevel: p.silenceLevel, silenceLeave: p.silenceLeave, snapPx: p.snapPx, cutAll: p.cutAll, captionWords: p.captionWords, captionHighlight: p.captionHighlight, loudness: p.loudness, artist: p.artist });
+export const serializePrefs = (p: Prefs): string => JSON.stringify({ snap: p.snap, pps: p.pps, captionStyle: p.captionStyle, projectSort: p.projectSort, mediaFilter: p.mediaFilter, follow: p.follow, followCentre: p.followCentre, chapters: p.chapters, mediaSort: p.mediaSort, silenceLevel: p.silenceLevel, silenceLeave: p.silenceLeave, snapPx: p.snapPx, cutAll: p.cutAll, captionWords: p.captionWords, captionHighlight: p.captionHighlight, loudness: p.loudness, artist: p.artist,
+  thumbPos: p.thumbPos, thumbSide: p.thumbSide, thumbLook: p.thumbLook, thumbColor: p.thumbColor, thumbSubColor: p.thumbSubColor, thumbFont: p.thumbFont, thumbBold: p.thumbBold, thumbSize: p.thumbSize });
 
 export function loadPrefs(styles: string[]): Prefs {
   try { return parsePrefs(typeof localStorage !== "undefined" ? localStorage.getItem(PREFS_KEY) : null, styles); } catch { return { ...DEFAULT_PREFS }; }
