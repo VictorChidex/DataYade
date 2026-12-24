@@ -61,6 +61,7 @@ export default function Dashboard() {
   const [casts, setCasts] = useState(false);
   const [pics, setPics] = useState(false);
   const [voice, setVoice] = useState(false);
+  const [webKey, setWebKey] = useState(0);   // reloads the Webinars list after the calendar plans or moves one
   const [cal, setCal] = useState(false);
   const [name, setName] = useState("");
   const [starters, setStarters] = useState<{ key: string; label: string; description: string; width: number; height: number; document?: unknown }[]>([]);
@@ -204,7 +205,7 @@ export default function Dashboard() {
         {canEdit && <button className="block text-xs text-mute underline hover:text-ink" onClick={() => setVoice(true)}>AI voice</button>}
         {voice && cur && <AiVoice ws={cur} onClose={() => { setVoice(false); load(cur); }} />}
         {cur && <button className="block text-xs text-mute underline hover:text-ink" onClick={() => setCal(true)}>Calendar</button>}
-        {cal && cur && <ContentCalendar ws={cur} canEdit={canEdit} onClose={() => setCal(false)} />}
+        {cal && cur && <ContentCalendar ws={cur} canEdit={canEdit} onClose={() => setCal(false)} onChange={() => setWebKey(k => k + 1)} />}
         <Link href={cur ? `/fonts?ws=${cur}` : "/fonts"} className="block text-xs text-mute underline hover:text-ink">Font library</Link>
         {(() => { const w = ws.find(x => x.id === cur); return w && (w.role === "owner" || w.role === "admin") ? (
           <label className="flex items-start gap-2 text-xs text-mute" title="Runs speech-to-text on this computer for every new video/audio upload and recording">
@@ -354,7 +355,7 @@ export default function Dashboard() {
             {!studios.length && <li className="text-sm text-mute">No studios yet.</li>}
           </ul>
         </section>
-        {cur && <WebinarsPanel key={cur} ws={cur} studios={studios} assets={assets} />}
+        {cur && <WebinarsPanel key={`${cur}-${webKey}`} ws={cur} studios={studios} assets={assets} />}
         {!!trash.length && (<section data-testid="trash">
           <div className="mb-3 flex flex-wrap items-center gap-3">
             <h2 className="text-sm font-medium text-mute uppercase tracking-wide">Trash</h2>

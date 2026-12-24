@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.270.1 — Plan a webinar from the calendar
+- Each day from today on has a + in the calendar, shown on hover. It opens a short form above the grid: title, start time (10:00, or the next whole hour today), length and studio. Schedule makes the webinar on that day, and the Webinars list behind the calendar shows it straight away.
+
 ## 1.270.0 — Move a webinar on the calendar
 - In the dashboard calendar, drag a scheduled webinar onto another day. A bar asks "Move … from Sat, Dec 26, 3:30 PM to Mon, Dec 28, 3:30 PM?", and Move saves it, keeping the time of day.
 - Reminder emails then go out for the new time, as when the time is changed in the Webinars section.

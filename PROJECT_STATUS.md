@@ -63,6 +63,15 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Plan a webinar from the calendar (v1.270.1)
+- **How:**
+  - `dayAt(day, "HH:MM")` gives the local time on that day, or null if it has passed or is invalid; `defaultTime(day)` gives 10:00, or the next whole hour today.
+  - The calendar loads the studios for editors, shows a + on days from today on, and posts the same webinar the Webinars section makes.
+  - `onChange` bumps the Webinars list's key so it reloads, after a move too.
+- **Checked:**
+  - Web test: times on a day, earlier today refused, later today allowed, bad dates and times refused, and the default times.
+  - In the browser: + on Wed 30 Dec opened the form with 10:00 AM, 60 min and Episode 4. Typing a title and pressing Schedule saved a scheduled webinar for 2026-12-30 15:00 UTC (10:00 AM here); its chip showed on the 30th, the message appeared and the Webinars list behind it had the new row. 23 Dec had no +, today did. The scratch webinar was then deleted.
+
 ## Move a webinar on the calendar (v1.270.0)
 - **How:** `moveToDay(event, day)` in lib/calendar gives the same local time on the new day, or null for anything that can't move: not a scheduled webinar, the same day, the past, or a day that doesn't exist. Scheduled webinar chips are draggable for editors and day cells take the drop. A confirmation bar then sends PATCH `starts_at`, which already resets the reminders, and the calendar reloads.
 - **Checked:**

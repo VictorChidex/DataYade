@@ -61,3 +61,19 @@ export function moveToDay(e: Pick<CalEvent, "kind" | "status" | "start">, day: s
 
 /** The drag type a webinar chip carries on the calendar. */
 export const CAL_DRAG = "application/x-dy-webinar";
+
+/** A webinar planned on a calendar day: that day at "HH:MM" local time (ISO), or null for a time already past or a bad value. */
+export function dayAt(day: string, hhmm: string, now = new Date()): string | null {
+  const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day), tm = /^(\d{1,2}):(\d{2})$/.exec(hhmm);
+  if (!dm || !tm || +tm[1] > 23 || +tm[2] > 59) return null;
+  const t = new Date(+dm[1], +dm[2] - 1, +dm[3], +tm[1], +tm[2]);
+  if (t.getMonth() !== +dm[2] - 1 || t.getTime() <= now.getTime()) return null;
+  return t.toISOString();
+}
+
+/** The time a new webinar on that day starts at by default: 10:00, or on today the next whole hour (null when today is nearly over). */
+export function defaultTime(day: string, now = new Date()): string | null {
+  if (day !== dayKey(now)) return "10:00";
+  const h = now.getHours() + 1;
+  return h <= 23 ? `${String(h).padStart(2, "0")}:00` : null;
+}

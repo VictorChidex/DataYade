@@ -50,3 +50,16 @@ test("moveToDay keeps the time of day and refuses what can't move", async () => 
   assert.equal(moveToDay({ ...w, kind: "broadcast" }, "2027-07-20", now), null, "broadcasts are history");
   assert.equal(moveToDay(w, "2027-02-30", now), null, "no such day");
 });
+
+test("planning on a calendar day: the time on that day, never in the past", async () => {
+  const { dayAt, defaultTime } = await import("./calendar.ts");
+  const now = new Date(2027, 6, 10, 14, 20);
+  const t = new Date(dayAt("2027-07-12", "09:30", now)!);
+  assert.deepEqual([t.getDate(), t.getHours(), t.getMinutes()], [12, 9, 30]);
+  assert.equal(dayAt("2027-07-10", "14:00", now), null, "earlier today");
+  assert.ok(dayAt("2027-07-10", "15:00", now), "later today");
+  assert.equal(dayAt("2027-07-09", "10:00", now), null);
+  assert.equal(dayAt("2027-02-30", "10:00", now), null);
+  assert.equal(dayAt("2027-07-12", "25:00", now), null);
+  assert.deepEqual([defaultTime("2027-07-12", now), defaultTime("2027-07-10", now), defaultTime("2027-07-10", new Date(2027, 6, 10, 23, 30))], ["10:00", "15:00", null]);
+});
