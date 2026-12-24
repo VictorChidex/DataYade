@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.253.0 — Tint the blurred backdrop
+- With "Whole picture over a blurred copy", the copy behind the picture can be tinted a colour, from 5% to 100% strength ("no tint" takes it off). The preview shows it too.
+- Timeline: `fx.bg_tint` (`#rrggbb` or empty) and `fx.bg_tint_amount` (0–1, default 0.3).
+
 ## 1.252.0 — Thumbnail subtitles can have their own colour
 - The thumbnail maker's subtitle can be a different colour from the title. A "Subtitle" colour picker appears once you type a subtitle; "same as title" goes back to one colour.
 - API: `subtitle_color` on POST /workspaces/{ws}/projects/{id}/thumbnail (`#rrggbb`, or empty for the title's colour).

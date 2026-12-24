@@ -155,3 +155,21 @@ def test_backdrop_darkness_scales_its_colours(c, ctx):
         assert pixel(f, 540, 960)[1] > 200, "the picture itself isn't darkened"
     print("backdrop green", g)
     assert g[0.0] > 150 and abs(g[0.5] - g[0.0] / 2) < 20, g
+
+
+def test_backdrop_tint_mixes_in_a_colour(c, ctx):
+    """bg_tint lays a colour over the backdrop only: a 50% blue tint over the green backdrop gives about half green and
+    half blue, and the picture keeps its own colours. No colour (or 0 strength) changes nothing."""
+    from app.renderer import backdrop_tint
+    assert backdrop_tint("#0000ff", 0.5) == "lutrgb=r=val*0.500+0.00:g=val*0.500+0.00:b=val*0.500+127.50,"
+    base, _ = still(c, ctx, Fx(fit="blur"), name="bgtint-none")
+    f, _ = still(c, ctx, Fx(fit="blur", bg_tint="#0000ff", bg_tint_amount=0.5), name="bgtint-blue")
+    g0, px = pixel(base, 540, 100), pixel(f, 540, 100)
+    print("backdrop before", g0, "with a 50% blue tint", px)
+    assert abs(px[1] - g0[1] / 2) < 20 and abs(px[2] - (g0[2] / 2 + 127)) < 20, (g0, px)
+    assert pixel(f, 540, 960)[1] > 200 and pixel(f, 540, 960)[2] < 60, "the picture itself isn't tinted"
+    z, _ = still(c, ctx, Fx(fit="blur", bg_tint="#0000ff", bg_tint_amount=0), name="bgtint-zero")
+    assert abs(pixel(z, 540, 100)[1] - g0[1]) < 6, "0 strength: unchanged"
+    import pytest
+    with pytest.raises(Exception):
+        Fx(fit="blur", bg_tint="blue;drawbox")

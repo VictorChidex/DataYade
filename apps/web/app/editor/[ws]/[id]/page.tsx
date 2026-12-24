@@ -1408,6 +1408,7 @@ function Layer({ clip, asset, tl, t, playing, rate, url, ready }: { clip: T.Clip
       <div className="absolute inset-0" style={T.maskCss(wipe?.show)}><div className="h-full w-full" style={{ transform: ps.transform, filter: ps.filter, clipPath: ps.clipPath }}>
         {blurBg && asset?.media_type === "image" && ready && /* eslint-disable-next-line @next/next/no-img-element */ <img src={url(clip.asset_id)} alt="" className="absolute inset-0 h-full w-full" style={bgStyle} data-testid="blur-bg" />}
         {blurBg && isVideo && <video ref={bgRef} muted playsInline className="absolute inset-0 h-full w-full" style={bgStyle} data-testid="blur-bg" />}
+        {blurBg && fx.bg_tint && (fx.bg_tint_amount ?? 0.3) > 0 && <div aria-hidden className="absolute inset-0" style={{ background: fx.bg_tint, opacity: fx.bg_tint_amount ?? 0.3 }} data-testid="blur-tint" />}
         {asset?.media_type === "image" && ready && /* eslint-disable-next-line @next/next/no-img-element */ <img ref={imgRef} src={url(clip.asset_id)} alt="" crossOrigin={keyed ? "anonymous" : undefined} className={`relative h-full w-full ${keyed ? "opacity-0" : ""}`} style={fit} />}
         <video ref={vRef} playsInline crossOrigin="anonymous" className={`relative h-full w-full ${isVideo ? "" : "hidden"} ${keyed ? "opacity-0" : ""}`} style={fit} />
         {keyed && (isVideo || asset?.media_type === "image") && <KeyCanvas source={isVideo ? vRef : imgRef} color={fx.key_color} similarity={fx.key_similarity} blend={fx.key_blend} despill={fx.key_despill ?? 0} playing={playing} t={t} style={fit} />}
@@ -1636,7 +1637,10 @@ function FxPanel(p: { clip: T.Clip; playheadLocal: number; btn: string; onFx: (x
       {fx.fit === "blur" && <>
         {slider("Backdrop blur", fx.bg_blur ?? 40, 0, 100, 1, n => p.onFx({ bg_blur: n }), n => String(Math.round(n)))}
         {slider("Backdrop darkness", fx.bg_dim ?? 0, 0, 0.9, 0.05, n => p.onFx({ bg_dim: n }), n => `${Math.round(n * 100)}%`)}
-        <div className="text-mute">How blurred the copy behind the picture is (0 sharp, 40 the usual look), and how much darker, so the picture stands out. The preview shows it approximately; use Thumbnail to see the exact result.</div>
+        <label className="flex items-center gap-2">Backdrop tint <input aria-label="Backdrop tint colour" type="color" className="h-6 w-8 cursor-pointer rounded border border-line bg-raised" value={fx.bg_tint || "#000000"} onChange={e => p.onFx({ bg_tint: e.target.value })} />
+          {fx.bg_tint ? <button type="button" className="text-xs underline" onClick={() => p.onFx({ bg_tint: "" })}>no tint</button> : <span className="text-mute">none</span>}</label>
+        {fx.bg_tint && slider("Tint strength", fx.bg_tint_amount ?? 0.3, 0.05, 1, 0.05, n => p.onFx({ bg_tint_amount: n }), n => `${Math.round(n * 100)}%`)}
+        <div className="text-mute">How blurred the copy behind the picture is (0 sharp, 40 the usual look), how much darker, and an optional colour over it, so the picture stands out. The preview shows it approximately; use Thumbnail to see the exact result.</div>
       </>}
       <div className="text-mute">Green screen (chroma key)</div>
       <div className="flex items-center gap-2">

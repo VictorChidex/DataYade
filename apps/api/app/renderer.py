@@ -1133,6 +1133,13 @@ def prepare_reversed(tl: Timeline, refs: dict[str, AssetRef], ffmpeg: str, workd
     return (tl.model_copy(update={"tracks": tracks}), refs2) if n else (tl, refs)
 
 
+def backdrop_tint(color: str, amount: float) -> str:
+    """A filter (with its trailing comma) that mixes each pixel towards `color`: out = in * (1 - amount) + colour * amount,
+    as a colour laid over at that opacity. `color` is a validated #rrggbb."""
+    r, g, b = (int(color[i:i + 2], 16) for i in (1, 3, 5))
+    k = 1 - amount
+    return f"lutrgb=r=val*{k:.3f}+{r * amount:.2f}:g=val*{k:.3f}+{g * amount:.2f}:b=val*{k:.3f}+{b * amount:.2f},"
+
 def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, encoder: str,
                   enc_args: list[str], ffmpeg: str = "ffmpeg", font: str | None = None,
                   workdir: str | None = None, graph_flag: str | None = None, audio_only: str = "",
@@ -1247,6 +1254,7 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                 f.append(f"[bgs{n}]scale={sw}:{sh}:force_original_aspect_ratio=increase,crop={sw}:{sh},"
                          + (f"gblur=sigma={fx.bg_blur / 8:.3f}," if fx.bg_blur else "")
                          + (f"colorchannelmixer=rr={1 - fx.bg_dim:.3f}:gg={1 - fx.bg_dim:.3f}:bb={1 - fx.bg_dim:.3f}," if fx.bg_dim else "")   # darker: each colour scaled down
+                         + (backdrop_tint(fx.bg_tint, fx.bg_tint_amount) if fx.bg_tint and fx.bg_tint_amount else "")
                          + f"scale={W}:{H}:flags=bilinear[bgb{n}]")   # the copy is 1/8 size: sigma bg_blur/8 there
                 f.append(f"[fgs{n}]scale={W}:{H}:force_original_aspect_ratio=decrease[fgb{n}]")
                 f.append(f"[bgb{n}][fgb{n}]overlay=(W-w)/2:(H-h)/2[bl{n}]")

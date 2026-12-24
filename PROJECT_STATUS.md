@@ -63,6 +63,13 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Tint the blurred backdrop (v1.253.0)
+- **How:** `renderer.backdrop_tint` adds `lutrgb` to the 1/8-size backdrop copy after blur and darkness: each channel becomes `val*(1-a) + colour*a`, the same as laying the colour over at opacity a. The preview lays a coloured layer at that opacity over the blurred copy, beneath the picture.
+- **Editor:** "Backdrop tint" colour picker with "no tint", and a "Tint strength" slider once a colour is chosen.
+- **Checked:**
+  - Test on real exports: a 50% blue tint halves the backdrop's green and adds about 127 blue, while the picture keeps its colours. 0 strength changes nothing, and a bad colour is refused.
+  - In the browser: on a portrait canvas the preview showed the blue-tinted backdrop. Choosing red in the panel saved `#ff0000` at 50%. The exported thumbnail's backdrop came out (189, 61, 62), with the picture's red bar unchanged.
+
 ## Thumbnail subtitles can have their own colour (v1.252.0)
 - **How:** `ThumbIn.subtitle_color` (validated `#rrggbb` or empty) is passed through `make_still` → `with_title` → `title_specs`, which colours the subtitle line with it. Empty keeps the title's colour, as before.
 - **Editor:** a "Subtitle" colour picker next to "Colour", shown when there is a subtitle, with a "same as title" link to clear it.
