@@ -883,6 +883,15 @@ def highlight_ass(clips, W: int, H: int, family: str, cell: float, shift: float 
         back = _ass_color(sp.box_color, round((1 - sp.box_opacity) * 255)) if sp.box else _ass_color(sp.shadow_color, 0x40)
         styles.append(f"Style: c{k},{fam},{px * cl:.1f},{_ass_color(sp.color)},{_ass_color(sp.color)},{oc},{back},"
                       f"{b},{i},0,0,100,100,{getattr(sp, 'letter_spacing', 0) * H / 1080:.1f},0,{border},{outline:.1f},{shadow:.1f},5,0,0,0,1")
+        # a box with a glow, 3D sides or a soft shadow: the box alone (invisible letters, style c{k}) goes under them all,
+        # and the caption and its copies are drawn without a box (style c{k}n, outline and shadow as without a box)
+        apart = bool(sp.box and (sp.glow or sp.extrude or (sp.shadow and sp.shadow_blur)))
+        if apart:
+            n_out = max(1.0, sp.outline * H / 1080) if sp.outline else 0.0
+            n_shad = max(1.0, sp.shadow * H / 1080) if sp.shadow and not sp.shadow_blur else 0.0
+            styles.append(f"Style: c{k}n,{fam},{px * cl:.1f},{_ass_color(sp.color)},{_ass_color(sp.color)},{_ass_color(sp.outline_color)},"
+                          f"{_ass_color(sp.shadow_color, 0x40)},{b},{i},0,0,100,100,{getattr(sp, 'letter_spacing', 0) * H / 1080:.1f},0,1,"
+                          f"{n_out:.1f},{n_shad:.1f},5,0,0,0,1")
         y = H * ({"top": 0.12, "center": 0.5, "bottom": 0.88}[sp.position] + sp.offset_y) - sh * px
         parts = [p for p in re.split(r"(\s+)", sp.content) if p]
         speed = c.speed or 1.0
@@ -920,13 +929,13 @@ def highlight_ass(clips, W: int, H: int, family: str, cell: float, shift: float 
             k0, k1 = c.start + sp.spin[0].t, min(end, c.start + sp.spin[-1].t)
             cuts += [k0 + j * step for j in range(0, int(max(0.0, k1 - k0) / step) + 2)]
         base = {"1": 0, "3": 0xFF if sp.box else 0, "4": int(back[2:4], 16)}
-        # glow layers (layer, colour, blur), under the caption's own (4k+3): the outer halo lowest. A box would cover
-        # the glow and the 3D sides, so a boxed caption gets neither
-        g = sp.glow * H / 1080 if sp.glow and not sp.box else 0.0
+        own, base_own = (f"c{k}n", {"1": 0, "3": 0, "4": 0x40}) if apart else (f"c{k}", base)   # the caption's style
+        # glow layers (layer, colour, blur), under the caption's own (4k+3): the outer halo lowest
+        g = sp.glow * H / 1080 if sp.glow else 0.0
         glows = ([(4 * k, sp.glow_outer, g * GLOW_ASS_BLUR * 2)] if g and sp.glow_outer else []) + ([(4 * k + 1, sp.glow_color, g * GLOW_ASS_BLUR)] if g else [])
-        sides = [] if sp.box else list(zip(sp.extrusion(), sp.extrusion_colors()))
+        sides = list(zip(sp.extrusion(), sp.extrusion_colors()))
         # a soft shadow: one more copy, moved by the shadow, 75% solid and blurred, over the 3D sides (as the preview)
-        soft = (sp.shadow, sp.shadow_color, sp.shadow_blur * H / 1080 * GLOW_ASS_BLUR) if sp.shadow and sp.shadow_blur and not sp.box else None
+        soft = (sp.shadow, sp.shadow_color, sp.shadow_blur * H / 1080 * GLOW_ASS_BLUR) if sp.shadow and sp.shadow_blur else None
         grow = (sp.outline * H / 1080 if sp.outline else 0.0) + GLOW_ASS_GROW * g ** 0.5
         # line spacing: ASS has none, so each line becomes its own event, centred on its own place, one font size
         # (libass's own line step: measured) plus the spacing apart. Not with a box: one box per line would differ from
@@ -942,9 +951,10 @@ def highlight_ass(clips, W: int, H: int, family: str, cell: float, shift: float 
                 cx, cy = W / 2 + (sp.offset_x + dx) * W, y + dy * H
                 ang = angle_at(sp, pa - c.start)
                 turn = f"\\org({cx:.1f},{cy:.1f})\\frz{-ang:.2f}" if abs(ang) > 0.005 else ""
-                looks = ""
+                looks = boxed = ""
                 if op < 0.998:
-                    looks += "".join(f"\\{n}a&H{round(255 - (255 - v) * op):02X}&" for n, v in base.items())
+                    looks += "".join(f"\\{n}a&H{round(255 - (255 - v) * op):02X}&" for n, v in base_own.items())
+                    boxed += "".join(f"\\{n}a&H{round(255 - (255 - v) * op):02X}&" for n, v in base.items())
                 if abs(sc - 1) > 0.001:
                     looks += f"\\fscx{sc * 100:.1f}\\fscy{sc * 100:.1f}"
                 for i, txt in enumerate(whole.split("\\N") if pitch else [whole]):
@@ -956,10 +966,13 @@ def highlight_ass(clips, W: int, H: int, family: str, cell: float, shift: float 
                     # turned (clockwise; ASS turns the other way) about the middle of the whole caption, so its lines, glow
                     # and 3D copies turn together
                     tags = f"\\an5\\pos({cx:.1f},{cy + ly:.1f})" + turn + looks
+                    if apart:   # the box alone, lowest: the letters see-through (its padding outline already is)
+                        scale = f"\\fscx{sc * 100:.1f}\\fscy{sc * 100:.1f}" if abs(sc - 1) > 0.001 else ""
+                        events.append((pa, pb, 4 * k, f"c{k}", "{" + f"\\an5\\pos({cx:.1f},{cy + ly:.1f})" + turn + boxed + scale + "\\1a&HFF&}" + txt))
                     for gl, gcol, sigma in glows:   # the glow under the caption: the whole line in its colour, blurred
                         gc = _ass_color(gcol)
                         gtxt = re.sub(r"\\c&H[0-9A-F]{8}&", f"\\\\c{gc}&", txt)
-                        events.append((pa, pb, gl, k, "{" + tags + f"\\1c{gc}&\\3c{gc}&\\bord{grow:.2f}\\shad0\\blur{max(bl * px, sigma):.2f}" + "}" + gtxt))
+                        events.append((pa, pb, gl, own, "{" + tags + f"\\1c{gc}&\\3c{gc}&\\bord{grow:.2f}\\shad0\\blur{max(bl * px, sigma):.2f}" + "}" + gtxt))
                     copies = [((sx, sy), scol, "", 0.0) for (sx, sy), scol in sides]
                     if soft:
                         copies.append(((soft[0], soft[0]), soft[1], "75%", soft[2]))
@@ -969,17 +982,17 @@ def highlight_ass(clips, W: int, H: int, family: str, cell: float, shift: float 
                         moved = re.sub(r"\\pos\(([-\d.]+),([-\d.]+)\)", lambda m: f"\\pos({float(m[1]) + sx * sc * H / 1080:.1f},{float(m[2]) + sy * sc * H / 1080:.1f})", tags)
                         half = f"\\1a&H{round(255 - 191 * op):02X}&\\3a&H{round(255 - 191 * op):02X}&" if alpha else ""   # 75% solid, faded with the caption
                         sb = max(bl * px, sblur)
-                        events.append((pa, pb, 4 * k + 2, k, "{" + moved + f"\\1c{sc_}&\\3c{sc_}&\\shad0" + half + (f"\\blur{sb:.2f}" if sb > 0.0005 else "") + "}" + stxt))
+                        events.append((pa, pb, 4 * k + 2, own, "{" + moved + f"\\1c{sc_}&\\3c{sc_}&\\shad0" + half + (f"\\blur{sb:.2f}" if sb > 0.0005 else "") + "}" + stxt))
                     if bl > 0.0005:
                         tags += f"\\blur{bl * px:.2f}"
-                    events.append((pa, pb, 4 * k + 3, k, "{" + tags + "}" + txt))
+                    events.append((pa, pb, 4 * k + 3, own, "{" + tags + "}" + txt))
     return "\n".join([
         "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {W}", f"PlayResY: {H}", "WrapStyle: 2", "ScaledBorderAndShadow: yes", "",
         "[V4+ Styles]",
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, "
         "StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
         *styles, "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
-        *(f"Dialogue: {layer},{_ass_time(a)},{_ass_time(b)},c{k},,0,0,0,,{txt}" for a, b, layer, k, txt in sorted(events, key=lambda e: (e[0], e[2]))), ""])
+        *(f"Dialogue: {layer},{_ass_time(a)},{_ass_time(b)},{style},,0,0,0,,{txt}" for a, b, layer, style, txt in sorted(events, key=lambda e: (e[0], e[2]))), ""])
 
 
 JOIN_FADE = 0.012  # seconds: tiny fade either side of a cut so the waveform jump does not click

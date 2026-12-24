@@ -1140,7 +1140,7 @@ export default function Editor() {
                         : <button className="rounded border border-line px-1.5 text-[11px] hover:border-accent" title="Add a wider halo in a second colour, under the glow" onClick={() => up({ glow_outer: "#c026d3" })}>+ Outer colour</button>}</div>}
                     {tx.content.includes("\n") && <label className="block">Line spacing {tx.line_spacing ?? 0}<input aria-label="Line spacing" type="range" min={-60} max={200} value={tx.line_spacing ?? 0} className="w-full" onChange={e => up({ line_spacing: +e.target.value })} /></label>}
                     {!!tx.box && !!tx.highlight && !!tx.words?.length && !T.highlightProblem(tx) && (() => {
-                      const lost = [tx.extrude ? "3D sides" : "", tx.glow ? "glow" : "", tx.line_spacing && tx.content.includes("\n") ? "line spacing" : ""].filter(Boolean);
+                      const lost = [tx.line_spacing && tx.content.includes("\n") ? "line spacing" : ""].filter(Boolean);   // glow, 3D and soft shadows stay (v1.247.0)
                       return lost.length > 0 && <p className="text-[11px] text-mute">On a caption with a highlighted spoken word and a box, the export leaves out the {lost.join(" and ")}: turn the box off to keep {lost.length > 1 ? "them" : "it"}.</p>;
                     })()}
                   </div>

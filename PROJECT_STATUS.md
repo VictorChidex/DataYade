@@ -63,6 +63,13 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Boxed spoken-word captions keep their effects (v1.247.0)
+- **How:** when a boxed caption has a glow, 3D sides or a soft shadow, each moment gets the box alone first, on the lowest layer: style `c{k}` with see-through letters, faded and turned like the caption. The glow, sides, soft shadow and caption are then drawn with a second, box-free style, `c{k}n` (the outline and the sharp shadow are as without a box). A plain boxed caption is still one event.
+- **Still not done:** line spacing under a box (one box per line would differ from the preview's single box).
+- **Checked:**
+  - Tests: the events (box first in `c0` with clear letters, then glow and sides in `c0n`), and a real export where a grey box keeps its whole area and a cyan glow shows over it (1990 cyan pixels against 0 without a glow), with the spoken word still yellow.
+  - In the browser: a navy-boxed caption with a pink glow and purple 3D sides matched its export frame. The panel note no longer appeared.
+
 ## Coloured, soft shadows (v1.246.0)
 - **Timeline:** `shadow_color` (default black) and `shadow_blur` (0–30 px on 1080 high).
 - **Export (titles):** a sharp shadow is drawtext's own, now in its colour at 75%. A soft one is its own layer: the letters in the colour at 75%, moved by the shadow, blurred (sigma = half the softness), laid just under the letters. The title's tile is padded for it.

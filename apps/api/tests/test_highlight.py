@@ -152,7 +152,9 @@ def test_glowing_captions_get_a_glow_layer_under_each_event():
     assert all("0000E6FF" not in l.split("}", 1)[1] for l in under), "the spoken word glows in the glow colour, not its highlight"
     duo = lines({"glow": 20, "glow_color": "#00e5ff", "glow_outer": "#ff0000"})
     assert len(duo) == 3 * len(plain) and all("\\blur20.00" in l for l in duo if l.startswith("Dialogue: 0,"))
-    assert len(lines({"glow": 20, "box": True})) == len(plain), "a box hides a glow, so none is drawn"
+    boxed = lines({"glow": 20, "box": True})
+    assert len(boxed) == 3 * len(plain), "a box keeps its glow (since v1.247.0): the box alone, the glow, the caption"
+    assert [l.split(",")[3] for l in boxed[:3]] == ["c0", "c0n", "c0n"] and "\\1a&HFF&" in boxed[0], "the box first, with see-through letters"
     assert [l.split(",")[0] for l in duo[:3]] == ["Dialogue: 0", "Dialogue: 1", "Dialogue: 3"], "lowest layer first"
 
 
@@ -167,7 +169,8 @@ def test_3d_captions_get_side_copies_farthest_first():
     assert [round(pos(l)[0] - cx, 1) for l in first[1:5]] == [4.0, 3.0, 2.0, 1.0], "stepped out to the full depth, farthest first"
     assert all("\\1c&H000000FF&" in l and "0000E6FF" not in l for l in first[1:5]), "every side all in the side colour"
     assert len(deep) == 6 * len(plain)
-    assert len(lines({"extrude": 4, "box": True})) == len(plain), "a box would cover the sides"
+    assert len(lines({"extrude": 4, "box": True})) == 6 * len(plain), "the box, 4 sides and the caption"
+    assert len(lines({"box": True})) == len(plain), "a plain boxed caption stays one event"
 
 
 @pytest.mark.skipif(not mediatools.available(), reason="FFmpeg not installed")
@@ -338,3 +341,33 @@ def test_real_export_draws_coloured_soft_shadows_on_titles_and_captions(tmp_path
     assert 170 < peak(sharp) < 215, "75% solid red (191) on black (measured 189)"
     assert reddish(soft).sum() > 1.3 * reddish(sharp).sum() and peak(soft) < peak(sharp), "softness spreads it wider and fainter"
     assert 0.6 < reddish(cap_soft).sum() / reddish(soft).sum() < 1.6, "a caption's soft shadow is about the same"
+
+
+@pytest.mark.skipif(not mediatools.available(), reason="FFmpeg not installed")
+def test_real_export_keeps_a_boxed_captions_glow_over_its_box(tmp_path):
+    ff = mediatools.find_bin("ffmpeg")
+
+    def frame(text, name):
+        (tmp_path / name).mkdir()
+        tl = Timeline(width=640, height=360, tracks=[Track(id="T1", kind="text", clips=[Clip(id="t", start=0, duration=2, text=text)])])
+        out = tmp_path / f"{name}.mp4"
+        cmd, _ = build_command(tl, {}, str(out), "libx264", ["-preset", "ultrafast"], ffmpeg=ff, font=mediatools.find_font(),
+                               workdir=str(tmp_path / name), chapters=False)
+        subprocess.run(cmd, check=True, capture_output=True, timeout=120)
+        raw = subprocess.run([ff, "-v", "error", "-ss", "1.5", "-i", str(out), "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                             capture_output=True, check=True).stdout
+        return np.frombuffer(raw, np.uint8).reshape(360, 640, 3).astype(int)
+
+    look = {"content": "Local first", "size": 90, "color": "#ffffff", "box": True, "box_color": "#404040", "box_opacity": 1.0,
+            "outline": 0, "shadow": 0, "position": "center", "glow": 30, "glow_color": "#00e5ff",
+            "highlight": "#ffe600", "words": [(0.0, 0.9), (1.0, 1.9)]}
+    img, plain = frame(look, "glow"), frame(look | {"glow": 0}, "plain")
+    grey = lambda im: int(((abs(im[..., 0] - 64) < 10) & (abs(im[..., 1] - 64) < 10) & (abs(im[..., 2] - 64) < 10)).sum())  # noqa: E731
+    cyan = lambda im: int(((im[..., 2] > 100) & (im[..., 1] > 100) & (im[..., 0] < 0.6 * im[..., 2])).sum())  # noqa: E731
+    print("box pixels", grey(plain), grey(img), "cyan", cyan(plain), cyan(img))
+    lit = lambda im: im.max(axis=2) > 40  # noqa: E731
+    assert grey(plain) > 5000 and grey(img) > 1000, "the box is still there (the glow tints much of it)"
+    assert (lit(img) & lit(plain)).sum() > 0.97 * lit(plain).sum(), "all of the box's area is still drawn"
+    assert cyan(plain) == 0 and cyan(img) > 800, "and the glow shows over it"
+    yellow = (img[..., 0] > 180) & (img[..., 1] > 170) & (img[..., 2] < 110)
+    assert yellow.sum() > 200, "with the spoken word coloured on top"

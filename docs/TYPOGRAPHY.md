@@ -158,7 +158,7 @@ Phase 3, typography controls and effects:
 ### Outstanding issues
 - Solid 3D sides only (no shading); glow in one colour.
 - The preview glow is CSS shadows, close to but not exactly the export's blur.
-- Highlighted spoken-word captions glow since v1.241.0 (outer glow colour included), have 3D sides since v1.242.0 (shading included) and line spacing since v1.243.0. A box turns all three off in the export.
+- Highlighted spoken-word captions glow since v1.241.0 (outer glow colour included), have 3D sides since v1.242.0 (shading included) and line spacing since v1.243.0. A box turns line spacing off in the export (glow and 3D stay since v1.247.0).
 - Still to come in 3b: letter spacing, gradient fill, chrome and metallic, other effect classes, and uploading your own fonts.
 
 ### Next phase

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.247.0 — Boxed spoken-word captions keep their effects
+- A caption that highlights the spoken word and has a background box now keeps its glow, 3D sides and soft shadow in the export, drawn over the box as the preview shows. Only line spacing is still dropped under a box, and the panel's note now says just that.
+
 ## 1.246.0 — Coloured, soft shadows
 - A title's or caption's drop shadow can have any colour and a softness (0–30). The panel shows both once the shadow is on. The preview and the export match, captions that highlight the spoken word included. Shadows are now 75% solid in the preview too, as in the export.
 - The known issues no longer say thumbnail titles wrap by estimated widths: they've measured the chosen font since thumbnail fonts were added.
