@@ -163,6 +163,7 @@ class ThumbIn(BaseModel):
     subtitle: str = Field(default="", max_length=160)
     position: Literal["top", "center", "bottom"] = "bottom"
     color: str = Field(default="#ffffff", pattern=r"^#[0-9a-fA-F]{6}$")  # validated: goes into a filtergraph
+    subtitle_color: str = Field(default="", pattern=r"^(#[0-9a-fA-F]{6})?$", description="The subtitle's colour (empty: the title's)")
     preset: str | None = Field(default=None, description="Picture size, e.g. 720p or vertical-1080. Default: the project's own shape, scaled so the short side is at most 720 px")
     font: str = Field(default="", max_length=40, pattern=r"^((gf|up)-[a-z0-9_-]+|[a-z0-9]*)$", description="The title's font, as a title's font (GET /fonts, the font library or an uploaded font); empty: the default font")
     bold: bool = False
@@ -228,7 +229,7 @@ async def make_thumbnail(workspace_id: str, project_id: str, body: ThumbIn, user
         try:
             await run_in_threadpool(thumbnail.make_still, tl, refs, body.at, out, workdir, find_bin("ffmpeg"), font, enc, enc_args, body.title,
                                     subtitle=body.subtitle, position=body.position, color=body.color,
-                                    font_key=body.font, bold=body.bold)
+                                    font_key=body.font, bold=body.bold, subtitle_color=body.subtitle_color)
         except RuntimeError as e:
             raise HTTPException(500, str(e)[:300])
         digest = hashlib.sha256(out.read_bytes()).hexdigest()

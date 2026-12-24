@@ -223,6 +223,32 @@ def test_subtitle_and_position_are_drawn(c, ctx, tmp_path, monkeypatch):
     assert c.post(url, json={"at": 1, "subtitle": "x" * 200}, headers=h).status_code == 422
 
 
+def test_the_subtitle_can_have_its_own_colour(c, ctx, tmp_path, monkeypatch):
+    """subtitle_color colours the subtitle only; empty keeps the title's colour, as before."""
+    specs = thumbnail.title_specs("Big news", "Episode 12", "bottom", "#ffcc00", subtitle_color="#00e5ff")
+    assert [s.color for s in specs] == ["#ffcc00", "#00e5ff"]
+    assert [s.color for s in thumbnail.title_specs("Big news", "Episode 12", "bottom", "#ffcc00")] == ["#ffcc00", "#ffcc00"], "empty: the title's"
+    assert thumbnail.title_specs("", "Only a subtitle", color="#ffcc00", subtitle_color="#00e5ff")[0].color == "#00e5ff", "a lone subtitle keeps its own"
+    if not mediatools.find_font():
+        pytest.skip("no font")
+    import numpy as np
+    from app import ratelimit
+    monkeypatch.setattr(ratelimit, "hit", lambda *a, **k: None)
+    r, f = thumb(c, ctx, tmp_path, at=1.0, title="BIG NEWS", subtitle="EPISODE TWELVE", position="center", color="#ffff00", subtitle_color="#00ffff")
+    assert r.status_code == 201, r.text
+    raw = subprocess.run([FF, "-v", "error", "-i", str(f), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+    wd, ht = r.json()["width"], r.json()["height"]
+    img = np.frombuffer(raw, np.uint8).reshape(ht, wd, 3).astype(int)
+    yellow = (img[..., 0] > 200) & (img[..., 1] > 200) & (img[..., 2] < 90)
+    cyan = (img[..., 0] < 90) & (img[..., 1] > 200) & (img[..., 2] > 200)
+    ys, yc = np.nonzero(yellow)[0], np.nonzero(cyan)[0]
+    print("yellow", len(ys), "cyan", len(yc))
+    assert len(ys) > 300 and len(yc) > 150, "both colours are drawn"
+    assert ys.mean() < yc.mean(), "the yellow title sits above the cyan subtitle"
+    h, w, pid, _ = ctx
+    assert c.post(f"/api/v1/workspaces/{w}/projects/{pid}/thumbnail", json={"at": 1, "subtitle_color": "blue;x"}, headers=h).status_code == 422
+
+
 def test_text_offset_moves_editor_text_too():
     from app.renderer import build_command
     from app.timeline import TextSpec

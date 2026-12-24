@@ -63,6 +63,13 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Thumbnail subtitles can have their own colour (v1.252.0)
+- **How:** `ThumbIn.subtitle_color` (validated `#rrggbb` or empty) is passed through `make_still` → `with_title` → `title_specs`, which colours the subtitle line with it. Empty keeps the title's colour, as before.
+- **Editor:** a "Subtitle" colour picker next to "Colour", shown when there is a subtitle, with a "same as title" link to clear it.
+- **Checked:**
+  - Test on a real thumbnail: yellow title and cyan subtitle are both drawn, the yellow above the cyan; a bad colour gives 422. Unit checks cover the empty and lone-subtitle cases.
+  - In the browser: the editor made a thumbnail with a yellow "BIG NEWS" and a cyan "EPISODE TWELVE".
+
 ## The dashboard's choices follow your account too (v1.251.1)
 - **How:** the dashboard runs `syncPrefsFromAccount` when it opens and sets the account pusher, as the editor does.
 - **Fixed:** `parsePrefs` with no style list (the dashboard and the silence panel save that way) now keeps a plain-looking caption style key instead of resetting it to "classic".

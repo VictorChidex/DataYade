@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.252.0 — Thumbnail subtitles can have their own colour
+- The thumbnail maker's subtitle can be a different colour from the title. A "Subtitle" colour picker appears once you type a subtitle; "same as title" goes back to one colour.
+- API: `subtitle_color` on POST /workspaces/{ws}/projects/{id}/thumbnail (`#rrggbb`, or empty for the title's colour).
+
 ## 1.251.1 — The dashboard's choices follow your account too
 - The dashboard's project sort, media filter and media sort now follow your account, as the editor's preferences do.
 - Fixed: changing a setting on the dashboard or in the silence panel reset the remembered caption style to "classic". Those pages don't know the list of caption styles, so the saved one now stays as it is, and the captions panel still checks it.

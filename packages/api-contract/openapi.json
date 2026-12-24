@@ -2404,6 +2404,13 @@
       "title": "Subtitle",
       "type": "string"
      },
+     "subtitle_color": {
+      "default": "",
+      "description": "The subtitle's colour (empty: the title's)",
+      "pattern": "^(#[0-9a-fA-F]{6})?$",
+      "title": "Subtitle Color",
+      "type": "string"
+     },
      "title": {
       "default": "",
       "maxLength": 120,
