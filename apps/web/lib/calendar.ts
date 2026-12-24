@@ -46,3 +46,18 @@ export function upcoming(events: CalEvent[], now = new Date(), n = 5): CalEvent[
   return events.filter(e => e.status === "scheduled" && Date.parse(e.start) >= now.getTime() - 3600_000)
     .sort((a, b) => Date.parse(a.start) - Date.parse(b.start)).slice(0, n);
 }
+
+/** A webinar dragged to another day: the same local time of day on that day (ISO), or null when it can't go there
+ *  (only scheduled webinars move, not onto the day they're already on, and not into the past). */
+export function moveToDay(e: Pick<CalEvent, "kind" | "status" | "start">, day: string, now = new Date()): string | null {
+  if (e.kind !== "webinar" || e.status !== "scheduled" || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const from = new Date(e.start);
+  if (dayKey(from) === day) return null;
+  const [y, m, d] = day.split("-").map(Number);
+  const to = new Date(y, m - 1, d, from.getHours(), from.getMinutes(), from.getSeconds());
+  if (to.getMonth() !== m - 1 || to.getTime() < now.getTime()) return null;
+  return to.toISOString();
+}
+
+/** The drag type a webinar chip carries on the calendar. */
+export const CAL_DRAG = "application/x-dy-webinar";

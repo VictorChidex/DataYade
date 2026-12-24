@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.270.0 — Move a webinar on the calendar
+- In the dashboard calendar, drag a scheduled webinar onto another day. A bar asks "Move … from Sat, Dec 26, 3:30 PM to Mon, Dec 28, 3:30 PM?", and Move saves it, keeping the time of day.
+- Reminder emails then go out for the new time, as when the time is changed in the Webinars section.
+- Live and past webinars, broadcasts, past days and the same day are refused. Only editors can drag.
+
 ## 1.269.1 — Replies in webinar chat
 - Each chat message on the event page has a Reply button, and so does the host's audience chat in the studio. A reply shows a short quote of the message it answers ("↪ Sam (host): Welcome! Questions…"), and a "Replying to …" line with ✕ sits above the box while you write.
 - If the host hides the original, viewers see "a removed message" in the quote instead, and nobody can reply to it any more.

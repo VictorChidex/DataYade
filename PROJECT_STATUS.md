@@ -63,6 +63,13 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Move a webinar on the calendar (v1.270.0)
+- **How:** `moveToDay(event, day)` in lib/calendar gives the same local time on the new day, or null for anything that can't move: not a scheduled webinar, the same day, the past, or a day that doesn't exist. Scheduled webinar chips are draggable for editors and day cells take the drop. A confirmation bar then sends PATCH `starts_at`, which already resets the reminders, and the calendar reloads.
+- **Checked:**
+  - Web test: the time kept, later today allowed, and same day, past, live, broadcast and impossible dates refused.
+  - In the browser: a scratch webinar on Sat 26 Dec at 3:30 PM was dropped on Mon 28 Dec (simulated drag events). The bar read "…to Mon, Dec 28, 3:30 PM?"; Move saved 2026-12-28 20:30 UTC (3:30 PM here), and the chip and the message moved to the 28th. A drop on the 21st was refused with a message. The scratch webinar was then deleted.
+  - Not checked: no API change, so the API suite wasn't rerun.
+
 ## Replies in webinar chat (v1.269.1)
 - **How:**
   - `webinar_chat.reply_to` (migration 0048). A post may name an earlier message of the same webinar that isn't hidden.

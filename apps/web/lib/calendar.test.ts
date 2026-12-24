@@ -36,3 +36,17 @@ test("toEvents and upcoming", async () => {
   assert.deepEqual(evs.find(e => e.id === "b9"), { id: "b9", kind: "broadcast", title: "Broadcast · Main", start: at(2027, 5, 20), minutes: 12, status: "ended" });
   assert.deepEqual(upcoming(evs, now).map(e => e.title), ["Soon", "Launch"]);
 });
+
+test("moveToDay keeps the time of day and refuses what can't move", async () => {
+  const { moveToDay } = await import("./calendar.ts");
+  const now = new Date(2027, 6, 10, 12);
+  const w = { kind: "webinar" as const, status: "scheduled", start: new Date(2027, 6, 12, 16, 30).toISOString() };
+  const to = moveToDay(w, "2027-07-20", now)!;
+  assert.deepEqual([new Date(to).getDate(), new Date(to).getHours(), new Date(to).getMinutes()], [20, 16, 30]);
+  assert.equal(moveToDay(w, "2027-07-12", now), null, "same day");
+  assert.equal(moveToDay(w, "2027-07-09", now), null, "the past");
+  assert.equal(new Date(moveToDay(w, "2027-07-10", now)!).getHours(), 16, "later today is fine");
+  assert.equal(moveToDay({ ...w, status: "live" }, "2027-07-20", now), null, "a live webinar stays");
+  assert.equal(moveToDay({ ...w, kind: "broadcast" }, "2027-07-20", now), null, "broadcasts are history");
+  assert.equal(moveToDay(w, "2027-02-30", now), null, "no such day");
+});
