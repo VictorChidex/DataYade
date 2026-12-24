@@ -63,6 +63,13 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## The dashboard's choices follow your account too (v1.251.1)
+- **How:** the dashboard runs `syncPrefsFromAccount` when it opens and sets the account pusher, as the editor does.
+- **Fixed:** `parsePrefs` with no style list (the dashboard and the silence panel save that way) now keeps a plain-looking caption style key instead of resetting it to "classic".
+- **Checked:**
+  - Tests: the style is kept with no list, reset with a list that lacks it, and an odd value is still refused. Changing the silence level keeps "pop".
+  - In the browser: sorting projects by name saved "name" to the account. With the browser copy set to "oldest", a reload showed "name" again. The account still had the editor's snap distance and caption style.
+
 ## Editor preferences follow your account (v1.251.0)
 - **Server:** `users.editor_prefs` (JSON, migration 0044). `GET /auth/me/editor-prefs` returns it (`{}` when never saved), and `PUT` replaces it. A PUT must be a flat object of at most 40 values, each true/false, a finite number or text of at most 200 characters, with names of letters, digits or `_`. The editor checks each value when reading, as it does its local copy. The privacy export carries it like any other user column.
 - **Editor:**

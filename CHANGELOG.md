@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.251.1 — The dashboard's choices follow your account too
+- The dashboard's project sort, media filter and media sort now follow your account, as the editor's preferences do.
+- Fixed: changing a setting on the dashboard or in the silence panel reset the remembered caption style to "classic". Those pages don't know the list of caption styles, so the saved one now stays as it is, and the captions panel still checks it.
+
 ## 1.251.0 — Editor preferences follow your account
 - The editor's preferences now follow your account to any browser or computer you sign in on. These are snapping and its distance, zoom, timeline follow, chapters, loudness, artist name, cutting all tracks, and the media filter and sort. The account starts with this browser's set the first time the editor opens.
 - New: `GET` and `PUT /auth/me/editor-prefs`, and a user column `editor_prefs` (migration 0044). The data export includes it.

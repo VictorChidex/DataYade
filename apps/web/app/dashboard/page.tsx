@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import TeamPanel from "@/components/TeamPanel";
 import WebinarsPanel from "@/components/WebinarsPanel";
 import { uploadFile } from "@/lib/upload";
-import { loadPrefs, savePrefs } from "@/lib/prefs";
+import { savePrefs, setPrefsPusher, syncPrefsFromAccount } from "@/lib/prefs";
 import { TagEditor, TagManager } from "@/components/TagEditor";
 import { resetText, usageMeters } from "@/lib/usage";
 import UsageHistory from "@/components/UsageHistory";
@@ -50,7 +50,11 @@ export default function Dashboard() {
   useEffect(() => { if (cur) setMf(loadFolder(localStorage, cur, "media")); }, [cur]);
   const chooseMf = (f: string) => { setMf(f); if (cur) saveFolder(localStorage, cur, f, "media"); };
   const chooseFolder = (f: string) => { setFolder(f); setFolderEdit(null); if (cur) saveFolder(localStorage, cur, f); };
-  useEffect(() => { const p = loadPrefs([]); if (isSortKey(p.projectSort)) setSort(p.projectSort); if (isMediaFilter(p.mediaFilter)) setMk(p.mediaFilter); if (isMediaSort(p.mediaSort)) setMs(p.mediaSort); }, []);
+  useEffect(() => { let live = true;   // the account's preferences (as in the editor): they follow the person between browsers
+    const put = (prefs: Record<string, unknown>) => api("/auth/me/editor-prefs", { method: "PUT", body: JSON.stringify(prefs) });
+    syncPrefsFromAccount([], () => api("/auth/me/editor-prefs"), put).then(p => { if (!live) return; setPrefsPusher(put);
+      if (isSortKey(p.projectSort)) setSort(p.projectSort); if (isMediaFilter(p.mediaFilter)) setMk(p.mediaFilter); if (isMediaSort(p.mediaSort)) setMs(p.mediaSort); });
+    return () => { live = false; setPrefsPusher(null); }; }, []);
   const [assets, setAssets] = useState<Asset[]>([]);
   const [usage, setUsage] = useState<Usage | null>(null);
   const [history, setHistory] = useState(false);

@@ -26,7 +26,9 @@ export function parsePrefs(raw: string | null | undefined, styles: string[]): Pr
   return {
     snap: typeof o.snap === "boolean" ? o.snap : DEFAULT_PREFS.snap,
     pps,
-    captionStyle: typeof o.captionStyle === "string" && styles.includes(o.captionStyle) ? o.captionStyle : DEFAULT_PREFS.captionStyle,
+    // with no style list (pages that don't show captions), a sane-looking key is kept as it is, not reset: the captions
+    // panel checks it against the real list when it reads it
+    captionStyle: typeof o.captionStyle === "string" && (styles.length ? styles.includes(o.captionStyle) : /^[a-z0-9-]{1,40}$/.test(o.captionStyle)) ? o.captionStyle : DEFAULT_PREFS.captionStyle,
     projectSort: typeof o.projectSort === "string" && PROJECT_SORTS.includes(o.projectSort) ? o.projectSort : DEFAULT_PREFS.projectSort,
     mediaFilter: typeof o.mediaFilter === "string" && MEDIA_FILTERS.includes(o.mediaFilter) ? o.mediaFilter : DEFAULT_PREFS.mediaFilter,
     follow: typeof o.follow === "boolean" ? o.follow : DEFAULT_PREFS.follow,

@@ -116,3 +116,13 @@ test("savePrefs sends the whole set to the account once, a second after the last
   await new Promise(r => setTimeout(r, 1100));
   assert.equal(sent.length, 1, "no pusher: this browser only");
 });
+
+test("pages without the caption styles keep the saved caption style instead of resetting it", () => {
+  const raw = JSON.stringify({ ...DEFAULT_PREFS, captionStyle: "pop" });
+  assert.equal(parsePrefs(raw, []).captionStyle, "pop", "no list: kept");
+  assert.equal(parsePrefs(raw, ["classic"]).captionStyle, "classic", "a list without it: reset");
+  assert.equal(parsePrefs(JSON.stringify({ captionStyle: "<script>" }), []).captionStyle, "classic", "an odd value is still refused");
+  store.set(PREFS_KEY, raw);
+  savePrefs({ silenceLevel: "tight" }, []);
+  assert.equal(parsePrefs(store.get(PREFS_KEY), styles).captionStyle, "pop", "changing the silence level no longer forgets the caption style");
+});
