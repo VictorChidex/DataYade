@@ -11,6 +11,7 @@ export const SHORTCUT_GROUPS: { title: string; items: Shortcut[] }[] = [
   { title: "Range", items: [
     { keys: "I  O", does: "Set the range start / end at the playhead" },
     { keys: "X", does: "Clear the range" },
+    { keys: "Shift + X", does: "Set the range to the section between the markers around the playhead" },
   ] },
   { title: "Editing", items: [
     { keys: "S", does: "Split the selected clip(s) at the playhead" },

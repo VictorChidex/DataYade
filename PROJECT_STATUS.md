@@ -63,6 +63,12 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Shift+X sets the range to a chapter (v1.261.3)
+- **How:** `sectionAt(tl, t, end)` finds the last marker at or before the playhead (or 0) and the next one after it (or the end). Markers at 0 or at the end don't split anything.
+- **Checked:**
+  - A web test covers before the first marker, between markers, on a marker, after the last one, no markers (the whole timeline) and an empty timeline (nothing).
+  - In the browser: on Gradient check (markers at 0.5, 2, 3.6 and 6 s), Shift+X with the playhead near 2.5 s set the range to 0:02.00 → 0:03.60 (1.6s). Near 5.9 s, within a few frames of the 6 s marker, it set 0:06.00 → 0:06.93, the end.
+
 ## Dip several clips at once (v1.261.2)
 - **How:** `dipVolumeMany(tl, ids, from, to, gain)` runs `dipVolume` on each selected clip and counts the ones that changed. Each clip dips at its own part of the same timeline stretch.
 - **Checked:**

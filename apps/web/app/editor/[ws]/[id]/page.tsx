@@ -486,6 +486,8 @@ export default function Editor() {
       else if (!mod && (e.key === "k" || e.key === "K")) { e.preventDefault(); setPlaying(false); setRate(1); stopAt.current = null; }
       else if (!mod && (e.key === "i" || e.key === "I")) { e.preventDefault(); setMarks(m => ({ a: t, b: m.b !== null && m.b <= t ? null : m.b })); setMsg(`In mark at ${T.fmt(t)}`); }
       else if (!mod && (e.key === "o" || e.key === "O")) { e.preventDefault(); setMarks(m => ({ a: m.a !== null && m.a >= t ? null : m.a, b: t })); setMsg(`Out mark at ${T.fmt(t)}`); }
+      else if (!mod && e.shiftKey && (e.key === "x" || e.key === "X")) { e.preventDefault(); const s = T.sectionAt(h.present, t, total);
+        if (s) { setMarks({ a: s[0], b: s[1] }); setMsg(`Range set to the section ${T.fmt(s[0])} – ${T.fmt(s[1])}`); } }
       else if (!mod && (e.key === "x" || e.key === "X")) { e.preventDefault(); setMarks({ a: null, b: null }); }
       else if (e.key === " ") { e.preventDefault(); setRate(1); stopAt.current = null; setPlaying(p => !p); }
       else if (e.key === "n" || e.key === "N") setSnapOn(v => !v);

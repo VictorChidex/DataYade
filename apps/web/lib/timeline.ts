@@ -1659,6 +1659,15 @@ export function jumpMarker(tl: Timeline, t: number, dir: 1 | -1): number | null 
   return hit ?? null;
 }
 
+/** The section of the timeline the playhead is in: from the marker at or before `t` (or the start) to the next marker
+ * after it (or `end`). A playhead sitting on a marker starts that marker's section. Null when there is nothing to mark
+ * (no length). */
+export function sectionAt(tl: Timeline, t: number, end: number): [number, number] | null {
+  const list = sortedMarkers(tl).map(m => m.t).filter(x => x > 1e-6 && x < end - 1e-6);
+  const a = [...list].reverse().find(x => x <= t + MARKER_NEAR) ?? 0;
+  const b = list.find(x => x > a + 1e-6 && x > t + MARKER_NEAR) ?? end;
+  return b - a > 0.01 ? [a, b] : null;
+}
 
 /** The ids (from `ids`) of clips on audio tracks: the ones ducking applies to. */
 export const audioClipIds = (tl: Timeline, ids: string[]): string[] => ids.filter(i => findClip(tl, i)?.track.kind === "audio");

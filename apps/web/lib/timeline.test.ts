@@ -1613,3 +1613,13 @@ test("a dip can be applied to several selected clips at once, skipping titles an
   assert.equal(T.findClip(r.tl, "late")!.clip.vol_keys, undefined);
   assert.equal(T.findClip(r.tl, "title")!.clip.vol_keys, undefined);
 });
+
+test("the section around the playhead runs from the marker before it to the next one", () => {
+  const tl = { version: 1, width: 1280, height: 720, fps: 30, tracks: [], markers: [{ t: 2 }, { t: 5 }, { t: 9 }] } as unknown as T.Timeline;
+  assert.deepEqual(T.sectionAt(tl, 1, 12), [0, 2], "before the first marker: from the start");
+  assert.deepEqual(T.sectionAt(tl, 3.5, 12), [2, 5]);
+  assert.deepEqual(T.sectionAt(tl, 5, 12), [5, 9], "on a marker: that marker's section");
+  assert.deepEqual(T.sectionAt(tl, 10, 12), [9, 12], "after the last marker: to the end");
+  assert.deepEqual(T.sectionAt({ ...tl, markers: [] }, 4, 12), [0, 12], "no markers: the whole timeline");
+  assert.equal(T.sectionAt({ ...tl, markers: [] }, 0, 0), null);
+});

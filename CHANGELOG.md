@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.261.3 — Shift+X sets the range to a chapter
+- Shift+X sets the In and Out marks to the section the playhead is in: from the marker before it, or the start, to the next marker, or the end. Then Export range, Cut range, the sound dip or "Copy as chapters" work on that one chapter. It's listed in the Keys panel.
+
 ## 1.261.2 — Dip several clips at once
 - With several clips selected, the group panel has "Dip the In–Out part" too. It lowers every selected media clip's sound between the In and Out marks; titles and clips that don't play in that stretch are skipped, and the message says how many changed.
 
