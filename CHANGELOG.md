@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.249.0 — Other tracks can follow a speed ramp
+- An "All tracks follow" box under the speed ramp moves later clips on the other unlocked tracks by as much as the ramped clip grows or shrinks, so titles, music and overlays stay in step. If a clip on another track runs across the ramped clip's end, a faster ramp is refused with a note, because the later clips would overlap it.
+
 ## 1.248.0 — Speed ramps that change late or early
 - A speed ramp can now change late (hold the speed, then go) or early (go, then hold), as well as evenly or eased in and out. These use the same curves as keyframe moves.
 

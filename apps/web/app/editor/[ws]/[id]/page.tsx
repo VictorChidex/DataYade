@@ -56,6 +56,7 @@ export default function Editor() {
   const [rampTo, setRampTo] = useState(2);
   const [rampCurve, setRampCurve] = useState<T.RampCurve>("linear");
   const [rampSteps, setRampSteps] = useState(T.RAMP_STEPS);
+  const [rampAll, setRampAll] = useState(false);   // later clips on the other unlocked tracks follow the ramp's new length
   const rateRef = useRef(1); rateRef.current = rate;
   const range = T.markRange(marks.a, marks.b);
   const rangeRef = useRef(range); rangeRef.current = range;
@@ -1156,8 +1157,8 @@ export default function Editor() {
                   <span className="whitespace-nowrap">Ramp to</span>
                   <select aria-label="Ramp speed to" className="min-w-0 flex-1 rounded border border-line bg-raised p-1" value={rampTo} onChange={e => setRampTo(+e.target.value)}>
                     {[0.25, 0.5, 1, 1.5, 2, 4].map(s => <option key={s} value={s}>{s}×</option>)}</select>
-                  <button className={btn + " whitespace-nowrap"} title={`Changes the speed from ${selInfo.clip.speed}× to ${rampTo}× across this clip in ${rampSteps} steps (the clip is cut into ${rampSteps} pieces). Later clips on this track move to follow. Undo reverses it.`}
-                    onClick={() => { const n = T.rampSpeed(h.present, selInfo.clip.id, rampTo, rampSteps, rampCurve); if (n === h.present) setMsg("Pick a different speed than the current one, on a clip that is long enough and not locked"); else { commit(n); setSel(null); setMore([]); setMsg(`Speed ramped to ${rampTo}× in ${rampSteps} steps`); } }}>Ramp</button>
+                  <button className={btn + " whitespace-nowrap"} title={`Changes the speed from ${selInfo.clip.speed}× to ${rampTo}× across this clip in ${rampSteps} steps (the clip is cut into ${rampSteps} pieces). Later clips on this track move to follow${rampAll ? ", and so do later clips on the other unlocked tracks" : ""}. Undo reverses it.`}
+                    onClick={() => { const n = T.rampSpeed(h.present, selInfo.clip.id, rampTo, rampSteps, rampCurve, rampAll); if (n === h.present) setMsg(rampAll && T.rampSpeed(h.present, selInfo.clip.id, rampTo, rampSteps, rampCurve) !== h.present ? "Can't move the other tracks: a clip on one runs across the end of this clip, so later clips would overlap it. Untick \"All tracks follow\" or move that clip." : "Pick a different speed than the current one, on a clip that is long enough and not locked"); else { commit(n); setSel(null); setMore([]); setMsg(`Speed ramped to ${rampTo}× in ${rampSteps} steps`); } }}>Ramp</button>
                 </div>
                 <div className="flex items-center gap-1">
                   <select aria-label="Ramp curve" className="min-w-0 flex-1 rounded border border-line bg-raised p-1" value={rampCurve} onChange={e => setRampCurve(e.target.value as T.RampCurve)}>
@@ -1165,7 +1166,9 @@ export default function Editor() {
                     <option value="in">Change late (hold, then go)</option><option value="out">Change early (go, then hold)</option></select>
                   <select aria-label="Ramp steps" className="min-w-0 flex-1 rounded border border-line bg-raised p-1" value={rampSteps} onChange={e => setRampSteps(+e.target.value)}>
                     <option value={10}>10 steps</option><option value={20}>20 steps (smoother)</option></select>
-                </div></>)}
+                </div>
+                <label className="flex items-center gap-1" title="Later clips on the other unlocked tracks move by as much as this clip grows or shrinks, so they stay in step with it">
+                  <input type="checkbox" aria-label="All tracks follow the ramp" checked={rampAll} onChange={e => setRampAll(e.target.checked)} /> All tracks follow</label></>)}
               <label className="block">Volume {Math.round(selInfo.clip.volume * 100)}%
                 <input type="range" min={0} max={2} step={0.05} value={selInfo.clip.volume} className="w-full" onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { volume: +e.target.value }))} /></label>
               <div className="space-y-1" data-testid="volume-points">

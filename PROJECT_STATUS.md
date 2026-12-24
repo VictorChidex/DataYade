@@ -63,6 +63,12 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Other tracks can follow a speed ramp (v1.249.0)
+- **How:** `rampSpeed(..., others)` moves clips that start at or after the ramped clip's old end, on every other unlocked track, by the change in length. With a faster ramp it first checks each such track: if a clip there runs across the old end (or the moved clips would go before 0), the whole ramp is refused. The panel has an "All tracks follow" box (off by default, not remembered).
+- **Checked:**
+  - Tests: an audio clip after the end moves by the change in length, one before it stays, a locked track stays, a slower ramp pushes later, and a faster ramp is refused when a clip runs across the end.
+  - In the browser: a 2× ramp on a 3 s clip ended at 2.079 s, and a title on another track moved from 3.5 s to 2.579 s.
+
 ## Speed ramps that change late or early (v1.248.0)
 - **How:** `RampCurve` gains "in" (change late) and "out" (change early). `rampSpeed` takes each piece's share from `curveAt`, the keyframe curves, so smooth is the same smoothstep as before. The Ramp curve list has the two new choices.
 - **Checked:**

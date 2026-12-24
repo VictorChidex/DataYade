@@ -1379,7 +1379,9 @@ export const RAMP_STEPS = 10;
  */
 /** How a speed ramp spreads its change: evenly, eased in and out, mostly late ("in": holds, then changes) or mostly early ("out"). */
 export type RampCurve = "linear" | "smooth" | "in" | "out";
-export function rampSpeed(tl: Timeline, id: string, to: number, steps = RAMP_STEPS, curve: RampCurve = "linear"): Timeline {
+/** Ramps a clip's speed to `to` in `steps` pieces. Later clips on its track move to follow; with `others`, so do later
+ *  clips on the other unlocked tracks (refused when that would push one into a clip that runs across the ramp's end). */
+export function rampSpeed(tl: Timeline, id: string, to: number, steps = RAMP_STEPS, curve: RampCurve = "linear", others = false): Timeline {
   const f = findClip(tl, id);
   if (!f || f.track.locked || f.clip.text || f.clip.reverse || f.clip.freeze) return tl;
   const c = f.clip, s0 = c.speed || 1, s1 = Math.min(4, Math.max(0.25, to));
@@ -1405,9 +1407,18 @@ export function rampSpeed(tl: Timeline, id: string, to: number, steps = RAMP_STE
     spec.set(pid, { speed: v, start: r3(at), duration: nd });
     at += nd;
   });
-  const delta = at - (c.start + c.duration);
+  const delta = at - (c.start + c.duration), end = c.start + c.duration;
   if (at > MAX_SECONDS) return tl;
-  return { ...cur, tracks: cur.tracks.map(t => (t.id !== f.track.id ? t : { ...t, clips: t.clips.map(k => {
+  const follows = (t: Track) => others && t.id !== f.track.id && !t.locked;
+  for (const t of cur.tracks.filter(follows)) {
+    const later = t.clips.filter(k => k.start >= end - 0.01);
+    if (!later.length || delta >= 0) continue;
+    const first = Math.min(...later.map(k => k.start)) + delta;
+    // a clip that runs across the ramp's end (or ends where the moved clips would now start) would be overlapped
+    if (first < -0.001 || t.clips.some(k => k.start < end - 0.01 && k.start + k.duration > first + 0.001)) return tl;
+  }
+  return { ...cur, tracks: cur.tracks.map(t => (follows(t) ? { ...t, clips: t.clips.map(k => (k.start >= end - 0.01 ? { ...k, start: Math.max(0, r3(k.start + delta)) } : k)) }
+    : t.id !== f.track.id ? t : { ...t, clips: t.clips.map(k => {
     const sp = spec.get(k.id);
     if (sp) {
       const q = k.duration ? sp.duration / k.duration : 1;

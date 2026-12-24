@@ -619,6 +619,29 @@ test("rampSpeed: smooth curve eases in and out, and more steps make more pieces"
   assert.ok(Math.abs(fine.reduce((n, c) => n + c.duration * c.speed, 0) - 20) < 0.05, "same source whatever the steps");
 });
 
+test("rampSpeed: with others, later clips on other unlocked tracks follow; refused when one would overlap", () => {
+  const base = { asset_id: "x", in_point: 0, speed: 1, volume: 1, muted: false };
+  let tl = T.addClip(T.emptyTimeline(), "V1", { ...base, start: 0, duration: 10 });
+  tl = T.addClip(tl, "A1", { ...base, start: 2, duration: 3 });     // before the end: stays
+  tl = T.addClip(tl, "A1", { ...base, start: 12, duration: 3 });    // after: follows
+  const id = tl.tracks.find(t => t.id === "V1")!.clips[0].id;
+  const a1 = (x: T.Timeline) => x.tracks.find(t => t.id === "A1")!.clips.map(c => c.start).sort((p, q) => p - q);
+  assert.deepEqual(a1(T.rampSpeed(tl, id, 2)), [2, 12], "not asked: the other track stays");
+  const fast = T.rampSpeed(tl, id, 2, 10, "linear", true);
+  const newEnd = Math.max(...fast.tracks.find(t => t.id === "V1")!.clips.map(c => c.start + c.duration));
+  assert.ok(Math.abs(a1(fast)[1] - (12 + newEnd - 10)) < 0.002 && a1(fast)[0] === 2, "the later clip moves by the change in length");
+  const slow = T.rampSpeed(tl, id, 0.5, 10, "linear", true);
+  assert.ok(a1(slow)[1] > 12, "a slower ramp pushes it later");
+  const locked = { ...tl, tracks: tl.tracks.map(t => (t.id === "A1" ? { ...t, locked: true } : t)) };
+  assert.deepEqual(a1(T.rampSpeed(locked, id, 2, 10, "linear", true)), [2, 12], "a locked track stays");
+  let across = T.addClip(T.emptyTimeline(), "V1", { ...base, start: 0, duration: 10 });
+  across = T.addClip(across, "A1", { ...base, start: 8, duration: 4 });    // runs across the end at 10
+  across = T.addClip(across, "A1", { ...base, start: 12, duration: 2 });
+  const id2 = across.tracks.find(t => t.id === "V1")!.clips[0].id;
+  assert.equal(T.rampSpeed(across, id2, 2, 10, "linear", true), across, "faster would pull the later clip into the one across the end");
+  assert.notEqual(T.rampSpeed(across, id2, 0.5, 10, "linear", true), across, "slower only pushes it away: fine");
+});
+
 test("group copy/paste keeps spacing and tracks; refuses when audio would collide", () => {
   const base = { in_point: 0, speed: 1, volume: 1, muted: false };
   let tl = T.emptyTimeline();
