@@ -63,6 +63,12 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Markers in any colour (v1.250.2)
+- **How:** the timeline and the server already took any `#rrggbb` colour, so only the editor changed. Each marker gets a colour picker, and the menu adds a "Custom" entry for a colour outside the five names (`markerColorName`).
+- **Checked:**
+  - Tests: a purple marker keeps `#8b5cf6` and is named "Custom", and named colours are found whatever the case.
+  - In the browser: a stored purple marker showed "Custom" with a purple swatch. Picking teal for the other one saved `#14b8a6` and turned its flag on the ruler teal.
+
 ## How quiet a voice still ducks the music (v1.250.1)
 - **How:** `Clip.duck_sense` is "high", "usual" (default) or "low". It sets the ducking compressor's threshold to 0.006, 0.02 (as before) or 0.06, and works with any depth.
 - **Checked:**

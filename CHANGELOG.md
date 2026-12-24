@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.250.2 — Markers in any colour
+- Each marker in the list has a colour swatch beside its colour menu: click it to pick any colour. A colour that isn't one of the five names shows as "Custom" in the menu, and the marker's flag on the ruler takes it.
+
 ## 1.250.1 — How quiet a voice still ducks the music
 - Music set to "Lower under speech" now has a "When" choice: "Even a soft voice", "A normal voice" (as before) or "Only a loud voice". It's heard in the export. The preview still dips whenever anything else plays.
 

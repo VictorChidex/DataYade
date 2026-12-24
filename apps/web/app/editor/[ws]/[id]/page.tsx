@@ -1249,7 +1249,9 @@ export default function Editor() {
                 <button className="font-mono text-accent hover:underline" onClick={() => { setPlaying(false); setT(m.t); }} title="Jump here">{T.fmt(m.t).slice(0, -3)}</button>
                 <input aria-label={`Marker ${i + 1} label`} maxLength={60} defaultValue={m.label} placeholder="Label" className="min-w-0 flex-1 rounded border border-line bg-raised px-1 py-0.5" onBlur={e => { if (e.target.value !== m.label) commit(T.labelMarker(h.present, i, e.target.value)); }} onKeyDown={e => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
                 <select aria-label={`Marker ${i + 1} colour`} value={T.markerColor(m)} className="w-16 rounded border border-line bg-raised px-0.5 py-0.5" style={{ color: T.markerColor(m) }} onChange={e => commit(T.colorMarker(h.present, i, e.target.value))}>
-                  {T.MARKER_COLORS.map(c => <option key={c.hex} value={c.hex} style={{ color: c.hex }}>{c.name}</option>)}</select>
+                  {T.MARKER_COLORS.map(c => <option key={c.hex} value={c.hex} style={{ color: c.hex }}>{c.name}</option>)}
+                  {T.markerColorName(T.markerColor(m)) === "Custom" && <option value={T.markerColor(m)} style={{ color: T.markerColor(m) }}>Custom</option>}</select>
+                <input type="color" aria-label={`Marker ${i + 1} custom colour`} title="Any colour" value={T.markerColor(m)} className="h-5 w-5 cursor-pointer rounded border border-line bg-raised p-0" onChange={e => commit(T.colorMarker(h.present, i, e.target.value))} />
                 <button aria-label={`Remove marker ${i + 1}`} className="text-mute hover:text-accent" onClick={() => commit(T.removeMarker(h.present, i))}>✕</button>
               </div>))}
               {chapters !== null && <div className="space-y-1 pt-1">

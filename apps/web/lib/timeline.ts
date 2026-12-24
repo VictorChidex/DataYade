@@ -337,6 +337,8 @@ export type Timeline = { version: 1; width: number; height: number; fps: number;
 export type Marker = { t: number; label: string; color?: string };
 /** Marker colours offered in the editor (the server accepts any #rrggbb). */
 export const MARKER_COLORS: { name: string; hex: string }[] = [{ name: "Yellow", hex: "#facc15" }, { name: "Red", hex: "#f87171" }, { name: "Green", hex: "#4ade80" }, { name: "Blue", hex: "#60a5fa" }, { name: "Purple", hex: "#c084fc" }];
+/** The colour's name in MARKER_COLORS, or "Custom" for any other colour (picked with the colour picker). */
+export const markerColorName = (hex: string): string => MARKER_COLORS.find(c => c.hex.toLowerCase() === hex.toLowerCase())?.name ?? "Custom";
 export const markerColor = (m: Marker): string => (m.color && /^#[0-9a-fA-F]{6}$/.test(m.color) ? m.color : MARKER_COLORS[0].hex);
 
 export const MAX_SECONDS = 3600;

@@ -882,6 +882,10 @@ test("marker colours: default, set, validate, survive other marker edits", () =>
   assert.equal(T.sortedMarkers(named)[1].color, "#f87171", "relabelling keeps the colour");
   assert.equal(T.sortedMarkers(T.removeMarker(named, 0))[0].color, "#f87171");
   assert.ok(T.MARKER_COLORS.every(c => /^#[0-9a-f]{6}$/i.test(c.hex)));
+  const own = T.colorMarker(tl, 0, "#8b5cf6");
+  assert.equal(T.markerColor(T.sortedMarkers(own)[0]), "#8b5cf6", "any #rrggbb colour is kept");
+  assert.equal(T.markerColorName("#8b5cf6"), "Custom");
+  assert.equal(T.markerColorName("#F87171"), "Red", "named colours are found whatever the case");
 });
 
 test("group ducking reaches only clips on audio tracks", () => {
