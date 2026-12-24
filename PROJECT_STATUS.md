@@ -63,6 +63,13 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Choose which notifications you get (v1.264.0)
+- **How:** `notify.GROUPS` names the kinds, and `group_of` puts image, voice and clean jobs under "ai". `notify.add` reads the person's `notify_off` and skips a kind they turned off, unless it ends in `.failed`. The bell's Settings view saves each change straight away.
+- **Checked:**
+  - An API test: with webinar and export turned off (the duplicate is dropped and the list sorted), a webinar sign-up and a finished export send nothing. A failed export, a transcript and a voice still arrive. Switching to "ai" alone silences pictures and lets exports through again. An unknown kind is refused.
+  - The migration tests pass with 0045.
+  - In the browser: on the dashboard, Bell → Settings listed the seven kinds, all ticked. Unticking "Finished exports" saved `["export"]` on the server, and ticking it again saved `[]`.
+
 ## Clickable links in chat (v1.263.2)
 - **How:** `linkParts` splits a message into text and link pieces. Only http/https, or www. turned into https; the host must have a dot. Trailing sentence punctuation and unmatched closing brackets are cut off. The `Linkified` component renders the links with `target=_blank rel="noopener noreferrer nofollow ugc"`. It's used in the viewer's webinar chat, the host's audience chat panel and the studio chat (after the word filter).
 - **Checked:**

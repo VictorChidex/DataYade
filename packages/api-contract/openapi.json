@@ -1905,35 +1905,6 @@
     "title": "SegmentsIn",
     "type": "object"
    },
-   "SettingsIn": {
-    "description": "Only the settings sent are changed.",
-    "properties": {
-     "auto_captions": {
-      "anyOf": [
-       {
-        "type": "boolean"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Auto Captions"
-     },
-     "recording_retention_days": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Recording Retention Days"
-     }
-    },
-    "title": "SettingsIn",
-    "type": "object"
-   },
    "Slot": {
     "description": "One box of a custom layout, in percent of the picture (so it fits any size). People fill the person boxes in\norder (the featured person first); a screen box shows a shared screen. Later boxes sit on top of earlier ones.",
     "properties": {
@@ -3096,6 +3067,21 @@
     "title": "InviteIn",
     "type": "object"
    },
+   "app__routers__notifications__SettingsIn": {
+    "properties": {
+     "off": {
+      "description": "Kinds to stop sending (see `kinds`); failures always come through",
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Off",
+      "type": "array"
+     }
+    },
+    "title": "SettingsIn",
+    "type": "object"
+   },
    "app__routers__studio__InviteIn": {
     "properties": {
      "allow_audio": {
@@ -3182,6 +3168,35 @@
      "email"
     ],
     "title": "RegisterIn",
+    "type": "object"
+   },
+   "app__routers__workspaces__SettingsIn": {
+    "description": "Only the settings sent are changed.",
+    "properties": {
+     "auto_captions": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Auto Captions"
+     },
+     "recording_retention_days": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Recording Retention Days"
+     }
+    },
+    "title": "SettingsIn",
     "type": "object"
    },
    "app__schemas__RegisterIn": {
@@ -6682,6 +6697,97 @@
      }
     },
     "summary": "Mark Read",
+    "tags": [
+     "notifications"
+    ]
+   }
+  },
+  "/api/v1/notifications/settings": {
+   "get": {
+    "description": "Which kinds of notification this person turned off, and every kind there is (key and label).",
+    "operationId": "get_settings_api_v1_notifications_settings_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Settings",
+    "tags": [
+     "notifications"
+    ]
+   },
+   "put": {
+    "operationId": "put_settings_api_v1_notifications_settings_put",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/app__routers__notifications__SettingsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Put Settings",
     "tags": [
      "notifications"
     ]
@@ -11287,7 +11393,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/SettingsIn"
+        "$ref": "#/components/schemas/app__routers__workspaces__SettingsIn"
        }
       }
      },

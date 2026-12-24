@@ -546,6 +546,7 @@ unique(room_name)
 | totp_last_step | bigint | no |  |
 | recovery_hashes | json | no |  |
 | editor_prefs | json | no | the editor's preferences (snap, zoom, caption style...), a flat object of up to 40 plain values; migration 0044 (v1.251.0) |
+| notify_off | json | no | kinds of in-app notification this person turned off (export, recording, transcript, ai, project, webinar, broadcast); failures still come; migration 0045 (v1.264.0) |
 | created_at | datetime | no |  |
 
 ### `workspace_invites`

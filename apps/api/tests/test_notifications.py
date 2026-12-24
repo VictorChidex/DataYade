@@ -93,3 +93,32 @@ def test_old_ones_are_pruned_and_data_is_deleted_with_the_account(c):  # noqa: F
     with SessionLocal() as db:
         privacy.delete_user_data(db, db.get(User, me)); db.commit()
         assert not db.scalars(select(Notification).where(Notification.user_id == me)).first()
+
+
+def test_a_person_can_turn_kinds_of_notification_off_but_failures_still_come(c):  # noqa: F811
+    h, w, s, _ = setup(c, "notifoff@x.com")
+    st = c.get(N + "/settings", headers=h).json()
+    assert st["off"] == [] and {k["key"] for k in st["kinds"]} == set(notify.GROUPS)
+    assert c.put(N + "/settings", headers=h, json={"off": ["webinar", "export", "webinar"]}).json()["off"] == ["export", "webinar"]
+    assert c.put(N + "/settings", headers=h, json={"off": ["nonsense"]}).status_code == 422
+    ev, _ = make(c, h, w, s, title="Quiet launch")
+    c.post(f"/api/v1/events/{ev['slug']}/register", json={"name": "Ada", "email": "ada@q.com"})
+    me = uid("notifoff@x.com")
+    with SessionLocal() as db:
+        notify.add(db, me, w, "export.done", "An export finished")
+        notify.add(db, me, w, "export.failed", "An export failed")
+        notify.add(db, me, w, "transcript.done", "A transcript is ready")
+        notify.add(db, me, w, "voice.ready", "A voice is ready")
+    texts = [i["text"] for i in c.get(N, headers=h).json()["items"]]
+    assert texts == ["A voice is ready", "A transcript is ready", "An export failed"], texts
+    c.put(N + "/settings", headers=h, json={"off": ["ai"]})
+    with SessionLocal() as db:
+        notify.add(db, me, w, "image.ready", "A picture is ready")
+        notify.add(db, me, w, "export.done", "Another export finished")
+    assert [i["text"] for i in c.get(N, headers=h).json()["items"]][0] == "Another export finished", "ai covers pictures; exports are back on"
+    assert c.get(N + "/settings", headers=h).json()["off"] == ["ai"]
+
+
+def test_group_of_puts_ai_kinds_together():
+    assert [notify.group_of(k) for k in ("image.ready", "voice.failed", "clean.ready", "export.done", "project.approved")] == ["ai", "ai", "ai", "export", "project"]
+    assert notify.wanted(["export"], "export.failed") and not notify.wanted(["export"], "export.done") and notify.wanted(None, "export.done")

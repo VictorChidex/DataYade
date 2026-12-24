@@ -37,6 +37,7 @@ class User(Base):
     totp_last_step: Mapped[int] = mapped_column(BigInteger, default=0)  # last accepted 30 s step: a code can't be used twice
     editor_prefs: Mapped[dict] = mapped_column(JSON, default=dict)  # the editor's preferences (snap, zoom, caption style...), so they follow the account
     recovery_hashes: Mapped[list] = mapped_column(JSON, default=list)   # SHA-256 of unused recovery codes
+    notify_off: Mapped[list] = mapped_column(JSON, default=list)   # kinds of notification this person turned off (notify.GROUPS keys)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 

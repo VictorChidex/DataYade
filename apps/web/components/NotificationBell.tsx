@@ -10,6 +10,13 @@ export const openInNewTab = (n: Note) => { window.open(n.link || "/dashboard", "
 export default function NotificationBell({ onOpen, align = "left" }: { onOpen: (n: Note) => void; align?: "left" | "right" }) {
   const [data, setData] = useState<{ unread: number; items: Note[] }>({ unread: 0, items: [] });
   const [open, setOpen] = useState(false);
+  const [settings, setSettings] = useState<{ off: string[]; kinds: { key: string; label: string }[] } | null>(null);   // shown instead of the list
+  const toggleKind = async (key: string, on: boolean) => {
+    if (!settings) return;
+    const off = on ? settings.off.filter(k => k !== key) : [...settings.off, key];
+    setSettings({ ...settings, off });
+    await api<typeof settings>("/notifications/settings", { method: "PUT", body: JSON.stringify({ off }) }).then(setSettings, () => {});
+  };
   const box = useRef<HTMLDivElement>(null);
   const load = useCallback(() => api<{ unread: number; items: Note[] }>("/notifications").then(setData, () => {}), []);
   useEffect(() => {
@@ -33,9 +40,14 @@ export default function NotificationBell({ onOpen, align = "left" }: { onOpen: (
         🔔{b && <span className="absolute -right-1.5 -top-1 rounded-full bg-accent px-1 text-[10px] font-semibold text-white" data-testid="bell-count">{b}</span>}
       </button>
       {open && <div role="dialog" aria-label="Notifications" data-testid="notifications" className={`absolute ${align === "right" ? "right-0" : "left-0"} top-7 z-50 w-80 rounded-lg border border-line bg-panel p-2 text-sm shadow-xl`}>
-        <div className="mb-1 flex items-center justify-between px-1"><span className="font-semibold">Notifications</span>
-          {data.unread > 0 && <button className="text-xs text-mute underline hover:text-ink" onClick={() => read([])}>Mark all read</button>}</div>
-        {data.items.length ? <ul className="max-h-96 overflow-auto">{data.items.map(n => <li key={n.id}>
+        <div className="mb-1 flex items-center justify-between gap-2 px-1"><span className="flex-1 font-semibold">{settings ? "What to tell you about" : "Notifications"}</span>
+          {!settings && data.unread > 0 && <button className="text-xs text-mute underline hover:text-ink" onClick={() => read([])}>Mark all read</button>}
+          <button className="text-xs text-mute underline hover:text-ink" aria-label={settings ? "Back to notifications" : "Notification settings"}
+            onClick={() => settings ? setSettings(null) : api<NonNullable<typeof settings>>("/notifications/settings").then(setSettings, () => {})}>{settings ? "Back" : "Settings"}</button></div>
+        {settings ? <div className="space-y-1 px-1 py-1" data-testid="notification-settings">
+          {settings.kinds.map(k => <label key={k.key} className="flex items-center gap-2"><input type="checkbox" aria-label={k.label} checked={!settings.off.includes(k.key)} onChange={e => toggleKind(k.key, e.target.checked)} />{k.label}</label>)}
+          <p className="pt-1 text-xs text-mute">For you, in every workspace. Something that failed is always shown, even for a kind you turned off.</p>
+        </div> : data.items.length ? <ul className="max-h-96 overflow-auto">{data.items.map(n => <li key={n.id}>
           <button className={`flex w-full gap-2 rounded px-1 py-1.5 text-left hover:bg-raised ${n.read ? "text-mute" : ""}`}
             onClick={() => { if (!n.read) read([n.id]); setOpen(false); onOpen(n); }}>
             <span aria-hidden>{icon(n.kind)}</span>

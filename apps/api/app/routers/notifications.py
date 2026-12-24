@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
@@ -32,6 +32,26 @@ def list_notifications(limit: int = 30, user: User = Depends(current_user), db: 
         "id": n.id, "kind": n.kind, "text": n.text, "link": n.link, "workspace_id": n.workspace_id, "workspace": names.get(n.workspace_id, ""),
         "read": n.read_at is not None,
         "at": (n.created_at if n.created_at.tzinfo else n.created_at.replace(tzinfo=timezone.utc)).isoformat()} for n in rows]}
+
+
+class SettingsIn(BaseModel):
+    off: list[str] = Field(default_factory=list, max_length=20, description="Kinds to stop sending (see `kinds`); failures always come through")
+
+
+@router.get("/settings")
+def get_settings(user: User = Depends(current_user)):
+    """Which kinds of notification this person turned off, and every kind there is (key and label)."""
+    return {"off": [k for k in (user.notify_off or []) if k in notify.GROUPS], "kinds": [{"key": k, "label": v} for k, v in notify.GROUPS.items()]}
+
+
+@router.put("/settings")
+def put_settings(body: SettingsIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    unknown = [k for k in body.off if k not in notify.GROUPS]
+    if unknown:
+        raise HTTPException(422, f"Unknown kind of notification: {', '.join(unknown[:3])}")
+    user.notify_off = sorted(set(body.off))
+    db.commit()
+    return get_settings(user)
 
 
 class ReadIn(BaseModel):

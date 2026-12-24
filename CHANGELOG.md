@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.264.0 — Choose which notifications you get
+- The bell has a Settings view with a switch per kind: finished exports, studio recordings, transcripts, AI pictures, voices and clean-ups, review requests and answers, webinar sign-ups, and broadcasts that stopped on their own. A kind you turn off stops arriving, in every workspace, but anything that failed still comes through.
+- API: GET/PUT /notifications/settings. Database: `users.notify_off` (migration 0045).
+
 ## 1.263.2 — Clickable links in chat
 - Web addresses in the webinar chat (viewer and host side) and the studio chat are now links that open in a new tab. Only http(s) and "www." addresses become links: `javascript:` and other kinds stay plain text. Punctuation that ends the sentence isn't part of the link, and very long addresses are shortened on screen.
 
