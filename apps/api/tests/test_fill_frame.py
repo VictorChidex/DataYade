@@ -132,3 +132,15 @@ def test_blur_with_animation_and_fades_still_renders(c, ctx):
     c.patch(f"/api/v1/workspaces/{w}/projects/{pr['id']}", json={"document": tl.model_dump(), "base_revision": pr["revision"]}, headers=h)
     r = c.post(f"/api/v1/workspaces/{w}/projects/{pr['id']}/thumbnail", json={"at": 1.5}, headers=h)
     assert r.status_code == 201, r.text
+
+
+def test_backdrop_blur_strength_is_adjustable(c, ctx):
+    """bg_blur sets how far the backdrop's colours run together. On a square canvas the backdrop shows the red/green
+    edge at about x=220 (above the picture, which starts at y=236): the more blur, the more red reaches x=260."""
+    reds = {}
+    for b in (0, 40, 100):
+        f, _ = still(c, ctx, Fx(fit="blur", bg_blur=b), size=(1080, 1080), name=f"bgblur{b}")
+        reds[b] = pixel(f, 260, 100)[0]
+        assert pixel(f, 540, 540)[1] > 200, "the sharp picture in the middle is unchanged"
+    print("red past the backdrop's edge", reds)
+    assert reds[0] < 30 and reds[0] + 15 < reds[40] < reds[100] - 15, reds

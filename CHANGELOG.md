@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.249.1 — Adjustable backdrop blur
+- With "Whole picture over a blurred copy", a Backdrop blur slider (0–100) sets how blurred the copy behind the picture is. 40 is the old fixed look, so existing projects don't change, and 0 gives a sharp, enlarged copy.
+
 ## 1.249.0 — Other tracks can follow a speed ramp
 - An "All tracks follow" box under the speed ramp moves later clips on the other unlocked tracks by as much as the ramped clip grows or shrinks, so titles, music and overlays stay in step. If a clip on another track runs across the ramped clip's end, a faster ramp is refused with a note, because the later clips would overlap it.
 

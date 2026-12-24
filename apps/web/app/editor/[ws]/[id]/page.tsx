@@ -1382,7 +1382,8 @@ function Layer({ clip, asset, tl, t, playing, rate, url, ready }: { clip: T.Clip
   useSync(bgRef, isVideo && blurBg ? clip : null, t, playing, ready ? url(clip.asset_id) : "", rate);
   useEffect(() => { const m = bgRef.current; if (m) { m.muted = true; m.volume = 0; } }); // the backdrop copy must never add sound (runs after useSync's own setup, every render)
   const ps = T.previewStyle(clip, t - clip.start, tl.height), wipe = T.clipWipe(clip, t);
-  const bgStyle = { objectFit: "cover", filter: "blur(28px)", transform: "scale(1.15)" } as const;
+  // the export blurs by about bg_blur px of the canvas; the preview shows it at roughly its own scale (40 → the old 28px)
+  const bgStyle = { objectFit: "cover", filter: `blur(${(fx.bg_blur ?? 40) * 0.7}px)`, transform: "scale(1.15)" } as const;
   const fit = { objectFit: fx.fit === "cover" ? "cover" : "contain", objectPosition: `${fx.focus_x * 100}% ${fx.focus_y * 100}%` } as const;
   return (
     <div className="absolute inset-0" style={(m => ({ opacity: m.opacity * ps.opacity, transform: m.dx || m.dy || m.scale !== 1 ? `translate(${m.dx * 100}%, ${m.dy * 100}%) scale(${m.scale})` : undefined }))(T.clipMotion(clip, t))}>
@@ -1614,7 +1615,10 @@ function FxPanel(p: { clip: T.Clip; playheadLocal: number; btn: string; onFx: (x
         {slider("Focus top ↔ bottom", fx.focus_y, 0, 1, 0.01, n => p.onFx({ focus_y: n }))}
         <div className="text-mute">Choose which part of the picture stays in view. Only has an effect when the clip's shape differs from the canvas.</div>
       </>}
-      {fx.fit === "blur" && <div className="text-mute">The preview shows the blur approximately (its strength is fixed in export; use Thumbnail to see the exact result).</div>}
+      {fx.fit === "blur" && <>
+        {slider("Backdrop blur", fx.bg_blur ?? 40, 0, 100, 1, n => p.onFx({ bg_blur: n }), n => String(Math.round(n)))}
+        <div className="text-mute">How blurred the copy behind the picture is (0 sharp, 40 the usual look). The preview shows it approximately; use Thumbnail to see the exact result.</div>
+      </>}
       <div className="text-mute">Green screen (chroma key)</div>
       <div className="flex items-center gap-2">
         <label className="flex items-center gap-1"><input type="checkbox" aria-label="Remove a colour" checked={!!fx.key_color} onChange={e => p.onFx({ key_color: e.target.checked ? "#00ff00" : "" })} />Remove colour</label>

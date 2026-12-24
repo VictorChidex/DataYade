@@ -153,6 +153,7 @@ class Fx(BaseModel):
     crop_w: float = Field(default=1.0, ge=0.1, le=1)
     crop_h: float = Field(default=1.0, ge=0.1, le=1)
     fit: Literal["contain", "cover", "blur"] = Field(default="contain", description="contain = whole picture, with bars if the shape differs; cover = fill the canvas and crop the overflow; blur = whole picture over a blurred, enlarged copy of itself")
+    bg_blur: int = Field(default=40, ge=0, le=100, description="With fit=blur: how blurred the backdrop copy is (about px of blur on the canvas; 0 = sharp, 40 = the original look)")
     focus_x: float = Field(default=0.5, ge=0, le=1, description="With fit=cover: which part of a too-wide picture stays (0 left, 0.5 centre, 1 right)")
     focus_y: float = Field(default=0.5, ge=0, le=1, description="With fit=cover: which part of a too-tall picture stays (0 top, 1 bottom)")
     key_color: str = Field(default="", pattern=r"^(#[0-9a-fA-F]{6})?$", description="Chroma key (green screen): this colour becomes transparent. Empty = off")  # validated: goes into a filtergraph

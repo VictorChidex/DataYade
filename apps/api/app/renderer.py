@@ -1239,7 +1239,8 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
             if fx and fx.fit == "blur":  # whole picture centred over a blurred copy that fills the canvas (the usual look for landscape clips on a vertical canvas)
                 sw, sh = max(2, W // 8 // 2 * 2), max(2, H // 8 // 2 * 2)  # blur a small copy (fast), then enlarge it smoothly
                 f.append(f"{inlabel}{chain},split=2[bgs{n}][fgs{n}]")
-                f.append(f"[bgs{n}]scale={sw}:{sh}:force_original_aspect_ratio=increase,crop={sw}:{sh},gblur=sigma=5,scale={W}:{H}:flags=bilinear[bgb{n}]")
+                f.append(f"[bgs{n}]scale={sw}:{sh}:force_original_aspect_ratio=increase,crop={sw}:{sh},"
+                         + (f"gblur=sigma={fx.bg_blur / 8:.3f}," if fx.bg_blur else "") + f"scale={W}:{H}:flags=bilinear[bgb{n}]")   # the copy is 1/8 size: sigma bg_blur/8 there
                 f.append(f"[fgs{n}]scale={W}:{H}:force_original_aspect_ratio=decrease[fgb{n}]")
                 f.append(f"[bgb{n}][fgb{n}]overlay=(W-w)/2:(H-h)/2[bl{n}]")
                 inlabel, chain = f"[bl{n}]", f"null,setsar=1,fps={FPS},format={pix}{fade}"

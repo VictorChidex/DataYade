@@ -63,6 +63,12 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Adjustable backdrop blur (v1.249.1)
+- **How:** `Fx.bg_blur` (0–100, default 40). The export blurs the 1/8-size backdrop copy with sigma `bg_blur / 8` (the old fixed sigma 5 was 40), and skips the blur at 0. The preview's CSS blur is `bg_blur × 0.7` px (40 gives the old 28 px). The panel shows the slider only with that fit.
+- **Checked:**
+  - Tests: on a square canvas, the backdrop's red past the red/green edge is 0 at strength 0, 69 at 40 and 105 at 100. The sharp picture is unchanged.
+  - In the browser: the slider showed the saved 8, and moving it to 100 changed the backdrop from blur(5.6px) to blur(70px) and saved 100.
+
 ## Other tracks can follow a speed ramp (v1.249.0)
 - **How:** `rampSpeed(..., others)` moves clips that start at or after the ramped clip's old end, on every other unlocked track, by the change in length. With a faster ramp it first checks each such track: if a clip there runs across the old end (or the moved clips would go before 0), the whole ramp is refused. The panel has an "All tracks follow" box (off by default, not remembered).
 - **Checked:**
