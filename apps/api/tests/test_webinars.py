@@ -516,6 +516,34 @@ def test_chat_word_filter(c, monkeypatch):  # noqa: F811
     assert c.get(pub + f"/chat?t={t}").json()["messages"][0]["text"] == "Darn, this class is classic", "the stored message is unchanged"
 
 
+def test_chat_replies(c, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(mailer, "send", lambda *a: None)
+    h, w, s, _ = setup(c, "web14r@x.com")
+    ev, url = make(c, h, w, s)
+    other, ourl = make(c, h, w, s)
+    pub = f"/api/v1/events/{ev['slug']}"
+    t = c.post(pub + "/register", json={"name": "Ann Lee", "email": "ann14r@example.com"}).json()["token"]
+    for u in (url, ourl):
+        c.patch(u, headers=h, json={"status": "live"})
+    q = c.post(pub + "/chat", json={"token": t, "text": "How do I export a short? " + "x" * 120}).json()
+    assert "reply_to" not in q
+    a = c.post(url + "/chat", headers=h, json={"text": "Use the Shorts preset", "reply_to": q["id"]}).json()
+    assert a["reply_to"]["id"] == q["id"] and a["reply_to"]["name"] == "Ann" and a["reply_to"]["host"] is False
+    assert len(a["reply_to"]["text"]) == 80 and a["reply_to"]["text"].startswith("How do I export"), "a short quote"
+    back = c.post(pub + "/chat", json={"token": t, "text": "Thanks!", "reply_to": a["id"]}).json()
+    assert back["reply_to"]["host"] is True and back["reply_to"]["text"] == "Use the Shorts preset"
+    seen = {m["id"]: m for m in c.get(pub + f"/chat?t={t}").json()["messages"]}
+    assert seen[a["id"]]["reply_to"]["id"] == q["id"] and seen[back["id"]]["reply_to"]["id"] == a["id"]
+    assert c.post(pub + "/chat", json={"token": t, "text": "?", "reply_to": 999999}).status_code == 422
+    o = c.post(ourl + "/chat", headers=h, json={"text": "other event"}).json()
+    assert c.post(pub + "/chat", json={"token": t, "text": "?", "reply_to": o["id"]}).status_code == 422, "only this webinar's messages"
+    c.patch(f"{url}/chat/{q['id']}", headers=h, json={"hidden": True})
+    seen = {m["id"]: m for m in c.get(pub + f"/chat?t={t}").json()["messages"]}
+    assert seen[a["id"]]["reply_to"] == {"id": q["id"], "gone": True}, "a hidden message isn't quoted to viewers"
+    assert c.get(url + "/chat", headers=h).json()["messages"][1]["reply_to"]["name"] == "Ann", "the host still sees what it answered"
+    assert c.post(pub + "/chat", json={"token": t, "text": "?", "reply_to": q["id"]}).status_code == 422, "no replies to a hidden message"
+
+
 def test_chat(c, monkeypatch):  # noqa: F811
     monkeypatch.setattr(mailer, "send", lambda *a: None)
     h, w, s, _ = setup(c, "web14@x.com")

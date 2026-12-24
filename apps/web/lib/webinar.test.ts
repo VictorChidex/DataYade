@@ -141,3 +141,11 @@ test("reaction totals for the attendance line", () => {
   assert.equal(reactionsText(undefined), "");
   assert.equal(reactionsText({ "👏": 0 }), "");
 });
+
+test("a chat reply shows a short line about what it answers", async () => {
+  const { quoteLine } = await import("./webinar.ts");
+  assert.equal(quoteLine({ id: 1, name: "Ann", text: "How do I export a short?" }), "Ann: How do I export a short?");
+  assert.equal(quoteLine({ id: 2, name: "Sam", host: true, text: "Use the Shorts preset" }), "Sam (host): Use the Shorts preset");
+  assert.equal(quoteLine({ id: 3, name: "Ann", text: "word ".repeat(20) }), `Ann: ${"word ".repeat(12).trimEnd()}…`, "long ones are cut to 60 characters");
+  assert.equal(quoteLine({ id: 4, gone: true }), "a removed message");
+});

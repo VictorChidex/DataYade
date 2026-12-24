@@ -2,7 +2,7 @@
 // Studio (host side): the audience chat of the webinar on this studio. Read along, reply as yourself, hide messages.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
-import { ChatMessage, mergeChat, reactionStrip } from "@/lib/webinar";
+import { ChatMessage, mergeChat, quoteLine, reactionStrip } from "@/lib/webinar";
 import Linkified from "@/components/Linkified";
 
 type Web = { id: string; title: string; status: "scheduled" | "live" | "ended"; starts_at: string };
@@ -11,6 +11,7 @@ export default function WebinarChatPanel({ ws, studio }: { ws: string; studio: s
   const [web, setWeb] = useState<Web | null>(null);
   const [msgs, setMsgs] = useState<ChatMessage[]>([]);
   const [text, setText] = useState(""); const [err, setErr] = useState("");
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const last = useRef(0);
   const [react, setReact] = useState<ReturnType<typeof reactionStrip>>([]);
   const reactSeq = useRef(-1);
@@ -37,7 +38,7 @@ export default function WebinarChatPanel({ ws, studio }: { ws: string; studio: s
   if (!web) return null;
   async function send(e: React.FormEvent) {
     e.preventDefault();
-    try { const m = await api<ChatMessage>(base, { method: "POST", body: JSON.stringify({ text }) }); setText(""); setMsgs(l => mergeChat(l, [m])); setErr(""); }
+    try { const m = await api<ChatMessage>(base, { method: "POST", body: JSON.stringify({ text, ...(replyTo ? { reply_to: replyTo.id } : {}) }) }); setText(""); setReplyTo(null); setMsgs(l => mergeChat(l, [m])); setErr(""); }
     catch (x) { setErr((x as Error).message); }
   }
   const hide = (m: ChatMessage, hidden: boolean) => api<ChatMessage>(`${base}/${m.id}`, { method: "PATCH", body: JSON.stringify({ hidden }) })
@@ -51,11 +52,14 @@ export default function WebinarChatPanel({ ws, studio }: { ws: string; studio: s
       </div>
       <ul className="max-h-60 space-y-1 overflow-y-auto">
         {msgs.map(m => <li key={m.id} className={`flex gap-2 ${m.hidden ? "opacity-50 line-through" : ""}`}>
-          <span className="flex-1"><span className={`mr-1 font-medium ${m.host ? "text-accent" : ""}`}>{m.name}</span><Linkified text={m.text} /></span>
+          <span className="min-w-0 flex-1">{m.reply_to && <span className="block truncate border-l-2 border-line pl-1.5 text-xs text-mute" data-testid="chat-quote">↪ {quoteLine(m.reply_to)}</span>}<span className={`mr-1 font-medium ${m.host ? "text-accent" : ""}`}>{m.name}</span><Linkified text={m.text} /></span>
+          {!m.hidden && <button className="text-xs text-mute underline" aria-label={`Reply to ${m.name}`} onClick={() => setReplyTo(m)}>Reply</button>}
           {!m.host && <button className="text-xs text-mute underline" onClick={() => hide(m, !m.hidden)}>{m.hidden ? "Show" : "Hide"}</button>}
         </li>)}
         {!msgs.length && <li className="text-xs text-mute">No messages yet.</li>}
       </ul>
+      {replyTo && <p className="flex items-center gap-2 text-xs text-mute"><span className="truncate">Replying to {quoteLine({ id: replyTo.id, name: replyTo.name, host: replyTo.host, text: replyTo.text })}</span>
+        <button className="underline" aria-label="Don't reply" onClick={() => setReplyTo(null)}>✕</button></p>}
       <form onSubmit={send} className="flex gap-2">
         <input required maxLength={300} value={text} onChange={e => setText(e.target.value)} placeholder="Reply to everyone" aria-label="Host chat message" className="flex-1 rounded border border-line bg-raised px-2 py-1" />
         <button disabled={!text.trim()} className="rounded bg-accent px-3 text-xs font-medium text-black disabled:opacity-50">Send</button>

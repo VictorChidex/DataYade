@@ -63,6 +63,17 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Replies in webinar chat (v1.269.1)
+- **How:**
+  - `webinar_chat.reply_to` (migration 0048). A post may name an earlier message of the same webinar that isn't hidden.
+  - Every message list loads the quoted messages in one query (`_quotes`) and adds `reply_to` {id, name, host, first 80 characters, word filter applied}, or {id, gone} for viewers when the original is hidden. The host still sees it.
+  - On the web, `quoteLine` makes the one-line quote (cut at 60 characters). The event page and the host panel have Reply buttons and a "Replying to" bar.
+- **Checked:**
+  - API test: host replying to a viewer with the quote cut to 80, a viewer replying back, the list carrying both, a missing message and another webinar's message refused, a hidden original showing as gone to viewers but not the host, and no replies to it.
+  - Web test: the quote line.
+  - In the browser: on a live scratch webinar, the viewer's page showed the host's message with a Reply button. Clicking it showed "Replying to Fill Check (host): Welcome! …"; the reply was sent and shown under "↪ Fill Check (host): Welcome! Questions about exporting shorts?", and the server had reply_to with id 1. The scratch webinar was then deleted.
+  - Not checked: the studio panel's Reply button, since there's no live server.
+
 ## Webinar chat word filter (v1.269.0)
 - **How:**
   - `webinars.chat_words` (migration 0047). `clean_words` follows the studio chat's rules: trimmed, lower-case, 40 characters, no repeats, 100 at most.

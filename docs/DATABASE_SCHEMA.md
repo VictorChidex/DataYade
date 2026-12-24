@@ -404,6 +404,7 @@ Chat messages during a live webinar (migration 0030). Deleted with the webinar o
 | name | string(80) | no | as shown: a viewer's first name, a member's name |
 | text | string(300) | no | spaces collapsed |
 | hidden | bool | no | removed by the host (viewers stop seeing it) |
+| reply_to | integer | yes | the message of the same webinar it answers (migration 0048); viewers see "a removed message" once the host hides that one |
 | created_at | datetime | no |  |
 
 ### `studio_requests`

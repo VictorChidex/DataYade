@@ -137,7 +137,16 @@ export function bannerStillMine(banner: { visible: boolean; text: string }, writ
   return written !== null && banner.visible && banner.text === written;
 }
 
-export type ChatMessage = { id: number; name: string; text: string; host: boolean; created_at: string; mine?: boolean; hidden?: boolean };
+/** What a reply answers: a short quote (the first 80 characters), or only that it's gone (the host hid it). */
+export type ChatQuote = { id: number; gone?: boolean; name?: string; host?: boolean; text?: string };
+export type ChatMessage = { id: number; name: string; text: string; host: boolean; created_at: string; mine?: boolean; hidden?: boolean; reply_to?: ChatQuote };
+
+/** The line shown above a reply: "Ann: How do I export a short…", "Sam (host): …", or "a removed message". */
+export function quoteLine(q: ChatQuote): string {
+  if (q.gone || !q.text) return "a removed message";
+  const cut = q.text.length > 60 ? q.text.slice(0, 60).trimEnd() + "…" : q.text;
+  return `${q.name ?? ""}${q.host ? " (host)" : ""}: ${cut}`;
+}
 
 /** Adds newly fetched messages to the list (no doubles, in order), drops removed ones, keeps the newest `keep`. */
 export function mergeChat(list: ChatMessage[], incoming: ChatMessage[], removed: number[] = [], keep = 300): ChatMessage[] {

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.269.1 — Replies in webinar chat
+- Each chat message on the event page has a Reply button, and so does the host's audience chat in the studio. A reply shows a short quote of the message it answers ("↪ Sam (host): Welcome! Questions…"), and a "Replying to …" line with ✕ sits above the box while you write.
+- If the host hides the original, viewers see "a removed message" in the quote instead, and nobody can reply to it any more.
+- API: chat posts take `reply_to`; messages return `reply_to` with the quote. Migration 0048.
+
 ## 1.269.0 — Webinar chat word filter
 - Each webinar on the dashboard has a "Chat word filter": words or phrases, separated by commas. In the chat they show as asterisks for everyone (viewers, the host and the studio panel), as whole words in any letter case.
 - The filter applies to messages already sent too, and the stored messages are unchanged, so emptying the list brings them back.

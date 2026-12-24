@@ -723,8 +723,22 @@ def mask_words(text: str, words: list[str]) -> str:
     return re.sub(rf"(?<![^\W_])(?:{alts})(?![^\W_])", lambda m: "*" * len(m.group(0)), text, flags=re.IGNORECASE)
 
 
-def _c_out(m: WebinarChat, me: str = "", host: bool = False, words: list[str] | None = None) -> dict:
+QUOTE = 80   # characters of the answered message shown with a reply
+
+
+def _quotes(db, msgs: list[WebinarChat]) -> dict[int, WebinarChat]:
+    """The messages these replies answer, in one query."""
+    ids = {m.reply_to for m in msgs if m.reply_to}
+    return {q.id: q for q in db.scalars(select(WebinarChat).where(WebinarChat.id.in_(ids)))} if ids else {}
+
+
+def _c_out(m: WebinarChat, me: str = "", host: bool = False, words: list[str] | None = None,
+           quotes: dict[int, WebinarChat] | None = None) -> dict:
     o = {"id": m.id, "name": m.name, "text": mask_words(m.text, words or []), "host": bool(m.user_id), "created_at": _aware(m.created_at).isoformat()}
+    if m.reply_to:   # a short quote of what it answers; one the host hid shows only that it's gone
+        q = (quotes or {}).get(m.reply_to)
+        o["reply_to"] = ({"id": m.reply_to, "gone": True} if not q or (q.hidden and not host)
+                         else {"id": q.id, "name": q.name, "host": bool(q.user_id), "text": mask_words(q.text, words or [])[:QUOTE]})
     if host:
         o["hidden"] = m.hidden
     elif me:
@@ -739,13 +753,17 @@ def _chat(db, w: Webinar, after: int, with_hidden: bool) -> list[WebinarChat]:
     return list(reversed(db.scalars(q.order_by(WebinarChat.id.desc()).limit(CHAT_PAGE)).all()))
 
 
-def _post(db, w: Webinar, name: str, text: str, registration_id: str = "", user_id: str = "") -> WebinarChat:
+def _post(db, w: Webinar, name: str, text: str, registration_id: str = "", user_id: str = "", reply_to: int | None = None) -> WebinarChat:
     text = " ".join(text.split())[:300]
     if not text:
         raise HTTPException(422, "Write a message first")
+    if reply_to is not None:
+        q = db.get(WebinarChat, reply_to)
+        if not q or q.webinar_id != w.id or q.hidden:
+            raise HTTPException(422, "That message is no longer in the chat")
     if (db.scalar(select(func.count()).select_from(WebinarChat).where(WebinarChat.webinar_id == w.id)) or 0) >= MAX_CHAT:
         raise HTTPException(409, "The chat is full for this event")
-    m = WebinarChat(webinar_id=w.id, registration_id=registration_id, user_id=user_id, name=name[:80], text=text)
+    m = WebinarChat(webinar_id=w.id, registration_id=registration_id, user_id=user_id, name=name[:80], text=text, reply_to=reply_to)
     db.add(m)
     db.commit()
     return m
@@ -754,6 +772,7 @@ def _post(db, w: Webinar, name: str, text: str, registration_id: str = "", user_
 class ChatIn(BaseModel):
     token: str = Field(min_length=10, max_length=80)
     text: str = Field(min_length=1, max_length=300)
+    reply_to: int | None = Field(default=None, ge=1, description="The id of the message this answers")
 
 
 @public.get("/{slug}/chat")
@@ -763,7 +782,9 @@ def public_chat(slug: str, t: str, after: int = 0, db: Session = Depends(get_db)
     r = _registration(db, w, t)
     removed = db.scalars(select(WebinarChat.id).where(WebinarChat.webinar_id == w.id, WebinarChat.hidden.is_(True))
                          .order_by(WebinarChat.id.desc()).limit(200)).all()
-    return {"messages": [_c_out(m, r.id, words=w.chat_words) for m in _chat(db, w, after, False)], "removed": list(removed),
+    msgs = _chat(db, w, after, False)
+    quotes = _quotes(db, msgs)
+    return {"messages": [_c_out(m, r.id, words=w.chat_words, quotes=quotes) for m in msgs], "removed": list(removed),
             "open": w.status == "live" and not r.waitlisted}
 
 
@@ -776,24 +797,29 @@ def send_chat(slug: str, body: ChatIn, db: Session = Depends(get_db)):
     if r.waitlisted:
         raise HTTPException(403, "You're on the waiting list")
     ratelimit.hit(f"webinar-chat:{r.id}", 8, 30, "You're sending messages quickly; wait a moment")
-    return _c_out(_post(db, w, _first(r.name), body.text, registration_id=r.id), r.id, words=w.chat_words)
+    m = _post(db, w, _first(r.name), body.text, registration_id=r.id, reply_to=body.reply_to)
+    return _c_out(m, r.id, words=w.chat_words, quotes=_quotes(db, [m]))
 
 
 @router.get("/{webinar_id}/chat")
 def host_chat(workspace_id: str, webinar_id: str, after: int = 0, user: User = Depends(current_user), db: Session = Depends(get_db)):
     w = _get(db, user, workspace_id, webinar_id, "editor")
-    return {"messages": [_c_out(m, host=True, words=w.chat_words) for m in _chat(db, w, after, True)]}
+    msgs = _chat(db, w, after, True)
+    quotes = _quotes(db, msgs)
+    return {"messages": [_c_out(m, host=True, words=w.chat_words, quotes=quotes) for m in msgs]}
 
 
 class HostChatIn(BaseModel):
     text: str = Field(min_length=1, max_length=300)
+    reply_to: int | None = Field(default=None, ge=1, description="The id of the message this answers")
 
 
 @router.post("/{webinar_id}/chat", status_code=201)
 def host_send_chat(workspace_id: str, webinar_id: str, body: HostChatIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     w = _get(db, user, workspace_id, webinar_id, "editor")
     ratelimit.hit(f"webinar-chat-host:{user.id}", 20, 30)
-    return _c_out(_post(db, w, (user.name or "Host").strip() or "Host", body.text, user_id=user.id), host=True, words=w.chat_words)
+    m = _post(db, w, (user.name or "Host").strip() or "Host", body.text, user_id=user.id, reply_to=body.reply_to)
+    return _c_out(m, host=True, words=w.chat_words, quotes=_quotes(db, [m]))
 
 
 class ChatPatch(BaseModel):
@@ -811,7 +837,7 @@ def moderate_chat(workspace_id: str, webinar_id: str, message_id: int, body: Cha
         raise HTTPException(404, "Message not found")
     m.hidden = body.hidden
     db.commit()
-    return _c_out(m, host=True, words=w.chat_words)
+    return _c_out(m, host=True, words=w.chat_words, quotes=_quotes(db, [m]))
 
 
 # ---------------------------------------------------------------- reactions

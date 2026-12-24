@@ -325,6 +325,19 @@
    },
    "ChatIn": {
     "properties": {
+     "reply_to": {
+      "anyOf": [
+       {
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The id of the message this answers",
+      "title": "Reply To"
+     },
      "text": {
       "maxLength": 300,
       "minLength": 1,
@@ -787,6 +800,19 @@
    },
    "HostChatIn": {
     "properties": {
+     "reply_to": {
+      "anyOf": [
+       {
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The id of the message this answers",
+      "title": "Reply To"
+     },
      "text": {
       "maxLength": 300,
       "minLength": 1,

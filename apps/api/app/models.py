@@ -265,6 +265,7 @@ class WebinarChat(Base):
     name: Mapped[str] = mapped_column(String(80))   # as shown (viewers: first name; host: their name)
     text: Mapped[str] = mapped_column(String(300))
     hidden: Mapped[bool] = mapped_column(default=False)   # removed by the host
+    reply_to: Mapped[int | None] = mapped_column(Integer, nullable=True)   # the message of the same webinar it answers
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
