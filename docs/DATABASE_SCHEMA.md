@@ -578,6 +578,7 @@ unique(token_hash)
 | kind | varchar(16) | no |  |
 | plan_key | varchar(32) | no | FK → plans.key |
 | auto_captions | boolean | no |  |
+| require_approval | boolean | no | projects export only once approved as they are now (migration 0049; default false) |
 | brand_kits | json | no | saved looks for the workspace's studios (migration 0020) |
 | studio_templates | json | no | saved shows `[{id, name, scenes, steps, custom, saved_at}]` loaded into any studio (migration 0039) |
 | bookends | json | no | `{intro, outro}`: library file ids added to projects by "Add intro & outro" (migration 0036) |

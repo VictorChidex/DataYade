@@ -50,6 +50,7 @@ class WorkspaceOut(ORM):
     role: str | None = None
     auto_captions: bool = False
     recording_retention_days: int = 0
+    require_approval: bool = False
 
 
 FOLDER_SEP = " / "

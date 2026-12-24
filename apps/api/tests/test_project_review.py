@@ -56,3 +56,27 @@ def test_review_flow(c):  # noqa: F811
     with SessionLocal() as db:
         acts = [a.action for a in db.scalars(select(AuditLog).where(AuditLog.workspace_id == w, AuditLog.action.like("project.%")))]
     assert {"project.review_requested", "project.changes_requested", "project.approved", "project.review_withdrawn"} <= set(acts)
+
+
+def test_a_workspace_can_export_approved_projects_only(c):  # noqa: F811
+    ratelimit._hits.clear()
+    own, w, s, _ = setup(c, "rev-gate@x.com")
+    ed = join(c, w, "rev-gate-ed@x.com", "editor")
+    W = f"/api/v1/workspaces/{w}"
+    assert c.get("/api/v1/workspaces", headers=own).json()[0]["require_approval"] is False
+    assert c.patch(W + "/settings", headers=ed, json={"require_approval": True}).status_code == 403, "owners and admins decide"
+    assert c.patch(W + "/settings", headers=own, json={"require_approval": True}).json()["require_approval"] is True
+    p = c.post(W + "/projects", headers=ed, json={"name": "Gated"}).json()
+    render = lambda: c.post(f"{W}/projects/{p['id']}/render", headers=ed, json={})  # noqa: E731
+    r = render()
+    assert r.status_code == 409 and "Ask for review" in r.json()["detail"]
+    R = f"{W}/projects/{p['id']}/review"
+    c.post(R, headers=ed, json={"action": "request"})
+    assert render().status_code == 409, "asked is not approved"
+    c.post(R, headers=own, json={"action": "approve"})
+    assert render().status_code == 422, "approved: on to the usual checks (this timeline is empty)"
+    c.patch(f"{W}/projects/{p['id']}", headers=ed, json={"name": "Gated v2", "base_revision": 1})
+    r = render()
+    assert r.status_code == 409 and "edited after it was approved" in r.json()["detail"]
+    c.patch(W + "/settings", headers=own, json={"require_approval": False})
+    assert render().status_code == 422, "switched off: anything exports again"

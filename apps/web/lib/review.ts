@@ -21,6 +21,9 @@ export function reviewActions(p: Reviewable, role: string): ("request" | "withdr
   return p.review_status === "approved" && !stale ? [] : ["request"];
 }
 
+/** Whether a project may be exported where the workspace exports approved projects only: approved as it is now. */
+export const approvedNow = (p: Reviewable) => p.review_status === "approved" && p.review_revision != null && p.revision === p.review_revision;
+
 export const ACTION_LABELS = { request: "Ask for review", withdraw: "Withdraw review", approve: "Approve", changes: "Ask for changes" } as const;
 
 export const needsReview = (ps: Reviewable[]) => ps.filter(p => p.review_status === "review").length;

@@ -77,6 +77,10 @@ def render(workspace_id: str, project_id: str, body: RenderIn, user: User = Depe
                                           Job.idempotency_key == idempotency_key))
         if dup:
             return dup
+    if db.get(Workspace, workspace_id).require_approval and not (p.review_status == "approved" and p.review_revision == p.revision):
+        raise HTTPException(409, "This workspace exports approved projects only. " + (
+            "It was edited after it was approved: ask for review again." if p.review_status == "approved"
+            else "Ask for review and export once it's approved."))
     try:
         tl = Timeline.model_validate(p.document or {})
     except Exception as e:

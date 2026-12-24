@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -17,7 +17,7 @@ router = APIRouter(prefix="/workspaces", tags=["workspaces"])
 def list_workspaces(user: User = Depends(current_user), db: Session = Depends(get_db)):
     rows = db.execute(select(Workspace, Membership.role).join(Membership)
                       .where(Membership.user_id == user.id)).all()
-    return [WorkspaceOut(id=w.id, name=w.name, kind=w.kind, plan_key=w.plan_key, role=r, auto_captions=w.auto_captions, recording_retention_days=w.recording_retention_days) for w, r in rows]
+    return [WorkspaceOut(id=w.id, name=w.name, kind=w.kind, plan_key=w.plan_key, role=r, auto_captions=w.auto_captions, recording_retention_days=w.recording_retention_days, require_approval=w.require_approval) for w, r in rows]
 
 
 @router.post("", response_model=WorkspaceOut, status_code=201)
@@ -76,6 +76,7 @@ class SettingsIn(BaseModel):
     """Only the settings sent are changed."""
     auto_captions: bool | None = None
     recording_retention_days: int | None = None
+    require_approval: bool | None = Field(default=None, description="Projects can only be exported once approved, as they are now (an edit after approval needs a new approval)")
 
 
 @router.patch("/{workspace_id}/settings", response_model=WorkspaceOut)
@@ -90,7 +91,7 @@ def update_settings(workspace_id: str, body: SettingsIn, user: User = Depends(cu
     db.add(AuditLog(actor_id=user.id, action="workspace.settings", detail={"workspace": workspace_id, **changed}))
     db.commit()
     return WorkspaceOut(id=ws.id, name=ws.name, kind=ws.kind, plan_key=ws.plan_key, role=m.role, auto_captions=ws.auto_captions,
-                        recording_retention_days=ws.recording_retention_days)
+                        recording_retention_days=ws.recording_retention_days, require_approval=ws.require_approval)
 
 
 # ---- intro and outro clips: the workspace's standard start and end, added to a project's timeline in one click ----

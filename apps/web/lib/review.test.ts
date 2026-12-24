@@ -23,3 +23,11 @@ test("reviewActions by role and state", async () => {
   assert.deepEqual(reviewActions({ revision: 2, review_status: "changes", review_revision: 2 }, "editor"), ["request"]);
   assert.equal(needsReview([waiting, { revision: 1 }, waiting]), 2);
 });
+
+test("only a project approved as it is now passes an approval-only workspace", async () => {
+  const { approvedNow } = await import("./review.ts");
+  assert.equal(approvedNow({ revision: 3, review_status: "approved", review_revision: 3 }), true);
+  assert.equal(approvedNow({ revision: 4, review_status: "approved", review_revision: 3 }), false, "edited since");
+  assert.equal(approvedNow({ revision: 3, review_status: "review", review_revision: 3 }), false);
+  assert.equal(approvedNow({ revision: 1 }), false);
+});

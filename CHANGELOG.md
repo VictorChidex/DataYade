@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.271.0 — Exports can need approval
+- Owners and admins can tick "Exports need approval" on the dashboard. A project then exports only once it has been approved as it is now; an edit after approval needs a new approval.
+- Project cards show "🔒 Needs approval to export" until then. An export started anyway is refused with a message saying what to do ("Ask for review…" or "edited after it was approved…").
+- API: `require_approval` in workspace settings; a render returns 409 while it applies. Migration 0049.
+
 ## 1.270.1 — Plan a webinar from the calendar
 - Each day from today on has a + in the calendar, shown on hover. It opens a short form above the grid: title, start time (10:00, or the next whole hour today), length and studio. Schedule makes the webinar on that day, and the Webinars list behind the calendar shows it straight away.
 

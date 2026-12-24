@@ -48,6 +48,7 @@ class Workspace(Base):
     kind: Mapped[str] = mapped_column(String(16), default="personal")  # personal | team
     plan_key: Mapped[str] = mapped_column(ForeignKey("plans.key"), default="free")
     auto_captions: Mapped[bool] = mapped_column(default=False)  # transcribe new uploads/recordings automatically (opt-in: CPU heavy)
+    require_approval: Mapped[bool] = mapped_column(default=False, server_default=sa_false())  # projects export only once approved (as they are now)
     recording_retention_days: Mapped[int] = mapped_column(default=0)
     bookends: Mapped[dict] = mapped_column(JSON, default=dict)  # {"intro": asset_id, "outro": asset_id}: added to projects by one click
     studio_templates: Mapped[list] = mapped_column(JSON, default=list)  # a show to reuse: [{id, name, scenes, steps, custom, saved_at}]

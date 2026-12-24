@@ -15,7 +15,7 @@ import ImageGenerator from "@/components/ImageGenerator";
 import AiVoice from "@/components/AiVoice";
 import ContentCalendar from "@/components/ContentCalendar";
 import NotificationBell from "@/components/NotificationBell";
-import { ACTION_LABELS, needsReview, reviewActions, reviewBadge } from "@/lib/review";
+import { ACTION_LABELS, approvedNow, needsReview, reviewActions, reviewBadge } from "@/lib/review";
 import ProxyBadge from "@/components/ProxyBadge";
 import FolderChips from "@/components/FolderChips";
 import { MEDIA_DRAG, pickDropped, noMatchText, captionBadge, captionsPending, proxyWaiting, filterAssets, isMediaFilter, isMediaSort, MEDIA_FILTER_LABELS, MEDIA_SORT_LABELS, MediaFilter, MediaSort, sortAssets, tagCounts, tagQuery } from "@/lib/media";
@@ -213,6 +213,11 @@ export default function Dashboard() {
               onChange={async e => { try { const u = await api<Workspace>(`/workspaces/${w.id}/settings`, { method: "PATCH", body: JSON.stringify({ auto_captions: e.target.checked }) }); setWs(l => l.map(x => x.id === u.id ? { ...x, auto_captions: u.auto_captions } : x)); } catch (x) { setErr((x as Error).message); } }} />
             <span>Auto-transcribe new uploads and recordings</span></label>) : null; })()}
         {(() => { const w = ws.find(x => x.id === cur); return w && (w.role === "owner" || w.role === "admin") ? (
+          <label className="flex items-start gap-2 text-xs text-mute" title="A project can only be exported once an owner or admin has approved it as it is now; an edit after approval needs a new approval">
+            <input type="checkbox" aria-label="Exports need approval" className="mt-0.5" checked={!!w.require_approval}
+              onChange={async e => { try { const u = await api<Workspace>(`/workspaces/${w.id}/settings`, { method: "PATCH", body: JSON.stringify({ require_approval: e.target.checked }) }); setWs(l => l.map(x => x.id === u.id ? { ...x, require_approval: u.require_approval } : x)); } catch (x) { setErr((x as Error).message); } }} />
+            <span>Exports need approval</span></label>) : null; })()}
+        {(() => { const w = ws.find(x => x.id === cur); return w && (w.role === "owner" || w.role === "admin") ? (
           <label className="block space-y-1 text-xs text-mute" title="Studio recordings older than this are deleted automatically, once a day. Recordings used in any project are kept.">
             <span className="block">Delete studio recordings after</span>
             <select aria-label="Delete studio recordings after" className="w-full rounded border border-line bg-raised px-1 py-0.5 text-ink" value={w.recording_retention_days ?? 0}
@@ -299,8 +304,11 @@ export default function Dashboard() {
                   </form>
                 ) : (
                   <Link href={`/editor/${cur}/${p.id}`} className="block p-4 pb-2"><div className="font-medium">{p.name}</div><div className="text-xs text-mute">{p.folder && vf === ALL_FOLDERS && <span data-testid="project-folder">📁 {p.folder} · </span>}<span data-testid="project-type">{typeLabel(p.kind)}</span> · rev {p.revision} · open editor →</div>
-                    {(() => { const b = reviewBadge(p); return b && <div className="mt-1 text-xs" data-testid="review-badge">
-                      <span className={`rounded px-1.5 py-0.5 ${b.tone === "ok" ? "bg-ok/20 text-ok" : b.tone === "warn" ? "bg-accent/20 text-accent" : "bg-raised text-mute"}`}>{b.text}</span>
+                    {(() => { const b = reviewBadge(p), gated = !!ws.find(x => x.id === cur)?.require_approval && !approvedNow(p);
+                      return (b || gated) && <div className="mt-1 text-xs" data-testid="review-badge">
+                      {gated && <span className="mr-1 rounded border border-line px-1.5 py-0.5 text-mute" data-testid="needs-approval" title="This workspace exports approved projects only">🔒 Needs approval to export</span>}
+                      {b && 
+                      <span className={`rounded px-1.5 py-0.5 ${b.tone === "ok" ? "bg-ok/20 text-ok" : b.tone === "warn" ? "bg-accent/20 text-accent" : "bg-raised text-mute"}`}>{b.text}</span>}
                       {p.review_note && <span className="ml-1 text-mute">“{p.review_note}”</span>}</div>; })()}</Link>
                 )}
                 {reviewing?.id === p.id && <form className="flex flex-wrap items-center gap-2 px-4 pb-2 text-xs" data-testid="review-form" onSubmit={async e => { e.preventDefault();

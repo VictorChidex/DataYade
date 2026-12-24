@@ -63,6 +63,17 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Exports can need approval (v1.271.0)
+- **How:**
+  - `workspaces.require_approval` (migration 0049), set through PATCH settings by owners and admins.
+  - The render endpoint refuses (409) unless `review_status` is approved and `review_revision` equals the current revision, before any other export check.
+  - On the dashboard: the checkbox under Auto-transcribe, and the card note driven by `approvedNow` (lib/review).
+- **Checked:**
+  - API test: editors can't change the setting. A new project is refused, as is one in review. Once approved it goes on to the usual checks; after an edit it's refused with the "edited after" message, and with the setting off it's allowed again.
+  - Web test: `approvedNow`.
+  - In the browser: ticking the box saved require_approval true, and all 19 project cards showed the lock note. In the editor, Export MP4 on Silence check showed "This workspace exports approved projects only. Ask for review and export once it's approved." and no export started. The setting was then switched off.
+- Full API suite: 520 passed, 1 failed. The failure was `test_job_recovery::test_restart_requeues_once_then_fails` (recovered 1 job, expected at least 2). It passed alone and again with the 31 test files that run before it (244 passed), so it's taken as a timing flake unrelated to this change, which doesn't touch job recovery.
+
 ## Plan a webinar from the calendar (v1.270.1)
 - **How:**
   - `dayAt(day, "HH:MM")` gives the local time on that day, or null if it has passed or is invalid; `defaultTime(day)` gives 10:00, or the next whole hour today.

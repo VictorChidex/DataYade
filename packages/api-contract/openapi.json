@@ -3061,6 +3061,11 @@
       "title": "Recording Retention Days",
       "type": "integer"
      },
+     "require_approval": {
+      "default": false,
+      "title": "Require Approval",
+      "type": "boolean"
+     },
      "role": {
       "anyOf": [
        {
@@ -3265,6 +3270,18 @@
        }
       ],
       "title": "Recording Retention Days"
+     },
+     "require_approval": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Projects can only be exported once approved, as they are now (an edit after approval needs a new approval)",
+      "title": "Require Approval"
      }
     },
     "title": "SettingsIn",
