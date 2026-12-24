@@ -1193,7 +1193,11 @@ export default function Editor() {
               {selInfo.track.kind === "audio" && selInfo.clip.duck && <label className="flex items-center gap-2" title="How far the music dips while the voice plays. Usual: about 12 dB under ordinary speech (more under a loud voice). Light: about half as far, never more than 9.5 dB. Deep: twice as far. The preview's dip is a rough stand-in.">
                 <span className="whitespace-nowrap">How far</span>
                 <select aria-label="Ducking depth" className="min-w-0 flex-1 rounded border border-line bg-raised p-1" value={selInfo.clip.duck_depth ?? "full"} onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { duck_depth: e.target.value as T.DuckDepth }))}>
-                  <option value="light">Light (about half)</option><option value="full">Usual</option><option value="deep">Deep (twice as far)</option></select></label>}</>}
+                  <option value="light">Light (about half)</option><option value="full">Usual</option><option value="deep">Deep (twice as far)</option></select></label>}
+              {selInfo.track.kind === "audio" && selInfo.clip.duck && <label className="flex items-center gap-2" title="How quiet the voice can be and still make the music dip. More sensitive suits a soft-spoken voice; less sensitive ignores quiet background sounds. Heard in the export only (the preview dips whenever anything else plays).">
+                <span className="whitespace-nowrap">When</span>
+                <select aria-label="Ducking sensitivity" className="min-w-0 flex-1 rounded border border-line bg-raised p-1" value={selInfo.clip.duck_sense ?? "usual"} onChange={e => commit(T.setClip(h.present, selInfo.clip.id, { duck_sense: e.target.value as T.DuckSense }))}>
+                  <option value="high">Even a soft voice</option><option value="usual">A normal voice</option><option value="low">Only a loud voice</option></select></label>}</>}
               {!selInfo.clip.text && selInfo.track.kind !== "text" && (() => { const a = assetMap.get(selInfo.clip.asset_id); return a && a.media_type !== "image" && a.meta?.has_audio !== false
                 && h.present.tracks.some(tr => tr.id !== selInfo.track.id && !tr.locked && tr.clips.length > 0)
                 ? <label className="flex items-start gap-2 rounded border border-line p-2" title="When you cut silences, fillers or transcript text from this clip, the same moments are cut from every other unlocked track too, so the picture, music and titles stay in sync. Lock a track to leave it alone.">

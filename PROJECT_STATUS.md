@@ -63,6 +63,12 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## How quiet a voice still ducks the music (v1.250.1)
+- **How:** `Clip.duck_sense` is "high", "usual" (default) or "low". It sets the ducking compressor's threshold to 0.006, 0.02 (as before) or 0.06, and works with any depth.
+- **Checked:**
+  - Tests: a real WAV export with a soft 1 kHz "voice" at 0.04, just over the usual threshold. Usual dipped the 220 Hz music 2.1 dB, high 10.6 dB and low 0.0 dB.
+  - In the browser: the "When" picker showed "A normal voice" and saved "high" when changed.
+
 ## How far music ducks (v1.250.0)
 - **How:** `Clip.duck_depth` is "light", "full" (default) or "deep".
   - Full is the old compressor, unchanged.

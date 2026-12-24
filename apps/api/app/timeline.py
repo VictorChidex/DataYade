@@ -184,6 +184,7 @@ class Clip(BaseModel):
     volume: float = Field(default=1.0, ge=0, le=4.0)
     muted: bool = False
     duck: bool = Field(default=False, description="Audio-track clips only: lower this clip while the other (non-ducked) audio is loud, e.g. music under a voice")
+    duck_sense: Literal["high", "usual", "low"] = Field(default="usual", description="How quiet a voice still makes a ducked clip dip: high = even a soft voice (threshold 0.006), usual = 0.02, low = only a loud one (0.06)")
     duck_depth: Literal["light", "full", "deep"] = Field(default="full", description="How far a ducked clip dips under the voice: full = the usual (about 12 dB under ordinary speech, more under a loud voice), light = about half as far (never past 9.5 dB), deep = twice as far")
     enhance: bool = Field(default=False, description="Export-time audio clean-up: rumble filter, noise reduction, loudness normalisation")
     fx: Fx | None = None

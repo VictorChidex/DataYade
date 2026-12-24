@@ -394,6 +394,35 @@ def test_ducking_depth_limits_how_far_music_dips(tmp_path):
     assert abs(20 * np.log10(1 / 3 + 2 / 3 * 10 ** (-12 / 20)) + 6.0) < 0.1
 
 
+@pytest.mark.skipif(not mediatools.available(), reason="FFmpeg not installed")
+def test_ducking_sensitivity_sets_how_quiet_a_voice_still_ducks(tmp_path):
+    """A soft "voice" (a 1 kHz tone at 0.04, RMS 0.028: just over the usual threshold of 0.02): usual barely dips the
+    music, high sensitivity dips it well, low (threshold 0.06) not at all. Measured on the 220 Hz music tone alone."""
+    import numpy as np
+    ff = mediatools.find_bin("ffmpeg")
+    mu, vo = tmp_path / "mu.wav", tmp_path / "vo.wav"
+    subprocess.run([ff, "-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=220:d=6,volume=0.4", "-ac", "2", str(mu)], check=True)
+    subprocess.run([ff, "-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=1000:d=6,volume=0.32", "-ac", "2", str(vo)], check=True)   # 1/8 x 0.32 = 0.04
+
+    def music_db(sense, duck=True):
+        tracks = [Track(id="v", kind="audio", clips=[Clip(id="v1", asset_id="vo", start=0, duration=6)]),
+                  Track(id="m", kind="audio", clips=[Clip(id="m1", asset_id="mu", start=0, duration=6, duck=duck, duck_sense=sense)])]
+        out = tmp_path / f"{sense}{duck}.wav"
+        cmd, _ = build_command(Timeline(tracks=tracks), {"mu": AssetRef(str(mu), "audio", True), "vo": AssetRef(str(vo), "audio", True)},
+                               str(out), "", [], ffmpeg=ff, audio_only="wav", chapters=False)
+        subprocess.run(cmd, check=True, capture_output=True, timeout=120)
+        raw = subprocess.run([ff, "-v", "error", "-i", str(out), "-f", "f32le", "-ac", "1", "-ar", "48000", "-"], capture_output=True, check=True).stdout
+        a = np.frombuffer(raw, np.float32)[48000 * 2:48000 * 5].astype(float)
+        return 20 * np.log10(2 * abs((a * np.exp(-2j * np.pi * 220 * np.arange(len(a)) / 48000)).mean()) + 1e-9)
+
+    ref = music_db("usual", duck=False)
+    dips = {s: ref - music_db(s) for s in ("high", "usual", "low")}
+    print("dips (dB)", {k: round(v, 1) for k, v in dips.items()})
+    assert dips["low"] < 0.3, "low: a soft voice doesn't dip it"
+    assert dips["usual"] < 4, "usual: barely, just over the threshold"
+    assert dips["high"] > dips["usual"] + 5, "high: a soft voice dips it well"
+
+
 def test_export_length_limit_and_time_limit(c, ctx, monkeypatch):
     """Plans cap how long one export may be (refused before a job exists); a running export that overruns its time
     limit is stopped and marked failed, so nothing is charged."""

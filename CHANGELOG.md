@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.250.1 — How quiet a voice still ducks the music
+- Music set to "Lower under speech" now has a "When" choice: "Even a soft voice", "A normal voice" (as before) or "Only a loud voice". It's heard in the export. The preview still dips whenever anything else plays.
+
 ## 1.250.0 — How far music ducks
 - Music set to "Lower under speech" now has a "How far" choice: Light (about half as far, never more than 9.5 dB), Usual (as before) or Deep (twice as far). The preview's dip follows the choice approximately.
 
