@@ -1162,8 +1162,11 @@ export default function Editor() {
                   {!!tx.shadow && <div className="space-y-1 pl-5" data-testid="shadow-style">
                     <label className="flex items-center gap-2">Shadow colour <input aria-label="Shadow colour" type="color" value={tx.shadow_color ?? "#000000"} onChange={e => up({ shadow_color: e.target.value })} /></label>
                     <label className="block">Softness {tx.shadow_blur ?? 0}<input aria-label="Shadow softness" type="range" min={0} max={30} value={tx.shadow_blur ?? 0} className="w-full" onChange={e => up({ shadow_blur: +e.target.value })} /></label>
-                    <label className="flex items-center gap-2">Falls <select aria-label="Shadow direction" className="rounded border border-line bg-raised px-1 py-0.5" value={tx.shadow_dir ?? "down-right"}
-                      onChange={e => up({ shadow_dir: e.target.value as T.ExtrudeDir })}>{(Object.keys(T.EXTRUDE_DIRS) as T.ExtrudeDir[]).map(d => <option key={d} value={d}>{d.replace("-", " and ")}</option>)}</select></label>
+                    <label className="flex items-center gap-2">Falls <select aria-label="Shadow direction" className="rounded border border-line bg-raised px-1 py-0.5" value={tx.shadow_angle != null ? "angle" : tx.shadow_dir ?? "down-right"}
+                      onChange={e => e.target.value === "angle" ? up({ shadow_angle: tx.shadow_angle ?? 45 }) : up({ shadow_dir: e.target.value as T.ExtrudeDir, shadow_angle: null })}>
+                      {(Object.keys(T.EXTRUDE_DIRS) as T.ExtrudeDir[]).map(d => <option key={d} value={d}>{d.replace("-", " and ")}</option>)}<option value="angle">at any angle</option></select></label>
+                    {tx.shadow_angle != null && <label className="block" title="0° falls to the right, 90° down, 180° left, 270° up">Shadow angle {tx.shadow_angle}°
+                      <input aria-label="Shadow angle" type="range" min={0} max={359} value={tx.shadow_angle} className="w-full" onChange={e => up({ shadow_angle: +e.target.value })} /></label>}
                     <label className="block">Strength {Math.round((tx.shadow_opacity ?? 0.75) * 100)}%<input aria-label="Shadow strength" type="range" min={10} max={100} step={5} value={Math.round((tx.shadow_opacity ?? 0.75) * 100)} className="w-full" onChange={e => up({ shadow_opacity: +e.target.value / 100 })} /></label></div>}
                   <div className="space-y-1.5 rounded border border-line p-2" data-testid="title-effects">
                     <div className="text-[11px] font-semibold uppercase tracking-wide text-mute">Effects</div>

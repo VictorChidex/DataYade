@@ -9,7 +9,7 @@ from functools import lru_cache
 from dataclasses import dataclass
 
 from . import fonts
-from .timeline import EXTRUDE_DIRS, Timeline
+from .timeline import Timeline
 
 _NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -948,8 +948,8 @@ def highlight_ass(clips, W: int, H: int, family: str, cell: float, shift: float 
         own, base_own = (f"c{k}n", {"1": 0, "3": 0, "4": sa}) if apart else (f"c{k}", base)   # the caption's style
         # a sharp shadow falls down-right in ASS; another direction moves it with \xshad / \yshad
         own_shad = (n_shad if apart else shadow) if sp.shadow and not sp.shadow_blur else 0.0
-        sdx, sdy = EXTRUDE_DIRS[sp.shadow_dir]
-        aim = f"\\xshad{sdx * own_shad:.1f}\\yshad{sdy * own_shad:.1f}" if own_shad and sp.shadow_dir != "down-right" else ""
+        sdx, sdy = sp.shadow_unit()
+        aim = f"\\xshad{sdx * own_shad:.1f}\\yshad{sdy * own_shad:.1f}" if own_shad and (sdx, sdy) != (1, 1) else ""
         # glow layers (layer, colour, blur), under the caption's own (4k+3): the outer halo lowest
         g = sp.glow * H / 1080 if sp.glow else 0.0
         glows = ([(4 * k, sp.glow_outer, g * GLOW_ASS_BLUR * 2)] if g and sp.glow_outer else []) + ([(4 * k + 1, sp.glow_color, g * GLOW_ASS_BLUR)] if g else [])
@@ -1368,7 +1368,7 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                 deco += f":borderw={max(1.0, sp.outline * H / 1080):.1f}:bordercolor=0x{sp.outline_color[1:]}"
             if sp.shadow and not sp.shadow_blur:   # a sharp shadow: drawtext's own (a soft one is a layer of its own, below)
                 off = max(1.0, sp.shadow * H / 1080)
-                sdx, sdy = EXTRUDE_DIRS[sp.shadow_dir]
+                sdx, sdy = sp.shadow_unit()
                 deco += f":shadowx={sdx * off:.1f}:shadowy={sdy * off:.1f}:shadowcolor=0x{sp.shadow_color[1:]}@{sp.shadow_opacity:.2f}"
             # A title that comes in or goes out is drawn whole (box, glow, 3D, gradient) on a clear layer of its own,
             # in its own time from 0, and that layer is faded, moved, scaled or revealed, then laid over the picture.

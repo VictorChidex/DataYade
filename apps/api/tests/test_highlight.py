@@ -417,3 +417,43 @@ def test_real_export_points_the_shadow_any_way_and_at_any_strength(tmp_path):
     assert peak(solid) > 235 and peak(usual) < 215
     with pytest.raises(Exception):
         TextSpec(content="x", shadow_opacity=0)
+
+
+def test_real_export_points_the_shadow_at_any_angle(tmp_path):
+    """shadow_angle 0 puts the red shadow right of the white letters (not below), 90 below (not beside), 180 left and
+    270 above, for a sharp title, a soft title and a caption; 45 matches the down-right direction; it overrides shadow_dir."""
+    from app.timeline import TextSpec
+    t = TextSpec(content="x", shadow=10, shadow_angle=45, shadow_dir="up")
+    assert t.shadow_xy() == TextSpec(content="x", shadow=10).shadow_xy() and TextSpec(content="x", shadow=10, shadow_angle=90).shadow_xy()[0] == 0
+    ff = mediatools.find_bin("ffmpeg")
+
+    def frame(text, name):
+        (tmp_path / name).mkdir()
+        tl = Timeline(width=640, height=360, tracks=[Track(id="T1", kind="text", clips=[Clip(id="t", start=0, duration=2, text=text)])])
+        out = tmp_path / f"{name}.mp4"
+        cmd, _ = build_command(tl, {}, str(out), "libx264", ["-preset", "ultrafast"], ffmpeg=ff, font=mediatools.find_font(),
+                               workdir=str(tmp_path / name), chapters=False)
+        subprocess.run(cmd, check=True, capture_output=True, timeout=120)
+        raw = subprocess.run([ff, "-v", "error", "-ss", "1.5", "-i", str(out), "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                             capture_output=True, check=True).stdout
+        return np.frombuffer(raw, np.uint8).reshape(360, 640, 3).astype(int)
+
+    look = {"content": "Local first", "size": 90, "color": "#ffffff", "box": False, "outline": 0, "position": "center",
+            "shadow": 12, "shadow_color": "#ff0000", "shadow_opacity": 1.0}
+    reddish = lambda img: (img[..., 0] > 40) & (img[..., 0] > img[..., 1] + 25) & (img[..., 0] > img[..., 2] + 25)  # noqa: E731
+    white = lambda img: (img > 200).all(axis=-1)  # noqa: E731
+
+    def offset(img):
+        ry, rx = np.nonzero(reddish(img))
+        wy, wx = np.nonzero(white(img))
+        return float(rx.mean() - wx.mean()), float(ry.mean() - wy.mean())
+
+    for kind, extra in (("sharp", {}), ("soft", {"shadow_blur": 10}), ("caption", {"highlight": "#ffe600", "words": [(0.0, 0.9), (1.0, 1.9)]})):
+        got = {a: offset(frame(look | extra | {"shadow_angle": a}, f"{kind}{a}")) for a in (0, 90, 180, 270)}
+        print(kind, got)
+        if kind == "caption":   # the yellow word skews "white": compare opposite angles
+            assert got[0][0] - got[180][0] > 8 and got[90][1] - got[270][1] > 8, got
+            continue
+        assert got[0][0] > 4 and abs(got[0][1]) < 2, got
+        assert got[90][1] > 4 and abs(got[90][0]) < 2, got
+        assert got[180][0] < -4 and got[270][1] < -4, got

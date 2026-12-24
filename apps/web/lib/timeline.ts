@@ -1,5 +1,5 @@
 // Pure timeline-editing logic (no React, no imports) so it is unit-testable with `node --test`.
-export type TextSpec = { content: string; size: number; color: string; position: "top" | "center" | "bottom"; box: boolean; outline?: number; outline_color?: string; shadow?: number; shadow_color?: string; shadow_blur?: number; shadow_dir?: ExtrudeDir; shadow_opacity?: number; offset_y?: number;
+export type TextSpec = { content: string; size: number; color: string; position: "top" | "center" | "bottom"; box: boolean; outline?: number; outline_color?: string; shadow?: number; shadow_color?: string; shadow_blur?: number; shadow_dir?: ExtrudeDir; shadow_opacity?: number; shadow_angle?: number | null; offset_y?: number;
   /** Sideways from the middle, fraction of the width (+ right); not used by spoken-word captions. */
   offset_x?: number;
   /** Font family key from the server's list ("" or absent: the default font), and its style. */
@@ -308,7 +308,15 @@ export const TEXT_LOOKS: Record<string, { label: string; spec: Partial<TextSpec>
   flat: { label: "No effects", spec: { extrude: 0, glow: 0, glow_outer: "", gradient: [] } },
 };
 
-export function textShadowCss(tx: Pick<TextSpec, "outline" | "outline_color" | "shadow" | "shadow_color" | "shadow_blur" | "shadow_dir" | "shadow_opacity" | "extrude" | "extrude_color" | "extrude_dir" | "extrude_shade" | "glow" | "glow_color" | "glow_outer">, unit: (px: number) => string): string | undefined {
+/** Which way a title's drop shadow falls per px of distance (as the export's TextSpec.shadow_unit): its direction's
+ * step, or at shadow_angle (0 right, 90 down) a step as long as a diagonal one. */
+export function shadowUnit(tx: Pick<TextSpec, "shadow_dir" | "shadow_angle">): [number, number] {
+  if (tx.shadow_angle == null) return EXTRUDE_DIRS[tx.shadow_dir ?? "down-right"];
+  const a = tx.shadow_angle * Math.PI / 180, r = (v: number) => Math.round(v * 1e4) / 1e4;
+  return [r(Math.SQRT2 * Math.cos(a)), r(Math.SQRT2 * Math.sin(a))];
+}
+
+export function textShadowCss(tx: Pick<TextSpec, "outline" | "outline_color" | "shadow" | "shadow_color" | "shadow_blur" | "shadow_dir" | "shadow_opacity" | "shadow_angle" | "extrude" | "extrude_color" | "extrude_dir" | "extrude_shade" | "glow" | "glow_color" | "glow_outer">, unit: (px: number) => string): string | undefined {
   const parts: string[] = [];
   const o = tx.outline ?? 0;
   if (o > 0) {
@@ -319,7 +327,7 @@ export function textShadowCss(tx: Pick<TextSpec, "outline" | "outline_color" | "
   // its direction and solidity (75% unless set), as the export; a soft shadow is blurred by its softness (the export's
   // blur sigma is half of it)
   if (d > 0) {
-    const [sx, sy] = EXTRUDE_DIRS[tx.shadow_dir ?? "down-right"];
+    const [sx, sy] = shadowUnit(tx);
     const alpha = Math.round(Math.min(1, Math.max(0.1, tx.shadow_opacity ?? 0.75)) * 255).toString(16).padStart(2, "0");
     parts.push(`${unit(sx * d)} ${unit(sy * d)} ${tx.shadow_blur ? unit(tx.shadow_blur) : 0} ${tx.shadow_color ?? "#000000"}${alpha}`);
   }
@@ -1286,9 +1294,9 @@ export function setFitAll(tl: Timeline, fit: "contain" | "cover"): Timeline {
 export function restyleTrack(tl: Timeline, id: string): Timeline {
   const f = findClip(tl, id);
   if (!f || f.track.locked || f.track.kind !== "text" || !f.clip.text) return tl;
-  const { size, color, position, box, outline, outline_color, shadow, shadow_color, shadow_blur, shadow_dir, shadow_opacity, offset_y, offset_x, highlight, font, bold, italic, line_spacing, extrude, extrude_color, extrude_dir, extrude_shade, glow, glow_color, glow_outer, gradient,
+  const { size, color, position, box, outline, outline_color, shadow, shadow_color, shadow_blur, shadow_dir, shadow_opacity, shadow_angle, offset_y, offset_x, highlight, font, bold, italic, line_spacing, extrude, extrude_color, extrude_dir, extrude_shade, glow, glow_color, glow_outer, gradient,
     letter_spacing, align, box_color, box_opacity, box_pad } = f.clip.text;
-  const look = { size, color, position, box, outline, outline_color, shadow, shadow_color: shadow_color ?? "#000000", shadow_blur: shadow_blur ?? 0, shadow_dir: shadow_dir ?? "down-right", shadow_opacity: shadow_opacity ?? 0.75, offset_y, offset_x: offset_x ?? 0, highlight: highlight ?? "", font: font ?? "", bold: !!bold, italic: !!italic,
+  const look = { size, color, position, box, outline, outline_color, shadow, shadow_color: shadow_color ?? "#000000", shadow_blur: shadow_blur ?? 0, shadow_dir: shadow_dir ?? "down-right", shadow_opacity: shadow_opacity ?? 0.75, shadow_angle: shadow_angle ?? null, offset_y, offset_x: offset_x ?? 0, highlight: highlight ?? "", font: font ?? "", bold: !!bold, italic: !!italic,
     line_spacing: line_spacing ?? 0, extrude: extrude ?? 0, extrude_color, extrude_dir, extrude_shade: extrude_shade ?? 0, glow: glow ?? 0, glow_color, glow_outer: glow_outer ?? "", gradient: gradient ?? [],
     letter_spacing: letter_spacing ?? 0, align: align ?? "center", box_color: box_color ?? "#000000", box_opacity: box_opacity ?? 0.55, box_pad: box_pad ?? null };
   return { ...tl, tracks: tl.tracks.map(t => (t.id !== f.track.id ? t : { ...t, clips: t.clips.map(c => (c.text ? { ...c, text: { ...c.text, ...look } } : c)) })) };

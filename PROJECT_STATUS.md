@@ -63,6 +63,13 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## A title's shadow can fall at any angle (v1.265.0)
+- **How:** `TextSpec.shadow_unit()` (web `shadowUnit`) gives the step per px of distance: shadow_dir's step, or at an angle a step of length √2 in that direction. Every place that read the direction uses it: drawtext's shadowx/y, the soft shadow layer, the ASS \xshad/\yshad and the preview's text-shadow.
+- **Checked:**
+  - A real export test, with the shadow at 12, solid red: at 0° the red's middle sat 5.5 px right of the white letters and 0.4 px off level. At 90° it was 7.5 px below, 180° 7.7 px left and 270° 7.2 px above, sharp and soft alike; in a caption the opposite angles differ the same way. 45° equals down-right exactly, and the angle overrides shadow_dir.
+  - A web test covers the steps and the preview CSS.
+  - In the browser: on Tint check, the title's "Falls" set to "at any angle" showed the slider. At 0° the preview's text-shadow became "4.28px 0px", straight right, and the project saved shadow_angle 0. Choosing "up and left" again saved shadow_angle null and hid the slider.
+
 ## Choose which notifications you get (v1.264.0)
 - **How:** `notify.GROUPS` names the kinds, and `group_of` puts image, voice and clean jobs under "ai". `notify.add` reads the person's `notify_off` and skips a kind they turned off, unless it ends in `.failed`. The bell's Settings view saves each change straight away.
 - **Checked:**

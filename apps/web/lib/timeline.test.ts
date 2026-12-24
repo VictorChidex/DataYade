@@ -1628,3 +1628,12 @@ test("each marker's own section, as the marker list's range button sets it", () 
   const tl = { version: 1, width: 1280, height: 720, fps: 30, tracks: [], markers: [{ t: 0 }, { t: 4 }, { t: 7 }] } as unknown as T.Timeline;
   assert.deepEqual(T.sortedMarkers(tl).map(m => T.sectionAt(tl, m.t, 10)), [[0, 4], [4, 7], [7, 10]]);
 });
+
+test("a title's shadow can fall at any angle, matching the diagonal directions at 45° steps", () => {
+  assert.deepEqual(T.shadowUnit({ shadow_angle: 45 }), [1, 1]);
+  assert.deepEqual(T.shadowUnit({ shadow_angle: 225 }), T.EXTRUDE_DIRS["up-left"]);
+  assert.deepEqual(T.shadowUnit({ shadow_angle: 0 }), [1.4142, 0]);
+  assert.deepEqual(T.shadowUnit({ shadow_dir: "up", shadow_angle: null }), [0, -1], "no angle: the direction");
+  const css = T.textShadowCss({ shadow: 10, shadow_angle: 90 } as T.TextSpec, px => `${px.toFixed(1)}px`);
+  assert.match(css ?? "", /0\.0px 14\.1px 0 #000000bf/);
+});

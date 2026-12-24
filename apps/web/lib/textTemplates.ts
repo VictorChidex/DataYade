@@ -32,7 +32,7 @@ export type Category = (typeof CATEGORIES)[number];
 /** Every look field a template sets or puts back to plain. */
 const PLAIN: Partial<T.TextSpec> = {
   font: "", bold: false, italic: false, box: false, outline: 0, outline_color: "#000000", shadow: 0, line_spacing: 0,
-  extrude: 0, extrude_color: "#7a1f0f", extrude_dir: "down-right", extrude_shade: 0, glow: 0, glow_color: "#00e5ff", glow_outer: "", shadow_color: "#000000", shadow_blur: 0, shadow_dir: "down-right", shadow_opacity: 0.75, gradient: [], gradient_angle: null, highlight: "", loop: "none",
+  extrude: 0, extrude_color: "#7a1f0f", extrude_dir: "down-right", extrude_shade: 0, glow: 0, glow_color: "#00e5ff", glow_outer: "", shadow_color: "#000000", shadow_blur: 0, shadow_dir: "down-right", shadow_opacity: 0.75, gradient: [], gradient_angle: null, shadow_angle: null, highlight: "", loop: "none",
   letter_spacing: 0, align: "center", box_color: "#000000", box_opacity: 0.55, box_pad: null,
 };
 // A considered palette: warm whites, champagne gold, deep navy, soft charcoal.

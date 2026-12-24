@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.265.0 — A title's shadow can fall at any angle
+- The title panel's "Falls" menu has "at any angle", with a 0–359° slider (0° right, 90° down, 180° left, 270° up). The shadow reaches as far as the diagonal directions do, so 45° lands exactly where "down and right" does. It works for sharp and soft shadows, titles and captions, in the preview and the export.
+- API: `TextSpec.shadow_angle`.
+
 ## 1.264.0 — Choose which notifications you get
 - The bell has a Settings view with a switch per kind: finished exports, studio recordings, transcripts, AI pictures, voices and clean-ups, review requests and answers, webinar sign-ups, and broadcasts that stopped on their own. A kind you turn off stops arriving, in every workspace, but anything that failed still comes through.
 - API: GET/PUT /notifications/settings. Database: `users.notify_off` (migration 0045).
