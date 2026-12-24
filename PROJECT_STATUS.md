@@ -63,6 +63,13 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Gradient titles at any angle (v1.260.0)
+- **How:** `gradient_line` takes an angle and lays the line out as CSS does: through the block's middle in that direction, |w·sin| + |h·cos| long, so the corners sit on the end colours. FFmpeg's `gradients` source draws it, and the preview uses `linear-gradient(Ndeg, …)`.
+- **Checked:**
+  - Unit tests: 90° equals "across", 180° equals "down", 270° runs right to left, and 45° runs bottom-left to top-right at the CSS length. 360 is refused.
+  - A real export at 270°: blue's middle at x 264 and red's at 382 on the same row, the reverse of "across". A web test covers the CSS.
+  - In the browser: on a title, the gradient's "+", then "Any angle" (starting at 135°), then the slider at 270 saved `gradient_angle` 270. The preview filled the letters with `linear-gradient(270deg, …)`.
+
 ## Drop shadows can fall any way, at any strength (v1.259.0)
 - **How:** `TextSpec.shadow_xy()` gives the offset in the chosen direction (the 3D sides' table). The export uses it in four places:
   - drawtext's own sharp shadow: `shadowx` / `shadowy` and the colour's `@opacity`.

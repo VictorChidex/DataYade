@@ -57,6 +57,7 @@ class TextSpec(BaseModel):
                                 description="Fill the letters with 2-4 colours (empty: the plain colour); chrome and gold are gradients")
     gradient_dir: Literal["down", "across", "diagonal", "radial"] = Field(
         default="down", description="Which way the gradient runs: top to bottom, left to right, top left to bottom right, or out from the middle (radial: the first colour in the middle, the last at the corners)")
+    gradient_angle: int | None = Field(default=None, ge=0, le=359, description="A linear gradient at any angle, as CSS's linear-gradient(Ndeg): 0 runs bottom to top, 90 left to right, 180 top to bottom; overrides gradient_dir unless that is radial; none = use gradient_dir")
     rotate: float = Field(default=0.0, ge=-180, le=180, description="Turns the title about its centre, in degrees clockwise")
     letter_spacing: int = Field(default=0, ge=0, le=100, description="Extra space after each letter in px on a 1080-high canvas (CSS letter-spacing); spaced titles are drawn a letter at a time")
     align: Literal["center", "left", "right"] = Field(default="center", description="Which edge of the text sits at its place (offset_x), and how its lines line up; not spoken-word captions")

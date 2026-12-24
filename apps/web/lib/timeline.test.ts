@@ -1564,3 +1564,9 @@ test("a title's drop shadow can fall any of six ways and be anything from faint 
   assert.equal(T.textShadowCss({ shadow: 4, shadow_dir: "up-left", shadow_opacity: 1 }, px), "-4px -4px 0 #000000ff");
   assert.equal(T.textShadowCss({ shadow: 4, shadow_dir: "down", shadow_opacity: 0.3 }, px), "0px 4px 0 #0000004d");
 });
+
+test("a gradient title can run at any angle (CSS degrees), unless it spreads out from the middle", () => {
+  assert.equal(T.gradientCss({ gradient: ["#ff0000", "#0000ff"], gradient_dir: "down", gradient_angle: 30 })!.backgroundImage, "linear-gradient(30deg, #ff0000, #0000ff)");
+  assert.equal(T.gradientCss({ gradient: ["#ff0000", "#0000ff"], gradient_dir: "across", gradient_angle: null })!.backgroundImage, "linear-gradient(to right, #ff0000, #0000ff)");
+  assert.match(T.gradientCss({ gradient: ["#ff0000", "#0000ff"], gradient_dir: "radial", gradient_angle: 30 })!.backgroundImage, /^radial-gradient/);
+});

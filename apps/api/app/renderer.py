@@ -177,12 +177,18 @@ def flicker_expr(c, lt: str) -> str:
     return "*".join(f"gt({p},0)" for p in parts)
 
 
-def gradient_line(direction: str, left: float, top: float, right: float, bottom: float) -> tuple[tuple[int, int], tuple[int, int]]:
+def gradient_line(direction: str, left: float, top: float, right: float, bottom: float, angle: int | None = None) -> tuple[tuple[int, int], tuple[int, int]]:
     """Where a gradient starts and ends over the text block, as CSS's linear-gradient lays it out: "down" top to bottom,
     "across" left to right, "diagonal" CSS's "to bottom right" (the line through the middle, square to the diagonal from
-    the bottom-left to the top-right corner, long enough that those two corners sit on the middle colour)."""
+    the bottom-left to the top-right corner, long enough that those two corners sit on the middle colour). With an
+    `angle` (CSS degrees: 0 up, 90 right, 180 down), the line runs that way through the middle, |w sin| + |h cos| long,
+    so the block's corners sit on the first and last colours."""
     cx, cy, w, h = (left + right) / 2, (top + bottom) / 2, right - left, bottom - top
-    if direction == "across":
+    if angle is not None:
+        ux, uy = math.sin(math.radians(angle)), -math.cos(math.radians(angle))
+        half = (abs(w * ux) + abs(h * uy)) / 2
+        a, b = (cx - ux * half, cy - uy * half), (cx + ux * half, cy + uy * half)
+    elif direction == "across":
         a, b = (left, cy), (right, cy)
     elif direction == "diagonal" and w > 0 and h > 0:
         k = w * h / (w * w + h * h)
@@ -1439,7 +1445,7 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                 clip = f"s={W}x{H}:r={FPS}:d={c.duration:.3f}"
                 edges = (W / 2 + sx - lay.block / 2, top, W / 2 + sx + lay.block / 2, bot)
                 radial = sp.gradient_dir == "radial"
-                (x0, y0), (x1, y1) = gradient_radial(*edges, W, H) if radial else gradient_line(sp.gradient_dir, *edges)
+                (x0, y0), (x1, y1) = gradient_radial(*edges, W, H) if radial else gradient_line(sp.gradient_dir, *edges, sp.gradient_angle)
                 f.append(f"gradients={clip}:{cols}:n={len(sp.gradient)}:x0={x0}:y0={y0}:x1={x1}:y1={y1}{':type=radial' if radial else ''}:speed=0,format=rgba[t{k}gr]")
                 f.append(f"color=c=black:{clip},{draw('white')},format=gray[t{k}m]")
                 f.append(f"[t{k}gr][t{k}m]alphamerge,setpts=PTS+{t0:.3f}/TB[t{k}gf]")

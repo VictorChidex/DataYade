@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.260.0 — Gradient titles at any angle
+- Next to the gradient's direction buttons, "∠ Any angle" shows a 0–359° slider. It uses CSS's degrees: 0 runs bottom to top, 90 left to right, 180 top to bottom. The preview and the export match.
+- Timeline: `text.gradient_angle` (none, or 0–359). It wins over `gradient_dir` unless the gradient runs out from the middle. The other direction buttons clear it. Templates reset it.
+
 ## 1.259.0 — Drop shadows can fall any way, at any strength
 - With a title's or caption's shadow on, "Falls" picks down and right (as before), down and left, up and right, up and left, down or up. "Strength" goes from 10% to solid; 75% is the old look.
 - This works for sharp and soft shadows, on plain titles and on captions that highlight the spoken word. The preview matches.

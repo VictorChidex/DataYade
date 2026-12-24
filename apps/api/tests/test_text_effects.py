@@ -189,3 +189,19 @@ def test_gradient_line_is_laid_out_as_css_does():
     import pytest as _p
     with _p.raises(Exception):
         TextSpec(content="x", gradient_dir="sideways")
+
+
+def test_gradient_line_at_any_angle_is_laid_out_as_css_does():
+    """CSS linear-gradient(Ndeg): 90 is the same as "across", 180 as "down", 270 runs right to left, and 45 runs from
+    bottom-left to top-right, |w sin| + |h cos| long so the corners sit on the end colours. It overrides the direction."""
+    from app.renderer import gradient_line
+    assert gradient_line("down", 100, 50, 300, 150, 90) == gradient_line("across", 100, 50, 300, 150)
+    assert gradient_line("across", 100, 50, 300, 150, 180) == gradient_line("down", 100, 50, 300, 150)
+    assert gradient_line("down", 100, 50, 300, 150, 270) == ((300, 100), (100, 100))
+    (x0, y0), (x1, y1) = gradient_line("down", 0, 0, 200, 100, 45)
+    assert x0 < 100 < x1 and y0 > 50 > y1, "bottom-left to top-right"
+    assert abs(((x1 - x0) ** 2 + (y1 - y0) ** 2) ** 0.5 - (200 + 100) * 0.5 ** 0.5) < 2
+    from app.timeline import TextSpec
+    import pytest as _p
+    with _p.raises(Exception):
+        TextSpec(content="x", gradient_angle=360)

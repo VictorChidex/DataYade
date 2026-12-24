@@ -52,3 +52,14 @@ def test_radial_gradient_point_stays_inside_the_frame():
     assert abs(((x1 - cx) ** 2 + (y1 - cy) ** 2) ** 0.5 - (200 ** 2 + 60 ** 2) ** 0.5 / 2) < 1.5, (x1, y1)   # the half-diagonal
     (cx, cy), (x1, y1) = gradient_radial(-200, 0, 840, 360, 640, 360)       # wider than the frame
     assert 0 <= x1 <= 639 and 0 <= y1 <= 359, (x1, y1)
+
+
+def test_gradient_can_run_at_any_angle(ctx):
+    """gradient_angle 270 runs right to left: blue on the left, red on the right (the reverse of "across"); the angle
+    wins over the direction."""
+    BLUE = lambda r, g, b: b > 150 and r < 90 and g < 90   # noqa: E731
+    (frame,) = _frames(ctx, {"gradient": ["#ff0000", "#0000ff"], "gradient_dir": "down", "gradient_angle": 270}, at=(0.5,))
+    red, blue = _where(frame, RED), _where(frame, BLUE)
+    print("angle 270: red", red, "blue", blue)
+    assert red[0] > 100 and blue[0] > 100, (red, blue)
+    assert blue[1] < red[1] - 60 and abs(red[2] - blue[2]) < 8, (red, blue)
