@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.269.0 — Webinar chat word filter
+- Each webinar on the dashboard has a "Chat word filter": words or phrases, separated by commas. In the chat they show as asterisks for everyone (viewers, the host and the studio panel), as whole words in any letter case.
+- The filter applies to messages already sent too, and the stored messages are unchanged, so emptying the list brings them back.
+- API: `WebinarPatch.chat_words`; webinars return `chat_words`. Migration 0047.
+
 ## 1.268.0 — Polls with more than one answer
 - A webinar poll can let viewers pick every answer that applies: tick "Viewers can pick more than one answer" when writing it in the studio.
 - On the event page such a poll says "pick any". Tapping an answer adds it and tapping again takes it off (at least one stays picked). Percentages are of the people who voted, so they can add up to more than 100. The stream banner reads "Poll (pick any): …".

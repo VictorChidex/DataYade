@@ -5,9 +5,10 @@ import { copyText } from "@/lib/copyText";
 import { useCallback, useEffect, useState } from "react";
 import { api, Asset, download } from "@/lib/api";
 import { reactionsText, toLocalInput } from "@/lib/webinar";
+import { cleanWords, MAX_WORDS } from "@/lib/chat";
 
 type Web = { id: string; studio_id: string; slug: string; title: string; description: string; starts_at: string; duration_minutes: number;
-  status: "scheduled" | "live" | "ended"; registration_open: boolean; reminders: boolean; replay_email: boolean; max_attendees: number; replay_asset_id: string | null; registrations: number; waitlisted: number; path: string;
+  status: "scheduled" | "live" | "ended"; registration_open: boolean; reminders: boolean; replay_email: boolean; max_attendees: number; replay_asset_id: string | null; chat_words?: string[]; registrations: number; waitlisted: number; path: string;
   stats: { attended_live: number; avg_live_minutes: number; watched_replay: number; avg_replay_minutes: number; watching_now: number; reactions?: Record<string, number> } };
 type Reg = { name: string; email: string; registered_at: string; waitlisted: boolean; watched_live: boolean; watched_replay: boolean; live_minutes: number; replay_minutes: number };
 const mins = (m: number) => m < 1 ? "<1 min" : `${Math.round(m)} min`;
@@ -32,6 +33,7 @@ export default function WebinarsPanel({ ws, studios, assets }: { ws: string; stu
   const [regs, setRegs] = useState<Record<string, Reg[]>>({});
   const [copied, setCopied] = useState("");
   const [qrFor, setQrFor] = useState("");
+  const [wordsFor, setWordsFor] = useState(""); const [wordsText, setWordsText] = useState("");   // the chat word filter being edited
   const base = `/workspaces/${ws}/webinars`;
   const load = useCallback(() => api<Web[]>(base).then(setList).catch(e => setErr(e.message)), [base]);
   useEffect(() => { load(); }, [load]);
@@ -74,10 +76,19 @@ export default function WebinarsPanel({ ws, studios, assets }: { ws: string; stu
               {attendance(w) && <span className="text-xs text-mute" data-testid="attendance">{attendance(w)}</span>}
             </div>
             {qrFor === w.id && <QrCode link={link} name={w.title} />}
+            {wordsFor === w.id && <form className="space-y-1 text-xs" data-testid="chat-words" onSubmit={async e => { e.preventDefault(); await patch(w, { chat_words: cleanWords(wordsText) }); setWordsFor(""); }}>
+              <textarea aria-label="Blocked words" rows={2} value={wordsText} onChange={e => setWordsText(e.target.value)} placeholder="Words or phrases, separated by commas"
+                className="w-full rounded border border-line bg-raised p-1" />
+              <div className="flex items-center gap-2"><button className="rounded bg-accent px-2 py-0.5 font-medium text-black">Save</button>
+                <button type="button" className="underline" onClick={() => setWordsFor("")}>Cancel</button>
+                <span className="text-mute">Shown as asterisks in the chat for everyone, whole words in any letter case, in earlier messages too. Up to {MAX_WORDS}.</span></div></form>}
             <div className="flex flex-wrap items-center gap-3 text-xs">
               <a href={w.path} target="_blank" rel="noreferrer" className="text-accent underline">Event page</a>
               <button className="underline" onClick={() => copyText(link).then(ok => { if (ok) { setCopied(w.id); setTimeout(() => setCopied(""), 1500); } })}>{copied === w.id ? "Copied" : "Copy link"}</button>
               <button className="underline" aria-expanded={qrFor === w.id} onClick={() => setQrFor(qrFor === w.id ? "" : w.id)}>QR code</button>
+              <button className="underline" aria-expanded={wordsFor === w.id} title="Words and phrases shown as asterisks in this webinar's chat"
+                onClick={() => { if (wordsFor === w.id) setWordsFor(""); else { setWordsFor(w.id); setWordsText((w.chat_words ?? []).join(", ")); } }}>
+                Chat word filter{w.chat_words?.length ? ` (${w.chat_words.length})` : ""}</button>
               {w.status === "scheduled" && <button className="underline" title="Registered people can now watch the studio's stage" onClick={() => patch(w, { status: "live" })}>Open doors (go live)</button>}
               {w.status === "live" && <button className="underline" onClick={() => confirm("End the webinar? Viewers stop getting the live picture.") && patch(w, { status: "ended" })}>End webinar</button>}
               {w.status === "ended" && <button className="underline" onClick={() => patch(w, { status: "scheduled" })}>Reopen</button>}

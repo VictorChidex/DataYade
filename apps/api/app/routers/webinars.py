@@ -94,6 +94,7 @@ class WebinarPatch(BaseModel):
     reminders: bool | None = None
     replay_email: bool | None = None
     replay_asset_id: str | None = Field(default=None, max_length=32, description="Library video or audio to replay; empty = none")
+    chat_words: list[str] | None = Field(default=None, max_length=200, description="Words and phrases masked with asterisks in the chat (up to 100, 40 characters each)")
 
 
 def _count(db, w: Webinar, waitlisted: bool = False) -> int:
@@ -146,6 +147,7 @@ def out(db, w: Webinar) -> dict:
     return {"stats": stats(db, w), "id": w.id, "studio_id": w.studio_id, "slug": w.slug, "title": w.title, "description": w.description,
             "starts_at": _aware(w.starts_at).isoformat(), "duration_minutes": w.duration_minutes, "status": w.status,
             "registration_open": w.registration_open, "reminders": w.reminders, "replay_email": w.replay_email, "max_attendees": w.max_attendees, "replay_asset_id": w.replay_asset_id,
+            "chat_words": list(w.chat_words or []),
             "registrations": _count(db, w), "waitlisted": _count(db, w, True), "path": f"/e/{w.slug}"}
 
 
@@ -198,6 +200,10 @@ def update_webinar(workspace_id: str, webinar_id: str, body: WebinarPatch, user:
             if not a or a.workspace_id != workspace_id or a.media_type not in ("video", "audio"):
                 raise HTTPException(422, "Pick a video or audio file from this workspace's library for the replay")
         w.replay_asset_id = rid
+    if "chat_words" in data:
+        words = data.pop("chat_words")
+        if words is not None:
+            w.chat_words = clean_words(words)
     was_live = w.status == "live"
     moved = data.get("starts_at") is not None and _aware(data["starts_at"]) != _aware(w.starts_at)
     for k, v in data.items():
@@ -692,8 +698,33 @@ MAX_CHAT = 5000      # messages per webinar
 CHAT_PAGE = 100      # newest messages sent to a page that just opened; later it asks for what came after
 
 
-def _c_out(m: WebinarChat, me: str = "", host: bool = False) -> dict:
-    o = {"id": m.id, "name": m.name, "text": m.text, "host": bool(m.user_id), "created_at": _aware(m.created_at).isoformat()}
+MAX_WORDS = 100
+
+
+def clean_words(words: list[str]) -> list[str]:
+    """The host's blocked words as kept: trimmed, spaces collapsed, lower-case, 40 characters at most, no repeats, up to
+    MAX_WORDS (the same rules as the studio chat's list, lib/chat.ts cleanWords)."""
+    out: list[str] = []
+    for w in words:
+        x = " ".join(str(w).split()).lower()[:40].strip()
+        if x and x not in out:
+            out.append(x)
+        if len(out) >= MAX_WORDS:
+            break
+    return out
+
+
+def mask_words(text: str, words: list[str]) -> str:
+    """Each blocked word or phrase, as a whole word in any letter case, becomes asterisks of the same length ("class"
+    leaves "classic" alone). Done as messages are sent out, so a word added later hides it in earlier messages too."""
+    if not words:
+        return text
+    alts = "|".join(re.escape(w).replace(r"\ ", r"\s+").replace(" ", r"\s+") for w in sorted(words, key=len, reverse=True))
+    return re.sub(rf"(?<![^\W_])(?:{alts})(?![^\W_])", lambda m: "*" * len(m.group(0)), text, flags=re.IGNORECASE)
+
+
+def _c_out(m: WebinarChat, me: str = "", host: bool = False, words: list[str] | None = None) -> dict:
+    o = {"id": m.id, "name": m.name, "text": mask_words(m.text, words or []), "host": bool(m.user_id), "created_at": _aware(m.created_at).isoformat()}
     if host:
         o["hidden"] = m.hidden
     elif me:
@@ -732,7 +763,7 @@ def public_chat(slug: str, t: str, after: int = 0, db: Session = Depends(get_db)
     r = _registration(db, w, t)
     removed = db.scalars(select(WebinarChat.id).where(WebinarChat.webinar_id == w.id, WebinarChat.hidden.is_(True))
                          .order_by(WebinarChat.id.desc()).limit(200)).all()
-    return {"messages": [_c_out(m, r.id) for m in _chat(db, w, after, False)], "removed": list(removed),
+    return {"messages": [_c_out(m, r.id, words=w.chat_words) for m in _chat(db, w, after, False)], "removed": list(removed),
             "open": w.status == "live" and not r.waitlisted}
 
 
@@ -745,13 +776,13 @@ def send_chat(slug: str, body: ChatIn, db: Session = Depends(get_db)):
     if r.waitlisted:
         raise HTTPException(403, "You're on the waiting list")
     ratelimit.hit(f"webinar-chat:{r.id}", 8, 30, "You're sending messages quickly; wait a moment")
-    return _c_out(_post(db, w, _first(r.name), body.text, registration_id=r.id), r.id)
+    return _c_out(_post(db, w, _first(r.name), body.text, registration_id=r.id), r.id, words=w.chat_words)
 
 
 @router.get("/{webinar_id}/chat")
 def host_chat(workspace_id: str, webinar_id: str, after: int = 0, user: User = Depends(current_user), db: Session = Depends(get_db)):
     w = _get(db, user, workspace_id, webinar_id, "editor")
-    return {"messages": [_c_out(m, host=True) for m in _chat(db, w, after, True)]}
+    return {"messages": [_c_out(m, host=True, words=w.chat_words) for m in _chat(db, w, after, True)]}
 
 
 class HostChatIn(BaseModel):
@@ -762,7 +793,7 @@ class HostChatIn(BaseModel):
 def host_send_chat(workspace_id: str, webinar_id: str, body: HostChatIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     w = _get(db, user, workspace_id, webinar_id, "editor")
     ratelimit.hit(f"webinar-chat-host:{user.id}", 20, 30)
-    return _c_out(_post(db, w, (user.name or "Host").strip() or "Host", body.text, user_id=user.id), host=True)
+    return _c_out(_post(db, w, (user.name or "Host").strip() or "Host", body.text, user_id=user.id), host=True, words=w.chat_words)
 
 
 class ChatPatch(BaseModel):
@@ -780,7 +811,7 @@ def moderate_chat(workspace_id: str, webinar_id: str, message_id: int, body: Cha
         raise HTTPException(404, "Message not found")
     m.hidden = body.hidden
     db.commit()
-    return _c_out(m, host=True)
+    return _c_out(m, host=True, words=w.chat_words)
 
 
 # ---------------------------------------------------------------- reactions

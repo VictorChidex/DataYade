@@ -189,6 +189,7 @@ class Webinar(Base):
     replay_asset_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
     reminders: Mapped[bool] = mapped_column(default=True)   # email registrants a day before and just before the start
     replay_email: Mapped[bool] = mapped_column(default=True)   # email registrants once the replay is ready after it ends
+    chat_words: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")   # words and phrases masked in its chat
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_by: Mapped[str] = mapped_column(String(32))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

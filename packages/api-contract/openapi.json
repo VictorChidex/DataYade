@@ -2851,6 +2851,22 @@
    },
    "WebinarPatch": {
     "properties": {
+     "chat_words": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "maxItems": 200,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Words and phrases masked with asterisks in the chat (up to 100, 40 characters each)",
+      "title": "Chat Words"
+     },
      "description": {
       "anyOf": [
        {

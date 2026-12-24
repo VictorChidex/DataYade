@@ -333,6 +333,7 @@ A scheduled event broadcast from a studio, with a public page (migration 0022). 
 | reminders | bool | no | email registrants a day before and ~15 min before (migration 0024, default on) |
 | created_by | string(32) | no |  |
 | replay_email | bool | no | email registrants once the replay is ready after the end (default on; migration 0028) |
+| chat_words | json | no | words and phrases masked with asterisks in its chat, lower-case, up to 100 (migration 0047; default []) |
 | ended_at | datetime | yes | when the status became ended (cleared if reopened); replay emails go out within 7 days of it |
 | created_at | datetime | no |  |
 

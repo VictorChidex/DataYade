@@ -492,6 +492,30 @@ def test_waiting_list(c, monkeypatch):  # noqa: F811
     assert c.get(url + "/registrations", headers=h).json()["registrations"][0]["waitlisted"] is False
 
 
+def test_chat_word_filter(c, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(mailer, "send", lambda *a: None)
+    h, w, s, _ = setup(c, "web14w@x.com")
+    ev, url = make(c, h, w, s)
+    assert ev["chat_words"] == []
+    pub = f"/api/v1/events/{ev['slug']}"
+    t = c.post(pub + "/register", json={"name": "Ann", "email": "ann14w@example.com"}).json()["token"]
+    c.patch(url, headers=h, json={"status": "live"})
+    early = c.post(pub + "/chat", json={"token": t, "text": "Darn, this class is classic"}).json()
+    assert early["text"] == "Darn, this class is classic"
+    r = c.patch(url, headers=h, json={"chat_words": [" DARN ", "darn", "class", "spam   link", ""]}).json()
+    assert r["chat_words"] == ["darn", "class", "spam link"], "tidied: lower-case, no repeats or blanks"
+    seen = c.get(pub + f"/chat?t={t}").json()["messages"]
+    assert seen[0]["text"] == "****, this ***** is classic", "earlier messages too; whole words only"
+    sent = c.post(pub + "/chat", json={"token": t, "text": "Spam  Link here"}).json()
+    assert sent["text"] == "********* here", "a phrase across any spacing"
+    assert c.get(url + "/chat", headers=h).json()["messages"][1]["text"] == "********* here", "the host sees the same chat"
+    assert c.patch(url, headers=h, json={"title": "Renamed"}).json()["chat_words"] == ["darn", "class", "spam link"], "kept when other things change"
+    many = c.patch(url, headers=h, json={"chat_words": ["x" * 50] + [f"w{i}" for i in range(150)]}).json()["chat_words"]
+    assert many[0] == "x" * 40 and len(many) == 100, "40 characters and 100 words at most"
+    c.patch(url, headers=h, json={"chat_words": []})
+    assert c.get(pub + f"/chat?t={t}").json()["messages"][0]["text"] == "Darn, this class is classic", "the stored message is unchanged"
+
+
 def test_chat(c, monkeypatch):  # noqa: F811
     monkeypatch.setattr(mailer, "send", lambda *a: None)
     h, w, s, _ = setup(c, "web14@x.com")

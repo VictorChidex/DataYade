@@ -63,6 +63,15 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Webinar chat word filter (v1.269.0)
+- **How:**
+  - `webinars.chat_words` (migration 0047). `clean_words` follows the studio chat's rules: trimmed, lower-case, 40 characters, no repeats, 100 at most.
+  - `mask_words` runs on every message as it is sent out (viewer list, a viewer's own message, the host's list and replies, moderation). It matches whole words or phrases with any spacing, in any letter case, and keeps the length.
+  - The dashboard's webinar row has a "Chat word filter (N)" button that opens a box of comma-separated words.
+- **Checked:**
+  - API test: tidying, an earlier message masked once a word is added, whole words only ("classic" stays), a phrase across spacing, the host's view, kept when other fields change, the limits, and emptying the list restoring the text.
+  - In the browser: on a live scratch webinar with one viewer message, I typed "Darn, cheap pills" in the dashboard's filter box and saved. The button showed "(2)", and the viewer's event page showed "This **** stream is great, buy ***********". The scratch webinar was then deleted.
+
 ## Polls with more than one answer (v1.268.0)
 - **How:**
   - `webinar_polls.multi` (migration 0046). A multi poll stores each viewer's answers as a sorted list, and the tally counts every pick while `total` stays the number of voters.
