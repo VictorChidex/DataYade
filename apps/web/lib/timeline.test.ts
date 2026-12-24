@@ -1587,3 +1587,15 @@ test("each pause can leave its own amount, the rest the shared one", () => {
   assert.deepEqual(T.leaveEach([[2, 3]], [1.2], 0), [], "a pause no longer than what it leaves is left alone");
   assert.deepEqual(T.leaveEach([[2, 5]], [0.4], 0, 2), [[2.4, 4.6]], "as played: speed applies");
 });
+
+test("a clip's sound can dip between two times, with short ramps, leaving the rest of its level alone", () => {
+  const tl: T.Timeline = { version: 1, width: 1280, height: 720, fps: 30,
+    tracks: [{ id: "A1", kind: "audio", clips: [{ id: "m", asset_id: "a", start: 10, duration: 20, in_point: 0, speed: 1, volume: 1, muted: false }] }] };
+  const keys = T.findClip(T.dipVolume(tl, "m", 15, 20, 0.3), "m")!.clip.vol_keys!;
+  assert.deepEqual(keys.map(k => [+k.t.toFixed(2), k.gain]), [[0, 1], [4.7, 1], [5, 0.3], [10, 0.3], [10.3, 1], [20, 1]]);
+  assert.equal(T.evalVol(keys, 7), 0.3); assert.equal(T.evalVol(keys, 2), 1); assert.equal(T.evalVol(keys, 15), 1);
+  // a second dip keeps the first; one that reaches past the clip's end is clipped to it
+  const two = T.findClip(T.dipVolume(T.dipVolume(tl, "m", 15, 20, 0.3), "m", 25, 40, 0.5), "m")!.clip.vol_keys!;
+  assert.equal(T.evalVol(two, 7), 0.3); assert.equal(T.evalVol(two, 18), 0.5); assert.equal(T.evalVol(two, 20), 0.5);
+  assert.equal(T.dipVolume(tl, "m", 40, 50, 0.3), tl, "a stretch outside the clip changes nothing");
+});

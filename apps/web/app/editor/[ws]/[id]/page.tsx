@@ -59,6 +59,7 @@ export default function Editor() {
   const [rampAll, setRampAll] = useState(false);   // later clips on the other unlocked tracks follow the ramp's new length
   const rateRef = useRef(1); rateRef.current = rate;
   const range = T.markRange(marks.a, marks.b);
+  const [dipLevel, setDipLevel] = useState(0.3);   // how far "Dip the In–Out part" lowers a clip's sound
   const rangeRef = useRef(range); rangeRef.current = range;
   const loopRef = useRef(loop); loopRef.current = loop;
   const stopAt = useRef<number | null>(null);               // "Play range" stops here
@@ -1220,6 +1221,12 @@ export default function Editor() {
               <div className="space-y-1" data-testid="volume-points">
                 <div className="flex items-center justify-between"><span>Volume points</span>
                   <button className={btn} onClick={() => commit(T.addVolKey(h.present, selInfo.clip.id, t - selInfo.clip.start))} disabled={t < selInfo.clip.start || t > selInfo.clip.start + selInfo.clip.duration} title="Adds a point at the playhead holding the current level; then change its level to raise or lower the volume from there">+ At playhead</button></div>
+                <div className="flex items-center gap-1" title="Lowers this clip's sound between the In and Out marks, with 0.3 s ramps either side (for talking over music, say). Set In and Out with I and O.">
+                  <button className={btn + " min-w-0 flex-1"} disabled={!range || range[1] <= selInfo.clip.start || range[0] >= selInfo.clip.start + selInfo.clip.duration}
+                    onClick={() => { if (range) { commit(T.dipVolume(h.present, selInfo.clip.id, range[0], range[1], dipLevel)); setMsg(`Lowered the sound to ${Math.round(dipLevel * 100)}% from ${T.fmt(range[0])} to ${T.fmt(range[1])}`); } }}>
+                    {range ? "Dip the In–Out part" : "Dip (set In and Out first)"}</button>
+                  <select aria-label="Dip level" className="rounded border border-line bg-raised px-1 py-0.5" value={dipLevel} onChange={e => setDipLevel(+e.target.value)}>
+                    {[0, 0.1, 0.2, 0.3, 0.5, 0.7].map(v => <option key={v} value={v}>{v ? `to ${Math.round(v * 100)}%` : "silent"}</option>)}</select></div>
                 {selInfo.clip.vol_keys?.map((k, i) => (
                   <div key={i} className="flex items-center gap-1 rounded border border-line bg-raised p-1">
                     <span className="w-14">◆ {k.t.toFixed(2)}s</span>

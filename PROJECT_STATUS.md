@@ -63,6 +63,12 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Dip a clip's sound between In and Out (v1.261.1)
+- **How:** `dipVolume(tl, id, from, to, gain, ramp)` adds points at the clip's current level 0.3 s before and after the stretch and at the chosen level across it. Points already in that span are replaced, anchors at the clip's ends keep the rest of the level as it was, and everything is clipped to the clip.
+- **Checked:**
+  - A web test: a dip from 15 to 20 s on a clip starting at 10 s gives 0 / 4.7 / 5 / 10 / 10.3 / 20 s at 100 / 100 / 30 / 30 / 100 / 100%. A second dip keeps the first, one past the clip's end is cut to it, and one outside the clip changes nothing.
+  - In the browser: on the voice clip in Silence check, In near 1.5 s and Out near 3 s, "Dip the In–Out part" (to 30%) saved six points: 0, 1.27, 1.57, 3.13, 3.43 and 5 s at 100, 100, 30, 30, 100 and 100%.
+
 ## Thumbnails can zoom in on part of the frame (v1.261.0)
 - **How:** with `zoom` above 1, `make_still` first makes the plain frame. FFmpeg crops it to 1/zoom around the chosen point and scales it back up (lanczos). With a title, that picture becomes the only clip of a small timeline and the title is drawn over it as usual.
 - **Checked:**

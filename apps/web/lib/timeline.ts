@@ -1097,6 +1097,26 @@ export function addKeyframe(tl: Timeline, id: string, local: number): Timeline {
 }
 
 /** Add a volume point at clip-local time `local` holding the volume the envelope has there (or `gain` if given); replaces one within 50 ms. */
+/** Lower (or raise) a clip's sound between two timeline times: points at the level it had, `ramp` seconds before
+ * `from` and after `to`, and at `gain` from `from` to `to` (clipped to the clip). Points already inside that stretch
+ * are replaced; the rest of the envelope stays as it was. Unchanged when the stretch misses the clip. */
+export function dipVolume(tl: Timeline, id: string, from: number, to: number, gain: number, ramp = 0.3): Timeline {
+  const f = findClip(tl, id);
+  if (!f || f.track.locked || f.clip.text) return tl;
+  const d = f.clip.duration, a = clamp(Math.min(from, to) - f.clip.start, 0, d), b = clamp(Math.max(from, to) - f.clip.start, 0, d);
+  if (b - a < 0.05) return tl;
+  const cur = f.clip.vol_keys ?? [], g = clamp(gain, 0, 4);
+  const a0 = Math.max(0, a - ramp), b1 = Math.min(d, b + ramp);
+  const keep = cur.filter(k => k.t < a0 - 1e-6 || k.t > b1 + 1e-6);
+  const pts: VolKey[] = [];
+  if (a0 < a - 1e-6) pts.push({ t: a0, gain: evalVol(cur, a0) });
+  if (a0 > 1e-6 && !keep.some(k => k.t < a0)) pts.push({ t: 0, gain: evalVol(cur, 0) });   // the level before the dip stays as it was
+  pts.push({ t: a, gain: g }, { t: b, gain: g });
+  if (b1 > b + 1e-6) pts.push({ t: b1, gain: evalVol(cur, b1) });
+  if (b1 < d - 1e-6 && !keep.some(k => k.t > b1)) pts.push({ t: d, gain: evalVol(cur, d) });
+  return mapClip(tl, id, c => fit({ ...c, vol_keys: [...keep, ...pts].sort((x, y) => x.t - y.t).slice(0, 50) }));
+}
+
 export function addVolKey(tl: Timeline, id: string, local: number, gain?: number): Timeline {
   const f = findClip(tl, id);
   if (!f || f.track.locked || f.clip.text) return tl;
