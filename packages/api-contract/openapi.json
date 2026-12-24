@@ -1672,6 +1672,13 @@
    },
    "RenderIn": {
     "properties": {
+     "album": {
+      "default": "",
+      "description": "Album / series name written into the file's tags",
+      "maxLength": 120,
+      "title": "Album",
+      "type": "string"
+     },
      "artist": {
       "default": "",
       "description": "Artist / show name written into the file's tags",

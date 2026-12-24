@@ -1173,7 +1173,7 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
                   workdir: str | None = None, graph_flag: str | None = None, audio_only: str = "",
                   window: tuple[float, float] | None = None, chapters: bool = True, title: str = "",
                   year: int | None = None, loudness: str = "", cover: str | None = None,
-                  artist: str = "") -> tuple[list[str], float]:
+                  artist: str = "", album: str = "") -> tuple[list[str], float]:
     """audio_only: \"\" for a video file, or \"mp3\" / \"wav\" for a sound-only file (no picture is built at all).
     window: (start, end) seconds of the timeline to keep. Clips that cannot reach the window are left out; the rest is composed on the
     timeline's own clock and the output is cut to the window, so reverse, animation and ducking inside the range are exactly as in a full export. Returns the length of what is written."""
@@ -1525,6 +1525,8 @@ def build_command(tl: Timeline, assets: dict[str, AssetRef], out_path: str, enco
         tags += ["-metadata", f"date={int(year)}"]
     if export_title(artist):
         tags += ["-metadata", f"artist={export_title(artist)[:120]}"]
+    if export_title(album):
+        tags += ["-metadata", f"album={export_title(album)[:120]}"]
     if audio_only:
         codec = ["-c:a", "libmp3lame", "-b:a", "192k", "-id3v2_version", "3"] if audio_only == "mp3" else ["-c:a", "pcm_s16le"]
         if chapter_idx is not None:

@@ -203,7 +203,8 @@ def _run(job_id: str) -> None:
                                        window=(job.params["start"], job.params["end"]) if job.params.get("end") is not None else None,
                                        chapters=bool(job.params.get("chapters", True)), title=job.params.get("title", ""),
                                        year=job.created_at.year if job.created_at else None,
-                                       loudness=job.params.get("loudness", ""), cover=_cover_path(db, job), artist=job.params.get("artist", ""))
+                                       loudness=job.params.get("loudness", ""), cover=_cover_path(db, job), artist=job.params.get("artist", ""),
+                                       album=job.params.get("album", ""))
             p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                  creationflags=_NOWIN)
             with _lock:

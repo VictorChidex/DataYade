@@ -1,5 +1,5 @@
 /** Editor preferences kept in this browser between visits (never sensitive: no tokens, no project data). */
-export type Prefs = { snap: boolean; pps: number; captionStyle: string; projectSort: string; mediaFilter: string; follow: boolean; followCentre: boolean; chapters: boolean; mediaSort: string; silenceLevel: string; silenceLeave: number; snapPx: number; cutAll: boolean; captionWords: number; captionHighlight: string; loudness: string; artist: string;
+export type Prefs = { snap: boolean; pps: number; captionStyle: string; projectSort: string; mediaFilter: string; follow: boolean; followCentre: boolean; chapters: boolean; mediaSort: string; silenceLevel: string; silenceLeave: number; snapPx: number; cutAll: boolean; captionWords: number; captionHighlight: string; loudness: string; artist: string; album: string;
   // the thumbnail maker's last choices (the size key and font are checked against the editor's lists when applied)
   thumbPos: string; thumbSide: string; thumbLook: string; thumbColor: string; thumbSubColor: string; thumbFont: string; thumbBold: boolean; thumbSize: string; thumbEdge: string;
   // the speed ramp's shape and whether other tracks follow it
@@ -26,7 +26,7 @@ export const THUMB_SIDES = ["left", "center", "right"];
 export const THUMB_LOOKS = ["box", "outline", "shadow"];
 export const RAMP_CURVES = ["linear", "smooth", "in", "out"];
 export const PREFS_KEY = "dy_editor_prefs";
-export const DEFAULT_PREFS: Prefs = { snap: true, pps: 60, captionStyle: "classic", projectSort: "recent", mediaFilter: "all", follow: true, followCentre: false, chapters: true, mediaSort: "newest", silenceLevel: "normal", silenceLeave: 0, snapPx: 8, cutAll: false, captionWords: 0, captionHighlight: "", loudness: "", artist: "", thumbPos: "bottom", thumbSide: "center", thumbLook: "box", thumbColor: "#ffffff", thumbSubColor: "", thumbFont: "", thumbBold: false, thumbSize: "", thumbEdge: "#000000", rampCurve: "linear", rampAll: false, captionMine: "" };
+export const DEFAULT_PREFS: Prefs = { snap: true, pps: 60, captionStyle: "classic", projectSort: "recent", mediaFilter: "all", follow: true, followCentre: false, chapters: true, mediaSort: "newest", silenceLevel: "normal", silenceLeave: 0, snapPx: 8, cutAll: false, captionWords: 0, captionHighlight: "", loudness: "", artist: "", album: "", thumbPos: "bottom", thumbSide: "center", thumbLook: "box", thumbColor: "#ffffff", thumbSubColor: "", thumbFont: "", thumbBold: false, thumbSize: "", thumbEdge: "#000000", rampCurve: "linear", rampAll: false, captionMine: "" };
 
 const pick = (v: unknown, allowed: string[], d: string) => typeof v === "string" && allowed.includes(v) ? v : d;
 
@@ -55,6 +55,7 @@ export function parsePrefs(raw: string | null | undefined, styles: string[]): Pr
     snapPx: typeof o.snapPx === "number" && SNAP_DISTANCES.includes(o.snapPx) ? o.snapPx : DEFAULT_PREFS.snapPx,
     loudness: typeof o.loudness === "string" && LOUDNESS_TARGETS.some(t => t.key === o.loudness) ? o.loudness : DEFAULT_PREFS.loudness,
     artist: typeof o.artist === "string" ? cleanArtist(o.artist) : DEFAULT_PREFS.artist,
+    album: typeof o.album === "string" ? cleanArtist(o.album).trim() : DEFAULT_PREFS.album,
     thumbPos: pick(o.thumbPos, THUMB_POSITIONS, DEFAULT_PREFS.thumbPos),
     thumbSide: pick(o.thumbSide, THUMB_SIDES, DEFAULT_PREFS.thumbSide),
     thumbLook: pick(o.thumbLook, THUMB_LOOKS, DEFAULT_PREFS.thumbLook),
@@ -71,7 +72,7 @@ export function parsePrefs(raw: string | null | undefined, styles: string[]): Pr
   };
 }
 
-export const serializePrefs = (p: Prefs): string => JSON.stringify({ snap: p.snap, pps: p.pps, captionStyle: p.captionStyle, projectSort: p.projectSort, mediaFilter: p.mediaFilter, follow: p.follow, followCentre: p.followCentre, chapters: p.chapters, mediaSort: p.mediaSort, silenceLevel: p.silenceLevel, silenceLeave: p.silenceLeave, snapPx: p.snapPx, cutAll: p.cutAll, captionWords: p.captionWords, captionHighlight: p.captionHighlight, loudness: p.loudness, artist: p.artist,
+export const serializePrefs = (p: Prefs): string => JSON.stringify({ snap: p.snap, pps: p.pps, captionStyle: p.captionStyle, projectSort: p.projectSort, mediaFilter: p.mediaFilter, follow: p.follow, followCentre: p.followCentre, chapters: p.chapters, mediaSort: p.mediaSort, silenceLevel: p.silenceLevel, silenceLeave: p.silenceLeave, snapPx: p.snapPx, cutAll: p.cutAll, captionWords: p.captionWords, captionHighlight: p.captionHighlight, loudness: p.loudness, artist: p.artist, album: p.album,
   thumbPos: p.thumbPos, thumbSide: p.thumbSide, thumbLook: p.thumbLook, thumbColor: p.thumbColor, thumbSubColor: p.thumbSubColor, thumbFont: p.thumbFont, thumbBold: p.thumbBold, thumbSize: p.thumbSize, thumbEdge: p.thumbEdge, rampCurve: p.rampCurve, rampAll: p.rampAll, captionMine: p.captionMine });
 
 export function loadPrefs(styles: string[]): Prefs {

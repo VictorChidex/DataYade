@@ -63,6 +63,13 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## An album / series name in exported files (v1.262.0)
+- **How:** `album` goes from the render request into the job's params. The renderer adds `-metadata album=` next to the title, year and artist, cleaned and trimmed the same way. The web prefs gain `album`, synced with the account.
+- **Checked:**
+  - An API test: an MP3 export with album "Season 2" has that album tag, alongside its artist, title and cover.
+  - Web tests: the prefs round-trip, and an album with a line break or a non-text value is cleaned.
+  - In the browser: on Silence check, the album box set to "Sunday Sessions" was sent with "Export MP3". The finished "Silence check.mp3" carried the ID3 TALB frame "Sunday Sessions" (TIT2 "Silence check"), and the account's editor prefs kept the album after a reload. The box was cleared afterwards.
+
 ## A range button on each marker (v1.261.4)
 - **How:** the ⇥ button calls `sectionAt` at the marker's own time.
 - **Checked:**

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.262.0 — An album / series name in exported files
+- The export bar's "Album / series" box, next to "Artist / show", writes the album tag into exported files: the podcast or series an episode belongs to. Like the artist, it's remembered with your account for the next export.
+- API: `album` on POST /projects/{id}/render.
+
 ## 1.261.4 — A range button on each marker
 - Each marker in the markers list has a ⇥ button. It sets In and Out to that marker's chapter, up to the next marker or the end, without moving the playhead.
 

@@ -29,6 +29,7 @@ class RenderIn(BaseModel):
         default="", description="Level the whole export to a loudness target: podcast -16 LUFS, youtube -14, broadcast -23; empty = as mixed")
     cover_asset_id: str | None = Field(default=None, max_length=32, description="MP3 only: an image from the library as the cover art")
     artist: str = Field(default="", max_length=120, description="Artist / show name written into the file's tags")
+    album: str = Field(default="", max_length=120, description="Album / series name written into the file's tags")
 
 
 class JobOut(BaseModel):
@@ -123,7 +124,7 @@ def render(workspace_id: str, project_id: str, body: RenderIn, user: User = Depe
     job = Job(workspace_id=workspace_id, user_id=user.id, project_id=p.id, kind="render",
               idempotency_key=idempotency_key,
               params={"timeline": tl.model_dump(), "hardware": body.hardware, "format": body.format, "chapters": body.chapters, "loudness": body.loudness,
-                      "cover_asset_id": body.cover_asset_id, "artist": body.artist,
+                      "cover_asset_id": body.cover_asset_id, "artist": body.artist, "album": body.album,
                       "title": p.name,
                               **({"start": body.start, "end": body.end} if body.start is not None else {})})
     db.add(job)

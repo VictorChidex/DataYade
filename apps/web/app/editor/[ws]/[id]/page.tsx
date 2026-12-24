@@ -86,6 +86,7 @@ export default function Editor() {
   }, [libKeys, libFonts]);
   const [withChapters, setWithChapters] = useState(true);
   const [loudness, setLoudness] = useState("");   // export loudness target, remembered in this browser
+  const [album, setAlbum] = useState("");   // MP3/WAV/MP4 tag: album or series (remembered)
   const [artist, setArtist] = useState(""); const [cover, setCover] = useState("");   // MP3 tags: artist (remembered) and cover art (this visit)
   const [exportFmt, setExportFmt] = useState<"mp4" | "mp3" | "wav">("mp4");
   const [thumbOpen, setThumbOpen] = useState(false);
@@ -296,7 +297,7 @@ export default function Editor() {
     setMsg(""); setJob(null); exportSeen.current = null;
     if (dirty && !(await save())) return;
     try {
-      const j = await api<Job>(`/workspaces/${ws}/projects/${id}/render`, { method: "POST", body: JSON.stringify({ format: exportFmt, chapters: withChapters, loudness, artist: artist.trim(), ...(exportFmt === "mp3" && cover && assets.some(a => a.id === cover) ? { cover_asset_id: cover } : {}), ...(range ? { start: range[0], end: range[1] } : {}) }), headers: { "Idempotency-Key": crypto.randomUUID() } });
+      const j = await api<Job>(`/workspaces/${ws}/projects/${id}/render`, { method: "POST", body: JSON.stringify({ format: exportFmt, chapters: withChapters, loudness, artist: artist.trim(), album: album.trim(), ...(exportFmt === "mp3" && cover && assets.some(a => a.id === cover) ? { cover_asset_id: cover } : {}), ...(range ? { start: range[0], end: range[1] } : {}) }), headers: { "Idempotency-Key": crypto.randomUUID() } });
       setJob(j);
     } catch (e) { setMsg((e as Error).message); }
   }
@@ -729,7 +730,7 @@ export default function Editor() {
     // the account's preferences first (they follow the person between browsers), then saving resumes; until they arrive
     // nothing is saved, so this browser's older copy can't overwrite the account's
     const put = (prefs: Record<string, unknown>) => api("/auth/me/editor-prefs", { method: "PUT", body: JSON.stringify(prefs) });
-    syncPrefsFromAccount(CAPTION_STYLE_KEYS, () => api("/auth/me/editor-prefs"), put).then(p => { if (!live) return; setPrefsPusher(put); setSnapOn(p.snap); setSnapPx(p.snapPx); setCutAll(p.cutAll); setPps(p.pps); setFollowOn(p.follow); setFollowCentre(p.follow && p.followCentre); setWithChapters(p.chapters); setLoudness(p.loudness); setArtist(p.artist); if (isMediaSort(p.mediaSort)) setMs(p.mediaSort); if (isMediaFilter(p.mediaFilter)) setMk(p.mediaFilter);
+    syncPrefsFromAccount(CAPTION_STYLE_KEYS, () => api("/auth/me/editor-prefs"), put).then(p => { if (!live) return; setPrefsPusher(put); setSnapOn(p.snap); setSnapPx(p.snapPx); setCutAll(p.cutAll); setPps(p.pps); setFollowOn(p.follow); setFollowCentre(p.follow && p.followCentre); setWithChapters(p.chapters); setLoudness(p.loudness); setArtist(p.artist); setAlbum(p.album); if (isMediaSort(p.mediaSort)) setMs(p.mediaSort); if (isMediaFilter(p.mediaFilter)) setMk(p.mediaFilter);
       setThumbPos(p.thumbPos as typeof thumbPos); setThumbSide(p.thumbSide as typeof thumbSide); setThumbLook(p.thumbLook as typeof thumbLook);
       setThumbColor(p.thumbColor); setThumbSubColor(p.thumbSubColor); setThumbBold(p.thumbBold); setThumbEdge(p.thumbEdge);
       setRampCurve(p.rampCurve as T.RampCurve); setRampAll(p.rampAll);
@@ -738,7 +739,7 @@ export default function Editor() {
     return () => { live = false; setPrefsPusher(null); }; }, []);
   useEffect(() => { if (prefsLoaded) savePrefs({ rampCurve, rampAll, thumbPos, thumbSide, thumbLook, thumbEdge, thumbColor, thumbSubColor, thumbBold, thumbSize: thumbSizeKey, thumbFont: isLibrary(thumbFont) ? "" : thumbFont }, CAPTION_STYLE_KEYS); },
     [prefsLoaded, rampCurve, rampAll, thumbPos, thumbSide, thumbLook, thumbEdge, thumbColor, thumbSubColor, thumbBold, thumbSizeKey, thumbFont]);
-  useEffect(() => { if (prefsLoaded) savePrefs({ snap: snapOn, snapPx, cutAll, pps, follow: followOn, followCentre, chapters: withChapters, loudness, artist: artist.trim() }, CAPTION_STYLE_KEYS); }, [prefsLoaded, snapOn, snapPx, cutAll, pps, followOn, followCentre, withChapters, loudness, artist]);
+  useEffect(() => { if (prefsLoaded) savePrefs({ snap: snapOn, snapPx, cutAll, pps, follow: followOn, followCentre, chapters: withChapters, loudness, artist: artist.trim(), album: album.trim() }, CAPTION_STYLE_KEYS); }, [prefsLoaded, snapOn, snapPx, cutAll, pps, followOn, followCentre, withChapters, loudness, artist, album]);
   const snapRef = useRef(true); snapRef.current = snapOn;
   const snapPxRef = useRef(snapPx); snapPxRef.current = snapPx;
   const [guide, setGuide] = useState<number | null>(null);
@@ -874,6 +875,8 @@ export default function Editor() {
           </select>
           <input aria-label="Artist or show name" className={`${btn} w-32`} placeholder="Artist / show" maxLength={120} value={artist} onChange={e => setArtist(cleanArtist(e.target.value))}
             title="Written into the file as the artist (players show it under the title, which is the project name)" />
+          <input aria-label="Album or series name" className={`${btn} w-28`} placeholder="Album / series" maxLength={120} value={album} onChange={e => setAlbum(cleanArtist(e.target.value))}
+            title="Written into the file as the album: the podcast or series this episode belongs to. Remembered for your next exports." />
         </>}
         <select aria-label="Export loudness" className={btn} value={loudness} onChange={e => setLoudness(e.target.value)}
           title="Level the whole export to a loudness standard, so it plays as loud as other shows on that platform. As mixed: leave the levels as they are.">
