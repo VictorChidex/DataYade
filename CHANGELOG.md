@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.263.0 — Filter and search the activity history
+- The workspace Activity panel has a kind menu (projects; files, transcripts and AI; members; studios; live, recordings and webinars; brand kits), a person menu and a search box. Every search word must match who did it, their email or what happened. The search covers the entries loaded so far, and the panel says how many of them match.
+- Activity entries that showed as codes now read as words: AI voiceovers, sound clean-ups and pictures, studio templates, recording pause and resume, and the workspace intro and outro.
+- API: `kind` and `actor` on GET /workspaces/{id}/activity; each entry's `actor` now carries the member's `id`.
+
 ## 1.262.0 — An album / series name in exported files
 - The export bar's "Album / series" box, next to "Artist / show", writes the album tag into exported files: the podcast or series an episode belongs to. Like the artist, it's remembered with your account for the next export.
 - API: `album` on POST /projects/{id}/render.

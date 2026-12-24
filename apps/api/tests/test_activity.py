@@ -33,7 +33,7 @@ def test_workspace_activity_lists_what_happened_newest_first(c):
     acts = [i["action"] for i in items]
     assert acts.index("project.restored") < acts.index("project.trashed") < acts.index("project.created"), "newest first"
     created = next(i for i in items if i["action"] == "project.created")
-    assert created["detail"] == {"name": "Launch video"} and created["actor"] == {"name": "Ada Owner", "email": "act1@x.com"}
+    assert created["detail"] == {"name": "Launch video"} and {k: v for k, v in created["actor"].items() if k != "id"} == {"name": "Ada Owner", "email": "act1@x.com"}
     inv = next(i for i in items if i["action"] == "studio.invite_created")
     assert inv["detail"] == {"studio": "Main stage", "cohost": False}, "names, not ids"
 
@@ -89,3 +89,33 @@ def test_entries_find_their_workspace_from_a_studio_or_file(c):
         db.add_all([e, f])
         db.commit()
         assert e.workspace_id == w and f.workspace_id is None
+
+
+def test_activity_can_be_narrowed_to_a_kind_and_a_person(c):
+    h, w = reg(c, "actf1@x.com", "Fay Owner")
+    base = f"/api/v1/workspaces/{w}"
+    c.post(base + "/projects", json={"name": "Teaser"}, headers=h)
+    s = c.post(base + "/studios", json={"name": "Booth"}, headers=h).json()
+    c.post(f"{base}/studios/{s['id']}/invites", json={}, headers=h)
+    h2, _ = reg(c, "actf2@x.com", "Gil Admin")
+    with SessionLocal() as db:
+        from app.models import Membership, User
+        from sqlalchemy import select
+        g = db.scalar(select(User).where(User.email == "actf2@x.com"))
+        db.add(Membership(user_id=g.id, workspace_id=w, role="admin"))
+        db.add(AuditLog(action="workspace.invite_accepted", actor_id=g.id, workspace_id=w, detail={}))
+        db.commit()
+    c.post(base + "/projects", json={"name": "Gil's cut"}, headers=h2)
+    every = c.get(base + "/activity", headers=h).json()["items"]
+    projects = c.get(base + "/activity?kind=projects", headers=h).json()["items"]
+    assert {i["action"].split(".")[0] for i in projects} == {"project"} and len(projects) == 2
+    studios = c.get(base + "/activity?kind=studios", headers=h).json()["items"]
+    assert [i["action"] for i in studios] == ["studio.invite_created"]
+    members = c.get(base + "/activity?kind=members", headers=h).json()["items"]
+    assert all(i["action"].startswith("workspace.") for i in members) and members
+    gil = next(i["actor"]["id"] for i in every if i["actor"] and i["actor"]["name"] == "Gil Admin")
+    mine = c.get(f"{base}/activity?actor={gil}", headers=h).json()["items"]
+    assert mine and all(i["actor"]["name"] == "Gil Admin" for i in mine)
+    both = c.get(f"{base}/activity?actor={gil}&kind=projects", headers=h).json()["items"]
+    assert [i["detail"]["name"] for i in both] == ["Gil's cut"]
+    assert c.get(base + "/activity?kind=nonsense", headers=h).status_code == 422

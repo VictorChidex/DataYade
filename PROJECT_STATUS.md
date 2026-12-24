@@ -63,6 +63,17 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Filter and search the activity history (v1.263.0)
+- **How:**
+  - The server's `kind` maps to action prefixes (projects `project.`, files `asset.`/`assets.`/`transcript.`/`ai.`/`image.`, and so on). `actor` keeps one member's entries. Paging with `before` works inside a filter.
+  - The web panel asks again when the kind or person changes. It searches the loaded entries with `activityMatches`, and the person menu keeps everyone seen so far.
+- **Checked:**
+  - An API test: a workspace with two admins. `kind=projects` gives only the 2 project entries, `studios` only the studio link, and `members` only workspace entries. `actor` gives only Gil's, and Gil's projects give only "Gil's cut". A made-up kind is refused.
+  - Web tests cover the request path, the search (every word, case ignored, email included), the people list and the new wordings.
+  - In the browser, on the feat-check workspace:
+    - "Files" left only the two file deletions. Projects plus the search "trash" showed the 2 moves to the trash, with the note "2 of the 14 loaded entries match".
+    - After the wording fix, "Files, transcripts and AI" listed 14 entries with no raw codes, reading "made an AI voiceover".
+
 ## An album / series name in exported files (v1.262.0)
 - **How:** `album` goes from the render request into the job's params. The renderer adds `-metadata album=` next to the title, year and artist, cleaned and trimmed the same way. The web prefs gain `album`, synced with the account.
 - **Checked:**
