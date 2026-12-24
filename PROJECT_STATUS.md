@@ -63,6 +63,13 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Thumbnails can zoom in on part of the frame (v1.261.0)
+- **How:** with `zoom` above 1, `make_still` first makes the plain frame. FFmpeg crops it to 1/zoom around the chosen point and scales it back up (lanczos). With a title, that picture becomes the only clip of a small timeline and the title is drawn over it as usual.
+- **Checked:**
+  - Test on real thumbnails of a red / green / blue picture. At 3× the left, middle and right of the frame were all red with `zoom_x` 0, all green at 0.5 and all blue at 1. Without zoom it is the whole frame as before.
+  - A zoomed thumbnail with a title kept the title's white letters (280 px on its row) on its see-through box over the red. A zoom of 5 is refused.
+  - In the browser: on Gradient check, the Thumbnail panel's Zoom slider at 4.0× showed the ↔ / ↕ sliders. "Create thumbnail" sent `zoom` 4 and `zoom_x` 0. The saved 1280×720 image was red across its left 5/8, then green: the frame's left quarter, where unzoomed only the first eighth is red.
+
 ## Your caption style keeps the shadow's softness, direction and strength (v1.260.4)
 - **How:** the saved line is now `c2|…|softness|direction|strength`. A `c1` line from before is still read. Each new part is checked: softness 0–30, one of the six directions, strength 0.1–1.
 - **Checked:**

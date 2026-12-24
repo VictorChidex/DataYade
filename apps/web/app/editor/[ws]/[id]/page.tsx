@@ -94,6 +94,7 @@ export default function Editor() {
   const [thumbSide, setThumbSide] = useState<"center" | "left" | "right">("center");
   const [thumbLook, setThumbLook] = useState<"box" | "outline" | "shadow">("box");
   const [thumbEdge, setThumbEdge] = useState("#000000");   // the outline's or shadow's colour
+  const [thumbZoom, setThumbZoom] = useState({ z: 1, x: 0.5, y: 0.5 });   // close in on part of the picture (this thumbnail only)
   const [thumbSizeKey, setThumbSizeKey] = useState("");   // "" = the project's own shape
   const [thumbColor, setThumbColor] = useState("#ffffff");
   const [thumbSubColor, setThumbSubColor] = useState("");   // the subtitle's own colour ("" = the title's)
@@ -273,7 +274,8 @@ export default function Editor() {
     setThumbBusy(true); setThumb(null);
     try {
       if (dirty && !(await save())) throw new Error("Could not save the project first");
-      const r = await api<{ id: string }>(`/workspaces/${ws}/projects/${id}/thumbnail`, { method: "POST", body: JSON.stringify({ at: Math.round(t * 100) / 100, title: thumbTitle.trim(), subtitle: thumbSub.trim(), position: thumbPos, side: thumbSide, look: thumbLook, edge_color: thumbEdge, color: thumbColor, subtitle_color: thumbSub.trim() ? thumbSubColor : "", font: thumbFont, bold: thumbBold, ...(thumbSizeKey ? { preset: thumbSizeKey } : {}) }) });
+      const r = await api<{ id: string }>(`/workspaces/${ws}/projects/${id}/thumbnail`, { method: "POST", body: JSON.stringify({ at: Math.round(t * 100) / 100, title: thumbTitle.trim(), subtitle: thumbSub.trim(), position: thumbPos, side: thumbSide, look: thumbLook, edge_color: thumbEdge, color: thumbColor, subtitle_color: thumbSub.trim() ? thumbSubColor : "", font: thumbFont, bold: thumbBold, ...(thumbSizeKey ? { preset: thumbSizeKey } : {}),
+        ...(thumbZoom.z > 1 ? { zoom: thumbZoom.z, zoom_x: thumbZoom.x, zoom_y: thumbZoom.y } : {}) }) });
       setThumb({ id: r.id, at: t }); loadAssets();
     } catch (e) { setThumb({ id: "", at: t, error: (e as Error).message }); }
     finally { setThumbBusy(false); }
@@ -812,6 +814,13 @@ export default function Editor() {
               <select aria-label="Thumbnail size" className="mb-2 w-full rounded border border-line bg-raised px-1 py-1" value={thumbSizeKey} onChange={e => setThumbSizeKey(e.target.value)}
                 title="Picture size. A different shape from the project fits the frame in with each clip's Fit setting.">
                 {T.THUMB_SIZES.map(s => { const z = T.thumbSize(s.key, cw, ch); return <option key={s.key} value={s.key}>{s.key ? s.label : `${s.label} (${z.w}×${z.h})`}</option>; })}</select>
+              <div className="mb-2 space-y-1" title="Close in on part of the picture, for a face or a detail. The title is drawn after, so it stays sharp.">
+                <label className="flex items-center gap-2 text-mute">Zoom {thumbZoom.z.toFixed(1)}×<input aria-label="Thumbnail zoom" type="range" min={1} max={4} step={0.1} value={thumbZoom.z} className="min-w-0 flex-1"
+                  onChange={e => setThumbZoom(z => ({ ...z, z: +e.target.value }))} /></label>
+                {thumbZoom.z > 1 && <div className="flex gap-2">
+                  <label className="flex min-w-0 flex-1 items-center gap-1 text-mute">↔<input aria-label="Thumbnail zoom left to right" type="range" min={0} max={1} step={0.01} value={thumbZoom.x} className="min-w-0 flex-1" onChange={e => setThumbZoom(z => ({ ...z, x: +e.target.value }))} /></label>
+                  <label className="flex min-w-0 flex-1 items-center gap-1 text-mute">↕<input aria-label="Thumbnail zoom top to bottom" type="range" min={0} max={1} step={0.01} value={thumbZoom.y} className="min-w-0 flex-1" onChange={e => setThumbZoom(z => ({ ...z, y: +e.target.value }))} /></label>
+                </div>}</div>
               <input aria-label="Thumbnail title" className="mb-2 w-full rounded border border-line bg-raised px-2 py-1" placeholder="Optional title on the image" maxLength={120} value={thumbTitle} onChange={e => setThumbTitle(e.target.value)} />
               <input aria-label="Thumbnail subtitle" className="mb-2 w-full rounded border border-line bg-raised px-2 py-1" placeholder="Optional smaller line below it" maxLength={160} value={thumbSub} onChange={e => setThumbSub(e.target.value)} />
               {(thumbTitle.trim() || thumbSub.trim()) && <div className="mb-2 flex items-center gap-2">

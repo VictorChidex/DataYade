@@ -228,3 +228,42 @@ def test_the_pan_can_start_and_stop_smoothly(c, ctx, monkeypatch):
     print("red/green edge at 0.6 s: steady", seen[False], "eased", seen[True])
     # steady: 30% across (offset 0.3*2333=700, edge at 1138-700=438); eased: 21.6% (offset 504, edge at 634)
     assert abs(seen[False] - 438) < 40 and abs(seen[True] - 634) < 40, seen
+
+
+def test_a_thumbnail_can_zoom_in_on_part_of_the_frame(c, ctx, monkeypatch):
+    """zoom 3 keeps a third of the picture: zoom_x 0 the red left third, 0.5 the green middle, 1 the blue right third,
+    filling the whole thumbnail (its corners take that colour too). A title is drawn after the zoom, so it is still there,
+    sharp, at the bottom."""
+    from app import ratelimit
+    monkeypatch.setattr(ratelimit, "hit", lambda *a, **k: None)
+    h, w, aid, d = ctx
+    tl = Timeline(width=1280, height=720, tracks=[Track(id="V1", kind="video", clips=[Clip(id="a", asset_id=aid, start=0, duration=2)])])
+    pr = c.post(f"/api/v1/workspaces/{w}/projects", json={"name": "zoom"}, headers=h).json()
+    c.patch(f"/api/v1/workspaces/{w}/projects/{pr['id']}", json={"document": tl.model_dump(), "base_revision": pr["revision"]}, headers=h)
+
+    def thumb(name, **kw):
+        r = c.post(f"/api/v1/workspaces/{w}/projects/{pr['id']}/thumbnail", json={"at": 1.0, **kw}, headers=h)
+        assert r.status_code == 201, r.text
+        f = d / f"{name}.jpg"
+        f.write_bytes(c.get(f"/api/v1/workspaces/{w}/assets/{r.json()['id']}/content", headers=h).content)
+        return f
+
+    seen = {x: [pixel(thumb(f"z{x}", zoom=3, zoom_x=x), px, 360) for px in (20, 640, 1260)] for x in (0.0, 0.5, 1.0)}
+    print("left / middle / right of zoomed thumbnails", seen)
+    for x, want in ((0.0, 0), (0.5, 1), (1.0, 2)):
+        for p in seen[x]:
+            assert p[want] > 200 and all(v < 60 for i, v in enumerate(p) if i != want), (x, seen[x])
+    plain = thumb("whole")
+    assert pixel(plain, 20, 360)[0] > 200 and pixel(plain, 1260, 360)[2] > 200, "without zoom: the whole frame, as before"
+    titled = thumb("ztitle", zoom=3, zoom_x=0.0, title="HELLO THERE", position="bottom")
+    row = subprocess.run([FF, "-v", "error", "-i", str(titled), "-vf", "crop=1280:2:0:632", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                         capture_output=True, check=True).stdout
+    px = [tuple(row[i:i + 3]) for i in range(0, 1280 * 3, 3)]
+    white = sum(1 for r_, g_, b_ in px if min(r_, g_, b_) > 200)
+    dark = sum(1 for r_, g_, b_ in px if r_ < 170 and g_ < 60)   # the see-through dark box over red
+    print("title row: white", white, "dark", dark, "corner", pixel(titled, 20, 100))
+    assert white > 40 and dark > 100, "the title's white letters on their dark box, over the zoomed picture"
+    assert pixel(titled, 20, 100)[0] > 200, "the zoomed red picture behind it"
+    with pytest.raises(ValidationError):
+        from app.routers.render import ThumbIn
+        ThumbIn(at=0, zoom=5)

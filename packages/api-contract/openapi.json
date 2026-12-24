@@ -2445,6 +2445,30 @@
       "maxLength": 120,
       "title": "Title",
       "type": "string"
+     },
+     "zoom": {
+      "default": 1.0,
+      "description": "Close in on the picture (not the title): 1 = the whole frame, 2 = half of it, scaled up",
+      "maximum": 4.0,
+      "minimum": 1.0,
+      "title": "Zoom",
+      "type": "number"
+     },
+     "zoom_x": {
+      "default": 0.5,
+      "description": "With zoom: which part stays, left (0) to right (1)",
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Zoom X",
+      "type": "number"
+     },
+     "zoom_y": {
+      "default": 0.5,
+      "description": "With zoom: which part stays, top (0) to bottom (1)",
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Zoom Y",
+      "type": "number"
      }
     },
     "required": [

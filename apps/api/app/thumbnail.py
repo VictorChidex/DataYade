@@ -174,8 +174,30 @@ def with_title(tl: Timeline, title: str, dur: float, subtitle: str = "", positio
 def make_still(tl: Timeline, refs: dict[str, AssetRef], at: float, out_jpg: Path, workdir: Path, ffmpeg: str, font: str | None,
                encoder: str, enc_args: list[str], title: str = "", quality: int = 3, subtitle: str = "", position: str = "bottom",
                color: str = "#ffffff", font_key: str = "", bold: bool = False, subtitle_color: str = "", side: str = "center",
-               look: str = "box", edge_color: str = "#000000") -> None:
-    """Write the frame at `at` seconds to out_jpg. Raises RuntimeError with FFmpeg's message on failure."""
+               look: str = "box", edge_color: str = "#000000", zoom: float = 1.0, zoom_x: float = 0.5, zoom_y: float = 0.5) -> None:
+    """Write the frame at `at` seconds to out_jpg. Raises RuntimeError with FFmpeg's message on failure.
+    With `zoom` above 1 the picture (not the title) is cropped to 1/zoom of its size around (zoom_x, zoom_y), 0..1 of the
+    room to move, and scaled back up; the title is then drawn on that, so it stays sharp and where it was put."""
+    if zoom > 1.001:
+        frame, pic = workdir / "zoom-frame.jpg", workdir / "zoom.png"
+        make_still(tl, refs, at, frame, workdir, ffmpeg, font, encoder, enc_args, quality=2)
+        crop = (f"crop=iw/{zoom:.4f}:ih/{zoom:.4f}:(iw-iw/{zoom:.4f})*{zoom_x:.4f}:(ih-ih/{zoom:.4f})*{zoom_y:.4f},"
+                f"scale={tl.width}:{tl.height}:flags=lanczos")
+        r = subprocess.run([ffmpeg, "-v", "error", "-y", "-i", str(frame), "-vf", crop, str(pic)],
+                           capture_output=True, text=True, timeout=60, creationflags=_NOWIN)
+        if r.returncode != 0 or not pic.exists():
+            raise RuntimeError("Could not zoom the frame: " + r.stderr[-400:])
+        if not (title.strip() or subtitle.strip()):
+            r = subprocess.run([ffmpeg, "-v", "error", "-y", "-i", str(pic), "-q:v", str(quality), str(out_jpg)],
+                               capture_output=True, text=True, timeout=60, creationflags=_NOWIN)
+            if r.returncode != 0 or not out_jpg.exists():
+                raise RuntimeError("Could not save the frame: " + r.stderr[-400:])
+            return
+        # the zoomed picture as the only clip, with the title over it
+        still = Timeline(width=tl.width, height=tl.height, fps=tl.fps, tracks=[Track(id="V1", kind="video", clips=[
+            Clip(id="zoomed", asset_id="zoomed", start=0, duration=SPAN)])])
+        return make_still(still, {"zoomed": AssetRef(str(pic), "image", False)}, 0.0, out_jpg, workdir, ffmpeg, font, encoder, enc_args,
+                          title, quality, subtitle, position, color, font_key, bold, subtitle_color, side, look, edge_color)
     work = window_timeline(tl, at)
     seek = 0.0
     if work is None:                                # fallback: render from the start up to the moment and seek

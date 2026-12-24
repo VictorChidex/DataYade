@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.261.0 — Thumbnails can zoom in on part of the frame
+- The thumbnail panel has a Zoom slider (1–4×). Once zoomed in, ↔ and ↕ sliders choose which part stays, for a face or a detail. The title and subtitle are drawn afterwards, so they stay sharp and where you put them.
+- API: `zoom`, `zoom_x` and `zoom_y` on POST /projects/{id}/thumbnail.
+
 ## 1.260.4 — Your caption style keeps the shadow's softness, direction and strength
 - "Save as my caption style" now also keeps how soft the shadow is, which way it falls and how solid it is. A style saved before this still works, with the usual down-right 75% shadow.
 

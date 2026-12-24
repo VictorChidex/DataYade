@@ -170,6 +170,9 @@ class ThumbIn(BaseModel):
     preset: str | None = Field(default=None, description="Picture size, e.g. 720p or vertical-1080. Default: the project's own shape, scaled so the short side is at most 720 px")
     font: str = Field(default="", max_length=40, pattern=r"^((gf|up)-[a-z0-9_-]+|[a-z0-9]*)$", description="The title's font, as a title's font (GET /fonts, the font library or an uploaded font); empty: the default font")
     bold: bool = False
+    zoom: float = Field(default=1.0, ge=1, le=4, description="Close in on the picture (not the title): 1 = the whole frame, 2 = half of it, scaled up")
+    zoom_x: float = Field(default=0.5, ge=0, le=1, description="With zoom: which part stays, left (0) to right (1)")
+    zoom_y: float = Field(default=0.5, ge=0, le=1, description="With zoom: which part stays, top (0) to bottom (1)")
 
     @model_validator(mode="after")
     def _known_font(self):
@@ -232,7 +235,8 @@ async def make_thumbnail(workspace_id: str, project_id: str, body: ThumbIn, user
         try:
             await run_in_threadpool(thumbnail.make_still, tl, refs, body.at, out, workdir, find_bin("ffmpeg"), font, enc, enc_args, body.title,
                                     subtitle=body.subtitle, position=body.position, color=body.color,
-                                    font_key=body.font, bold=body.bold, subtitle_color=body.subtitle_color, side=body.side, look=body.look, edge_color=body.edge_color)
+                                    font_key=body.font, bold=body.bold, subtitle_color=body.subtitle_color, side=body.side, look=body.look, edge_color=body.edge_color,
+                                    zoom=body.zoom, zoom_x=body.zoom_x, zoom_y=body.zoom_y)
         except RuntimeError as e:
             raise HTTPException(500, str(e)[:300])
         digest = hashlib.sha256(out.read_bytes()).hexdigest()
