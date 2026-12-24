@@ -1181,7 +1181,7 @@ export default function Editor() {
                     })()}
                   </div>
                   {selInfo.track.clips.length > 1 && <button className={btn + " w-full"} title="Gives every title on this track the same font, size, colour, position, box and word highlight as this one. The words stay as they are." onClick={() => { commit(T.restyleTrack(h.present, id)); setMsg(`Applied this look to ${selInfo.track.clips.length} titles`); }}>Apply this look to all {selInfo.track.clips.length} titles on the track</button>}
-                  <button className={btn + " w-full"} title="Saves this title's size, colours, position, box, outline, shadow and font to your account as a caption style of your own: 'My style' in the captions panel"
+                  <button className={btn + " w-full"} title="Saves this title's size, colours, position, box, outline, shadow (with its softness, direction and strength) and font to your account as a caption style of your own: 'My style' in the captions panel"
                     onClick={() => { savePrefs({ captionMine: encodeCaptionStyle(tx), captionStyle: "mine" }, CAPTION_STYLE_KEYS); setMsg("Saved as your caption style: choose “My style” when adding captions"); }}>Save as my caption style</button>
                 </div>); })()}
               {!selInfo.clip.text && <>

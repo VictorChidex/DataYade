@@ -63,6 +63,13 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Your caption style keeps the shadow's softness, direction and strength (v1.260.4)
+- **How:** the saved line is now `c2|…|softness|direction|strength`. A `c1` line from before is still read. Each new part is checked: softness 0–30, one of the six directions, strength 0.1–1.
+- **Checked:**
+  - Web tests: the round trip including an up-left 100% soft shadow. An old `c1` line still reads. A bad direction or a strength of 0 is refused.
+  - In the browser: saving the Tint check title (shadow up-left, 100%) stored `c2|…|0|up-left|1`. Captions added with "My style" in Silence check had `shadow_dir` up-left and `shadow_opacity` 1.
+  - The test account's caption settings were put back.
+
 ## A caption style of your own (v1.260.3)
 - **How:**
   - `encodeCaptionStyle` writes the title's look as one short line (`c1|size|colour|position|box|…`), well under the account's 200-character limit for a preference. It is saved as `captionMine`, with `captionStyle` set to "mine".

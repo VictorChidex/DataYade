@@ -240,11 +240,14 @@ test("a title's look can be saved as your own caption style and read back, in on
   const tx = { content: "Hello", size: 64.4, color: "#FFE600", position: "center" as const, box: false, outline: 5, outline_color: "#000000", shadow: 4,
     shadow_color: "#112233", font: "gf-roboto", bold: true, italic: false, box_color: "#000000", box_opacity: 0.555 };
   const line = C.encodeCaptionStyle(tx);
-  assert.equal(line, "c1|64|#ffe600|center|0|5|#000000|4|#112233|gf-roboto|1|0|#000000|0.56");
+  assert.equal(line, "c2|64|#ffe600|center|0|5|#000000|4|#112233|gf-roboto|1|0|#000000|0.56|0|down-right|0.75");
   assert.ok(line.length <= 200);
   assert.deepEqual(C.decodeCaptionStyle(line), { size: 64, color: "#ffe600", position: "center", box: false, outline: 5, outline_color: "#000000", shadow: 4,
-    shadow_color: "#112233", font: "gf-roboto", bold: true, italic: false, box_color: "#000000", box_opacity: 0.56 });
-  for (const bad of ["", "c2|64", line.replace("center", "middle"), line.replace("#ffe600", "red"), line.replace("|64|", "|9999|"), line.replace("gf-roboto", "../x")])
+    shadow_color: "#112233", font: "gf-roboto", bold: true, italic: false, box_color: "#000000", box_opacity: 0.56, shadow_blur: 0, shadow_dir: "down-right", shadow_opacity: 0.75 });
+  const soft = C.decodeCaptionStyle(C.encodeCaptionStyle({ ...tx, shadow_blur: 12, shadow_dir: "up-left", shadow_opacity: 1 }));
+  assert.deepEqual([soft?.shadow_blur, soft?.shadow_dir, soft?.shadow_opacity], [12, "up-left", 1], "the shadow's softness, direction and strength come back");
+  assert.equal(C.decodeCaptionStyle("c1|64|#ffe600|center|0|5|#000000|4|#112233|gf-roboto|1|0|#000000|0.56")?.size, 64, "a style saved before them still reads");
+  for (const bad of ["", "c2|64", line.replace("down-right", "sideways"), line.replace(/0\.75$/, "0"), line.replace("center", "middle"), line.replace("#ffe600", "red"), line.replace("|64|", "|9999|"), line.replace("gf-roboto", "../x")])
     assert.equal(C.decodeCaptionStyle(bad), null, bad);
   assert.ok(C.CAPTION_STYLE_KEYS.includes("mine") && C.CAPTION_STYLE_KEYS.includes("classic"));
 });

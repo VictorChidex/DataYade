@@ -1,8 +1,11 @@
 # Changelog
 
+## 1.260.4 — Your caption style keeps the shadow's softness, direction and strength
+- "Save as my caption style" now also keeps how soft the shadow is, which way it falls and how solid it is. A style saved before this still works, with the usual down-right 75% shadow.
+
 ## 1.260.3 — A caption style of your own
 - On any title, "Save as my caption style" keeps its look in your account. The captions panel then offers "My style (saved from a title)", already chosen. New captions take that look, on any of your projects and computers.
-- It covers size, colour, position, box (colour and see-through-ness), outline, shadow distance and colour, and font. Softer effects (glow, 3D, gradient, shadow direction) aren't carried.
+- It covers size, colour, position, box (colour and see-through-ness), outline, shadow distance and colour, and font. Glow, 3D and gradients aren't carried.
 
 ## 1.260.2 — Each silence can leave its own pause
 - In the silence list, each ticked pause has a small choice: "as above" (the shared amount), cut all, or leave 0.2 / 0.4 / 0.8 s. You can keep a longer beat before a big point and cut the rest tight. The remove button's total follows.
