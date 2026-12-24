@@ -16,7 +16,7 @@ class SpinKey(BaseModel):
     t: float = Field(ge=0, description="Seconds from the clip's start")
     angle: float = Field(ge=-3600, le=3600, description="Degrees clockwise (beyond 360 spins round more than once)")
     ease: bool = Field(default=False, description="Ease the turn to the next keyframe (slow start and stop) instead of a constant speed")
-    curve: Literal["", "in", "out", "back"] = Field(default="", description="The move's shape to the next keyframe, over `ease`: in (starts slow), out (ends slow), back (overshoots, then settles); empty = linear or eased")
+    curve: Literal["", "in", "out", "back", "back_small", "back_big"] = Field(default="", description="The move's shape to the next keyframe, over `ease`: in (starts slow), out (ends slow), back (overshoots by about 10%, then settles; back_small about 5%, back_big about 20%); empty = linear or eased")
 
     def shape(self) -> str:
         """The move's curve: in, out, back, smooth (eased) or linear."""
@@ -128,7 +128,7 @@ class Keyframe(BaseModel):
     x: float = Field(default=0.0, ge=-2, le=2, description="Horizontal offset, fraction of canvas width")
     y: float = Field(default=0.0, ge=-2, le=2, description="Vertical offset, fraction of canvas height")
     ease: bool = Field(default=False, description="Ease the move to the next keyframe (slow start and stop) instead of a constant speed")
-    curve: Literal["", "in", "out", "back"] = Field(default="", description="The move's shape to the next keyframe, over `ease`: in (starts slow), out (ends slow), back (overshoots, then settles); empty = linear or eased")
+    curve: Literal["", "in", "out", "back", "back_small", "back_big"] = Field(default="", description="The move's shape to the next keyframe, over `ease`: in (starts slow), out (ends slow), back (overshoots by about 10%, then settles; back_small about 5%, back_big about 20%); empty = linear or eased")
 
     def shape(self) -> str:
         """The move's curve: in, out, back, smooth (eased) or linear."""

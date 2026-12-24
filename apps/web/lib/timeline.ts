@@ -25,7 +25,7 @@ export type TextSpec = { content: string; size: number; color: string; position:
 export type TextAlign = "center" | "left" | "right";
 export const MAX_SPACED_LETTERS = 120;
 /** A keyframe move's shape: "in" starts slow, "out" ends slow, "back" overshoots and settles; unset = linear, or smooth with `ease`. */
-export type Curve = "" | "in" | "out" | "back";
+export type Curve = "" | "in" | "out" | "back" | "back_small" | "back_big";
 export type SpinKey = { t: number; angle: number; ease?: boolean; curve?: Curve };
 
 /** The words of a title's text that the highlight counts (anything between spaces). */
@@ -366,6 +366,8 @@ export function normalize(doc: Partial<Timeline> | null | undefined): Timeline {
     ...c, start: num(c.start, 0), duration: num(c.duration, 0), in_point: num(c.in_point, 0),
     speed: num(c.speed, 1) > 0 ? num(c.speed, 1) : 1, volume: num(c.volume, 1), muted: !!c.muted, asset_id: c.asset_id ?? "",
     ...(c.text ? { text: withTextDefaults(c.text) } : {}),
+    // keyframes too: a key saved with only some settings (the server reads the rest as opacity 1, scale 1, x 0, y 0)
+    ...(Array.isArray(c.keys) ? { keys: c.keys.map(k => ({ ...k, t: num(k.t, 0), opacity: num(k.opacity, 1), scale: num(k.scale, 1), x: num(k.x, 0), y: num(k.y, 0) })) } : {}),
   })) }));
   return { ...emptyTimeline(), ...doc, tracks, version: 1 } as Timeline;
 }
@@ -631,11 +633,14 @@ const smooth = (u: number) => u * u * (3 - 2 * u);
 export const shapeOf = (k: { ease?: boolean; curve?: Curve }) => k.curve || (k.ease ? "smooth" : "linear");
 /** How far along (0..1, "back" passes 1) a move is at u, for each shape (the export's CURVES). */
 export function curveAt(shape: string, u: number): number {
-  return shape === "smooth" ? smooth(u) : shape === "in" ? u ** 3 : shape === "out" ? 1 - (1 - u) ** 3
-    : shape === "back" ? 1 + 2.70158 * (u - 1) ** 3 + 1.70158 * (u - 1) ** 2 : u;
+  const s = BACK[shape];
+  if (s !== undefined) return 1 + (s + 1) * (u - 1) ** 3 + s * (u - 1) ** 2;
+  return shape === "smooth" ? smooth(u) : shape === "in" ? u ** 3 : shape === "out" ? 1 - (1 - u) ** 3 : u;
 }
+/** Each overshoot's "ease out back" constant: about 10%, 5% and 20% past the target (the export's BACK). */
+const BACK: Record<string, number> = { back: 1.70158, back_small: 1.1653, back_big: 2.59239 };
 /** The move-shape choices, as the panels list them. */
-export const CURVE_CHOICES: [string, string][] = [["linear", "Steady"], ["smooth", "Smooth"], ["in", "Speed up"], ["out", "Slow down"], ["back", "Overshoot"]];
+export const CURVE_CHOICES: [string, string][] = [["linear", "Steady"], ["smooth", "Smooth"], ["in", "Speed up"], ["out", "Slow down"], ["back_small", "Overshoot a little"], ["back", "Overshoot"], ["back_big", "Overshoot a lot"]];
 /** The keyframe fields for a chosen shape (smooth keeps the older `ease` switch, so older saves read the same). */
 export const curveFields = (shape: string): { ease?: boolean; curve?: Curve } =>
   shape === "smooth" ? { ease: true, curve: undefined } : { ease: undefined, curve: shape === "linear" ? undefined : shape as Curve };

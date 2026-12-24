@@ -1081,6 +1081,17 @@ test("keyframe curves: speed up, slow down and overshoot, the same maths as the 
   assert.equal(T.spinAt({ content: "x", size: 1, color: "#fff", position: "center", box: false, spin: [{ t: 0, angle: 0, curve: "in" }, { t: 2, angle: 80 }] }, 1), 10, "turns use the curves too");
 });
 
+test("overshoot comes a little, as usual or a lot: about 5%, 10% and 20% past, matching the exporter", () => {
+  for (const [shape, peak] of [["back_small", 1.05], ["back", 1.1], ["back_big", 1.2]] as const) {
+    const top = Math.max(...Array.from({ length: 1001 }, (_, i) => T.curveAt(shape, i / 1000)));
+    assert.ok(Math.abs(top - peak) < 0.003, `${shape}: ${top}`);
+    assert.ok(Math.abs(T.curveAt(shape, 1) - 1) < 1e-9);
+  }
+  assert.deepEqual(T.CURVE_CHOICES.map(c => c[0]), ["linear", "smooth", "in", "out", "back_small", "back", "back_big"]);
+  assert.deepEqual(T.curveFields("back_big"), { ease: undefined, curve: "back_big" });
+  assert.equal(T.shapeOf({ curve: "back_small" }), "back_small");
+});
+
 test("eased keyframes start and stop slowly, the same curve as the exporter", () => {
   const k = (t: number, opacity: number, ease?: boolean): T.Keyframe => ({ t, opacity, scale: 1, x: 0, y: 0, ...(ease ? { ease } : {}) });
   const clip = (keys: T.Keyframe[]) => ({ id: "c", asset_id: "a", start: 0, duration: 2, in_point: 0, speed: 1, volume: 1, muted: false, keys });
@@ -1515,4 +1526,12 @@ test("a rising title's box is cut into one tile per word, as the export cuts its
     { x: 0, y: 35, w: 100, h: 30, word: -1 },   // a line with no words stays still
     { x: 0, y: 65, w: 100, h: 35, word: 2 },    // the last line reaches the bottom
   ]);
+});
+
+test("keyframes saved with only some settings get the server's defaults, so the keyframe list can show them", () => {
+  const tl = T.normalize({ tracks: [{ id: "V1", kind: "video", clips: [{ id: "a", asset_id: "x", start: 0, duration: 2, keys: [{ t: 0, x: -0.2 }, { t: 2, scale: 0.6, curve: "back_big" }] }] }] } as never);
+  const keys = tl.tracks[0].clips[0].keys!;
+  assert.deepEqual(keys[0], { t: 0, x: -0.2, opacity: 1, scale: 1, y: 0 });
+  assert.deepEqual(keys[1], { t: 2, scale: 0.6, curve: "back_big", opacity: 1, x: 0, y: 0 });
+  assert.equal(T.normalize({ tracks: [{ id: "V1", kind: "video", clips: [{ id: "a", asset_id: "x", start: 0, duration: 2 }] }] } as never).tracks[0].clips[0].keys, undefined, "no keys: left alone");
 });

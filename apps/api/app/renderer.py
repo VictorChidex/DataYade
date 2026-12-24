@@ -35,13 +35,18 @@ CURVES = {
     "in": "pow({u},3)",                                                         # starts slow, arrives fast
     "out": "(1-pow(1-({u}),3))",                                                # leaves fast, slows to a stop
     "back": "(1+2.70158*pow({u}-1,3)+1.70158*pow({u}-1,2))",                   # past the target by about 10%, then back
+    "back_small": "(1+2.1653*pow({u}-1,3)+1.1653*pow({u}-1,2))",               # about 5% past
+    "back_big": "(1+3.59239*pow({u}-1,3)+2.59239*pow({u}-1,2))",               # about 20% past
 }
+BACK = {"back": 1.70158, "back_small": 1.1653, "back_big": 2.59239}   # each overshoot's "ease out back" constant
 
 
 def curve_at(shape: str, u: float) -> float:
     """The same curves in Python (tests and anything worked out here)."""
-    return {"smooth": u * u * (3 - 2 * u), "in": u ** 3, "out": 1 - (1 - u) ** 3,
-            "back": 1 + 2.70158 * (u - 1) ** 3 + 1.70158 * (u - 1) ** 2}.get(shape, u)
+    if shape in BACK:
+        s = BACK[shape]
+        return 1 + (s + 1) * (u - 1) ** 3 + s * (u - 1) ** 2
+    return {"smooth": u * u * (3 - 2 * u), "in": u ** 3, "out": 1 - (1 - u) ** 3}.get(shape, u)
 
 
 def _interp(points: list[tuple[float, float]], var: str, eases: list | None = None) -> str:

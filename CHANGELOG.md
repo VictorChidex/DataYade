@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.254.0 — Overshoot a little or a lot
+- A keyframe's move can overshoot a little (about 5% past the target), as before (about 10%) or a lot (about 20%), in the editor preview and the export. This works for clip moves and title turns.
+- Fixed: a project whose keyframes were saved with only some settings (possible through the API) made the editor page fail when the clip was selected. The editor now fills the left-out settings as the server does.
+- Timeline: keyframe `curve` also takes `back_small` and `back_big`.
+
 ## 1.253.0 — Tint the blurred backdrop
 - With "Whole picture over a blurred copy", the copy behind the picture can be tinted a colour, from 5% to 100% strength ("no tint" takes it off). The preview shows it too.
 - Timeline: `fx.bg_tint` (`#rrggbb` or empty) and `fx.bg_tint_amount` (0–1, default 0.3).

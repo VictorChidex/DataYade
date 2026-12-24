@@ -63,6 +63,13 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Overshoot a little or a lot (v1.254.0)
+- **How:** `back_small` and `back_big` are "ease out back" curves like `back`, with constants 1.1653 and 2.59239 (worked out so they peak at 1.05 and 1.20). They're in renderer.CURVES and BACK, and in the editor's `curveAt`. The move-shape lists show "Overshoot a little", "Overshoot" and "Overshoot a lot".
+- **Fixed:** `normalize` fills a keyframe's left-out opacity, scale, x and y (1, 1, 0, 0) as the server does. Keyframes written through the API with only `t` and `x` had crashed the editor's keyframe list (`toFixed` of undefined).
+- **Checked:**
+  - Tests: each curve's peak (5/10/20%) in Python and TypeScript. On real exports, the picture's left edge at 70% of the move is where the curve says (326 px small, 340 px big). An unknown curve is refused, and keyframe defaults are filled.
+  - In the browser: the clip panel lists all three. Choosing "Overshoot a lot" saved `back_big`, and the preview at about 1.4 s showed the picture at 24.6% across, past its 20% target.
+
 ## Tint the blurred backdrop (v1.253.0)
 - **How:** `renderer.backdrop_tint` adds `lutrgb` to the 1/8-size backdrop copy after blur and darkness: each channel becomes `val*(1-a) + colour*a`, the same as laying the colour over at opacity a. The preview lays a coloured layer at that opacity over the blurred copy, beneath the picture.
 - **Editor:** "Backdrop tint" colour picker with "no tint", and a "Tint strength" slider once a colour is chosen.

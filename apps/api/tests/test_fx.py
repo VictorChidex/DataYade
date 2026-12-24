@@ -206,6 +206,31 @@ def test_curved_keyframes_speed_up_slow_down_and_overshoot(c, media):
     assert over > settled + 8, "on the way it goes past (about 8% further at 70%: 13 px)"
 
 
+def test_overshoot_comes_in_three_sizes(c, media):
+    from app.renderer import curve_at
+    """back_small, back and back_big pass the target by about 5%, 10% and 20%, and all end on it. On a real export the
+    picture's left edge at 70% of the move sits where the curve says (160 px + 160 px times the curve)."""
+    for shape, peak in (("back_small", 1.05), ("back", 1.1), ("back_big", 1.2)):
+        assert max(curve_at(shape, u / 1000) for u in range(1001)) == pytest.approx(peak, abs=0.003), shape
+        assert curve_at(shape, 1) == pytest.approx(1) and curve_at(shape, 0) == pytest.approx(0)
+    ws = Ws(c, media, 42)
+
+    def left_edge(path, t):
+        raw = subprocess.run([FF, "-v", "error", "-ss", str(t), "-i", str(path), "-frames:v", "1", "-vf", "crop=640:2:0:180",
+                              "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+        return next(x for x in range(640) if raw[3 * x] > 128)
+    seen = {}
+    for shape in ("back_small", "back_big"):
+        f = ws.render([clip(ws.ids["red"], muted=True, keys=[{"t": 0, "scale": 0.5, "x": 0, "curve": shape}, {"t": 2, "scale": 0.5, "x": 0.25}])])
+        seen[shape] = left_edge(f, 1.4)
+        # frame at 1.4 s is the one shown from 1.4 to 1.433: u from 0.7 (the export's frame time)
+        assert seen[shape] == pytest.approx(160 + 160 * curve_at(shape, 0.7), abs=4), (shape, seen[shape])
+        assert left_edge(f, 1.95) == pytest.approx(320, abs=3), "ends on the keyframe"
+    print("left edge at 70%", seen)
+    assert seen["back_big"] > seen["back_small"] + 10
+    ws.render([clip(ws.ids["red"], keys=[{"t": 0, "curve": "back_huge"}, {"t": 1}])], expect=422)
+
+
 def test_reverse_and_freeze(c, media):
     ws = Ws(c, media, 5)
     fwd = ws.render([clip(ws.ids["seq"], muted=True)])
