@@ -8,7 +8,8 @@ import SceneStage, { partsFromRoom } from "@/components/SceneStage";
 import { BASE } from "@/lib/api";
 import { serverNow, syncServerTime } from "@/lib/servertime";
 import { DEFAULT_STAGE, parseStage } from "@/lib/stage";
-import { AudienceQuestion, calendarLinks, ChatMessage, EventInfo, quoteLine, ics, mergeChat, myPicks, toFloat, pickToken, Poll, pollPercents, startsIn, togglePick, zoneAt } from "@/lib/webinar";
+import ChatReactions from "@/components/ChatReactions";
+import { AudienceQuestion, calendarLinks, ChatLikes, ChatMessage, setLikes, withLikes, EventInfo, quoteLine, ics, mergeChat, myPicks, toFloat, pickToken, Poll, pollPercents, startsIn, togglePick, zoneAt } from "@/lib/webinar";
 import Linkified from "@/components/Linkified";
 
 type Watch = { mode: "live"; url: string; token: string; name: string } | { mode: "replay"; src: string; name: string } | { mode: "wait"; status: string; name: string } | { mode: "waitlist"; status: string; name: string; position: number };
@@ -100,8 +101,8 @@ function Chat({ slug, token }: { slug: string; token: string }) {
   const last = useRef(0);
   const box = useRef<HTMLUListElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const load = useCallback(() => call<{ messages: ChatMessage[]; removed: number[]; open: boolean }>(`/events/${slug}/chat?t=${encodeURIComponent(token)}&after=${last.current}`)
-    .then(r => { setOpen(r.open); setMsgs(l => { const n = mergeChat(l, r.messages, r.removed); last.current = n.length ? n[n.length - 1].id : last.current; return n; }); })
+  const load = useCallback(() => call<{ messages: ChatMessage[]; removed: number[]; open: boolean; reactions?: Record<string, ChatLikes> }>(`/events/${slug}/chat?t=${encodeURIComponent(token)}&after=${last.current}`)
+    .then(r => { setOpen(r.open); setMsgs(l => { const n = withLikes(mergeChat(l, r.messages, r.removed), r.reactions); last.current = n.length ? n[n.length - 1].id : last.current; return n; }); })
     .catch(() => {}), [slug, token]);
   useEffect(() => { load(); const t = setInterval(load, 3000); return () => clearInterval(t); }, [load]);
   useEffect(() => {   // stay at the bottom unless they scrolled up to read
@@ -113,6 +114,8 @@ function Chat({ slug, token }: { slug: string; token: string }) {
     try { const m = await call<ChatMessage>(`/events/${slug}/chat`, { method: "POST", body: JSON.stringify({ token, text, ...(replyTo ? { reply_to: replyTo.id } : {}) }) }); setText(""); setReplyTo(null); setMsgs(l => mergeChat(l, [m])); }
     catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
   }
+  const like = (m: ChatMessage, emoji: string) => call<ChatLikes>(`/events/${slug}/chat/${m.id}/react`, { method: "POST", body: JSON.stringify({ token, emoji }) })
+    .then(l => setMsgs(x => setLikes(x, m.id, l))).catch(x => setErr((x as Error).message));
   if (!open && !msgs.length) return null;
   return (
     <section className="space-y-2 rounded-lg border border-line bg-panel p-4 text-sm" data-testid="chat">
@@ -121,7 +124,8 @@ function Chat({ slug, token }: { slug: string; token: string }) {
         {msgs.map(m => <li key={m.id} data-testid="chat-message" className="group">{m.reply_to && <span className="block truncate border-l-2 border-line pl-1.5 text-xs text-mute" data-testid="chat-quote">↪ {quoteLine(m.reply_to)}</span>}
           <span className={`mr-1 font-medium ${m.host ? "text-accent" : ""}`}>{m.mine ? "You" : m.name}{m.host ? " (host)" : ""}</span><Linkified text={m.text} />
           {open && !m.mine && <button className="ml-2 text-xs text-mute underline opacity-60 hover:opacity-100 group-hover:opacity-100" aria-label={`Reply to ${m.name}`}
-            onClick={() => { setReplyTo(m); input.current?.focus(); }}>Reply</button>}</li>)}
+            onClick={() => { setReplyTo(m); input.current?.focus(); }}>Reply</button>}
+          <ChatReactions likes={m.reactions} can={open} name={m.mine ? "your message" : m.name} onToggle={e => like(m, e)} /></li>)}
         {!msgs.length && <li className="text-xs text-mute">Say hello.</li>}
       </ul>
       {open && replyTo && <p className="flex items-center gap-2 text-xs text-mute" data-testid="replying-to">

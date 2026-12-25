@@ -149,3 +149,15 @@ test("a chat reply shows a short line about what it answers", async () => {
   assert.equal(quoteLine({ id: 3, name: "Ann", text: "word ".repeat(20) }), `Ann: ${"word ".repeat(12).trimEnd()}…`, "long ones are cut to 60 characters");
   assert.equal(quoteLine({ id: 4, gone: true }), "a removed message");
 });
+
+test("chat reactions: each poll's counts go onto the messages", async () => {
+  const { withLikes, setLikes } = await import("./webinar.ts");
+  const msg = (id: number, reactions?: { counts: Record<string, number>; mine: string[] }) => ({ id, name: "A", text: "t", host: false, created_at: "", ...(reactions ? { reactions } : {}) });
+  const one = { counts: { "👍": 2 }, mine: ["👍"] };
+  const l = withLikes([msg(1, { counts: { "🎉": 1 }, mine: [] }), msg(2), msg(3)], { "2": one });
+  assert.deepEqual(l.map(m => m.reactions), [undefined, one, undefined], "a message left out of the poll has none any more");
+  const many = Array.from({ length: 205 }, (_, i) => msg(i + 1, i === 0 ? one : undefined));
+  assert.deepEqual(withLikes(many, {})[0].reactions, one, "older than the newest 200: kept as it was");
+  assert.deepEqual(setLikes(l, 2, { counts: {}, mine: [] })[1].reactions, undefined);
+  assert.deepEqual(setLikes(l, 3, one)[2].reactions, one);
+});

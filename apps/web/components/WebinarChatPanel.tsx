@@ -2,7 +2,8 @@
 // Studio (host side): the audience chat of the webinar on this studio. Read along, reply as yourself, hide messages.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
-import { ChatMessage, mergeChat, quoteLine, reactionStrip } from "@/lib/webinar";
+import ChatReactions from "@/components/ChatReactions";
+import { ChatLikes, ChatMessage, mergeChat, quoteLine, reactionStrip, setLikes, withLikes } from "@/lib/webinar";
 import Linkified from "@/components/Linkified";
 
 type Web = { id: string; title: string; status: "scheduled" | "live" | "ended"; starts_at: string };
@@ -22,8 +23,8 @@ export default function WebinarChatPanel({ ws, studio }: { ws: string; studio: s
   }, [ws, studio]);
   const base = web ? `/workspaces/${ws}/webinars/${web.id}/chat` : "";
   useEffect(() => { last.current = 0; setMsgs([]); }, [base]);
-  const load = useCallback(() => { if (base) api<{ messages: ChatMessage[] }>(`${base}?after=${last.current}`).then(r => setMsgs(l => {
-    const n = mergeChat(l, r.messages); last.current = n.length ? n[n.length - 1].id : last.current; return n; })).catch(e => setErr(e.message)); }, [base]);
+  const load = useCallback(() => { if (base) api<{ messages: ChatMessage[]; reactions?: Record<string, ChatLikes> }>(`${base}?after=${last.current}`).then(r => setMsgs(l => {
+    const n = withLikes(mergeChat(l, r.messages), r.reactions); last.current = n.length ? n[n.length - 1].id : last.current; return n; })).catch(e => setErr(e.message)); }, [base]);
   useEffect(() => { load(); const t = setInterval(load, 3000); return () => clearInterval(t); }, [load]);
 
   useEffect(() => {   // how the audience is reacting: totals, with the last few seconds' taps highlighted
@@ -43,6 +44,8 @@ export default function WebinarChatPanel({ ws, studio }: { ws: string; studio: s
   }
   const hide = (m: ChatMessage, hidden: boolean) => api<ChatMessage>(`${base}/${m.id}`, { method: "PATCH", body: JSON.stringify({ hidden }) })
     .then(n => setMsgs(l => l.map(x => x.id === n.id ? n : x))).catch(e => setErr(e.message));
+  const like = (m: ChatMessage, emoji: string) => api<ChatLikes>(`${base}/${m.id}/react`, { method: "POST", body: JSON.stringify({ emoji }) })
+    .then(l => setMsgs(x => setLikes(x, m.id, l))).catch(e => setErr(e.message));
   return (
     <section className="space-y-2 border-t border-line pt-3 text-sm" data-testid="webinar-chat">
       <div className="flex items-center gap-2"><h3 className="font-medium">Audience chat</h3><span className="text-xs text-mute">{web.title} · live</span></div>
@@ -51,8 +54,9 @@ export default function WebinarChatPanel({ ws, studio }: { ws: string; studio: s
           {r.emoji} {r.total}{r.recent ? ` +${r.recent}` : ""}</span>) : <span className="text-mute">No reactions yet.</span>}
       </div>
       <ul className="max-h-60 space-y-1 overflow-y-auto">
-        {msgs.map(m => <li key={m.id} className={`flex gap-2 ${m.hidden ? "opacity-50 line-through" : ""}`}>
-          <span className="min-w-0 flex-1">{m.reply_to && <span className="block truncate border-l-2 border-line pl-1.5 text-xs text-mute" data-testid="chat-quote">↪ {quoteLine(m.reply_to)}</span>}<span className={`mr-1 font-medium ${m.host ? "text-accent" : ""}`}>{m.name}</span><Linkified text={m.text} /></span>
+        {msgs.map(m => <li key={m.id} className={`group flex gap-2 ${m.hidden ? "opacity-50 line-through" : ""}`}>
+          <span className="min-w-0 flex-1">{m.reply_to && <span className="block truncate border-l-2 border-line pl-1.5 text-xs text-mute" data-testid="chat-quote">↪ {quoteLine(m.reply_to)}</span>}<span className={`mr-1 font-medium ${m.host ? "text-accent" : ""}`}>{m.name}</span><Linkified text={m.text} />
+            <ChatReactions likes={m.reactions} can={!m.hidden} name={m.name} onToggle={e => like(m, e)} /></span>
           {!m.hidden && <button className="text-xs text-mute underline" aria-label={`Reply to ${m.name}`} onClick={() => setReplyTo(m)}>Reply</button>}
           {!m.host && <button className="text-xs text-mute underline" onClick={() => hide(m, !m.hidden)}>{m.hidden ? "Show" : "Hide"}</button>}
         </li>)}

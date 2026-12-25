@@ -732,9 +732,30 @@ def _quotes(db, msgs: list[WebinarChat]) -> dict[int, WebinarChat]:
     return {q.id: q for q in db.scalars(select(WebinarChat).where(WebinarChat.id.in_(ids)))} if ids else {}
 
 
+CHAT_EMOJI = ("👍", "❤️", "😂", "🎉", "👀")
+REACTED_SCAN = 200   # each chat poll carries the current reactions of the newest this many messages
+
+
+def _likes(m: WebinarChat, voter: str) -> dict:
+    """{"counts": {emoji: n}, "mine": [emoji]} for a message (counts in CHAT_EMOJI order, empty ones left out)."""
+    r = m.reactions or {}
+    return {"counts": {e: len(r[e]) for e in CHAT_EMOJI if r.get(e)}, "mine": [e for e in CHAT_EMOJI if voter and voter in r.get(e, [])]}
+
+
+def _reacted(db, w: Webinar, voter: str, with_hidden: bool) -> dict[str, dict]:
+    """The reactions of recent messages that have any, by message id: pages only fetch new messages, so the counts
+    of older ones come along with every poll."""
+    q = select(WebinarChat).where(WebinarChat.webinar_id == w.id)
+    if not with_hidden:
+        q = q.where(WebinarChat.hidden.is_(False))
+    return {str(m.id): _likes(m, voter) for m in db.scalars(q.order_by(WebinarChat.id.desc()).limit(REACTED_SCAN)) if m.reactions}
+
+
 def _c_out(m: WebinarChat, me: str = "", host: bool = False, words: list[str] | None = None,
-           quotes: dict[int, WebinarChat] | None = None) -> dict:
+           quotes: dict[int, WebinarChat] | None = None, voter: str = "") -> dict:
     o = {"id": m.id, "name": m.name, "text": mask_words(m.text, words or []), "host": bool(m.user_id), "created_at": _aware(m.created_at).isoformat()}
+    if m.reactions:
+        o["reactions"] = _likes(m, voter or me)
     if m.reply_to:   # a short quote of what it answers; one the host hid shows only that it's gone
         q = (quotes or {}).get(m.reply_to)
         o["reply_to"] = ({"id": m.reply_to, "gone": True} if not q or (q.hidden and not host)
@@ -785,7 +806,7 @@ def public_chat(slug: str, t: str, after: int = 0, db: Session = Depends(get_db)
     msgs = _chat(db, w, after, False)
     quotes = _quotes(db, msgs)
     return {"messages": [_c_out(m, r.id, words=w.chat_words, quotes=quotes) for m in msgs], "removed": list(removed),
-            "open": w.status == "live" and not r.waitlisted}
+            "open": w.status == "live" and not r.waitlisted, "reactions": _reacted(db, w, r.id, False)}
 
 
 @public.post("/{slug}/chat", status_code=201)
@@ -806,7 +827,8 @@ def host_chat(workspace_id: str, webinar_id: str, after: int = 0, user: User = D
     w = _get(db, user, workspace_id, webinar_id, "editor")
     msgs = _chat(db, w, after, True)
     quotes = _quotes(db, msgs)
-    return {"messages": [_c_out(m, host=True, words=w.chat_words, quotes=quotes) for m in msgs]}
+    me = "u:" + user.id
+    return {"messages": [_c_out(m, host=True, words=w.chat_words, quotes=quotes, voter=me) for m in msgs], "reactions": _reacted(db, w, me, True)}
 
 
 class HostChatIn(BaseModel):
@@ -838,6 +860,49 @@ def moderate_chat(workspace_id: str, webinar_id: str, message_id: int, body: Cha
     m.hidden = body.hidden
     db.commit()
     return _c_out(m, host=True, words=w.chat_words, quotes=_quotes(db, [m]))
+
+
+def _toggle(db, w: Webinar, message_id: int, emoji: str, voter: str) -> WebinarChat:
+    """Add this person's emoji to a message, or take it off again."""
+    if emoji not in CHAT_EMOJI:
+        raise HTTPException(422, f"React with one of {' '.join(CHAT_EMOJI)}")
+    m = db.get(WebinarChat, message_id)
+    if not m or m.webinar_id != w.id or (m.hidden and not voter.startswith("u:")):
+        raise HTTPException(404, "That message is no longer in the chat")
+    r = {k: list(v) for k, v in (m.reactions or {}).items()}
+    who = r.setdefault(emoji, [])
+    who.remove(voter) if voter in who else who.append(voter)
+    m.reactions = {k: v for k, v in r.items() if v}
+    db.commit()
+    return m
+
+
+class ChatReactIn(BaseModel):
+    token: str = Field(min_length=10, max_length=80)
+    emoji: str = Field(max_length=8)
+
+
+@public.post("/{slug}/chat/{message_id}/react")
+def react_chat(slug: str, message_id: int, body: ChatReactIn, db: Session = Depends(get_db)):
+    """A viewer's emoji on a message (sending the same one again takes it off); open while the event is live."""
+    w = _event(db, slug)
+    r = _registration(db, w, body.token)
+    if w.status != "live" or r.waitlisted:
+        raise HTTPException(409, "The chat is open while the event is live")
+    ratelimit.hit(f"webinar-chat-react:{r.id}", 20, 30, "You're reacting quickly; wait a moment")
+    return _likes(_toggle(db, w, message_id, body.emoji, r.id), r.id)
+
+
+class HostReactIn(BaseModel):
+    emoji: str = Field(max_length=8)
+
+
+@router.post("/{webinar_id}/chat/{message_id}/react")
+def host_react_chat(workspace_id: str, webinar_id: str, message_id: int, body: HostReactIn, user: User = Depends(current_user),
+                    db: Session = Depends(get_db)):
+    w = _get(db, user, workspace_id, webinar_id, "editor")
+    ratelimit.hit(f"webinar-chat-react-host:{user.id}", 40, 30)
+    return _likes(_toggle(db, w, message_id, body.emoji, "u:" + user.id), "u:" + user.id)
 
 
 # ---------------------------------------------------------------- reactions

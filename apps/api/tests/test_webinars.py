@@ -544,6 +544,33 @@ def test_chat_replies(c, monkeypatch):  # noqa: F811
     assert c.post(pub + "/chat", json={"token": t, "text": "?", "reply_to": q["id"]}).status_code == 422, "no replies to a hidden message"
 
 
+def test_chat_message_reactions(c, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(mailer, "send", lambda *a: None)
+    h, w, s, _ = setup(c, "web14x@x.com")
+    ev, url = make(c, h, w, s)
+    pub = f"/api/v1/events/{ev['slug']}"
+    a, b = (c.post(pub + "/register", json={"name": n, "email": f"{n.split()[0].lower()}14x@example.com"}).json()["token"] for n in ("Ann Lee", "Bo Wu"))
+    c.patch(url, headers=h, json={"status": "live"})
+    m = c.post(pub + "/chat", json={"token": a, "text": "Great tip"}).json()
+    react = lambda t, e, mid=m["id"]: c.post(f"{pub}/chat/{mid}/react", json={"token": t, "emoji": e})  # noqa: E731
+    assert react(a, "👍").json() == {"counts": {"👍": 1}, "mine": ["👍"]}
+    assert react(b, "👍").json() == {"counts": {"👍": 2}, "mine": ["👍"]}
+    assert react(b, "🎉").json() == {"counts": {"👍": 2, "🎉": 1}, "mine": ["👍", "🎉"]}
+    assert react(b, "👍").json() == {"counts": {"👍": 1, "🎉": 1}, "mine": ["🎉"]}, "the same emoji again takes it off"
+    assert react(a, "💩").status_code == 422 and react(a, "👍", 999999).status_code == 404
+    h_r = c.post(f"{url}/chat/{m['id']}/react", headers=h, json={"emoji": "❤️"}).json()
+    assert h_r == {"counts": {"👍": 1, "❤️": 1, "🎉": 1}, "mine": ["❤️"]}
+    # a page that already has the message gets the counts with each poll, without asking for old messages again
+    later = c.get(pub + f"/chat?t={a}&after={m['id']}").json()
+    assert later["messages"] == [] and later["reactions"] == {str(m["id"]): {"counts": {"👍": 1, "❤️": 1, "🎉": 1}, "mine": ["👍"]}}
+    assert c.get(pub + f"/chat?t={b}").json()["messages"][0]["reactions"]["mine"] == ["🎉"]
+    assert c.get(url + "/chat", headers=h).json()["reactions"][str(m["id"])]["mine"] == ["❤️"]
+    c.patch(f"{url}/chat/{m['id']}", headers=h, json={"hidden": True})
+    assert c.get(pub + f"/chat?t={a}").json()["reactions"] == {} and react(a, "😂").status_code == 404, "hidden: nothing to react to"
+    c.patch(url, headers=h, json={"status": "ended"})
+    assert react(a, "👍").status_code == 409
+
+
 def test_chat(c, monkeypatch):  # noqa: F811
     monkeypatch.setattr(mailer, "send", lambda *a: None)
     h, w, s, _ = setup(c, "web14@x.com")
@@ -552,7 +579,7 @@ def test_chat(c, monkeypatch):  # noqa: F811
     a, b = (c.post(pub + "/register", json={"name": n, "email": f"{n.split()[0].lower()}14@example.com"}).json()["token"] for n in ("Ann Lee", "Bo Wu"))
     say = lambda t, text: c.post(pub + "/chat", json={"token": t, "text": text})  # noqa: E731
     assert say(a, "hi").status_code == 409                       # not live yet
-    assert c.get(pub + f"/chat?t={a}").json() == {"messages": [], "removed": [], "open": False}
+    assert c.get(pub + f"/chat?t={a}").json() == {"messages": [], "removed": [], "open": False, "reactions": {}}
     c.patch(url, headers=h, json={"status": "live"})
     m1 = say(a, "  Hello   from Ann ").json()
     assert m1["name"] == "Ann" and m1["text"] == "Hello from Ann" and m1["mine"] and not m1["host"]

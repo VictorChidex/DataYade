@@ -267,6 +267,7 @@ class WebinarChat(Base):
     text: Mapped[str] = mapped_column(String(300))
     hidden: Mapped[bool] = mapped_column(default=False)   # removed by the host
     reply_to: Mapped[int | None] = mapped_column(Integer, nullable=True)   # the message of the same webinar it answers
+    reactions: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")   # emoji -> who reacted (registration id, or "u:" + user id)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 

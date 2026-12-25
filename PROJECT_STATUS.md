@@ -63,6 +63,21 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Reactions on webinar chat messages (v1.272.0)
+- **How:**
+  - `webinar_chat.reactions` holds each emoji with who reacted (migration 0050). Sending the same emoji again takes it off.
+  - Chat polls only fetch new messages, so every chat list also returns `reactions` for the newest 200 messages that have any; `withLikes` puts them onto the messages on the page.
+  - The shared `ChatReactions` component is used on the event page and in the studio host chat panel. Hidden messages can't take reactions from viewers.
+- **Checked:**
+  - API test: counts and "mine" for two viewers and the host; a repeat takes it off; an unknown emoji gives 422 and an unknown message 404. A later poll with no new messages still carries the counts. A hidden message drops out and refuses reactions, and an ended event refuses them (409).
+  - Web test: `withLikes` and `setLikes`.
+  - In the browser, on a scratch live webinar:
+    - The event page showed the host's message with ❤️ 1; ☺+ → 👍 added "👍 1, yours" (server counts 👍 1, ❤️ 1).
+    - A 🎉 added by the host through the API appeared within one poll, with no new message.
+    - Tapping my 👍 chip took it off.
+    - The scratch webinar was deleted afterwards.
+- Full API suite: 522 passed.
+
 ## Exports can need approval (v1.271.0)
 - **How:**
   - `workspaces.require_approval` (migration 0049), set through PATCH settings by owners and admins.

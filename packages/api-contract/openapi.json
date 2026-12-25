@@ -371,6 +371,27 @@
     "title": "ChatPatch",
     "type": "object"
    },
+   "ChatReactIn": {
+    "properties": {
+     "emoji": {
+      "maxLength": 8,
+      "title": "Emoji",
+      "type": "string"
+     },
+     "token": {
+      "maxLength": 80,
+      "minLength": 10,
+      "title": "Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "token",
+     "emoji"
+    ],
+    "title": "ChatReactIn",
+    "type": "object"
+   },
    "CleanIn": {
     "properties": {
      "asset_id": {
@@ -824,6 +845,20 @@
      "text"
     ],
     "title": "HostChatIn",
+    "type": "object"
+   },
+   "HostReactIn": {
+    "properties": {
+     "emoji": {
+      "maxLength": 8,
+      "title": "Emoji",
+      "type": "string"
+     }
+    },
+    "required": [
+     "emoji"
+    ],
+    "title": "HostReactIn",
     "type": "object"
    },
    "ImageIn": {
@@ -5304,6 +5339,66 @@
      }
     },
     "summary": "Send Chat",
+    "tags": [
+     "webinars"
+    ]
+   }
+  },
+  "/api/v1/events/{slug}/chat/{message_id}/react": {
+   "post": {
+    "description": "A viewer's emoji on a message (sending the same one again takes it off); open while the event is live.",
+    "operationId": "react_chat_api_v1_events__slug__chat__message_id__react_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "slug",
+      "required": true,
+      "schema": {
+       "title": "Slug",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "message_id",
+      "required": true,
+      "schema": {
+       "title": "Message Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChatReactIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "React Chat",
     "tags": [
      "webinars"
     ]
@@ -15726,6 +15821,84 @@
      }
     },
     "summary": "Moderate Chat",
+    "tags": [
+     "webinars"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{workspace_id}/webinars/{webinar_id}/chat/{message_id}/react": {
+   "post": {
+    "operationId": "host_react_chat_api_v1_workspaces__workspace_id__webinars__webinar_id__chat__message_id__react_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "webinar_id",
+      "required": true,
+      "schema": {
+       "title": "Webinar Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "message_id",
+      "required": true,
+      "schema": {
+       "title": "Message Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HostReactIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Host React Chat",
     "tags": [
      "webinars"
     ]

@@ -139,7 +139,27 @@ export function bannerStillMine(banner: { visible: boolean; text: string }, writ
 
 /** What a reply answers: a short quote (the first 80 characters), or only that it's gone (the host hid it). */
 export type ChatQuote = { id: number; gone?: boolean; name?: string; host?: boolean; text?: string };
-export type ChatMessage = { id: number; name: string; text: string; host: boolean; created_at: string; mine?: boolean; hidden?: boolean; reply_to?: ChatQuote };
+/** A message's emoji reactions: how many of each, and which ones are this person's. */
+export type ChatLikes = { counts: Record<string, number>; mine: string[] };
+export type ChatMessage = { id: number; name: string; text: string; host: boolean; created_at: string; mine?: boolean; hidden?: boolean; reply_to?: ChatQuote; reactions?: ChatLikes };
+export const CHAT_EMOJI = ["👍", "❤️", "😂", "🎉", "👀"];
+export const REACTED_SCAN = 200;   // the server sends the reactions of this many newest messages with each poll
+
+/** Puts the reactions that came with a poll onto the messages. The newest REACTED_SCAN messages missing from `likes`
+ * have none (any they had were taken off); older ones keep what they had. */
+export function withLikes(list: ChatMessage[], likes: Record<string, ChatLikes> = {}): ChatMessage[] {
+  const from = list.length - REACTED_SCAN;
+  return list.map((m, i) => {
+    const l = likes[String(m.id)];
+    if (l) return { ...m, reactions: l };
+    if (i >= from && m.reactions) { const { reactions: _, ...rest } = m; return rest; }
+    return m;
+  });
+}
+
+/** One message's reactions changed (from the answer to a tap). */
+export const setLikes = (list: ChatMessage[], id: number, l: ChatLikes): ChatMessage[] =>
+  list.map(m => m.id !== id ? m : Object.keys(l.counts).length ? { ...m, reactions: l } : (({ reactions: _, ...rest }) => rest)(m));
 
 /** The line shown above a reply: "Ann: How do I export a short…", "Sam (host): …", or "a removed message". */
 export function quoteLine(q: ChatQuote): string {

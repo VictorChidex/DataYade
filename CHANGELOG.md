@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.272.0 — Reactions on webinar chat messages
+- Viewers and the host can react to a chat message with 👍 ❤️ 😂 🎉 or 👀 (☺+ opens the picker). Each emoji used shows as a chip with its count, highlighted when it's yours; tapping the chip takes yours off.
+- Counts reach other open pages with the next chat refresh (every 3 s), including on messages they already have.
+- API: POST `/events/{slug}/chat/{id}/react` (viewer, with the token) and `/workspaces/{ws}/webinars/{id}/chat/{mid}/react` (host side). Chat lists now carry `reactions` for the newest 200 messages. Migration 0050.
+
 ## 1.271.0 — Exports can need approval
 - Owners and admins can tick "Exports need approval" on the dashboard. A project then exports only once it has been approved as it is now; an edit after approval needs a new approval.
 - Project cards show "🔒 Needs approval to export" until then. An export started anyway is refused with a message saying what to do ("Ask for review…" or "edited after it was approved…").
