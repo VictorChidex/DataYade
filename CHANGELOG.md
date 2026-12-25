@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.272.1 — The word filter covers audience questions
+- A webinar's blocked words are now masked in audience questions as well as the chat: for viewers, in the host's panel and so on screen when a question is shown, and in questions asked before the word was added. The dashboard button is now called "Word filter".
+
 ## 1.272.0 — Reactions on webinar chat messages
 - Viewers and the host can react to a chat message with 👍 ❤️ 😂 🎉 or 👀 (☺+ opens the picker). Each emoji used shows as a chip with its count, highlighted when it's yours; tapping the chip takes yours off.
 - Counts reach other open pages with the next chat refresh (every 3 s), including on messages they already have.

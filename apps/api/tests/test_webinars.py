@@ -516,6 +516,23 @@ def test_chat_word_filter(c, monkeypatch):  # noqa: F811
     assert c.get(pub + f"/chat?t={t}").json()["messages"][0]["text"] == "Darn, this class is classic", "the stored message is unchanged"
 
 
+def test_word_filter_covers_questions(c, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(mailer, "send", lambda *a: None)
+    h, w, s, _ = setup(c, "web14wq@x.com")
+    ev, url = make(c, h, w, s)
+    pub = f"/api/v1/events/{ev['slug']}"
+    t = c.post(pub + "/register", json={"name": "Ann", "email": "ann14wq@example.com"}).json()["token"]
+    early = c.post(pub + "/questions", json={"token": t, "text": "Is the darn export slow?"}).json()
+    assert early["text"] == "Is the darn export slow?"
+    c.patch(url, headers=h, json={"chat_words": ["darn", "buy now"]})
+    assert c.get(pub + f"/questions?t={t}").json()["questions"][0]["text"] == "Is the **** export slow?", "earlier questions too"
+    assert c.post(pub + "/questions", json={"token": t, "text": "Buy  now?"}).json()["text"] == "*******?"
+    host = [q["text"] for q in c.get(url + "/questions", headers=h).json()["questions"]]
+    assert sorted(host) == ["*******?", "Is the **** export slow?"], "the host's list too, so a question put on screen is masked"
+    c.patch(url, headers=h, json={"chat_words": []})
+    assert c.get(pub + f"/questions?t={t}").json()["questions"][0]["text"] == "Is the darn export slow?", "stored as asked"
+
+
 def test_chat_replies(c, monkeypatch):  # noqa: F811
     monkeypatch.setattr(mailer, "send", lambda *a: None)
     h, w, s, _ = setup(c, "web14r@x.com")

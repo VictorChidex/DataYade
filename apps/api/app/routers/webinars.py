@@ -467,8 +467,10 @@ def _first(name: str) -> str:
     return (name.split() or [""])[0][:40]
 
 
-def _q_out(q: WebinarQuestion, names: dict, me: str = "", host: bool = False) -> dict:
-    o = {"id": q.id, "text": q.text, "status": q.status, "votes": len(q.votes or []), "created_at": _aware(q.created_at).isoformat(),
+def _q_out(q: WebinarQuestion, names: dict, me: str = "", host: bool = False, words: list[str] | None = None) -> dict:
+    """`words`: the webinar's blocked words, masked here as in the chat (the host's list too, so a question put on
+    screen from the host's panel shows them masked)."""
+    o = {"id": q.id, "text": mask_words(q.text, words or []), "status": q.status, "votes": len(q.votes or []), "created_at": _aware(q.created_at).isoformat(),
          "name": names.get(q.registration_id, "") if host else _first(names.get(q.registration_id, ""))}
     if me:
         o["mine"], o["voted"] = q.registration_id == me, me in (q.votes or [])
@@ -497,7 +499,7 @@ def public_questions(slug: str, t: str, db: Session = Depends(get_db)):
     w = _event(db, slug)
     r = _registration(db, w, t)
     rows, names = _questions(db, w, with_hidden=False)
-    return {"questions": [_q_out(q, names, r.id) for q in rows], "can_ask": w.status != "ended"}
+    return {"questions": [_q_out(q, names, r.id, words=w.chat_words) for q in rows], "can_ask": w.status != "ended"}
 
 
 @public.post("/{slug}/questions", status_code=201)
@@ -516,7 +518,7 @@ def ask(slug: str, body: AskIn, db: Session = Depends(get_db)):
     q = WebinarQuestion(webinar_id=w.id, registration_id=r.id, text=text[:500], votes=[])
     db.add(q)
     db.commit()
-    return _q_out(q, {r.id: r.name}, r.id)
+    return _q_out(q, {r.id: r.name}, r.id, words=w.chat_words)
 
 
 class VoteIn(BaseModel):
@@ -542,7 +544,7 @@ def host_questions(workspace_id: str, webinar_id: str, user: User = Depends(curr
     """Every question, hidden ones too, with full names: for the host and co-workers in the workspace."""
     w = _get(db, user, workspace_id, webinar_id, "editor")
     rows, names = _questions(db, w, with_hidden=True)
-    return {"questions": [_q_out(q, names, host=True) for q in rows]}
+    return {"questions": [_q_out(q, names, host=True, words=w.chat_words) for q in rows]}
 
 
 class QuestionPatch(BaseModel):

@@ -63,6 +63,13 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## The word filter covers audience questions (v1.272.1)
+- **How:** `_q_out` runs `mask_words` with the webinar's `chat_words` in the viewers' list, the answer to asking, and the host's list. The stored text is unchanged.
+- **Checked:**
+  - API test: an earlier question is masked once the word is added; a phrase is masked across spacing; the host's list is masked too; with the filter emptied, the question reads as asked.
+  - In the browser, on a scratch live webinar with "darn" blocked: asking "Why is the darn export slow?" on the event page showed "Why is the **** export slow?", and the host's list had the same. The dashboard button read "Word filter (1)". The scratch webinar was deleted.
+- Full API suite: 523 passed.
+
 ## Reactions on webinar chat messages (v1.272.0)
 - **How:**
   - `webinar_chat.reactions` holds each emoji with who reacted (migration 0050). Sending the same emoji again takes it off.

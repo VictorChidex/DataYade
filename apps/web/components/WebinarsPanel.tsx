@@ -81,14 +81,14 @@ export default function WebinarsPanel({ ws, studios, assets }: { ws: string; stu
                 className="w-full rounded border border-line bg-raised p-1" />
               <div className="flex items-center gap-2"><button className="rounded bg-accent px-2 py-0.5 font-medium text-black">Save</button>
                 <button type="button" className="underline" onClick={() => setWordsFor("")}>Cancel</button>
-                <span className="text-mute">Shown as asterisks in the chat for everyone, whole words in any letter case, in earlier messages too. Up to {MAX_WORDS}.</span></div></form>}
+                <span className="text-mute">Shown as asterisks in the chat and audience questions for everyone (the host too), whole words in any letter case, in earlier ones too. Up to {MAX_WORDS}.</span></div></form>}
             <div className="flex flex-wrap items-center gap-3 text-xs">
               <a href={w.path} target="_blank" rel="noreferrer" className="text-accent underline">Event page</a>
               <button className="underline" onClick={() => copyText(link).then(ok => { if (ok) { setCopied(w.id); setTimeout(() => setCopied(""), 1500); } })}>{copied === w.id ? "Copied" : "Copy link"}</button>
               <button className="underline" aria-expanded={qrFor === w.id} onClick={() => setQrFor(qrFor === w.id ? "" : w.id)}>QR code</button>
-              <button className="underline" aria-expanded={wordsFor === w.id} title="Words and phrases shown as asterisks in this webinar's chat"
+              <button className="underline" aria-expanded={wordsFor === w.id} title="Words and phrases shown as asterisks in this webinar's chat and audience questions"
                 onClick={() => { if (wordsFor === w.id) setWordsFor(""); else { setWordsFor(w.id); setWordsText((w.chat_words ?? []).join(", ")); } }}>
-                Chat word filter{w.chat_words?.length ? ` (${w.chat_words.length})` : ""}</button>
+                Word filter{w.chat_words?.length ? ` (${w.chat_words.length})` : ""}</button>
               {w.status === "scheduled" && <button className="underline" title="Registered people can now watch the studio's stage" onClick={() => patch(w, { status: "live" })}>Open doors (go live)</button>}
               {w.status === "live" && <button className="underline" onClick={() => confirm("End the webinar? Viewers stop getting the live picture.") && patch(w, { status: "ended" })}>End webinar</button>}
               {w.status === "ended" && <button className="underline" onClick={() => patch(w, { status: "scheduled" })}>Reopen</button>}
