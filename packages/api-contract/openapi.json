@@ -1309,6 +1309,16 @@
    },
    "PollIn": {
     "properties": {
+     "correct": {
+      "default": [],
+      "description": "Quiz: the right answers (one unless multi); shown to viewers once the poll closes",
+      "items": {
+       "type": "integer"
+      },
+      "maxItems": 6,
+      "title": "Correct",
+      "type": "array"
+     },
      "multi": {
       "default": false,
       "description": "Viewers may pick more than one answer",
@@ -1340,15 +1350,35 @@
    },
    "PollPatch": {
     "properties": {
+     "correct": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "maxItems": 6,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Quiz answers; [] makes it an ordinary poll",
+      "title": "Correct"
+     },
      "status": {
-      "pattern": "^(draft|open|closed)$",
-      "title": "Status",
-      "type": "string"
+      "anyOf": [
+       {
+        "pattern": "^(draft|open|closed)$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Status"
      }
     },
-    "required": [
-     "status"
-    ],
     "title": "PollPatch",
     "type": "object"
    },

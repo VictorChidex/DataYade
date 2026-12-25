@@ -63,6 +63,18 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Quiz polls (v1.273.0)
+- **How:**
+  - `webinar_polls.correct` (migration 0052).
+  - `_p_out` gives the host `correct` and `right` at all times, and gives viewers `correct` and `got_it` only once the poll is closed. A single-answer poll takes one right answer.
+  - On the web side, `toggleCorrect` and `quizIndexes` handle the host form (blank answer boxes are left out); the event page marks the right answer and says how the viewer did; `pollBanner` adds ✓ for a closed quiz.
+- **Checked:**
+  - API test: two right answers on a single-answer poll and an out-of-range answer are refused. The answer is hidden from viewers while open; once closed, got_it is true for the right voter and false for the other, and right is 1. A multi quiz is stored sorted, and `correct: []` turns it back into a poll.
+  - Web test: the helpers and the banner, which doesn't give the answer away while open.
+  - In the browser, on a scratch live webinar's event page: the quiz showed "Open · quiz" and "the right answer shows when the host closes it". I voted MP3; after the host closed it, H.264 was marked "right answer" in green and the page said "Not this time: the answer was H.264." The host reply had right 0 of 1. The scratch webinar was deleted.
+  - Not opened: the studio host panel, which needs a live server.
+- Full API suite: 524 passed.
+
 ## Cancelled registrations are counted (v1.272.2)
 - **How:** `webinars.cancelled` (migration 0051) goes up by one in the cancel endpoint. The workspace webinar list returns it, and the dashboard's webinar line shows it when it isn't 0.
 - **Checked:**

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.273.0 — Quiz polls
+- When making a poll in the studio, the ✓ next to an answer marks it right (one, or several when viewers can pick more than one), which makes the poll a quiz.
+- While it's open nobody sees the answer. Once the host closes it, viewers see the right answer marked and "You got it right!" or "Not this time: the answer was …". The host's panel shows how many got it right, and the on-screen banner of a closed quiz puts ✓ after the answer.
+- API: polls take `correct`, also changeable with PATCH. Replies carry `quiz`, plus `correct` with `got_it` for viewers once closed and `right` for the host. Migration 0052.
+
 ## 1.272.2 — Cancelled registrations are counted
 - Each webinar on the dashboard now shows how many people cancelled ("· 1 cancelled"), next to registered and waiting. Only the number is kept: who cancelled is still deleted with their registration. Not shown on the public page.
 

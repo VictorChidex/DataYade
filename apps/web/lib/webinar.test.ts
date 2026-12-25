@@ -161,3 +161,15 @@ test("chat reactions: each poll's counts go onto the messages", async () => {
   assert.deepEqual(setLikes(l, 2, { counts: {}, mine: [] })[1].reactions, undefined);
   assert.deepEqual(setLikes(l, 3, one)[2].reactions, one);
 });
+
+test("quiz polls: marking right answers and showing them once closed", async () => {
+  const { toggleCorrect, quizIndexes, pollBanner } = await import("./webinar.ts");
+  assert.deepEqual(toggleCorrect([0], 2, false), [2], "one right answer");
+  assert.deepEqual(toggleCorrect([2], 0, true), [0, 2]);
+  assert.deepEqual(toggleCorrect([0, 2], 2, true), [0]);
+  assert.deepEqual(quizIndexes(["A", "", "C", "D"], [2, 3]), [1, 2], "blank answers are left out");
+  assert.deepEqual(quizIndexes(["A", "", "C"], [1]), [], "a blank answer can't be right");
+  const p = { question: "Which codec?", options: ["H.264", "MP3"], counts: [3, 1], correct: [0] };
+  assert.equal(pollBanner({ ...p, status: "open" }), "Poll: Which codec? · H.264 75% · MP3 25%", "not given away while open");
+  assert.equal(pollBanner({ ...p, status: "closed" }), "Quiz: Which codec? · H.264 ✓ 75% · MP3 25%");
+});

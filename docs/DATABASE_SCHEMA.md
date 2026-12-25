@@ -382,6 +382,7 @@ Multiple-choice polls the host puts to a webinar's audience (migration 0027). De
 | options | json | no | 2 to 6 different answers, up to 80 characters each |
 | status | string(8) | no | draft (only the host sees it), open (viewers vote) or closed (results for everyone) |
 | multi | boolean | no | viewers may pick several answers (migration 0046; default false) |
+| correct | JSON | no | quiz: the right answers' indexes, [] for an ordinary poll; viewers get them once the poll is closed (migration 0052) |
 | votes | json | no | registration id -> answer index, or with multi a sorted list of them (one vote each, changeable while open) |
 | created_at | datetime | no |  |
 

@@ -245,6 +245,7 @@ class WebinarPoll(Base):
     status: Mapped[str] = mapped_column(String(8), default="draft")  # draft|open|closed
     multi: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())   # viewers may pick several answers
     votes: Mapped[dict] = mapped_column(JSON, default=dict)     # registration id -> answer index (multi: a sorted list of them)
+    correct: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")   # quiz: the right answers' indexes (empty: an ordinary poll)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 

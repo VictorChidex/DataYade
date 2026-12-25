@@ -370,6 +370,32 @@ def test_polls(c, monkeypatch):  # noqa: F811
     assert c.delete(purl, headers=h).status_code == 204 and c.get(url + "/polls", headers=h).json()["polls"] == []
 
 
+def test_quiz_polls(c, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(mailer, "send", lambda *a: None)
+    h, w, s, _ = setup(c, "web11q@x.com")
+    ev, url = make(c, h, w, s)
+    pub = f"/api/v1/events/{ev['slug']}"
+    a, b = (c.post(pub + "/register", json={"name": n, "email": f"{n.lower()}11q@example.com"}).json()["token"] for n in ("Ann", "Bo"))
+    new = lambda **kw: c.post(url + "/polls", headers=h, json={"question": "Which codec?", "options": ["H.264", "MP3", "PNG"], **kw})  # noqa: E731
+    assert new(correct=[0, 2]).status_code == 422, "one right answer unless viewers may pick several"
+    assert new(correct=[5]).status_code == 422
+    assert new()  .json()["quiz"] is False
+    p = new(correct=[0]).json()
+    assert p["quiz"] is True and p["correct"] == [0] and p["right"] == 0, "the host sees the answer"
+    P = f"{url}/polls/{p['id']}"
+    c.patch(P, headers=h, json={"status": "open"})
+    c.post(pub + f"/polls/{p['id']}/vote", json={"token": a, "option": 0})
+    c.post(pub + f"/polls/{p['id']}/vote", json={"token": b, "option": 1})
+    mine = next(x for x in c.get(pub + f"/polls?t={a}").json()["polls"] if x["id"] == p["id"])
+    assert mine["quiz"] is True and "correct" not in mine and "got_it" not in mine, "kept secret while it's open"
+    assert c.patch(P, headers=h, json={"status": "closed"}).json()["right"] == 1
+    got = {t: next(x for x in c.get(pub + f"/polls?t={t}").json()["polls"] if x["id"] == p["id"]) for t in (a, b)}
+    assert got[a]["correct"] == [0] and got[a]["got_it"] is True and got[b]["got_it"] is False
+    m = new(multi=True, correct=[2, 0]).json()
+    assert m["correct"] == [0, 2]
+    assert c.patch(f"{url}/polls/{m['id']}", headers=h, json={"correct": []}).json()["quiz"] is False, "back to an ordinary poll"
+
+
 def test_polls_with_several_answers(c, monkeypatch):  # noqa: F811
     monkeypatch.setattr(mailer, "send", lambda to, subject, body: None)
     h, w, s, _ = setup(c, "web10c@x.com")

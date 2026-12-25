@@ -155,19 +155,21 @@ function Polls({ slug, token }: { slug: string; token: string }) {
       <h2 className="font-medium">Polls</h2>
       {err && <p className="text-xs text-accent" role="alert">{err}</p>}
       {polls.map(p => {
-        const pc = p.counts ? pollPercents(p) : null, mine = myPicks(p);
+        const pc = p.counts ? pollPercents(p) : null, mine = myPicks(p), right = new Set(p.correct ?? []);
         return <div key={p.id} className="space-y-2" data-testid="poll">
           <div className="flex items-baseline gap-2"><p className="font-medium">{p.question}</p>
-            <span className="text-xs text-mute">{p.status === "closed" ? "Closed" : "Open"}{p.multi ? " · pick any" : ""}{pc ? ` · ${p.total} ${p.multi ? "voter" : "vote"}${p.total === 1 ? "" : "s"}` : ""}</span></div>
+            <span className="text-xs text-mute">{p.status === "closed" ? "Closed" : "Open"}{p.quiz ? " · quiz" : ""}{p.multi ? " · pick any" : ""}{pc ? ` · ${p.total} ${p.multi ? "voter" : "vote"}${p.total === 1 ? "" : "s"}` : ""}</span></div>
           <ul className="space-y-1">
             {p.options.map((o, i) => <li key={i}>
               <button disabled={p.status !== "open"} onClick={() => vote(p, i)} aria-pressed={mine.includes(i)}
-                className={`relative w-full overflow-hidden rounded border px-3 py-2 text-left disabled:cursor-default ${mine.includes(i) ? "border-accent" : "border-line"}`}>
+                className={`relative w-full overflow-hidden rounded border px-3 py-2 text-left disabled:cursor-default ${right.has(i) ? "border-ok" : mine.includes(i) ? "border-accent" : "border-line"}`}>
                 {pc && <span aria-hidden className="absolute inset-y-0 left-0 bg-accent/20" style={{ width: `${pc[i]}%` }} />}
-                <span className="relative flex justify-between gap-3"><span>{o}{mine.includes(i) ? " ✓" : ""}</span>{pc && <span className="text-mute">{pc[i]}%</span>}</span>
+                <span className="relative flex justify-between gap-3"><span>{o}{mine.includes(i) ? " ✓" : ""}{right.has(i) ? <span className="ml-2 text-xs font-medium text-ok">right answer</span> : null}</span>{pc && <span className="text-mute">{pc[i]}%</span>}</span>
               </button>
             </li>)}
           </ul>
+          {p.quiz && p.status === "closed" && <p className="text-xs" data-testid="quiz-result">{p.got_it == null ? "You didn't answer this one." : p.got_it ? "🎉 You got it right!" : `Not this time: the answer was ${p.options.filter((_, i) => right.has(i)).join(", ")}.`}</p>}
+          {p.quiz && p.status === "open" && <p className="text-xs text-mute">A quiz: the right answer shows when the host closes it.</p>}
           {p.status === "open" && !mine.length && <p className="text-xs text-mute">{p.multi ? "Pick all that apply to see the results. " : "Vote to see the results. "}You can change your answer while the poll is open.</p>}
           {p.status === "open" && p.multi && mine.length > 0 && <p className="text-xs text-mute">Tap an answer again to take it off; percentages are of the people who voted.</p>}
         </div>;

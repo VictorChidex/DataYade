@@ -585,8 +585,14 @@ def _tally(p: WebinarPoll) -> list[int]:
 def _p_out(p: WebinarPoll, me: str | None = None) -> dict:
     """me None: the host's view (always the counts). A viewer sees the counts once they've voted or the poll is closed."""
     o = {"id": p.id, "question": p.question, "options": list(p.options), "status": p.status, "total": len(p.votes or {}),
-         "multi": bool(p.multi), "created_at": _aware(p.created_at).isoformat()}
+         "multi": bool(p.multi), "quiz": bool(p.correct), "created_at": _aware(p.created_at).isoformat()}
     mine = (p.votes or {}).get(me) if me else None
+    if p.correct and (me is None or p.status == "closed"):   # viewers learn the right answers once it's closed
+        o["correct"] = sorted(p.correct)
+        if me is not None:
+            o["got_it"] = None if mine is None else sorted(_picks(mine)) == sorted(p.correct)
+        else:
+            o["right"] = sum(1 for v in (p.votes or {}).values() if sorted(_picks(v)) == sorted(p.correct))
     if me is not None:   # total counts voters; with multi, the counts can add up to more
         o["my_votes"] = _picks(mine) if mine is not None else []
         o["my_vote"] = None if mine is None else (o["my_votes"][0] if o["my_votes"] and not p.multi else None)
@@ -608,10 +614,19 @@ class PollIn(BaseModel):
     question: str = Field(min_length=1, max_length=200)
     options: list[str] = Field(min_length=2, max_length=6)
     multi: bool = Field(default=False, description="Viewers may pick more than one answer")
+    correct: list[int] = Field(default=[], max_length=6, description="Quiz: the right answers (one unless multi); shown to viewers once the poll closes")
 
 
 class PollPatch(BaseModel):
-    status: str = Field(pattern="^(draft|open|closed)$")
+    status: str | None = Field(default=None, pattern="^(draft|open|closed)$")
+    correct: list[int] | None = Field(default=None, max_length=6, description="Quiz answers; [] makes it an ordinary poll")
+
+
+def _correct(picks: list[int], n: int, multi: bool) -> list[int]:
+    c = sorted(set(picks))
+    if any(i < 0 or i >= n for i in c) or (len(c) > 1 and not multi):
+        raise HTTPException(422, "Mark one right answer (or several when viewers can pick more than one), from the answers given")
+    return c
 
 
 @router.get("/{webinar_id}/polls")
@@ -630,7 +645,7 @@ def create_poll(workspace_id: str, webinar_id: str, body: PollIn, user: User = D
         raise HTTPException(422, "A poll needs a question and at least two different answers")
     if (db.scalar(select(func.count()).select_from(WebinarPoll).where(WebinarPoll.webinar_id == w.id)) or 0) >= MAX_POLLS:
         raise HTTPException(409, f"A webinar can have up to {MAX_POLLS} polls")
-    p = WebinarPoll(webinar_id=w.id, question=question, options=opts, votes={}, multi=body.multi)
+    p = WebinarPoll(webinar_id=w.id, question=question, options=opts, votes={}, multi=body.multi, correct=_correct(body.correct, len(opts), body.multi))
     db.add(p)
     db.commit()
     return _p_out(p)
@@ -643,7 +658,10 @@ def set_poll(workspace_id: str, webinar_id: str, poll_id: str, body: PollPatch, 
     p = db.get(WebinarPoll, poll_id)
     if not p or p.webinar_id != w.id:
         raise HTTPException(404, "Poll not found")
-    p.status = body.status
+    if body.status is not None:
+        p.status = body.status
+    if body.correct is not None:
+        p.correct = _correct(body.correct, len(p.options), p.multi)
     db.commit()
     return _p_out(p)
 

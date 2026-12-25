@@ -92,7 +92,21 @@ export function eventMeta(ev: Pick<EventInfo, "title" | "description" | "starts_
 }
 
 export type Poll = { id: string; question: string; options: string[]; status: "draft" | "open" | "closed"; total: number;
-  created_at: string; counts?: number[]; my_vote?: number | null; /** viewers may pick several answers */ multi?: boolean; my_votes?: number[] };
+  created_at: string; counts?: number[]; my_vote?: number | null; /** viewers may pick several answers */ multi?: boolean; my_votes?: number[];
+  /** a quiz: `correct` (the right answers) reaches viewers once it's closed, with `got_it`; the host always has it, with `right` (how many got it) */
+  quiz?: boolean; correct?: number[]; got_it?: boolean | null; right?: number };
+
+/** Marking an answer right in the host's form: one right answer unless viewers may pick several (tap again to unmark). */
+export function toggleCorrect(correct: number[], i: number, multi: boolean): number[] {
+  if (correct.includes(i)) return correct.filter(x => x !== i);
+  return multi ? [...correct, i].sort((a, b) => a - b) : [i];
+}
+
+/** The marked answers' positions once blank answer boxes are left out (what the server numbers them by). */
+export function quizIndexes(opts: string[], correct: number[]): number[] {
+  const kept = opts.map((o, i) => [o.trim(), i] as const).filter(([o]) => o).map(([, i]) => i);
+  return correct.map(c => kept.indexOf(c)).filter(i => i >= 0).sort((a, b) => a - b);
+}
 
 /** Whole-number percentages for each answer that add up to 100 (largest remainders), or all 0 with no votes. */
 export function percents(counts: number[]): number[] {
@@ -125,10 +139,12 @@ export function togglePick(p: Pick<Poll, "my_vote" | "my_votes" | "multi">, i: n
 }
 
 /** "Poll: Which tip next? · Cuts 50% · Colour 33% · Audio 17%" for the stream's banner (with several answers allowed: "(pick any)", shares of voters). */
-export function pollBanner(p: Pick<Poll, "question" | "options" | "counts"> & Partial<Pick<Poll, "multi" | "total">>): string {
+export function pollBanner(p: Pick<Poll, "question" | "options" | "counts"> & Partial<Pick<Poll, "multi" | "total" | "correct" | "status">>): string {
   const pc = pollPercents({ ...p, multi: !!p.multi, total: p.total ?? 0 });
-  if (p.multi) return [`Poll (pick any): ${p.question}`, ...p.options.map((o, i) => `${o} ${pc[i]}%`)].join(" · ").slice(0, 200);
-  return [`Poll: ${p.question}`, ...p.options.map((o, i) => `${o} ${pc[i]}%`)].join(" · ").slice(0, 200);
+  const right = p.status === "closed" ? new Set(p.correct ?? []) : new Set<number>();   // a closed quiz shows its answer
+  const opts = p.options.map((o, i) => `${o}${right.has(i) ? " ✓" : ""} ${pc[i]}%`);
+  if (p.multi) return [`Poll (pick any): ${p.question}`, ...opts].join(" · ").slice(0, 200);
+  return [`${right.size ? "Quiz" : "Poll"}: ${p.question}`, ...opts].join(" · ").slice(0, 200);
 }
 
 /** Whether the stream banner still shows what a panel put there. Polls and audience questions share the one banner;
