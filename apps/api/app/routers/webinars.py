@@ -610,6 +610,18 @@ def _polls(db, w: Webinar, drafts: bool) -> list[WebinarPoll]:
     return sorted(rows, key=lambda p: (order.get(p.status, 3), -_aware(p.created_at).timestamp()))
 
 
+def _scores(polls: list[WebinarPoll]) -> tuple[dict[str, int], int]:
+    """Right answers per registration across the closed quizzes, and how many closed quizzes there are."""
+    quizzes = [p for p in polls if p.correct and p.status == "closed"]
+    right: dict[str, int] = {}
+    for p in quizzes:
+        want = sorted(p.correct)
+        for who, v in (p.votes or {}).items():
+            if sorted(_picks(v)) == want:
+                right[who] = right.get(who, 0) + 1
+    return right, len(quizzes)
+
+
 class PollIn(BaseModel):
     question: str = Field(min_length=1, max_length=200)
     options: list[str] = Field(min_length=2, max_length=6)
@@ -633,6 +645,17 @@ def _correct(picks: list[int], n: int, multi: bool) -> list[int]:
 def host_polls(workspace_id: str, webinar_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
     w = _get(db, user, workspace_id, webinar_id, "editor")
     return {"polls": [_p_out(p) for p in _polls(db, w, drafts=True)]}
+
+
+@router.get("/{webinar_id}/quiz-scores")
+def quiz_scores(workspace_id: str, webinar_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """The leaderboard over the closed quizzes: the 10 people with the most right answers (ties by who joined first),
+    full names, for the host's side."""
+    w = _get(db, user, workspace_id, webinar_id, "editor")
+    right, n = _scores(_polls(db, w, drafts=False))
+    regs = {r.id: r for r in db.scalars(select(WebinarRegistration).where(WebinarRegistration.webinar_id == w.id, WebinarRegistration.id.in_(list(right))))} if right else {}
+    rows = sorted((r for r in regs.values()), key=lambda r: (-right[r.id], _aware(r.created_at)))[:10]
+    return {"quizzes": n, "players": len(regs), "top": [{"name": r.name, "right": right[r.id]} for r in rows]}
 
 
 @router.post("/{webinar_id}/polls", status_code=201)
@@ -682,7 +705,9 @@ def public_polls(slug: str, t: str, db: Session = Depends(get_db)):
     """Open and closed polls (not drafts) for someone registered."""
     w = _event(db, slug)
     r = _registration(db, w, t)
-    return {"polls": [_p_out(p, r.id) for p in _polls(db, w, drafts=False)]}
+    polls = _polls(db, w, drafts=False)
+    right, n = _scores(polls)
+    return {"polls": [_p_out(p, r.id) for p in polls], "score": {"right": right.get(r.id, 0), "of": n}}
 
 
 class PollVoteIn(BaseModel):

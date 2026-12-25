@@ -96,6 +96,19 @@ export type Poll = { id: string; question: string; options: string[]; status: "d
   /** a quiz: `correct` (the right answers) reaches viewers once it's closed, with `got_it`; the host always has it, with `right` (how many got it) */
   quiz?: boolean; correct?: number[]; got_it?: boolean | null; right?: number };
 
+/** A viewer's running quiz score, or null before any quiz has closed. */
+export function scoreLine(s?: { right: number; of: number } | null): string | null {
+  if (!s || !s.of) return null;
+  return `Quiz score: ${s.right} of ${s.of} right${s.right === s.of ? (s.of > 1 ? " — all of them!" : "") : ""}`;
+}
+
+export type QuizBoard = { quizzes: number; players: number; top: { name: string; right: number }[] };
+
+/** Leaderboard rows with places: people tied on right answers share a place (1, 2, 2, 4). */
+export function boardPlaces(top: QuizBoard["top"]): { place: number; name: string; right: number }[] {
+  return top.map((r, i) => ({ ...r, place: top.findIndex(x => x.right === r.right) + 1 || i + 1 }));
+}
+
 /** Marking an answer right in the host's form: one right answer unless viewers may pick several (tap again to unmark). */
 export function toggleCorrect(correct: number[], i: number, multi: boolean): number[] {
   if (correct.includes(i)) return correct.filter(x => x !== i);

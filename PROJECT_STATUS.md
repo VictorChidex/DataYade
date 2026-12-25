@@ -63,6 +63,17 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Quiz scores (v1.273.1)
+- **How:**
+  - `_scores` counts each registration's exact right answers over closed quizzes. The public polls reply adds `score`, and `quiz-scores` gives the top 10 (ties go to whoever registered first) with full names for the host's side.
+  - On the web side, `scoreLine` and `boardPlaces` drive the event page line and the panel's leaderboard, which loads once a quiz has closed.
+- **Checked:**
+  - API test: 1 of 1 after the first quiz. An open quiz doesn't count yet; once closed, Bo has 1 of 2. The board is Ann 2, Bo 1, and asking without signing in gives 401.
+  - Web test: the score line and places shared on ties.
+  - In the browser, on a scratch live webinar with two quizzes: I answered one right and one wrong on the event page (a second registrant answered through the API). After both closed, the page showed "Quiz score: 1 of 2 right", plus each quiz's result. The leaderboard reply was 2 quizzes, 2 players, Ann Lee 1 and Bo Wu 1. The scratch webinar was deleted.
+  - Not opened: the studio panel's leaderboard, which needs a live server.
+- Full API suite: 524 passed.
+
 ## Quiz polls (v1.273.0)
 - **How:**
   - `webinar_polls.correct` (migration 0052).

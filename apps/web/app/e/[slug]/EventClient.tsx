@@ -9,7 +9,7 @@ import { BASE } from "@/lib/api";
 import { serverNow, syncServerTime } from "@/lib/servertime";
 import { DEFAULT_STAGE, parseStage } from "@/lib/stage";
 import ChatReactions from "@/components/ChatReactions";
-import { AudienceQuestion, calendarLinks, ChatLikes, ChatMessage, setLikes, withLikes, EventInfo, quoteLine, ics, mergeChat, myPicks, toFloat, pickToken, Poll, pollPercents, startsIn, togglePick, zoneAt } from "@/lib/webinar";
+import { AudienceQuestion, calendarLinks, ChatLikes, ChatMessage, scoreLine, setLikes, withLikes, EventInfo, quoteLine, ics, mergeChat, myPicks, toFloat, pickToken, Poll, pollPercents, startsIn, togglePick, zoneAt } from "@/lib/webinar";
 import Linkified from "@/components/Linkified";
 
 type Watch = { mode: "live"; url: string; token: string; name: string } | { mode: "replay"; src: string; name: string } | { mode: "wait"; status: string; name: string } | { mode: "waitlist"; status: string; name: string; position: number };
@@ -144,15 +144,18 @@ function Chat({ slug, token }: { slug: string; token: string }) {
 /** The host's polls: vote while open (changeable), see the results after voting or once it's closed. Refreshes every 5 s. */
 function Polls({ slug, token }: { slug: string; token: string }) {
   const [polls, setPolls] = useState<Poll[]>([]);
+  const [score, setScore] = useState<{ right: number; of: number } | null>(null);
   const [err, setErr] = useState("");
-  const load = useCallback(() => call<{ polls: Poll[] }>(`/events/${slug}/polls?t=${encodeURIComponent(token)}`).then(r => setPolls(r.polls)).catch(() => {}), [slug, token]);
+  const load = useCallback(() => call<{ polls: Poll[]; score?: { right: number; of: number } }>(`/events/${slug}/polls?t=${encodeURIComponent(token)}`)
+    .then(r => { setPolls(r.polls); setScore(r.score ?? null); }).catch(() => {}), [slug, token]);
   useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, [load]);
   const vote = (p: Poll, i: number) => call<Poll>(`/events/${slug}/polls/${p.id}/vote`, { method: "POST", body: JSON.stringify(p.multi ? { token, options: togglePick(p, i) } : { token, option: i }) })
     .then(n => { setErr(""); setPolls(ps => ps.map(x => x.id === n.id ? n : x)); }).catch(x => setErr((x as Error).message));
   if (!polls.length) return null;
   return (
     <section className="space-y-4 rounded-lg border border-line bg-panel p-4 text-sm" data-testid="polls">
-      <h2 className="font-medium">Polls</h2>
+      <div className="flex items-baseline gap-2"><h2 className="font-medium">Polls</h2>
+        {scoreLine(score) && <span className="text-xs text-ok" data-testid="quiz-score">{scoreLine(score)}</span>}</div>
       {err && <p className="text-xs text-accent" role="alert">{err}</p>}
       {polls.map(p => {
         const pc = p.counts ? pollPercents(p) : null, mine = myPicks(p), right = new Set(p.correct ?? []);

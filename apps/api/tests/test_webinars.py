@@ -394,6 +394,18 @@ def test_quiz_polls(c, monkeypatch):  # noqa: F811
     m = new(multi=True, correct=[2, 0]).json()
     assert m["correct"] == [0, 2]
     assert c.patch(f"{url}/polls/{m['id']}", headers=h, json={"correct": []}).json()["quiz"] is False, "back to an ordinary poll"
+    # scores across the closed quizzes: Ann 1 of 1, Bo 0; a second quiz both get right
+    assert c.get(pub + f"/polls?t={a}").json()["score"] == {"right": 1, "of": 1}
+    q2 = new(correct=[1]).json()
+    c.patch(f"{url}/polls/{q2['id']}", headers=h, json={"status": "open"})
+    for t in (a, b):
+        c.post(pub + f"/polls/{q2['id']}/vote", json={"token": t, "option": 1})
+    assert c.get(pub + f"/polls?t={b}").json()["score"] == {"right": 0, "of": 1}, "an open quiz doesn't count yet"
+    c.patch(f"{url}/polls/{q2['id']}", headers=h, json={"status": "closed"})
+    assert c.get(pub + f"/polls?t={b}").json()["score"] == {"right": 1, "of": 2}
+    board = c.get(url + "/quiz-scores", headers=h).json()
+    assert board == {"quizzes": 2, "players": 2, "top": [{"name": "Ann", "right": 2}, {"name": "Bo", "right": 1}]}
+    assert c.get(url + "/quiz-scores").status_code == 401
 
 
 def test_polls_with_several_answers(c, monkeypatch):  # noqa: F811

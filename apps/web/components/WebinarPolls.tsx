@@ -5,7 +5,7 @@ import { Room } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { parseStage } from "@/lib/stage";
-import { bannerStillMine, Poll, pollBanner, pollPercents, quizIndexes, toggleCorrect } from "@/lib/webinar";
+import { bannerStillMine, boardPlaces, Poll, pollBanner, pollPercents, QuizBoard, quizIndexes, toggleCorrect } from "@/lib/webinar";
 
 type Web = { id: string; title: string; status: "scheduled" | "live" | "ended"; starts_at: string };
 
@@ -26,7 +26,15 @@ export default function WebinarPolls({ ws, studio, room }: { ws: string; studio:
   }, [ws, studio]);
 
   const base = web ? `/workspaces/${ws}/webinars/${web.id}/polls` : "";
-  const load = useCallback(() => { if (base) api<{ polls: Poll[] }>(base).then(r => { setPolls(r.polls); setErr(""); }).catch(e => setErr(e.message)); }, [base]);
+  const [board, setBoard] = useState<QuizBoard | null>(null);
+  const load = useCallback(() => {
+    if (!base) return;
+    api<{ polls: Poll[] }>(base).then(r => {
+      setPolls(r.polls); setErr("");
+      if (r.polls.some(p => p.quiz && p.status === "closed")) api<QuizBoard>(base.replace(/\/polls$/, "/quiz-scores")).then(setBoard).catch(() => {});
+      else setBoard(null);
+    }).catch(e => setErr(e.message));
+  }, [base]);
   useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, [load]);
 
   // the banner follows the poll's numbers while it's on screen, unless something else has taken the banner since
@@ -86,6 +94,12 @@ export default function WebinarPolls({ ws, studio, room }: { ws: string; studio:
           </li>;
         })}
       </ul>
+      {board && board.quizzes > 0 && <div className="rounded border border-line p-2 text-xs" data-testid="quiz-board">
+        <div className="mb-1 font-medium">Quiz leaders <span className="font-normal text-mute">· {board.quizzes} closed quiz{board.quizzes === 1 ? "" : "zes"} · {board.players} scored</span></div>
+        {board.top.length ? <ol className="space-y-0.5">{boardPlaces(board.top).map((r, i) => <li key={i} className="flex justify-between gap-2">
+          <span><span className="mr-1 text-mute">{r.place}.</span>{r.name}</span><span>{r.right} of {board.quizzes}</span></li>)}</ol>
+          : <p className="text-mute">Nobody has a right answer yet.</p>}
+      </div>}
       <form onSubmit={create} className="space-y-1">
         <input required maxLength={200} value={q} onChange={e => setQ(e.target.value)} placeholder="New poll question" aria-label="Poll question" className="w-full rounded border border-line bg-raised px-2 py-1" />
         {opts.map((o, i) => <div key={i} className="flex items-center gap-1"><input maxLength={80} value={o} onChange={e => setOpts(x => x.map((y, j) => j === i ? e.target.value : y))}

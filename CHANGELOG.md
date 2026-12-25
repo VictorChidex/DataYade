@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.273.1 — Quiz scores
+- Viewers see their running score next to Polls on the event page ("Quiz score: 1 of 2 right"), counted over the closed quizzes.
+- The studio's poll panel shows "Quiz leaders": the top 10 by right answers, with shared places for ties.
+- API: the viewer's polls reply carries `score`; GET `/workspaces/{ws}/webinars/{id}/quiz-scores` (editors) returns the leaderboard.
+
 ## 1.273.0 — Quiz polls
 - When making a poll in the studio, the ✓ next to an answer marks it right (one, or several when viewers can pick more than one), which makes the poll a quiz.
 - While it's open nobody sees the answer. Once the host closes it, viewers see the right answer marked and "You got it right!" or "Not this time: the answer was …". The host's panel shows how many got it right, and the on-screen banner of a closed quiz puts ✓ after the answer.

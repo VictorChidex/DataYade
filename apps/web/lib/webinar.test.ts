@@ -173,3 +173,12 @@ test("quiz polls: marking right answers and showing them once closed", async () 
   assert.equal(pollBanner({ ...p, status: "open" }), "Poll: Which codec? · H.264 75% · MP3 25%", "not given away while open");
   assert.equal(pollBanner({ ...p, status: "closed" }), "Quiz: Which codec? · H.264 ✓ 75% · MP3 25%");
 });
+
+test("quiz scores: the viewer's line and the host's places", async () => {
+  const { scoreLine, boardPlaces } = await import("./webinar.ts");
+  assert.equal(scoreLine({ right: 0, of: 0 }), null);
+  assert.equal(scoreLine({ right: 1, of: 3 }), "Quiz score: 1 of 3 right");
+  assert.equal(scoreLine({ right: 3, of: 3 }), "Quiz score: 3 of 3 right — all of them!");
+  assert.equal(scoreLine({ right: 1, of: 1 }), "Quiz score: 1 of 1 right");
+  assert.deepEqual(boardPlaces([{ name: "A", right: 3 }, { name: "B", right: 2 }, { name: "C", right: 2 }, { name: "D", right: 1 }]).map(r => r.place), [1, 2, 2, 4]);
+});
