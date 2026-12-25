@@ -63,6 +63,13 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Cancelled registrations are counted (v1.272.2)
+- **How:** `webinars.cancelled` (migration 0051) goes up by one in the cancel endpoint. The workspace webinar list returns it, and the dashboard's webinar line shows it when it isn't 0.
+- **Checked:**
+  - API test: 0 at first, then 1 after a cancellation while registrations stay right; not in the public event reply.
+  - In the browser: on a scratch webinar with two registrations, "Cancel my registration" on the event page (the pane's confirm dialog was answered yes by a page script) left 1 registered and 1 cancelled. The dashboard line read "Dec 25, 2026, 8:00 PM · Chat test studio · 1 registered · 1 cancelled". The scratch webinar was deleted.
+- Full API suite: 523 passed.
+
 ## The word filter covers audience questions (v1.272.1)
 - **How:** `_q_out` runs `mask_words` with the webinar's `chat_words` in the viewers' list, the answer to asking, and the host's list. The stored text is unchanged.
 - **Checked:**

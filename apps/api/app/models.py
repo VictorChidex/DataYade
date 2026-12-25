@@ -191,6 +191,7 @@ class Webinar(Base):
     reminders: Mapped[bool] = mapped_column(default=True)   # email registrants a day before and just before the start
     replay_email: Mapped[bool] = mapped_column(default=True)   # email registrants once the replay is ready after it ends
     chat_words: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")   # words and phrases masked in its chat
+    cancelled: Mapped[int] = mapped_column(Integer, default=0, server_default="0")   # registrations taken back (only the count: their details are deleted)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_by: Mapped[str] = mapped_column(String(32))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

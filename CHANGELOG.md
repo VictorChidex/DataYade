@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.272.2 — Cancelled registrations are counted
+- Each webinar on the dashboard now shows how many people cancelled ("· 1 cancelled"), next to registered and waiting. Only the number is kept: who cancelled is still deleted with their registration. Not shown on the public page.
+
 ## 1.272.1 — The word filter covers audience questions
 - A webinar's blocked words are now masked in audience questions as well as the chat: for viewers, in the host's panel and so on screen when a question is shown, and in questions asked before the word was added. The dashboard button is now called "Word filter".
 

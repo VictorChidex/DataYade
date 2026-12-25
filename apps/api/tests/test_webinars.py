@@ -458,6 +458,10 @@ def test_cancel_registration(c, monkeypatch):  # noqa: F811
     assert c.get(url + "/polls", headers=h).json()["polls"][0]["total"] == 0
     assert c.get(pub).json()["can_register"]                                      # the place is free again
     assert c.post(pub + "/register", json={"name": "Bo", "email": "bo12@example.com"}).status_code == 201
+    assert ev["cancelled"] == 0
+    after = next(x for x in c.get(f"/api/v1/workspaces/{w}/webinars", headers=h).json() if x["id"] == ev["id"])
+    assert after["cancelled"] == 1 and after["registrations"] == 1, "the host sees how many cancelled (only the count)"
+    assert "cancelled" not in c.get(pub).json(), "not on the public page"
 
 
 def test_waiting_list(c, monkeypatch):  # noqa: F811

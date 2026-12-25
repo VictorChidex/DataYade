@@ -148,7 +148,7 @@ def out(db, w: Webinar) -> dict:
             "starts_at": _aware(w.starts_at).isoformat(), "duration_minutes": w.duration_minutes, "status": w.status,
             "registration_open": w.registration_open, "reminders": w.reminders, "replay_email": w.replay_email, "max_attendees": w.max_attendees, "replay_asset_id": w.replay_asset_id,
             "chat_words": list(w.chat_words or []),
-            "registrations": _count(db, w), "waitlisted": _count(db, w, True), "path": f"/e/{w.slug}"}
+            "registrations": _count(db, w), "waitlisted": _count(db, w, True), "cancelled": w.cancelled or 0, "path": f"/e/{w.slug}"}
 
 
 def _get(db, user, workspace_id, webinar_id, role) -> Webinar:
@@ -436,6 +436,7 @@ def cancel(slug: str, body: WatchIn, db: Session = Depends(get_db)):
     db.execute(delete(WebinarChat).where(WebinarChat.webinar_id == w.id, WebinarChat.registration_id == r.id))
     email, name, when = r.email, _first(r.name), local_time(w.starts_at, r.tz_offset, r.tz_label)
     was_waiting = bool(r.waitlisted)
+    w.cancelled = (w.cancelled or 0) + 1
     db.delete(r)
     db.commit()
     _promote(db, w)

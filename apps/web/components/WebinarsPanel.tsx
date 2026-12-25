@@ -8,7 +8,7 @@ import { reactionsText, toLocalInput } from "@/lib/webinar";
 import { cleanWords, MAX_WORDS } from "@/lib/chat";
 
 type Web = { id: string; studio_id: string; slug: string; title: string; description: string; starts_at: string; duration_minutes: number;
-  status: "scheduled" | "live" | "ended"; registration_open: boolean; reminders: boolean; replay_email: boolean; max_attendees: number; replay_asset_id: string | null; chat_words?: string[]; registrations: number; waitlisted: number; path: string;
+  status: "scheduled" | "live" | "ended"; registration_open: boolean; reminders: boolean; replay_email: boolean; max_attendees: number; replay_asset_id: string | null; chat_words?: string[]; registrations: number; waitlisted: number; cancelled?: number; path: string;
   stats: { attended_live: number; avg_live_minutes: number; watched_replay: number; avg_replay_minutes: number; watching_now: number; reactions?: Record<string, number> } };
 type Reg = { name: string; email: string; registered_at: string; waitlisted: boolean; watched_live: boolean; watched_replay: boolean; live_minutes: number; replay_minutes: number };
 const mins = (m: number) => m < 1 ? "<1 min" : `${Math.round(m)} min`;
@@ -72,7 +72,7 @@ export default function WebinarsPanel({ ws, studios, assets }: { ws: string; stu
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium">{w.title}</span>
               <span className={`rounded px-1.5 py-0.5 text-xs ${w.status === "live" ? "bg-accent font-semibold text-black" : "border border-line"}`}>{w.status === "live" ? "LIVE" : w.status === "ended" ? "Ended" : "Scheduled"}</span>
-              <span className="text-xs text-mute">{new Date(w.starts_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })} · {studios.find(s => s.id === w.studio_id)?.name} · {w.registrations} registered{w.waitlisted ? ` · ${w.waitlisted} waiting` : ""}</span>
+              <span className="text-xs text-mute">{new Date(w.starts_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })} · {studios.find(s => s.id === w.studio_id)?.name} · {w.registrations} registered{w.waitlisted ? ` · ${w.waitlisted} waiting` : ""}{w.cancelled ? ` · ${w.cancelled} cancelled` : ""}</span>
               {attendance(w) && <span className="text-xs text-mute" data-testid="attendance">{attendance(w)}</span>}
             </div>
             {qrFor === w.id && <QrCode link={link} name={w.title} />}
