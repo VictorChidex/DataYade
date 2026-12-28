@@ -1397,6 +1397,15 @@ export default function Editor() {
           <button className={btn} onClick={() => commit(T.addTrack(h.present, "audio"))}>+ Audio track</button>
           <button className={btn} onClick={() => commit(T.addTrack(h.present, "text"))}>+ Text track</button>
           <button className={btn} onClick={() => commit(T.toggleMarker(h.present, t))} title="Add a marker at the playhead, or remove the one there (M)">Marker</button>
+          <select className={btn} aria-label="Add a marker at the start of every clip on a track" value="" data-testid="markers-from-clips"
+            title="Adds a marker at the start of every clip on the track you pick, named after the clip (its file, or a title's words). Spots that already have a marker are skipped."
+            onChange={e => { const tr = h.present.tracks.find(x => x.id === e.target.value); if (!tr) return;
+              const r = T.markersFromClips(h.present, tr.id, c => c.text ? c.text.content.split("\n")[0] : (assetMap.get(c.asset_id)?.filename ?? "").replace(/\.[a-z0-9]{2,4}$/i, ""));
+              if (r.added) commit(r.tl);
+              setMsg(r.added ? `Added ${r.added} marker${r.added === 1 ? "" : "s"} at the clip starts on ${tr.id}` : tr.clips.length ? `Every clip start on ${tr.id} already has a marker` : `${tr.id} has no clips`); }}>
+            <option value="">Markers at clips…</option>
+            {tl.tracks.filter(x => x.clips.length).map(x => <option key={x.id} value={x.id}>{x.id} · {x.clips.length} clip{x.clips.length === 1 ? "" : "s"}</option>)}
+          </select>
           <button className={btn} onClick={() => setPasteOpen(o => !o)} title="Paste a chapter list (0:00 Intro, 1:05 Setup…) to add its chapters as markers">Paste chapters</button>
           <button className={btn} onClick={() => setKeysOpen(true)} title="Keyboard shortcuts (?)">Keys</button>
           <button className={`${btn} ${followOn ? "" : "opacity-60"}`} aria-pressed={followOn} data-testid="follow-mode"

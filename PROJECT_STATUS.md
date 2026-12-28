@@ -63,6 +63,13 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Markers at every clip start (v1.274.10)
+- **How:** `markersFromClips(tl, trackId, label)` adds a marker at each clip start on the track, in time order. It skips starts within 0.05 s of an existing marker, keeps to the 200-marker cap, and cuts labels to 60 characters. The editor names each marker from the clip's file without its extension, or from a title's first line.
+- **Checked:**
+  - Web test: two of three clip starts added with their (trimmed) names; an existing marker 0.02 s from a start kept, label and all; a second run adds nothing; an unknown track.
+  - In the editor on "Silence check" (no markers; T1 holds two titles): picking T1 added "Welcome to the Sunday show." at 0:00 and "Today we are talking about Local First Software." at 0:02.52. Picking it again said "Every clip start on T1 already has a marker". One undo cleared them, and the saved project has no markers, as before.
+- Web only; the API suite wasn't rerun.
+
 ## Webinar chat as a spreadsheet (v1.274.9)
 - **How:**
   - GET `/workspaces/{ws}/webinars/{id}/chat-transcript` (editor role) returns a CSV with these columns: message, sent_at, from, name, text, reply_to, reactions, removed. It covers every message by id, not paged like the live chat.

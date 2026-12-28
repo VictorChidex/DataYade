@@ -1727,6 +1727,21 @@ export function shiftMarkersFrom(tl: Timeline, from: number, by: number): { tl: 
   return { tl: { ...tl, markers: [...before, ...shifted] }, moved, count: after.length };
 }
 
+/** Add a marker at the start of every clip on track `trackId` (skipping spots that already have one), labelled by
+ * `label(clip)` (cut to 60 characters). Capped at MAX_MARKERS. Returns the timeline and how many were added. */
+export function markersFromClips(tl: Timeline, trackId: string, label: (c: Clip) => string = () => ""): { tl: Timeline; added: number } {
+  const tr = tl.tracks.find(x => x.id === trackId);
+  if (!tr) return { tl, added: 0 };
+  let list = [...(tl.markers ?? [])], added = 0;
+  for (const c of [...tr.clips].sort((a, b) => a.start - b.start)) {
+    if (list.length >= MAX_MARKERS) break;
+    const t = Math.max(0, Math.min(3600, Math.round(c.start * 1000) / 1000));
+    if (list.some(m => Math.abs(m.t - t) <= MARKER_NEAR)) continue;
+    list = [...list, { t, label: label(c).trim().slice(0, 60) }]; added++;
+  }
+  return added ? { tl: { ...tl, markers: sortedMarkers({ ...tl, markers: list }) }, added } : { tl, added: 0 };
+}
+
 export function removeMarker(tl: Timeline, i: number): Timeline {
   const list = sortedMarkers(tl);
   if (i < 0 || i >= list.length) return tl;

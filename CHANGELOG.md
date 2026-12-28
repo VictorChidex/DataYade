@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.274.10 — Markers at every clip start
+- A "Markers at clips…" menu under the timeline lists the tracks that have clips. Picking one adds a marker at the start of each of its clips, named after the clip: its file name, or a title's first line. A start that already has a marker is skipped. It's one undo step, and it makes chapters straight from the edit.
+
 ## 1.274.9 — Webinar chat as a spreadsheet
 - A webinar card on the dashboard has "Chat (CSV)" once anyone has chatted. The file has the whole chat in order: who sent each message (with viewers' full names), whether it came from the host, the message it replied to, how many reactions it got, and whether it was removed. Blocked words show as asterisks.
 

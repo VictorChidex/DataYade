@@ -1709,3 +1709,18 @@ test("markers from the playhead on shift together, not past the marker before th
   r = T.shiftMarkersFrom(tl, 7, 1);
   assert.deepEqual([r.tl, r.count], [tl, 0], "nothing after the playhead");
 });
+
+test("a marker at the start of each clip on a track, skipping spots already marked", () => {
+  let tl = T.emptyTimeline();
+  const v = tl.tracks.find(t => t.kind === "video")!.id;
+  tl = T.addClip(tl, v, clip({ duration: 4 }));
+  tl = T.addClip(tl, v, clip({ start: 4, duration: 3 }));
+  tl = T.addClip(tl, v, clip({ start: 9, duration: 2 }));
+  tl = T.labelMarker(T.toggleMarker(tl, 4.02), 0, "Mine");
+  const names: Record<number, string> = { 0: "Intro.mp4", 9: "  Outro.mp4  " };
+  const r = T.markersFromClips(tl, v, c => names[c.start] ?? "");
+  assert.equal(r.added, 2);
+  assert.deepEqual(T.sortedMarkers(r.tl).map(m => [m.t, m.label]), [[0, "Intro.mp4"], [4.02, "Mine"], [9, "Outro.mp4"]]);
+  assert.equal(T.markersFromClips(r.tl, v).added, 0, "a second run adds nothing");
+  assert.equal(T.markersFromClips(tl, "nope").tl, tl);
+});
