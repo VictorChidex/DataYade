@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.274.17 — Find & replace in chapter markers
+- Find & replace has a "Chapter markers too" box. When it's ticked, the count includes markers whose label matches, and Replace all renames them along with the titles, as one undo step. A marker is never left without a label.
+- Fixed: a marker's label box in the marker list didn't update when the label changed some other way (for example on undo). It does now.
+
 ## 1.274.16 — Select every matching title
 - Find & replace has "Select all N" when more than one title matches. It selects them all at once, so they can be moved, nudged, copied or deleted together like any multi-selection.
 

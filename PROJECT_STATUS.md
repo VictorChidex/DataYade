@@ -63,6 +63,18 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Find & replace in chapter markers (v1.274.17)
+- **How:**
+  - `countInMarkers` and `replaceInMarkers` in lib/timeline reuse `titleSearch`, so case and whole-word options apply. The replacement is literal, and a label that would end up empty is kept.
+  - Replace all chains titles, then markers, into one commit.
+  - The marker label input (uncontrolled) is keyed on its time and label, so it remounts when the label changes elsewhere. Before this it kept showing the old text after an undo.
+- **Checked:**
+  - New unit test (368 web tests pass).
+  - In the editor on "Gradient check", ticking the box showed "1 marker" and a real Replace all said "Replaced in 1 marker". The ruler and the marker list then showed the new label, and Undo restored "Demo" in the list.
+  - One attempt lost the first typed letter (the keystroke landed before the Find box had focus), so it searched "emo". That replace was also correct, and it was undone.
+  - After a reload the saved markers were Before / Setup / Demo / After again.
+- Web only; the API suite wasn't rerun.
+
 ## Select every matching title (v1.274.16)
 - **How:** the button sets the selection to the first match plus the rest as extra selected clips (the editor's existing multi-selection), and moves the playhead to the first.
 - **Checked:** in the editor on "Silence check", Ctrl+F and "welcome" showed "Select all 2". A real click said "Selected 2 matching titles", and both "Welcome" titles on T1 and T2 showed selection borders (solid and dashed, seen in a zoomed screenshot). Nothing was edited.

@@ -1775,3 +1775,20 @@ test("replace in one title only", () => {
   assert.deepEqual(T.replaceInTitles(tl, "cat", "dog", { only: a }).tl.tracks.find(t => t.id === txt)!.clips[0].text!.content, "dog and dog", "every match in that title");
   assert.equal(T.replaceInTitles(tl, "cat", "dog", { only: "nope" }).titles, 0);
 });
+
+test("find & replace in chapter marker labels", () => {
+  let tl = T.emptyTimeline();
+  tl = { ...tl, markers: [{ t: 0, label: "Intro" }, { t: 5, label: "Demo of the demo" }, { t: 9, label: "demo" }, { t: 12, label: "Outro" }] };
+  assert.equal(T.countInMarkers(tl, "demo"), 2);
+  assert.equal(T.countInMarkers(tl, "Demo", { matchCase: true }), 1);
+  assert.equal(T.countInMarkers(tl, "", {}), 0);
+  let r = T.replaceInMarkers(tl, "demo", "Walkthrough $1");
+  assert.equal(r.markers, 2);
+  assert.deepEqual(r.tl.markers!.map(m => m.label), ["Intro", "Walkthrough $1 of the Walkthrough $1", "Walkthrough $1", "Outro"]);
+  assert.equal(tl.markers![1].label, "Demo of the demo");              // the original is untouched
+  r = T.replaceInMarkers(tl, "demo", "", { wholeWord: true });          // "demo" alone would be left empty: kept
+  assert.equal(r.markers, 1);
+  assert.deepEqual(r.tl.markers!.map(m => m.label), ["Intro", " of the ", "demo", "Outro"]);
+  r = T.replaceInMarkers(tl, "nothing", "x");
+  assert.equal(r.markers, 0); assert.equal(r.tl, tl);
+});

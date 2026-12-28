@@ -1883,6 +1883,26 @@ export function countInTitles(tl: Timeline, find: string, o: { matchCase?: boole
   return { hits, titles };
 }
 
+/** How many chapter markers have `find` in their label. */
+export function countInMarkers(tl: Timeline, find: string, o: { matchCase?: boolean; wholeWord?: boolean } = {}): number {
+  const re = titleSearch(find, o);
+  return re ? (tl.markers ?? []).filter(m => m.label.search(re) >= 0).length : 0;
+}
+
+/** Replace `find` with `repl` in chapter marker labels (literal text). A marker the replacement would leave without a
+ * label keeps its label. Returns the timeline and how many markers changed. */
+export function replaceInMarkers(tl: Timeline, find: string, repl: string, o: { matchCase?: boolean; wholeWord?: boolean } = {}): { tl: Timeline; markers: number } {
+  const re = titleSearch(find, o);
+  if (!re || !tl.markers?.length) return { tl, markers: 0 };
+  let n = 0;
+  const markers = tl.markers.map(m => {
+    const label = m.label.replace(re, () => repl);
+    if (label === m.label || !label.trim()) return m;
+    n++; return { ...m, label };
+  });
+  return n ? { tl: { ...tl, markers }, markers: n } : { tl, markers: 0 };
+}
+
 /** The titles (on unlocked tracks) containing `find`, in timeline order (start time, then track order). */
 export function titleMatches(tl: Timeline, find: string, o: { matchCase?: boolean; wholeWord?: boolean } = {}): { id: string; start: number; track: string }[] {
   const re = titleSearch(find, o);

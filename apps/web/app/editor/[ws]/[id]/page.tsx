@@ -735,7 +735,7 @@ export default function Editor() {
   const [chapters, setChapters] = useState<string | null>(null);   // the last chapter list made from the markers
   const [pasteOpen, setPasteOpen] = useState(false), [pasted, setPasted] = useState("");
   const findRef = useRef<HTMLInputElement>(null);
-  const [fr, setFr] = useState<{ find: string; repl: string; matchCase: boolean; wholeWord: boolean } | null>(null);   // find & replace in titles
+  const [fr, setFr] = useState<{ find: string; repl: string; matchCase: boolean; wholeWord: boolean; markers?: boolean } | null>(null);   // find & replace in titles
   const findHits = useMemo(() => fr?.find ? new Set(T.titleMatches(tl, fr.find, fr).map(m => m.id)) : null, [tl, fr]);   // outlined on the timeline
   const pastePreview = pasteOpen ? T.parseChapters(pasted) : null;
   const importPasted = () => {
@@ -1080,18 +1080,21 @@ export default function Editor() {
         </section>
 
         <aside className="w-64 shrink-0 overflow-y-auto border-l border-line bg-panel p-3 text-xs">
-          {fr && (() => { const n = T.countInTitles(tl, fr.find, fr); return <div className="mb-4 space-y-1 border-b border-line pb-3 text-xs" data-testid="find-replace">
+          {fr && (() => { const n = T.countInTitles(tl, fr.find, fr), nm = fr.markers ? T.countInMarkers(tl, fr.find, fr) : 0; return <div className="mb-4 space-y-1 border-b border-line pb-3 text-xs" data-testid="find-replace">
             <div className="uppercase tracking-wide text-mute">Find & replace in titles</div>
             <input ref={findRef} aria-label="Find in titles" value={fr.find} autoFocus placeholder="Find"
               onKeyDown={e => { if (e.key === "Escape") setFr(null); else if (e.key === "Enter") { e.preventDefault(); const list = T.titleMatches(h.present, fr.find, fr), i = T.stepMatch(list, sel, e.shiftKey ? -1 : 1); if (i !== null) { setPlaying(false); setSel(list[i].id); setT(list[i].start + 0.01); } else setMsg("No matching titles"); } }} className="w-full rounded border border-line bg-raised px-1 py-0.5" onChange={e => setFr({ ...fr, find: e.target.value })} />
             <input aria-label="Replace with" value={fr.repl} placeholder="Replace with" className="w-full rounded border border-line bg-raised px-1 py-0.5" onChange={e => setFr({ ...fr, repl: e.target.value })} />
             <div className="flex flex-wrap gap-3">
               <label className="flex items-center gap-1"><input type="checkbox" checked={fr.matchCase} onChange={e => setFr({ ...fr, matchCase: e.target.checked })} />Match case</label>
-              <label className="flex items-center gap-1"><input type="checkbox" checked={fr.wholeWord} onChange={e => setFr({ ...fr, wholeWord: e.target.checked })} />Whole words</label></div>
-            <div className="text-mute" data-testid="find-count">{!fr.find ? "Titles on locked tracks are left alone." : n.hits ? `${n.hits} match${n.hits === 1 ? "" : "es"} in ${n.titles} title${n.titles === 1 ? "" : "s"}` : "No matches"}</div>
+              <label className="flex items-center gap-1"><input type="checkbox" checked={fr.wholeWord} onChange={e => setFr({ ...fr, wholeWord: e.target.checked })} />Whole words</label>
+              <label className="flex items-center gap-1" title="Also rename chapter markers whose label contains the word"><input type="checkbox" data-testid="find-markers" checked={!!fr.markers} onChange={e => setFr({ ...fr, markers: e.target.checked })} />Chapter markers too</label></div>
+            <div className="text-mute" data-testid="find-count">{!fr.find ? "Titles on locked tracks are left alone." : n.hits || nm ? [n.hits ? `${n.hits} match${n.hits === 1 ? "" : "es"} in ${n.titles} title${n.titles === 1 ? "" : "s"}` : "", nm ? `${nm} marker${nm === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ") : "No matches"}</div>
             <div className="flex gap-1">
-              <button className={btn} disabled={!n.hits} onClick={() => { const r = T.replaceInTitles(h.present, fr.find, fr.repl, fr); if (r.titles) commit(r.tl);
-                setMsg(r.titles ? `Replaced in ${r.titles} title${r.titles === 1 ? "" : "s"} · Ctrl+Z undoes it` : "Nothing replaced (a title can't be left empty)"); }}>Replace all</button>
+              <button className={btn} disabled={!n.hits && !nm} onClick={() => { const r = T.replaceInTitles(h.present, fr.find, fr.repl, fr), rm = fr.markers ? T.replaceInMarkers(r.tl, fr.find, fr.repl, fr) : { tl: r.tl, markers: 0 };
+                if (r.titles || rm.markers) commit(rm.tl);
+                const done = [r.titles ? `${r.titles} title${r.titles === 1 ? "" : "s"}` : "", rm.markers ? `${rm.markers} marker${rm.markers === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ");
+                setMsg(done ? `Replaced in ${done} · Ctrl+Z undoes it` : "Nothing replaced (a title or marker can't be left empty)"); }}>Replace all</button>
               <button className={btn} onClick={() => setFr(null)}>Close</button></div>
             {n.hits > 0 && (() => { const list = T.titleMatches(tl, fr.find, fr), at = list.findIndex(m => m.id === sel);
               const go = (dir: 1 | -1) => { const i = T.stepMatch(list, sel, dir); if (i === null) return; setPlaying(false); setSel(list[i].id); setT(list[i].start + 0.01); };
@@ -1398,7 +1401,7 @@ export default function Editor() {
                   }}>Copy as chapters</button></div>
               {T.sortedMarkers(tl).map((m, i) => (<div key={`${i}-${m.t}`} className="flex items-center gap-1 text-xs">
                 <button className="font-mono text-accent hover:underline" onClick={() => { setPlaying(false); setT(m.t); }} title="Jump here">{T.fmt(m.t).slice(0, -3)}</button>
-                <input aria-label={`Marker ${i + 1} label`} maxLength={60} defaultValue={m.label} placeholder="Label" className="min-w-0 flex-1 rounded border border-line bg-raised px-1 py-0.5" onBlur={e => { if (e.target.value !== m.label) commit(T.labelMarker(h.present, i, e.target.value)); }} onKeyDown={e => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+                <input key={`${m.t}|${m.label}`} aria-label={`Marker ${i + 1} label`} maxLength={60} defaultValue={m.label} placeholder="Label" className="min-w-0 flex-1 rounded border border-line bg-raised px-1 py-0.5" onBlur={e => { if (e.target.value !== m.label) commit(T.labelMarker(h.present, i, e.target.value)); }} onKeyDown={e => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
                 <select aria-label={`Marker ${i + 1} colour`} value={T.markerColor(m)} className="w-16 rounded border border-line bg-raised px-0.5 py-0.5" style={{ color: T.markerColor(m) }} onChange={e => commit(T.colorMarker(h.present, i, e.target.value))}>
                   {T.MARKER_COLORS.map(c => <option key={c.hex} value={c.hex} style={{ color: c.hex }}>{c.name}</option>)}
                   {T.markerColorName(T.markerColor(m)) === "Custom" && <option value={T.markerColor(m)} style={{ color: T.markerColor(m) }}>Custom</option>}</select>
