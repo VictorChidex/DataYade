@@ -446,6 +446,7 @@ export default function Editor() {
       if (mod && e.key === "z") { e.preventDefault(); e.shiftKey ? act.redo() : act.undo(); }
       else if (mod && e.key === "y") { e.preventDefault(); act.redo(); }
       else if (mod && e.key === "s") { e.preventDefault(); save(); }
+      else if (mod && (e.key === "f" || e.key === "F")) { e.preventDefault(); setFr(f => f ?? { find: "", repl: "", matchCase: false, wholeWord: false }); setTimeout(() => findRef.current?.select(), 0); }
       else if (mod && (e.key === "g" || e.key === "G")) { e.preventDefault(); e.shiftKey ? act.ungroup() : act.group(); }
       else if (mod && (e.key === "a" || e.key === "A")) { const all = T.allClipIds(h.present); if (all.length) { e.preventDefault(); setSel(all[0]); setMore(all.slice(1)); setMsg(`Selected ${all.length} clips`); } }
       else if (e.key === "?") { e.preventDefault(); setKeysOpen(o => !o); }
@@ -733,6 +734,7 @@ export default function Editor() {
   const [keysOpen, setKeysOpen] = useState(false);
   const [chapters, setChapters] = useState<string | null>(null);   // the last chapter list made from the markers
   const [pasteOpen, setPasteOpen] = useState(false), [pasted, setPasted] = useState("");
+  const findRef = useRef<HTMLInputElement>(null);
   const [fr, setFr] = useState<{ find: string; repl: string; matchCase: boolean; wholeWord: boolean } | null>(null);   // find & replace in titles
   const pastePreview = pasteOpen ? T.parseChapters(pasted) : null;
   const importPasted = () => {
@@ -820,7 +822,7 @@ export default function Editor() {
         <button className={btn} onClick={act.redo} disabled={!h.future.length} title="Ctrl+Shift+Z">Redo</button>
         <button className={btn} onClick={addTitle} title="Add a title at the playhead">+ Text</button>
         <button className={btn} aria-expanded={!!fr} data-testid="find-replace-open" onClick={() => setFr(f => f ? null : { find: "", repl: "", matchCase: false, wholeWord: false })}
-          title="Find a word or phrase in every title and subtitle, and replace it">Find & replace</button>
+          title="Find a word or phrase in every title and subtitle, and replace it (Ctrl+F)">Find & replace</button>
         <button className={btn} onClick={() => { setPlaying(false); setTplOpen(true); }} data-testid="open-text-templates"
           title="Ready-made text looks with motion: subtitles, titles, lower thirds, social, neon. Adds a title, or restyles the selected one (or all subtitles)">Templates</button>
         {tplOpen && <TextTemplates fonts={fontList.fonts} onClose={() => setTplOpen(false)} onPick={pickTemplate}
@@ -1079,7 +1081,8 @@ export default function Editor() {
         <aside className="w-64 shrink-0 overflow-y-auto border-l border-line bg-panel p-3 text-xs">
           {fr && (() => { const n = T.countInTitles(tl, fr.find, fr); return <div className="mb-4 space-y-1 border-b border-line pb-3 text-xs" data-testid="find-replace">
             <div className="uppercase tracking-wide text-mute">Find & replace in titles</div>
-            <input aria-label="Find in titles" value={fr.find} autoFocus placeholder="Find" className="w-full rounded border border-line bg-raised px-1 py-0.5" onChange={e => setFr({ ...fr, find: e.target.value })} />
+            <input ref={findRef} aria-label="Find in titles" value={fr.find} autoFocus placeholder="Find"
+              onKeyDown={e => { if (e.key === "Escape") setFr(null); else if (e.key === "Enter") { e.preventDefault(); const list = T.titleMatches(h.present, fr.find, fr), i = T.stepMatch(list, sel, e.shiftKey ? -1 : 1); if (i !== null) { setPlaying(false); setSel(list[i].id); setT(list[i].start + 0.01); } else setMsg("No matching titles"); } }} className="w-full rounded border border-line bg-raised px-1 py-0.5" onChange={e => setFr({ ...fr, find: e.target.value })} />
             <input aria-label="Replace with" value={fr.repl} placeholder="Replace with" className="w-full rounded border border-line bg-raised px-1 py-0.5" onChange={e => setFr({ ...fr, repl: e.target.value })} />
             <div className="flex flex-wrap gap-3">
               <label className="flex items-center gap-1"><input type="checkbox" checked={fr.matchCase} onChange={e => setFr({ ...fr, matchCase: e.target.checked })} />Match case</label>

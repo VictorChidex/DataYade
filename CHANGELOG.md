@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.274.14 — Ctrl+F for find & replace
+- Ctrl+F in the editor opens find & replace with the cursor in the Find box (it selects what's there if the panel is already open). In the Find box, Enter goes to the next matching title, Shift+Enter to the previous one, and Esc closes the panel. It's listed under Keys.
+
 ## 1.274.13 — Replace this one
 - When find & replace has a matching title selected, "Replace this one" changes the matches in that title only, then jumps to the next matching title, saying how many are left. Each press is its own undo step.
 

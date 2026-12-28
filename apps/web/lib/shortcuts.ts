@@ -43,6 +43,7 @@ export const SHORTCUT_GROUPS: { title: string; items: Shortcut[] }[] = [
     { keys: "Ctrl + Z", does: "Undo" },
     { keys: "Ctrl + Y  or  Ctrl + Shift + Z", does: "Redo" },
     { keys: "Ctrl + S", does: "Save now" },
+    { keys: "Ctrl + F", does: "Find & replace in titles (in the Find box: Enter goes to the next matching title, Esc closes)" },
     { keys: "?", does: "Show or hide this list" },
   ] },
 ];

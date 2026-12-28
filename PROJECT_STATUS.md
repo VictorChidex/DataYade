@@ -63,6 +63,17 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Ctrl+F for find & replace (v1.274.14)
+- **How:**
+  - The editor's key handler opens the panel on Ctrl/Cmd+F (not while typing in another box) and selects the Find box through a ref.
+  - The Find box handles Enter (`stepMatch` forward), Shift+Enter (back) and Escape (close) itself.
+  - The shortcut is in `SHORTCUT_GROUPS`.
+- **Checked:**
+  - The shortcuts test (no duplicate keys) passes.
+  - In the editor on "Silence check", with real keys: Ctrl+F opened the panel with the cursor in the Find box. Typing "welcome" showed "2 matches in 2 titles". Enter went to "Title 1 of 2", then "Title 2 of 2", with the cursor still in the box. Esc closed the panel.
+  - The Keys list shows the new row. Nothing was edited.
+- Web only; the API suite wasn't rerun.
+
 ## Replace this one (v1.274.13)
 - **How:** `replaceInTitles` takes an `only` clip id. The button replaces within the selected title, then selects the next match after it in timeline order (or the first left), and moves the playhead there.
 - **Checked:**
