@@ -63,6 +63,18 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Change the case of titles (v1.274.18)
+- **How:**
+  - `changeCase` and `caseTitles` in lib/timeline.
+  - Sentence case capitalises after a full stop, ! or ? and at each line start, and keeps a lone "i" as "I".
+  - Title Case uses a word pattern that keeps apostrophes inside words ("It's"). It lower-cases a short list of joining words unless they start a line or sentence.
+  - The buttons sit under the title's text box and apply to every selected title when more than one is selected.
+- **Checked:**
+  - Two new unit tests (370 web tests pass).
+  - In the editor on "Silence check", I selected "Today we are talking about Local First Software." with a real click. ABC, Abc Def and Abc. each gave the expected text.
+  - Three undos restored it, and after a reload all four saved titles were unchanged.
+- Web only; the API suite wasn't rerun.
+
 ## Find & replace in chapter markers (v1.274.17)
 - **How:**
   - `countInMarkers` and `replaceInMarkers` in lib/timeline reuse `titleSearch`, so case and whole-word options apply. The replacement is literal, and a label that would end up empty is kept.

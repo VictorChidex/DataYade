@@ -1792,3 +1792,29 @@ test("find & replace in chapter marker labels", () => {
   r = T.replaceInMarkers(tl, "nothing", "x");
   assert.equal(r.markers, 0); assert.equal(r.tl, tl);
 });
+
+test("changeCase: upper, lower, sentence and title case", () => {
+  const s = "the BEST of local-first software. it's here!\nwelcome to the show";
+  assert.equal(T.changeCase(s, "upper"), "THE BEST OF LOCAL-FIRST SOFTWARE. IT'S HERE!\nWELCOME TO THE SHOW");
+  assert.equal(T.changeCase(s, "lower"), "the best of local-first software. it's here!\nwelcome to the show");
+  assert.equal(T.changeCase(s, "sentence"), "The best of local-first software. It's here!\nWelcome to the show");
+  assert.equal(T.changeCase(s, "title"), "The Best of Local-First Software. It's Here!\nWelcome to the Show");
+  assert.equal(T.changeCase("so i said hi", "sentence"), "So I said hi");
+  assert.equal(T.changeCase("a tale of two cities", "title"), "A Tale of Two Cities");
+  assert.equal(T.changeCase("élan vital", "title"), "Élan Vital");
+});
+
+test("caseTitles changes the chosen titles and leaves locked tracks alone", () => {
+  let r0 = T.addText(T.emptyTimeline(), 0);
+  let tl = T.setText(r0.tl, r0.id, { content: "hello world" });
+  r0 = T.addText(tl, 5); tl = T.setText(r0.tl, r0.id, { content: "second one" });
+  const tid = tl.tracks.find(t => t.kind === "text")!.id;
+  const [a, b] = tl.tracks.find(t => t.id === tid)!.clips;
+  let r = T.caseTitles(tl, [a.id], "upper");
+  assert.equal(r.titles, 1);
+  assert.deepEqual(r.tl.tracks.find(t => t.id === tid)!.clips.map(c => c.text!.content), ["HELLO WORLD", "second one"]);
+  r = T.caseTitles(tl, [a.id, b.id], "lower");
+  assert.equal(r.titles, 0); assert.equal(r.tl, tl);                    // already lower case: nothing to do
+  const locked = { ...tl, tracks: tl.tracks.map(t => t.id === tid ? { ...t, locked: true } : t) };
+  assert.equal(T.caseTitles(locked, [a.id, b.id], "upper").titles, 0);
+});

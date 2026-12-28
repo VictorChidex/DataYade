@@ -1883,6 +1883,38 @@ export function countInTitles(tl: Timeline, find: string, o: { matchCase?: boole
   return { hits, titles };
 }
 
+export type TextCase = "upper" | "lower" | "sentence" | "title";
+const SMALL_WORDS = new Set(["a", "an", "the", "and", "but", "or", "nor", "of", "to", "in", "on", "at", "for", "by", "as", "vs", "via"]);
+
+/** `s` in UPPERCASE, lowercase, Sentence case (the first letter of each sentence or line capitalised) or Title Case
+ * (each word capitalised, short joining words lower case unless they start a line or sentence). */
+export function changeCase(s: string, mode: TextCase): string {
+  if (mode === "upper") return s.toUpperCase();
+  const low = s.toLowerCase();
+  if (mode === "lower") return low;
+  const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
+  if (mode === "sentence") return low.replace(/(^|[.!?]\s+|\n\s*)(\p{L})/gu, (_m, pre: string, ch: string) => pre + ch.toUpperCase()).replace(/\bi\b/g, "I");
+  let start = true;
+  return low.replace(/[\p{L}\p{N}][\p{L}\p{N}'’]*|[.!?:\n]/gu, w => {
+    if (/^[.!?:\n]$/.test(w)) { start = true; return w; }
+    const out = start || !SMALL_WORDS.has(w) ? cap(w) : w;
+    start = false; return out;
+  });
+}
+
+/** Change the case of the titles `ids` (titles on locked tracks are left alone). Returns how many changed. */
+export function caseTitles(tl: Timeline, ids: string[], mode: TextCase): { tl: Timeline; titles: number } {
+  const want = new Set(ids);
+  let n = 0;
+  const tracks = tl.tracks.map(tr => tr.locked ? tr : { ...tr, clips: tr.clips.map(c => {
+    if (!want.has(c.id) || !c.text) return c;
+    const content = changeCase(c.text.content, mode);
+    if (content === c.text.content) return c;
+    n++; return { ...c, text: { ...c.text, content } };
+  }) });
+  return n ? { tl: { ...tl, tracks }, titles: n } : { tl, titles: 0 };
+}
+
 /** How many chapter markers have `find` in their label. */
 export function countInMarkers(tl: Timeline, find: string, o: { matchCase?: boolean; wholeWord?: boolean } = {}): number {
   const re = titleSearch(find, o);

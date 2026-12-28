@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.274.18 — Change the case of titles
+- A title's clip panel has case buttons: ABC (UPPERCASE), abc (lowercase), Abc. (Sentence case) and Abc Def (Title Case, with short joining words like "of" and "the" kept lower case). With several titles selected, the buttons change them all as one undo step. Titles on locked tracks are left alone.
+
 ## 1.274.17 — Find & replace in chapter markers
 - Find & replace has a "Chapter markers too" box. When it's ticked, the count includes markers whose label matches, and Replace all renames them along with the titles, as one undo step. A marker is never left without a label.
 - Fixed: a marker's label box in the marker list didn't update when the label changed some other way (for example on undo). It does now.

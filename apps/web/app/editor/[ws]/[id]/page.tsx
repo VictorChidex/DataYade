@@ -1170,6 +1170,10 @@ export default function Editor() {
               {selInfo.clip.text && (() => { const tx = selInfo.clip.text, id = selInfo.clip.id; const up = (p: Partial<T.TextSpec>) => commit(T.setText(h.present, id, p)); return (
                 <div className="space-y-2">
                   <textarea aria-label="Title text" className="w-full rounded border border-line bg-raised p-1" rows={3} maxLength={500} value={tx.content} onChange={e => up({ content: e.target.value || " " })} />
+                  <div className="flex items-center gap-1 text-xs" data-testid="text-case"><span className="text-mute">Case{selIds.length > 1 ? ` (${selIds.length} selected)` : ""}:</span>
+                    {([["upper", "ABC", "UPPERCASE"], ["lower", "abc", "lowercase"], ["sentence", "Abc.", "Sentence case: the first letter of each sentence or line"], ["title", "Abc Def", "Title Case: each word, except short joining words"]] as const).map(([mode, label, tip]) =>
+                      <button key={mode} className={btn} title={tip} onClick={() => { const r = T.caseTitles(h.present, selIds.length > 1 ? selIds : [id], mode); if (r.titles) commit(r.tl);
+                        setMsg(r.titles ? `${tip.split(":")[0]}: ${r.titles} title${r.titles === 1 ? "" : "s"} changed` : "Already in that case"); }}>{label}</button>)}</div>
                   <div className="flex items-center gap-1" data-testid="title-font">
                     <select aria-label="Font" className="min-w-0 flex-1 rounded border border-line bg-raised p-1" value={isLibrary(tx.font) || fontList.fonts.some(f => f.key === tx.font) ? tx.font : ""}
                       style={{ fontFamily: fontCss(fontList.fonts, tx.font) }} onChange={e => e.target.value === "__library" ? setLibPicker(id) : up({ font: e.target.value })}>
