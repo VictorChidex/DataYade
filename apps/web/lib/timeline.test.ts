@@ -1654,3 +1654,19 @@ test("several volume points at once: set, nudge and delete", async () => {
   tl = T.deleteVolKeys(tl, id, [1]);
   assert.equal(T.findClip(tl, id)!.clip.vol_keys, undefined, "one point left is just a level: dropped");
 });
+
+test("ticked volume points move earlier or later together, within the clip and their neighbours", async () => {
+  let tl = T.addClip(T.emptyTimeline(), "A1", clip({ duration: 10 }));
+  const id = tl.tracks.find(t => t.clips.length)!.clips[0].id;
+  for (const t of [0, 3, 5, 7]) tl = T.addVolKey(tl, id, t);
+  const times = (x: T.Timeline) => T.findClip(x, id)!.clip.vol_keys!.map(k => k.t);
+  let r = T.shiftVolKeys(tl, id, [1, 2], 0.5);
+  assert.deepEqual([times(r.tl), r.moved], [[0, 3.5, 5.5, 7], 0.5]);
+  r = T.shiftVolKeys(tl, id, [1, 2], 5);
+  assert.deepEqual([times(r.tl), r.moved], [[0, 4.99, 6.99, 7], 1.99], "stops short of the next point");
+  r = T.shiftVolKeys(tl, id, [3], 10);
+  assert.deepEqual(times(r.tl), [0, 3, 5, 10], "not past the clip's end");
+  r = T.shiftVolKeys(tl, id, [0], -1);
+  assert.equal(r.moved, 0, "nothing before the start");
+  assert.equal(r.tl, tl);
+});

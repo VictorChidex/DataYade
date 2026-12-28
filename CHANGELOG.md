@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.274.2 — Move ticked volume points together
+- With volume points ticked, ◀ 0.5 s, ◀ 0.1 s, 0.1 s ▶ and 0.5 s ▶ move them all at once. A move stops short at the clip's edges and at points that aren't ticked, and the message says how far they went.
+
 ## 1.274.1 — Change several volume points at once
 - In the clip panel, each volume point has a tick box, plus "Tick all". With points ticked you can set them all to one level (silent to 200%), make each 10% quieter or louder, or delete them together. Each change is one undo step.
 

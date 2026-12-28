@@ -63,6 +63,13 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Move ticked volume points together (v1.274.2)
+- **How:** `shiftVolKeys` finds how far the ticked points can go (each between its nearest unticked neighbours, 0.01 s apart, and inside the clip), cuts the move to that, and returns the distance moved.
+- **Checked:**
+  - Web test: a free move; a move cut short by the next point; the clip's end; and no move before the start.
+  - In the editor on "Silence check": ticking the points at 1.57 and 3.13 s and pressing 0.5 s ▶ moved them to 1.86 and 3.42 s ("Moved 2 points 0.29 s later", stopped by the point at 3.43 s). Further presses said "They can't move further that way". One undo put them back, and the saved project matched the original.
+- Web only; the API suite wasn't rerun.
+
 ## Change several volume points at once (v1.274.1)
 - **How:** `deleteVolKeys` and `setVolKeysGain` (a level or a step, kept within 0–400%; one point left over is dropped, as with a single delete). The ticked points are panel state, cleared when the selection changes or a point is deleted.
 - **Checked:**

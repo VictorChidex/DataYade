@@ -1179,6 +1179,26 @@ export function setVolKeysGain(tl: Timeline, id: string, indexes: number[], to: 
   return mapClip(tl, id, c => ({ ...c, vol_keys: next }));
 }
 
+/** Moves several volume points earlier (by < 0) or later together. The move is cut short so they stay inside the
+ * clip and keep their order with the points that weren't picked (0.01 s apart). Returns the timeline and how far they moved. */
+export function shiftVolKeys(tl: Timeline, id: string, indexes: number[], by: number): { tl: Timeline; moved: number } {
+  const f = findClip(tl, id);
+  const ks = f?.clip.vol_keys;
+  if (!f || f.track.locked || !ks || !indexes.length || !by) return { tl, moved: 0 };
+  const pick = new Set(indexes.filter(i => i >= 0 && i < ks.length));
+  let lo = -Infinity, hi = Infinity;
+  ks.forEach((k, i) => {
+    if (!pick.has(i)) return;
+    let p = i - 1; while (p >= 0 && pick.has(p)) p--;
+    let n = i + 1; while (n < ks.length && pick.has(n)) n++;
+    lo = Math.max(lo, (p >= 0 ? ks[p].t + 0.01 : 0) - k.t);
+    hi = Math.min(hi, (n < ks.length ? ks[n].t - 0.01 : f.clip.duration) - k.t);
+  });
+  const moved = Math.round(clamp(by, Math.min(0, lo), Math.max(0, hi)) * 1000) / 1000;
+  if (!moved) return { tl, moved: 0 };
+  return { tl: mapClip(tl, id, c => ({ ...c, vol_keys: ks.map((k, i) => pick.has(i) ? { ...k, t: Math.round((k.t + moved) * 1000) / 1000 } : k) })), moved };
+}
+
 export function updateKeyframe(tl: Timeline, id: string, index: number, patch: Partial<Keyframe>): Timeline {
   const f = findClip(tl, id);
   const ks = f?.clip.keys;

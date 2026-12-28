@@ -1257,6 +1257,11 @@ export default function Editor() {
                       <button className={btn} title="Each ticked point 10 points quieter" onClick={() => commit(T.setVolKeysGain(h.present, id, picked, { by: -0.1 }))}>−10%</button>
                       <button className={btn} title="Each ticked point 10 points louder" onClick={() => commit(T.setVolKeysGain(h.present, id, picked, { by: 0.1 }))}>+10%</button>
                       <button className={btn + " text-accent"} onClick={() => { commit(T.deleteVolKeys(h.present, id, picked)); setVolPick([]); }}>Delete {picked.length}</button></div>}
+                    {picked.length > 0 && <div className="flex flex-wrap items-center gap-1" title="Moves the ticked points together; they stop at the clip's edges and at the points you didn't tick">
+                      <span className="text-mute">Move</span>
+                      {[-0.5, -0.1, 0.1, 0.5].map(by => <button key={by} className={btn} aria-label={`Move the ticked points ${Math.abs(by)} s ${by < 0 ? "earlier" : "later"}`}
+                        onClick={() => { const r = T.shiftVolKeys(h.present, id, picked, by); if (r.moved) commit(r.tl); setMsg(r.moved ? `Moved ${picked.length} point${picked.length === 1 ? "" : "s"} ${Math.abs(r.moved).toFixed(2)} s ${r.moved < 0 ? "earlier" : "later"}` : "They can't move further that way"); }}>
+                        {by < 0 ? "◀" : ""} {Math.abs(by)} s {by > 0 ? "▶" : ""}</button>)}</div>}
                   </div>; })()}
                 {selInfo.clip.vol_keys?.map((k, i) => (
                   <div key={i} className={`flex items-center gap-1 rounded border bg-raised p-1 ${volPick.includes(i) ? "border-accent" : "border-line"}`}>
