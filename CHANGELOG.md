@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.274.3 — Tick volume points on the timeline
+- Shift+click (or Ctrl+click) a volume point on the selected clip to tick or untick it, the same as its tick box in the clip panel. Ticked points get an orange ring on the timeline.
+
 ## 1.274.2 — Move ticked volume points together
 - With volume points ticked, ◀ 0.5 s, ◀ 0.1 s, 0.1 s ▶ and 0.5 s ▶ move them all at once. A move stops short at the clip's edges and at points that aren't ticked, and the message says how far they went.
 

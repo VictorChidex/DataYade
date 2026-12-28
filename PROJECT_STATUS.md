@@ -63,6 +63,11 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Tick volume points on the timeline (v1.274.3)
+- **How:** `onVolDown` toggles the point in the panel's ticked list when Shift, Ctrl or Cmd is held, and doesn't start a drag. Ticked points on the selected clip are drawn orange with a ring.
+- **Checked:** in the editor on "Silence check", real Shift+clicks on the 3rd and 4th points of the audio clip ticked their boxes ("2 of 6 points ticked") and drew orange rings on both. Shift+clicking the 3rd again unticked it. The saved points were unchanged (ticking doesn't edit the project).
+- Web only; no new unit test (it's UI state). The API suite wasn't rerun.
+
 ## Move ticked volume points together (v1.274.2)
 - **How:** `shiftVolKeys` finds how far the ticked points can go (each between its nearest unticked neighbours, 0.01 s apart, and inside the clip), cuts the move to that, and returns the distance moved.
 - **Checked:**

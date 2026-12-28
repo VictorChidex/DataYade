@@ -571,6 +571,10 @@ export default function Editor() {
   const [volTip, setVolTip] = useState<{ id: string; x: number; text: string } | null>(null);
   const onVolDown = (e: React.MouseEvent, c: T.Clip, index: number) => {
     e.stopPropagation(); e.preventDefault(); setPlaying(false);
+    if (e.shiftKey || e.ctrlKey || e.metaKey) {   // tick or untick it (the clip panel's tick boxes), no drag
+      setVolPick(v => v.includes(index) ? v.filter(x => x !== index) : [...v, index].sort((a, b) => a - b));
+      return;
+    }
     const svg = (e.currentTarget as SVGElement).ownerSVGElement; if (!svg) return;
     const base = h.present;
     const move = (ev: MouseEvent) => {
@@ -1248,7 +1252,7 @@ export default function Editor() {
                   const ks = selInfo.clip.vol_keys!, picked = volPick.filter(i => i < ks.length), id = selInfo.clip.id;
                   return <div className="space-y-1 rounded border border-line p-1" data-testid="vol-pick">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-mute">{picked.length ? `${picked.length} of ${ks.length} points ticked` : "Tick points to change several at once"}</span>
+                      <span className="text-mute">{picked.length ? `${picked.length} of ${ks.length} points ticked` : "Tick points to change several at once (or Shift+click them on the timeline)"}</span>
                       <button className="underline" onClick={() => setVolPick(picked.length === ks.length ? [] : ks.map((_, i) => i))}>{picked.length === ks.length ? "Untick all" : "Tick all"}</button></div>
                     {picked.length > 0 && <div className="flex flex-wrap items-center gap-1">
                       <select aria-label="Level for the ticked points" className="rounded border border-line bg-raised px-1 py-0.5" value={volTo} onChange={e => setVolTo(+e.target.value)}>
@@ -1431,8 +1435,9 @@ export default function Editor() {
                             <polyline points={pts} fill="none" stroke="#fde047" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
                             {(c.vol_keys ?? []).map((k, ki) => { const cx = (Math.min(k.t, c.duration) / c.duration) * w, cy = (1 - T.gainHeight(k.gain)) * 40;
                               return <g key={ki}>
-                                <circle cx={cx} cy={cy} r={2.5} fill="#fde047" stroke="#000" strokeWidth={0.75} vectorEffect="non-scaling-stroke" />
-                                {live && <circle data-volpt={ki} cx={cx} cy={cy} r={7} fill="transparent" className="pointer-events-auto cursor-move" onMouseDown={e => onVolDown(e, c, ki)} onDoubleClick={e => { e.stopPropagation(); commit(T.deleteVolKey(h.present, c.id, ki)); }}><title>{`${T.gainLabel(k.gain)} at ${k.t.toFixed(2)}s · drag to move, double-click to remove`}</title></circle>}
+                                {live && volPick.includes(ki) && <circle data-volpicked={ki} cx={cx} cy={cy} r={5} fill="none" stroke="#fb923c" strokeWidth={2} vectorEffect="non-scaling-stroke" />}
+                                <circle cx={cx} cy={cy} r={2.5} fill={live && volPick.includes(ki) ? "#fb923c" : "#fde047"} stroke="#000" strokeWidth={0.75} vectorEffect="non-scaling-stroke" />
+                                {live && <circle data-volpt={ki} cx={cx} cy={cy} r={7} fill="transparent" className="pointer-events-auto cursor-move" onMouseDown={e => onVolDown(e, c, ki)} onDoubleClick={e => { e.stopPropagation(); commit(T.deleteVolKey(h.present, c.id, ki)); }}><title>{`${T.gainLabel(k.gain)} at ${k.t.toFixed(2)}s · drag to move, Shift+click to tick, double-click to remove`}</title></circle>}
                               </g>; })}
                           </svg>; })()}
                         {volTip?.id === c.id && <div className="pointer-events-none absolute z-10 rounded bg-black/85 px-1 text-[10px] text-yellow-200" data-testid="vol-tip" style={{ left: Math.min(volTip.x + 6, c.duration * pps - 70), top: 2 }}>{volTip.text}</div>}
