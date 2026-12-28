@@ -736,6 +736,7 @@ export default function Editor() {
   const [pasteOpen, setPasteOpen] = useState(false), [pasted, setPasted] = useState("");
   const findRef = useRef<HTMLInputElement>(null);
   const [fr, setFr] = useState<{ find: string; repl: string; matchCase: boolean; wholeWord: boolean } | null>(null);   // find & replace in titles
+  const findHits = useMemo(() => fr?.find ? new Set(T.titleMatches(tl, fr.find, fr).map(m => m.id)) : null, [tl, fr]);   // outlined on the timeline
   const pastePreview = pasteOpen ? T.parseChapters(pasted) : null;
   const importPasted = () => {
     if (!pastePreview?.points.length) return;
@@ -1480,11 +1481,11 @@ export default function Editor() {
                   {tr.clips.map(c => {
                     const a = assetMap.get(c.asset_id);
                     return (
-                      <div key={c.id} onMouseDown={e => (tr.locked ? (e.stopPropagation(), setSel(c.id)) : onClipDown(e, c, "move"))} data-clip={c.id}
+                      <div key={c.id} onMouseDown={e => (tr.locked ? (e.stopPropagation(), setSel(c.id)) : onClipDown(e, c, "move"))} data-clip={c.id} data-find-hit={findHits?.has(c.id) ? "" : undefined}
                         onDoubleClick={e => { if (sel !== c.id || tr.locked || c.text) return; const r = e.currentTarget.getBoundingClientRect();
                           const lt = ((e.clientX - r.left) / r.width) * c.duration, hgt = 1 - (e.clientY - r.top - 4) / Math.max(1, r.height - 8);
                           commit(T.addVolKey(h.present, c.id, lt, T.heightGain(hgt))); }}
-                        className={`absolute top-1 bottom-1 cursor-grab overflow-hidden rounded border text-[11px] ${selIds.includes(c.id) ? (sel === c.id ? "border-white" : "border-white/70 border-dashed") : "border-transparent"} ${tr.kind === "audio" ? "bg-ok/60 text-black" : tr.kind === "text" ? "bg-violet-500/70 text-white" : "bg-accent/70 text-black"}`}
+                        className={`absolute top-1 bottom-1 cursor-grab overflow-hidden rounded border text-[11px] ${findHits?.has(c.id) ? "outline outline-2 outline-offset-1 outline-yellow-300" : ""} ${selIds.includes(c.id) ? (sel === c.id ? "border-white" : "border-white/70 border-dashed") : "border-transparent"} ${tr.kind === "audio" ? "bg-ok/60 text-black" : tr.kind === "text" ? "bg-violet-500/70 text-white" : "bg-accent/70 text-black"}`}
                         style={{ left: c.start * pps, width: Math.max(4, c.duration * pps),
                           ...(tr.kind === "video" && a && a.media_type !== "audio" && mtoken ? { backgroundImage: `linear-gradient(#0006,#0006),url(${BASE}/workspaces/${ws}/assets/${a.id}/thumb?t=${mtoken})`, backgroundSize: "auto, auto 100%", backgroundRepeat: "no-repeat, repeat-x" } : {}) }}>
                         {a && peaks[a.id] && (tr.kind === "audio" || a.media_type === "video") && <Wave peaks={peaks[a.id]} c={c} pps={pps} />}

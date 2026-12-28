@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.274.15 — Matching titles outlined on the timeline
+- While find & replace is open, every title that matches the search gets a yellow outline on the timeline. The outlines update as you type and go away when the panel closes.
+
 ## 1.274.14 — Ctrl+F for find & replace
 - Ctrl+F in the editor opens find & replace with the cursor in the Find box (it selects what's there if the panel is already open). In the Find box, Enter goes to the next matching title, Shift+Enter to the previous one, and Esc closes the panel. It's listed under Keys.
 

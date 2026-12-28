@@ -63,6 +63,11 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Matching titles outlined on the timeline (v1.274.15)
+- **How:** a memoised set of `titleMatches` ids, recomputed when the timeline or the search changes. Matching clips get a yellow outline with an offset, so it doesn't hide the selection border, and a `data-find-hit` attribute.
+- **Checked:** in the editor on "Silence check", Ctrl+F and typing "talking" outlined exactly the two "Today we are talking…" titles on T1 and T2 (seen in a zoomed screenshot), not the "Welcome" ones. Esc removed every outline. Nothing was edited.
+- Web only; no new unit test (it reuses the tested `titleMatches`). The API suite wasn't rerun.
+
 ## Ctrl+F for find & replace (v1.274.14)
 - **How:**
   - The editor's key handler opens the panel on Ctrl/Cmd+F (not while typing in another box) and selects the Find box through a ref.
