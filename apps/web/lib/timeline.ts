@@ -1883,6 +1883,24 @@ export function countInTitles(tl: Timeline, find: string, o: { matchCase?: boole
   return { hits, titles };
 }
 
+/** The titles (on unlocked tracks) containing `find`, in timeline order (start time, then track order). */
+export function titleMatches(tl: Timeline, find: string, o: { matchCase?: boolean; wholeWord?: boolean } = {}): { id: string; start: number; track: string }[] {
+  const re = titleSearch(find, o);
+  if (!re) return [];
+  const out: { id: string; start: number; track: string; order: number }[] = [];
+  tl.tracks.forEach((tr, order) => { if (!tr.locked) for (const c of tr.clips) if (c.text && c.text.content.search(re) >= 0) out.push({ id: c.id, start: c.start, track: tr.id, order }); });
+  return out.sort((a, b) => a.start - b.start || a.order - b.order).map(({ id, start, track }) => ({ id, start, track }));
+}
+
+/** The match after (dir 1) or before (dir -1) the title `current`, wrapping round; the first (or last) one when
+ * `current` isn't a match. Null when nothing matches. */
+export function stepMatch(list: { id: string }[], current: string | null, dir: 1 | -1): number | null {
+  if (!list.length) return null;
+  const i = list.findIndex(m => m.id === current);
+  if (i < 0) return dir === 1 ? 0 : list.length - 1;
+  return (i + dir + list.length) % list.length;
+}
+
 /** Replace every `find` with `repl` in the titles of unlocked tracks (text is kept literal: "$1" in `repl` is not special).
  * A title the replacement would leave empty keeps its text. Returns the timeline and how many titles changed. */
 export function replaceInTitles(tl: Timeline, find: string, repl: string, o: { matchCase?: boolean; wholeWord?: boolean } = {}): { tl: Timeline; titles: number } {

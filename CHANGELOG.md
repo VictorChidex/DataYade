@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.274.12 — Step through find matches
+- With a search in "Find & replace", ◀ and ▶ step through the matching titles in timeline order. Each step selects the title and moves the playhead to it, so it can be checked or edited in the clip panel; the steps wrap round at the ends. The find panel now sits at the top of the side panel, above the selected clip's settings.
+
 ## 1.274.11 — Find & replace in titles
 - "Find & replace" next to "+ Text" searches the text of every title and subtitle. It shows how many matches are in how many titles, with "Match case" and "Whole words" options, and "Replace all" changes them in one undo step. Titles on locked tracks are left alone.
 

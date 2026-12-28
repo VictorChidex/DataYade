@@ -1745,3 +1745,19 @@ test("find and replace in titles: plain text, case and whole-word options, locke
   assert.deepEqual([T.replaceInTitles(locked, "data", "x").titles, T.countInTitles(locked, "data").hits], [0, 0]);
   assert.equal(T.replaceInTitles(tl, "", "x").tl, tl);
 });
+
+test("stepping through the titles that match, in timeline order, wrapping round", () => {
+  let tl = T.addTrack(T.addTrack(T.emptyTimeline(), "text"), "text");
+  const [t1, t2] = tl.tracks.filter(t => t.kind === "text").map(t => t.id);
+  const title = (start: number, content: string) => clip({ start, duration: 1, asset_id: "", text: { content, size: 48, color: "#ffffff", position: "bottom", box: false } });
+  tl = T.addClip(tl, t2, title(0, "Hello world"));
+  tl = T.addClip(tl, t1, title(0, "Hello there"));
+  tl = T.addClip(tl, t1, title(3, "Goodbye"));
+  tl = T.addClip(tl, t2, title(5, "hello again"));
+  const m = T.titleMatches(tl, "hello");
+  assert.deepEqual(m.map(x => [x.start, x.track]), [[0, t1], [0, t2], [5, t2]], "start time, then track order");
+  assert.deepEqual([T.stepMatch(m, null, 1), T.stepMatch(m, null, -1)], [0, 2]);
+  assert.deepEqual([T.stepMatch(m, m[2].id, 1), T.stepMatch(m, m[0].id, -1), T.stepMatch(m, m[0].id, 1)], [0, 2, 1]);
+  assert.equal(T.stepMatch([], null, 1), null);
+  assert.deepEqual(T.titleMatches(tl, "hello", { matchCase: true }).map(x => x.start), [5], "only the lower-case one");
+});

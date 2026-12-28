@@ -63,6 +63,14 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Step through find matches (v1.274.12)
+- **How:** `titleMatches` lists the matching titles on unlocked tracks by start time, then track order. `stepMatch` picks the next or previous one, wrapping round, starting from the first or last when the selection isn't a match. The find panel moved to the top of the side panel, so it stays put when a title gets selected.
+- **Checked:**
+  - Web test: the order (same start, track order), stepping both ways, wrapping, an empty list, and case-sensitive matching.
+  - In the editor on "Silence check" ("talking" is in a title on T1 and on T2, both at 2.52 s), with real clicks: ▶ selected "Title 1 of 2" and moved the playhead to 0:02.53 with the title in the clip panel. ▶ went to 2 of 2, then wrapped to 1 of 2, and ◀ went back to 2 of 2.
+  - A first try showed the panel being pushed off screen by the clip settings; moving it to the top fixed that. Nothing was edited.
+- Web only; the API suite wasn't rerun.
+
 ## Find & replace in titles (v1.274.11)
 - **How:**
   - `titleSearch` builds a literal pattern: brackets and dots are plain text. Whole words uses Unicode letter and digit boundaries.

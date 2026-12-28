@@ -1077,6 +1077,25 @@ export default function Editor() {
         </section>
 
         <aside className="w-64 shrink-0 overflow-y-auto border-l border-line bg-panel p-3 text-xs">
+          {fr && (() => { const n = T.countInTitles(tl, fr.find, fr); return <div className="mb-4 space-y-1 border-b border-line pb-3 text-xs" data-testid="find-replace">
+            <div className="uppercase tracking-wide text-mute">Find & replace in titles</div>
+            <input aria-label="Find in titles" value={fr.find} autoFocus placeholder="Find" className="w-full rounded border border-line bg-raised px-1 py-0.5" onChange={e => setFr({ ...fr, find: e.target.value })} />
+            <input aria-label="Replace with" value={fr.repl} placeholder="Replace with" className="w-full rounded border border-line bg-raised px-1 py-0.5" onChange={e => setFr({ ...fr, repl: e.target.value })} />
+            <div className="flex flex-wrap gap-3">
+              <label className="flex items-center gap-1"><input type="checkbox" checked={fr.matchCase} onChange={e => setFr({ ...fr, matchCase: e.target.checked })} />Match case</label>
+              <label className="flex items-center gap-1"><input type="checkbox" checked={fr.wholeWord} onChange={e => setFr({ ...fr, wholeWord: e.target.checked })} />Whole words</label></div>
+            <div className="text-mute" data-testid="find-count">{!fr.find ? "Titles on locked tracks are left alone." : n.hits ? `${n.hits} match${n.hits === 1 ? "" : "es"} in ${n.titles} title${n.titles === 1 ? "" : "s"}` : "No matches"}</div>
+            <div className="flex gap-1">
+              <button className={btn} disabled={!n.hits} onClick={() => { const r = T.replaceInTitles(h.present, fr.find, fr.repl, fr); if (r.titles) commit(r.tl);
+                setMsg(r.titles ? `Replaced in ${r.titles} title${r.titles === 1 ? "" : "s"} · Ctrl+Z undoes it` : "Nothing replaced (a title can't be left empty)"); }}>Replace all</button>
+              <button className={btn} onClick={() => setFr(null)}>Close</button></div>
+            {n.hits > 0 && (() => { const list = T.titleMatches(tl, fr.find, fr), at = list.findIndex(m => m.id === sel);
+              const go = (dir: 1 | -1) => { const i = T.stepMatch(list, sel, dir); if (i === null) return; setPlaying(false); setSel(list[i].id); setT(list[i].start + 0.01); };
+              return <div className="flex items-center gap-1" data-testid="find-step">
+                <button className={btn} aria-label="Previous matching title" onClick={() => go(-1)}>◀</button>
+                <button className={btn} aria-label="Next matching title" onClick={() => go(1)}>▶</button>
+                <span className="text-mute">{at >= 0 ? `Title ${at + 1} of ${list.length}: selected, edit it in the clip panel` : `${list.length} title${list.length === 1 ? "" : "s"}: step through them one by one`}</span></div>; })()}
+          </div>; })()}
           <div className="mb-2 uppercase tracking-wide text-mute">Clip</div>
           {selIds.length > 1 ? (
             <div className="space-y-3" data-testid="group-panel">
@@ -1334,19 +1353,6 @@ export default function Editor() {
                 onPreset={p => commit(T.applyPreset(h.present, selInfo.clip.id, p))}
                 onFreeze={() => commit(T.freezeAt(h.present, selInfo.clip.id, t))} />}
             </div>) : <p className="text-mute">Select a clip to change it: its <b>transitions</b> (how it comes in and goes out), effects and title animation are at the top of this panel. Selected clips also show <b>+</b> at both ends on the timeline for adding a transition.<br /><br />Press <b>?</b> (or the Keys button) for every keyboard shortcut.</p>}
-            {fr && (() => { const n = T.countInTitles(tl, fr.find, fr); return <div className="mt-4 space-y-1 text-xs" data-testid="find-replace">
-              <div className="uppercase tracking-wide text-mute">Find & replace in titles</div>
-              <input aria-label="Find in titles" value={fr.find} autoFocus placeholder="Find" className="w-full rounded border border-line bg-raised px-1 py-0.5" onChange={e => setFr({ ...fr, find: e.target.value })} />
-              <input aria-label="Replace with" value={fr.repl} placeholder="Replace with" className="w-full rounded border border-line bg-raised px-1 py-0.5" onChange={e => setFr({ ...fr, repl: e.target.value })} />
-              <div className="flex flex-wrap gap-3">
-                <label className="flex items-center gap-1"><input type="checkbox" checked={fr.matchCase} onChange={e => setFr({ ...fr, matchCase: e.target.checked })} />Match case</label>
-                <label className="flex items-center gap-1"><input type="checkbox" checked={fr.wholeWord} onChange={e => setFr({ ...fr, wholeWord: e.target.checked })} />Whole words</label></div>
-              <div className="text-mute" data-testid="find-count">{!fr.find ? "Titles on locked tracks are left alone." : n.hits ? `${n.hits} match${n.hits === 1 ? "" : "es"} in ${n.titles} title${n.titles === 1 ? "" : "s"}` : "No matches"}</div>
-              <div className="flex gap-1">
-                <button className={btn} disabled={!n.hits} onClick={() => { const r = T.replaceInTitles(h.present, fr.find, fr.repl, fr); if (r.titles) commit(r.tl);
-                  setMsg(r.titles ? `Replaced in ${r.titles} title${r.titles === 1 ? "" : "s"} · Ctrl+Z undoes it` : "Nothing replaced (a title can't be left empty)"); }}>Replace all</button>
-                <button className={btn} onClick={() => setFr(null)}>Close</button></div>
-            </div>; })()}
             {pasteOpen && <div className="mt-4 space-y-1 text-xs" data-testid="paste-chapters">
               <div className="uppercase tracking-wide text-mute">Paste chapters</div>
               <textarea aria-label="Chapter list to paste" rows={6} value={pasted} onChange={e => setPasted(e.target.value)} autoFocus
