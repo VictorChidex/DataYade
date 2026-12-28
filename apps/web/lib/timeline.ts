@@ -1887,17 +1887,23 @@ export type TextCase = "upper" | "lower" | "sentence" | "title";
 const SMALL_WORDS = new Set(["a", "an", "the", "and", "but", "or", "nor", "of", "to", "in", "on", "at", "for", "by", "as", "vs", "via"]);
 
 /** `s` in UPPERCASE, lowercase, Sentence case (the first letter of each sentence or line capitalised) or Title Case
- * (each word capitalised, short joining words lower case unless they start a line or sentence). */
+ * (each word capitalised, short joining words lower case unless they start a line or sentence). Sentence and Title
+ * case keep names with capitals inside ("DataYade", "YouTube") and 2–3 letter acronyms ("API", "TV"), unless the
+ * whole text is in capitals (then there is no telling a name from shouting). */
 export function changeCase(s: string, mode: TextCase): string {
   if (mode === "upper") return s.toUpperCase();
-  const low = s.toLowerCase();
-  if (mode === "lower") return low;
+  if (mode === "lower") return s.toLowerCase();
+  const shouting = s === s.toUpperCase();
+  const keep = (w: string) => !shouting && (/^\p{L}+$/u.test(w) && w.length >= 2 && w.length <= 3 && w === w.toUpperCase() || /\p{Ll}/u.test(w) && /\p{Lu}/u.test(w.slice(1)));
+  const WORD = /[\p{L}\p{N}][\p{L}\p{N}'’]*/gu;
   const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
-  if (mode === "sentence") return low.replace(/(^|[.!?]\s+|\n\s*)(\p{L})/gu, (_m, pre: string, ch: string) => pre + ch.toUpperCase()).replace(/\bi\b/g, "I");
+  if (mode === "sentence") return s.replace(WORD, w => keep(w) ? w : w.toLowerCase())
+    .replace(/(^|[.!?]\s+|\n\s*)(\p{L})/gu, (_m, pre: string, ch: string) => pre + ch.toUpperCase()).replace(/\bi\b/g, "I");
   let start = true;
-  return low.replace(/[\p{L}\p{N}][\p{L}\p{N}'’]*|[.!?:\n]/gu, w => {
+  return s.replace(/[\p{L}\p{N}][\p{L}\p{N}'’]*|[.!?:\n]/gu, w => {
     if (/^[.!?:\n]$/.test(w)) { start = true; return w; }
-    const out = start || !SMALL_WORDS.has(w) ? cap(w) : w;
+    const low = w.toLowerCase();
+    const out = keep(w) ? w : start || !SMALL_WORDS.has(low) ? cap(low) : low;
     start = false; return out;
   });
 }

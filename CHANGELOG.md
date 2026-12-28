@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.274.19 — Case buttons keep names and acronyms
+- Sentence case and Title Case now leave alone words with capitals inside ("DataYade", "YouTube", "iPhone") and short acronyms ("API", "TV", "UK"). The exception is text that is entirely in capitals, which is converted as before.
+
 ## 1.274.18 — Change the case of titles
 - A title's clip panel has case buttons: ABC (UPPERCASE), abc (lowercase), Abc. (Sentence case) and Abc Def (Title Case, with short joining words like "of" and "the" kept lower case). With several titles selected, the buttons change them all as one undo step. Titles on locked tracks are left alone.
 

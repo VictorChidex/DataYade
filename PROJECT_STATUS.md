@@ -63,6 +63,14 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Case buttons keep names and acronyms (v1.274.19)
+- **How:** `changeCase` now works word by word on the original text instead of lower-casing it all first. A word is kept when it mixes lower and upper case with a capital after its first letter, or is a 2–3 letter all-capital word. This doesn't apply when the whole text is in capitals.
+- **Checked:**
+  - Unit tests extended (370 web tests pass).
+  - In the editor on "Silence check", I typed "WELCOME to DataYade, the YouTube API on TV" into a title. Abc. gave "Welcome to DataYade, the YouTube API on TV", and Abc Def left it as it was.
+  - Undo restored the original, and after a reload the saved titles were unchanged.
+- Web only; the API suite wasn't rerun.
+
 ## Change the case of titles (v1.274.18)
 - **How:**
   - `changeCase` and `caseTitles` in lib/timeline.

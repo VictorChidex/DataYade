@@ -1802,6 +1802,12 @@ test("changeCase: upper, lower, sentence and title case", () => {
   assert.equal(T.changeCase("so i said hi", "sentence"), "So I said hi");
   assert.equal(T.changeCase("a tale of two cities", "title"), "A Tale of Two Cities");
   assert.equal(T.changeCase("élan vital", "title"), "Élan Vital");
+  // names with capitals inside and short acronyms survive sentence and title case
+  const n = "WELCOME to DataYade, the YouTube API on TV";
+  assert.equal(T.changeCase(n, "sentence"), "Welcome to DataYade, the YouTube API on TV");
+  assert.equal(T.changeCase(n, "title"), "Welcome to DataYade, the YouTube API on TV");
+  assert.equal(T.changeCase("ALL CAPS API TEXT", "sentence"), "All caps api text");   // all in capitals: no telling, so all lowered
+  assert.equal(T.changeCase("DataYade", "lower"), "datayade");
 });
 
 test("caseTitles changes the chosen titles and leaves locked tracks alone", () => {
