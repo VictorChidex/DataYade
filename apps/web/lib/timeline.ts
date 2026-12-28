@@ -1704,6 +1704,14 @@ export function moveMarker(tl: Timeline, i: number, t: number): Timeline {
   return { ...tl, markers: sortedMarkers({ ...tl, markers: list }) };
 }
 
+/** Remove every marker, or (with a range) only those from `a` to `b` inclusive. Returns the timeline and how many went. */
+export function clearMarkers(tl: Timeline, range?: [number, number]): { tl: Timeline; removed: number } {
+  const all = tl.markers ?? [];
+  const keep = range ? all.filter(m => m.t < Math.min(...range) - 1e-6 || m.t > Math.max(...range) + 1e-6) : [];
+  const removed = all.length - keep.length;
+  return removed ? { tl: { ...tl, markers: keep }, removed } : { tl, removed: 0 };
+}
+
 export function removeMarker(tl: Timeline, i: number): Timeline {
   const list = sortedMarkers(tl);
   if (i < 0 || i >= list.length) return tl;

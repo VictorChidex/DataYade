@@ -63,6 +63,16 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Clear markers (v1.274.5)
+- **How:** `clearMarkers(tl, range?)` keeps the markers outside the range (both ends included, either order) or none, and returns how many went.
+- **Checked:**
+  - Web test: a range with its ends included; a range given backwards; clearing everything; an empty range is no change.
+  - In the editor on "Gradient check" (markers at 0.5, 2, 3.6 and 6 s):
+    - With In–Out set by the I and O keys to 1.52–3.77 s, "Clear in range" removed "Setup" and "Demo" ("Removed 2 markers in the In–Out range"), and undo brought them back.
+    - With the range cleared, the button read "Clear all". It removed the list and every ruler marker, and undo brought them back.
+    - The saved markers matched the original.
+- Web only; the API suite wasn't rerun.
+
 ## Move markers (v1.274.4)
 - **How:**
   - `moveMarker` (0–3600 s, to the millisecond). It refuses a spot within 0.05 s of another marker and keeps the list in time order.

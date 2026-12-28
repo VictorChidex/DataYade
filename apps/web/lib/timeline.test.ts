@@ -1682,3 +1682,16 @@ test("markers can be moved, keep time order, and don't land on another marker", 
   assert.deepEqual(at(T.moveMarker(tl, 2, -3)), [[0, ""], [2, "Intro"], [5, ""]], "not before 0");
   assert.equal(T.moveMarker(tl, 7, 1), tl);
 });
+
+test("markers can be cleared all at once or only inside a range", () => {
+  let tl = T.emptyTimeline();
+  for (const t of [1, 2, 4, 8]) tl = T.toggleMarker(tl, t);
+  let r = T.clearMarkers(tl, [2, 4]);
+  assert.deepEqual([T.sortedMarkers(r.tl).map(m => m.t), r.removed], [[1, 8], 2], "range ends included");
+  r = T.clearMarkers(tl, [5, 3]);
+  assert.deepEqual([T.sortedMarkers(r.tl).map(m => m.t), r.removed], [[1, 2, 8], 1], "either order");
+  r = T.clearMarkers(tl);
+  assert.deepEqual([r.tl.markers, r.removed], [[], 4]);
+  r = T.clearMarkers(tl, [5, 7]);
+  assert.equal(r.tl, tl); assert.equal(r.removed, 0);
+});

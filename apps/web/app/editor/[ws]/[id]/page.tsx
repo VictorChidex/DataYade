@@ -1342,6 +1342,12 @@ export default function Editor() {
             </div>}
             {T.sortedMarkers(tl).length > 0 && (<div className="mt-4 space-y-1" data-testid="marker-list">
               <div className="flex items-center justify-between text-xs uppercase tracking-wide text-mute">Markers
+                <button className="normal-case tracking-normal text-mute hover:text-accent" data-testid="clear-markers"
+                  title="Removes every marker, or with an In/Out range set only the markers inside it (one undo step)"
+                  onClick={() => { const rng: [number, number] | undefined = marks.a !== null && marks.b !== null ? [marks.a, marks.b] : undefined;
+                    const r = T.clearMarkers(h.present, rng); if (!r.removed) { setMsg("No markers in the In–Out range"); return; }
+                    commit(r.tl); setMsg(`Removed ${r.removed} marker${r.removed === 1 ? "" : "s"}${rng ? " in the In–Out range" : ""} · Ctrl+Z brings them back`); }}>
+                  {marks.a !== null && marks.b !== null ? "Clear in range" : "Clear all"}</button>
                 <button className="normal-case tracking-normal text-accent hover:underline" data-testid="copy-chapters"
                   title="Copies the markers as a chapter list (0:00 Start, 1:05 Intro…) to paste into a YouTube description. With an In/Out range set: only that part, timed from its start, as a range export"
                   onClick={async () => {

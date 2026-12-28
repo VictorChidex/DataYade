@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.274.5 — Clear markers
+- The marker list has "Clear all", which removes every marker in one step. With an In–Out range set it becomes "Clear in range" and removes only the markers inside it. Ctrl+Z brings them back.
+
 ## 1.274.4 — Move markers
 - Drag a marker along the ruler to move it; a plain click still jumps to it. Each row of the marker list also has ⤓, which moves that marker to the playhead. A marker keeps its label and colour, and won't be dropped on top of another one.
 
