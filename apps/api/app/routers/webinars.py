@@ -150,6 +150,7 @@ def out(db, w: Webinar) -> dict:
             "chat_words": list(w.chat_words or []),
             "registrations": _count(db, w), "waitlisted": _count(db, w, True), "cancelled": w.cancelled or 0, "path": f"/e/{w.slug}",
             "quizzes": sum(1 for c in db.scalars(select(WebinarPoll.correct).where(WebinarPoll.webinar_id == w.id, WebinarPoll.status == "closed")) if c),
+            "questions": db.scalar(select(func.count()).select_from(WebinarQuestion).where(WebinarQuestion.webinar_id == w.id)) or 0,
             "polls": db.scalar(select(func.count()).select_from(WebinarPoll).where(WebinarPoll.webinar_id == w.id, WebinarPoll.status != "draft")) or 0}
 
 
@@ -543,10 +544,20 @@ def vote(slug: str, question_id: str, body: VoteIn, db: Session = Depends(get_db
 
 
 @router.get("/{webinar_id}/questions")
-def host_questions(workspace_id: str, webinar_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Every question, hidden ones too, with full names: for the host and co-workers in the workspace."""
+def host_questions(workspace_id: str, webinar_id: str, format: str = "json", user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Every question, hidden ones too, with full names: for the host and co-workers in the workspace.
+    format=csv: a spreadsheet, oldest first (asked_at, name, question, status, upvotes), with the word filter applied."""
     w = _get(db, user, workspace_id, webinar_id, "editor")
     rows, names = _questions(db, w, with_hidden=True)
+    if format == "csv":
+        buf = io.StringIO()
+        wr = csv.writer(buf)
+        wr.writerow(["asked_at", "name", "question", "status", "upvotes"])
+        for q in sorted(rows, key=lambda q: _aware(q.created_at)):
+            o = _q_out(q, names, host=True, words=w.chat_words)
+            wr.writerow([_cell(x) for x in (o["created_at"], o["name"], o["text"], o["status"], o["votes"])])
+        return Response(buf.getvalue(), media_type="text/csv",
+                        headers={"Content-Disposition": f'attachment; filename="questions-{w.slug}.csv"'})
     return {"questions": [_q_out(q, names, host=True, words=w.chat_words) for q in rows]}
 
 

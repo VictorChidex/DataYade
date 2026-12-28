@@ -16322,7 +16322,7 @@
   },
   "/api/v1/workspaces/{workspace_id}/webinars/{webinar_id}/questions": {
    "get": {
-    "description": "Every question, hidden ones too, with full names: for the host and co-workers in the workspace.",
+    "description": "Every question, hidden ones too, with full names: for the host and co-workers in the workspace.\nformat=csv: a spreadsheet, oldest first (asked_at, name, question, status, upvotes), with the word filter applied.",
     "operationId": "host_questions_api_v1_workspaces__workspace_id__webinars__webinar_id__questions_get",
     "parameters": [
      {
@@ -16340,6 +16340,16 @@
       "required": true,
       "schema": {
        "title": "Webinar Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "format",
+      "required": false,
+      "schema": {
+       "default": "json",
+       "title": "Format",
        "type": "string"
       }
      },

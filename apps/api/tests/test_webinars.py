@@ -789,3 +789,28 @@ def test_poll_results_csv(c, monkeypatch):  # noqa: F811
         ["2", "Which topics?", "poll, several answers", "open", "1", "Both", "0", "0%", "", ""],
     ], "oldest first, drafts left out, formulas defused, no voter names"
     assert c.get(url + "/poll-results").status_code == 401
+
+
+def test_questions_csv(c, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(mailer, "send", lambda *a: None)
+    h, w, s, _ = setup(c, "web13q@x.com")
+    ev, url = make(c, h, w, s)
+    pub = f"/api/v1/events/{ev['slug']}"
+    a, b = (c.post(pub + "/register", json={"name": n, "email": f"{n.split()[0].lower()}13q@example.com"}).json()["token"] for n in ("Ann Lee", "Bo Ray"))
+    c.patch(url, headers=h, json={"chat_words": ["darn"]})
+    q1 = c.post(pub + "/questions", json={"token": a, "text": "Why is the darn export slow?"}).json()
+    q2 = c.post(pub + "/questions", json={"token": b, "text": "=SUM(1)"}).json()
+    c.post(pub + f"/questions/{q1['id']}/vote", json={"token": b})
+    c.patch(f"{url}/questions/{q1['id']}", headers=h, json={"status": "answered"})
+    c.patch(f"{url}/questions/{q2['id']}", headers=h, json={"status": "hidden"})
+    assert next(x for x in c.get(f"/api/v1/workspaces/{w}/webinars", headers=h).json() if x["id"] == ev["id"])["questions"] == 2
+    r = c.get(url + "/questions?format=csv", headers=h)
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
+    assert f'questions-{ev["slug"]}.csv' in r.headers["content-disposition"]
+    import csv as _csv, io as _io
+    rows = list(_csv.reader(_io.StringIO(r.text)))
+    assert rows[0] == ["asked_at", "name", "question", "status", "upvotes"]
+    assert [x[1:] for x in rows[1:]] == [["Ann Lee", "Why is the **** export slow?", "answered", "1"],
+                                         ["Bo Ray", "'=SUM(1)", "hidden", "0"]], "oldest first, full names, hidden too, filter applied, formulas defused"
+    assert rows[1][0].startswith("20")
+    assert c.get(url + "/questions?format=csv").status_code == 401

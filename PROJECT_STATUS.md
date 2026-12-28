@@ -63,6 +63,16 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Audience questions as a spreadsheet (v1.274.8)
+- **How:**
+  - GET `/workspaces/{ws}/webinars/{id}/questions?format=csv` (editor role) returns asked_at, name, question, status and upvotes, oldest first, hidden questions included.
+  - It applies the webinar's word filter and the shared formula guard.
+  - The webinar list gains `questions`, and the dashboard shows the button when it's above 0.
+- **Checked:**
+  - API test: a filtered word masked; a hidden "=SUM(1)" question defused; an upvote counted; full names; the `questions` count; 401 without sign-in.
+  - In the browser: a scratch live webinar with two questions (one answered and upvoted). The card's "Questions (CSV)" gave `questions-<slug>.csv` with both rows, oldest first. The file was caught in the page rather than saved, and the webinar was deleted afterwards.
+- Full API suite: 527 passed.
+
 ## Poll results as a spreadsheet (v1.274.7)
 - **How:**
   - GET `/workspaces/{ws}/webinars/{id}/poll-results` (editor role) returns a CSV with these columns: poll, question, kind, status, voters, answer, votes, share_of_voters, right_answer, got_it_right.

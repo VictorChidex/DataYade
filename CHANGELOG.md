@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.274.8 — Audience questions as a spreadsheet
+- A webinar card on the dashboard has "Questions (CSV)" once someone has asked a question. The file lists every question, oldest first, with who asked, its status (open, answered or hidden) and upvotes. Blocked words show as asterisks, as in the event.
+
 ## 1.274.7 — Poll results as a spreadsheet
 - A webinar card on the dashboard has "Poll results (CSV)" once a poll has been put to the audience. The file lists every poll and quiz, oldest first: each answer with its votes and share of the voters, and for quizzes which answer was right and how many people got it. It holds counts only, no names.
 - Fixed: in the registrations CSV, an empty cell got a stray `'` (the guard against spreadsheet formulas treated an empty value as dangerous).
