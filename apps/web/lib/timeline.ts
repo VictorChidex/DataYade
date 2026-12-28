@@ -1864,6 +1864,41 @@ export function silencesInClip(found: [number, number][], c: Clip): { src: [numb
     .sort((x, y) => x[0] - y[0]).map(src => ({ src, at: c.start + (src[0] - w0) / sp, len: (src[1] - src[0]) / sp }));
 }
 
+/** The pattern for a find-and-replace in title text: plain text (not a regular expression), optionally case-sensitive
+ * and whole words only. Null for an empty search. */
+export function titleSearch(find: string, o: { matchCase?: boolean; wholeWord?: boolean } = {}): RegExp | null {
+  if (!find) return null;
+  const esc = find.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(o.wholeWord ? `(?<![\\p{L}\\p{N}_])${esc}(?![\\p{L}\\p{N}_])` : esc, o.matchCase ? "gu" : "giu");
+}
+
+/** How many times `find` occurs in the titles (text clips) of unlocked tracks, and in how many titles. */
+export function countInTitles(tl: Timeline, find: string, o: { matchCase?: boolean; wholeWord?: boolean } = {}): { hits: number; titles: number } {
+  const re = titleSearch(find, o);
+  let hits = 0, titles = 0;
+  if (re) for (const tr of tl.tracks) if (!tr.locked) for (const c of tr.clips) {
+    const n = c.text ? (c.text.content.match(re) ?? []).length : 0;
+    if (n) { hits += n; titles++; }
+  }
+  return { hits, titles };
+}
+
+/** Replace every `find` with `repl` in the titles of unlocked tracks (text is kept literal: "$1" in `repl` is not special).
+ * A title the replacement would leave empty keeps its text. Returns the timeline and how many titles changed. */
+export function replaceInTitles(tl: Timeline, find: string, repl: string, o: { matchCase?: boolean; wholeWord?: boolean } = {}): { tl: Timeline; titles: number } {
+  const re = titleSearch(find, o);
+  if (!re) return { tl, titles: 0 };
+  let titles = 0;
+  const tracks = tl.tracks.map(tr => tr.locked ? tr : { ...tr, clips: tr.clips.map(c => {
+    if (!c.text) return c;
+    const next = c.text.content.replace(re, () => repl);
+    if (next === c.text.content || !next.trim()) return c;
+    titles++;
+    return { ...c, text: { ...c.text, content: next } };
+  }) });
+  return titles ? { tl: { ...tl, tracks }, titles } : { tl, titles: 0 };
+}
+
 /** "1:05" or "1:02:05": the time format YouTube reads in a video description. */
 export const chapterClock = (sec: number) => {
   const s = Math.floor(sec + 1e-6), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = String(s % 60).padStart(2, "0");

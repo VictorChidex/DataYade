@@ -63,6 +63,18 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Find & replace in titles (v1.274.11)
+- **How:**
+  - `titleSearch` builds a literal pattern: brackets and dots are plain text. Whole words uses Unicode letter and digit boundaries.
+  - `countInTitles` gives the live count. `replaceInTitles` keeps `$1` in the replacement literal, skips locked tracks, and skips a title the replacement would leave empty.
+- **Checked:**
+  - Web test: a case-insensitive count; case plus whole words; brackets as plain text; a literal "$1"; an emptied title kept; a locked track untouched; an empty search.
+  - In the editor on "Silence check", with real clicks and typing:
+    - "sunday" → "Monday" showed "2 matches in 2 titles" (T1 and T2), and "Match case" made it "No matches".
+    - Replace all said "Replaced in 2 titles", and the preview read "Welcome to the Monday show."
+    - One undo brought the count back, and the saved titles still say "Sunday".
+- Web only; the API suite wasn't rerun.
+
 ## Markers at every clip start (v1.274.10)
 - **How:** `markersFromClips(tl, trackId, label)` adds a marker at each clip start on the track, in time order. It skips starts within 0.05 s of an existing marker, keeps to the 200-marker cap, and cuts labels to 60 characters. The editor names each marker from the clip's file without its extension, or from a title's first line.
 - **Checked:**

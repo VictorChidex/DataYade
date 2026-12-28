@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.274.11 — Find & replace in titles
+- "Find & replace" next to "+ Text" searches the text of every title and subtitle. It shows how many matches are in how many titles, with "Match case" and "Whole words" options, and "Replace all" changes them in one undo step. Titles on locked tracks are left alone.
+
 ## 1.274.10 — Markers at every clip start
 - A "Markers at clips…" menu under the timeline lists the tracks that have clips. Picking one adds a marker at the start of each of its clips, named after the clip: its file name, or a title's first line. A start that already has a marker is skipped. It's one undo step, and it makes chapters straight from the edit.
 

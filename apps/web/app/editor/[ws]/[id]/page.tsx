@@ -733,6 +733,7 @@ export default function Editor() {
   const [keysOpen, setKeysOpen] = useState(false);
   const [chapters, setChapters] = useState<string | null>(null);   // the last chapter list made from the markers
   const [pasteOpen, setPasteOpen] = useState(false), [pasted, setPasted] = useState("");
+  const [fr, setFr] = useState<{ find: string; repl: string; matchCase: boolean; wholeWord: boolean } | null>(null);   // find & replace in titles
   const pastePreview = pasteOpen ? T.parseChapters(pasted) : null;
   const importPasted = () => {
     if (!pastePreview?.points.length) return;
@@ -818,6 +819,8 @@ export default function Editor() {
         <button className={btn} onClick={act.undo} disabled={!h.past.length} title="Ctrl+Z">Undo</button>
         <button className={btn} onClick={act.redo} disabled={!h.future.length} title="Ctrl+Shift+Z">Redo</button>
         <button className={btn} onClick={addTitle} title="Add a title at the playhead">+ Text</button>
+        <button className={btn} aria-expanded={!!fr} data-testid="find-replace-open" onClick={() => setFr(f => f ? null : { find: "", repl: "", matchCase: false, wholeWord: false })}
+          title="Find a word or phrase in every title and subtitle, and replace it">Find & replace</button>
         <button className={btn} onClick={() => { setPlaying(false); setTplOpen(true); }} data-testid="open-text-templates"
           title="Ready-made text looks with motion: subtitles, titles, lower thirds, social, neon. Adds a title, or restyles the selected one (or all subtitles)">Templates</button>
         {tplOpen && <TextTemplates fonts={fontList.fonts} onClose={() => setTplOpen(false)} onPick={pickTemplate}
@@ -1331,6 +1334,19 @@ export default function Editor() {
                 onPreset={p => commit(T.applyPreset(h.present, selInfo.clip.id, p))}
                 onFreeze={() => commit(T.freezeAt(h.present, selInfo.clip.id, t))} />}
             </div>) : <p className="text-mute">Select a clip to change it: its <b>transitions</b> (how it comes in and goes out), effects and title animation are at the top of this panel. Selected clips also show <b>+</b> at both ends on the timeline for adding a transition.<br /><br />Press <b>?</b> (or the Keys button) for every keyboard shortcut.</p>}
+            {fr && (() => { const n = T.countInTitles(tl, fr.find, fr); return <div className="mt-4 space-y-1 text-xs" data-testid="find-replace">
+              <div className="uppercase tracking-wide text-mute">Find & replace in titles</div>
+              <input aria-label="Find in titles" value={fr.find} autoFocus placeholder="Find" className="w-full rounded border border-line bg-raised px-1 py-0.5" onChange={e => setFr({ ...fr, find: e.target.value })} />
+              <input aria-label="Replace with" value={fr.repl} placeholder="Replace with" className="w-full rounded border border-line bg-raised px-1 py-0.5" onChange={e => setFr({ ...fr, repl: e.target.value })} />
+              <div className="flex flex-wrap gap-3">
+                <label className="flex items-center gap-1"><input type="checkbox" checked={fr.matchCase} onChange={e => setFr({ ...fr, matchCase: e.target.checked })} />Match case</label>
+                <label className="flex items-center gap-1"><input type="checkbox" checked={fr.wholeWord} onChange={e => setFr({ ...fr, wholeWord: e.target.checked })} />Whole words</label></div>
+              <div className="text-mute" data-testid="find-count">{!fr.find ? "Titles on locked tracks are left alone." : n.hits ? `${n.hits} match${n.hits === 1 ? "" : "es"} in ${n.titles} title${n.titles === 1 ? "" : "s"}` : "No matches"}</div>
+              <div className="flex gap-1">
+                <button className={btn} disabled={!n.hits} onClick={() => { const r = T.replaceInTitles(h.present, fr.find, fr.repl, fr); if (r.titles) commit(r.tl);
+                  setMsg(r.titles ? `Replaced in ${r.titles} title${r.titles === 1 ? "" : "s"} · Ctrl+Z undoes it` : "Nothing replaced (a title can't be left empty)"); }}>Replace all</button>
+                <button className={btn} onClick={() => setFr(null)}>Close</button></div>
+            </div>; })()}
             {pasteOpen && <div className="mt-4 space-y-1 text-xs" data-testid="paste-chapters">
               <div className="uppercase tracking-wide text-mute">Paste chapters</div>
               <textarea aria-label="Chapter list to paste" rows={6} value={pasted} onChange={e => setPasted(e.target.value)} autoFocus

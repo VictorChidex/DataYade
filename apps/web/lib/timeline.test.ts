@@ -1724,3 +1724,24 @@ test("a marker at the start of each clip on a track, skipping spots already mark
   assert.equal(T.markersFromClips(r.tl, v).added, 0, "a second run adds nothing");
   assert.equal(T.markersFromClips(tl, "nope").tl, tl);
 });
+
+test("find and replace in titles: plain text, case and whole-word options, locked tracks left alone", () => {
+  let tl = T.addTrack(T.emptyTimeline(), "text");
+  const txt = tl.tracks.find(t => t.kind === "text")!.id;
+  const title = (start: number, content: string) => clip({ start, duration: 1, asset_id: "", text: { content, size: 48, color: "#ffffff", position: "bottom", box: false } });
+  tl = T.addClip(tl, txt, title(0, "Welcome to DataYade. Datayade is local."));
+  tl = T.addClip(tl, txt, title(2, "Data first (v1.0)"));
+  tl = T.addClip(tl, txt, title(4, "Datayade"));
+  const texts = (x: T.Timeline) => x.tracks.find(t => t.id === txt)!.clips.map(c => c.text!.content);
+  assert.deepEqual(T.countInTitles(tl, "datayade"), { hits: 3, titles: 2 });
+  assert.deepEqual(T.countInTitles(tl, "Data", { matchCase: true, wholeWord: true }), { hits: 1, titles: 1 });
+  assert.deepEqual(T.countInTitles(tl, "(v1.0)"), { hits: 1, titles: 1 }, "brackets and dots are plain text");
+  let r = T.replaceInTitles(tl, "datayade", "DataYade $1");
+  assert.equal(r.titles, 2);
+  assert.deepEqual(texts(r.tl), ["Welcome to DataYade $1. DataYade $1 is local.", "Data first (v1.0)", "DataYade $1"]);
+  r = T.replaceInTitles(tl, "Datayade", "", { matchCase: true });
+  assert.deepEqual(texts(r.tl), ["Welcome to DataYade.  is local.", "Data first (v1.0)", "Datayade"], "a title left empty keeps its text");
+  const locked = { ...tl, tracks: tl.tracks.map(t => t.id === txt ? { ...t, locked: true } : t) };
+  assert.deepEqual([T.replaceInTitles(locked, "data", "x").titles, T.countInTitles(locked, "data").hits], [0, 0]);
+  assert.equal(T.replaceInTitles(tl, "", "x").tl, tl);
+});
