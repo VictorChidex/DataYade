@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.274.7 — Poll results as a spreadsheet
+- A webinar card on the dashboard has "Poll results (CSV)" once a poll has been put to the audience. The file lists every poll and quiz, oldest first: each answer with its votes and share of the voters, and for quizzes which answer was right and how many people got it. It holds counts only, no names.
+- Fixed: in the registrations CSV, an empty cell got a stray `'` (the guard against spreadsheet formulas treated an empty value as dangerous).
+
 ## 1.274.6 — Shift markers from the playhead
 - Under the marker list, "From the playhead" has ◀ 1 s, ◀ 0.1 s, 0.1 s ▶ and 1 s ▶. They move every marker at or after the playhead together, for after you insert or cut footage. An earlier shift stops just after the marker before them.
 

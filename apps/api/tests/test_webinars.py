@@ -757,3 +757,35 @@ def test_host_sees_reaction_totals(c, monkeypatch):  # noqa: F811
     from app.models import WebinarReaction
     with SessionLocal() as db:
         assert db.query(WebinarReaction).filter_by(webinar_id=ev["id"]).count() == 0
+
+
+def test_poll_results_csv(c, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(mailer, "send", lambda *a: None)
+    h, w, s, _ = setup(c, "web12r@x.com")
+    ev, url = make(c, h, w, s)
+    pub = f"/api/v1/events/{ev['slug']}"
+    toks = [c.post(pub + "/register", json={"name": n, "email": f"{n.lower()}12r@example.com"}).json()["token"] for n in ("Ann", "Bo", "Cy")]
+    quiz = c.post(url + "/polls", headers=h, json={"question": "Which codec?", "options": ["H.264", "=MP3"], "correct": [0]}).json()
+    poll = c.post(url + "/polls", headers=h, json={"question": "Which topics?", "options": ["Audio", "Video", "Both"], "multi": True}).json()
+    c.post(url + "/polls", headers=h, json={"question": "Draft only", "options": ["a", "b"]})
+    for p in (quiz, poll):
+        c.patch(f"{url}/polls/{p['id']}", headers=h, json={"status": "open"})
+    for t, o in zip(toks, (0, 0, 1)):
+        c.post(pub + f"/polls/{quiz['id']}/vote", json={"token": t, "option": o})
+    c.post(pub + f"/polls/{poll['id']}/vote", json={"token": toks[0], "options": [0, 1]})
+    c.patch(f"{url}/polls/{quiz['id']}", headers=h, json={"status": "closed"})
+    assert next(x for x in c.get(f"/api/v1/workspaces/{w}/webinars", headers=h).json() if x["id"] == ev["id"])["polls"] == 2, "drafts aren't counted"
+    r = c.get(url + "/poll-results", headers=h)
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
+    assert f'poll-results-{ev["slug"]}.csv' in r.headers["content-disposition"]
+    import csv as _csv, io as _io
+    rows = list(_csv.reader(_io.StringIO(r.text)))
+    assert rows[0] == ["poll", "question", "kind", "status", "voters", "answer", "votes", "share_of_voters", "right_answer", "got_it_right"]
+    assert rows[1:] == [
+        ["1", "Which codec?", "quiz", "closed", "3", "H.264", "2", "67%", "yes", "2"],
+        ["1", "Which codec?", "quiz", "closed", "3", "'=MP3", "1", "33%", "no", ""],
+        ["2", "Which topics?", "poll, several answers", "open", "1", "Audio", "1", "100%", "", ""],
+        ["2", "Which topics?", "poll, several answers", "open", "1", "Video", "1", "100%", "", ""],
+        ["2", "Which topics?", "poll, several answers", "open", "1", "Both", "0", "0%", "", ""],
+    ], "oldest first, drafts left out, formulas defused, no voter names"
+    assert c.get(url + "/poll-results").status_code == 401

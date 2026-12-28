@@ -15994,6 +15994,66 @@
     ]
    }
   },
+  "/api/v1/workspaces/{workspace_id}/webinars/{webinar_id}/poll-results": {
+   "get": {
+    "description": "Every poll and quiz that was put to the audience (drafts left out), oldest first, as a CSV for a spreadsheet:\none row per answer with its votes and share of the voters, and for quizzes which answers were right.\nCounts only: who voted for what is not in it.",
+    "operationId": "poll_results_api_v1_workspaces__workspace_id__webinars__webinar_id__poll_results_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "webinar_id",
+      "required": true,
+      "schema": {
+       "title": "Webinar Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Poll Results",
+    "tags": [
+     "webinars"
+    ]
+   }
+  },
   "/api/v1/workspaces/{workspace_id}/webinars/{webinar_id}/polls": {
    "get": {
     "operationId": "host_polls_api_v1_workspaces__workspace_id__webinars__webinar_id__polls_get",

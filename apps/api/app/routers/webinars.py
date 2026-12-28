@@ -149,7 +149,8 @@ def out(db, w: Webinar) -> dict:
             "registration_open": w.registration_open, "reminders": w.reminders, "replay_email": w.replay_email, "max_attendees": w.max_attendees, "replay_asset_id": w.replay_asset_id,
             "chat_words": list(w.chat_words or []),
             "registrations": _count(db, w), "waitlisted": _count(db, w, True), "cancelled": w.cancelled or 0, "path": f"/e/{w.slug}",
-            "quizzes": sum(1 for c in db.scalars(select(WebinarPoll.correct).where(WebinarPoll.webinar_id == w.id, WebinarPoll.status == "closed")) if c)}
+            "quizzes": sum(1 for c in db.scalars(select(WebinarPoll.correct).where(WebinarPoll.webinar_id == w.id, WebinarPoll.status == "closed")) if c),
+            "polls": db.scalar(select(func.count()).select_from(WebinarPoll).where(WebinarPoll.webinar_id == w.id, WebinarPoll.status != "draft")) or 0}
 
 
 def _get(db, user, workspace_id, webinar_id, role) -> Webinar:
@@ -269,7 +270,7 @@ def registrations(workspace_id: str, webinar_id: str, format: str = "json", user
         wr = csv.writer(buf)
         wr.writerow(["name", "email", "registered_at", "waitlisted", "watched_live", "watched_replay", "live_minutes", "replay_minutes"])
         for i in items:  # a leading = + - @ would run as a formula in a spreadsheet
-            wr.writerow([("'" + str(v)) if str(v)[:1] in "=+-@" else v for v in i.values()])
+            wr.writerow([_cell(str(v)) if isinstance(v, str) else v for v in i.values()])
         return Response(buf.getvalue(), media_type="text/csv",
                         headers={"Content-Disposition": f'attachment; filename="registrations-{w.slug}.csv"'})
     return {"registrations": items}
@@ -646,6 +647,33 @@ def _correct(picks: list[int], n: int, multi: bool) -> list[int]:
 def host_polls(workspace_id: str, webinar_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
     w = _get(db, user, workspace_id, webinar_id, "editor")
     return {"polls": [_p_out(p) for p in _polls(db, w, drafts=True)]}
+
+
+def _cell(v):
+    """A CSV cell: text starting with = + - @ would run as a formula in a spreadsheet, so it gets a leading '."""
+    return ("'" + v) if isinstance(v, str) and v and v[0] in "=+-@" else v
+
+
+@router.get("/{webinar_id}/poll-results")
+def poll_results(workspace_id: str, webinar_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Every poll and quiz that was put to the audience (drafts left out), oldest first, as a CSV for a spreadsheet:
+    one row per answer with its votes and share of the voters, and for quizzes which answers were right.
+    Counts only: who voted for what is not in it."""
+    w = _get(db, user, workspace_id, webinar_id, "editor")
+    rows = sorted(_polls(db, w, drafts=False), key=lambda p: _aware(p.created_at))
+    buf = io.StringIO()
+    wr = csv.writer(buf)
+    wr.writerow(["poll", "question", "kind", "status", "voters", "answer", "votes", "share_of_voters", "right_answer", "got_it_right"])
+    for n, p in enumerate(rows, 1):
+        counts, voters = _tally(p), len(p.votes or {})
+        kind = ("quiz" if p.correct else "poll") + (", several answers" if p.multi else "")
+        right = sum(1 for v in (p.votes or {}).values() if sorted(_picks(v)) == sorted(p.correct)) if p.correct else ""
+        for i, ans in enumerate(p.options):
+            wr.writerow([_cell(x) for x in (n, p.question, kind, p.status, voters, ans, counts[i],
+                         f"{round(100 * counts[i] / voters)}%" if voters else "0%",
+                         ("yes" if i in p.correct else "no") if p.correct else "", right if i == 0 else "")])
+    return Response(buf.getvalue(), media_type="text/csv",
+                    headers={"Content-Disposition": f'attachment; filename="poll-results-{w.slug}.csv"'})
 
 
 @router.get("/{webinar_id}/quiz-scores")

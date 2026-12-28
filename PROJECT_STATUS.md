@@ -63,6 +63,17 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Poll results as a spreadsheet (v1.274.7)
+- **How:**
+  - GET `/workspaces/{ws}/webinars/{id}/poll-results` (editor role) returns a CSV with these columns: poll, question, kind, status, voters, answer, votes, share_of_voters, right_answer, got_it_right.
+  - Drafts are left out, and polls are oldest first. Text cells starting with = + - @ get a leading `'`.
+  - The webinar list gains `polls`, the number of polls put to the audience; the dashboard shows the button when it's above 0.
+- **Fix found by the new test:** the formula guard treated an empty cell as dangerous and wrote `'`. The guard is now shared by both CSVs.
+- **Checked:**
+  - API test: a quiz with 3 voters and a defused "=MP3" answer, plus a multi-answer poll; the draft left out; the `polls` count; 401 without sign-in.
+  - In the browser: a scratch live webinar with a closed quiz (Ann right, Bo wrong). Its card was the only one showing "Poll results (CSV)". The button's file was `poll-results-<slug>.csv` with rows "H.264, 1, 50%, yes, 1" and "MP3, 1, 50%, no". The file was caught in the page rather than saved, and the webinar was deleted afterwards.
+- Full API suite: 525 passed, 1 failed. The failure was `test_notifications::test_exports_and_transcripts_notify_the_person_who_started_them`: the background job runner picked up its "running" export mid-test and sent a 4th notification. It passed alone (6/6) and doesn't touch webinars; it's a timing flake, like `test_job_recovery`'s.
+
 ## Shift markers from the playhead (v1.274.6)
 - **How:** `shiftMarkersFrom(tl, from, by)` moves the markers at or after `from` (a marker on the playhead counts). An earlier shift is cut to stop 0.051 s after the last marker before them, or at 0; a later one stops at 3600 s.
 - **Checked:**

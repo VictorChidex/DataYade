@@ -8,7 +8,7 @@ import { boardPlaces, QuizBoard, reactionsText, toLocalInput } from "@/lib/webin
 import { cleanWords, MAX_WORDS } from "@/lib/chat";
 
 type Web = { id: string; studio_id: string; slug: string; title: string; description: string; starts_at: string; duration_minutes: number;
-  status: "scheduled" | "live" | "ended"; registration_open: boolean; reminders: boolean; replay_email: boolean; max_attendees: number; replay_asset_id: string | null; chat_words?: string[]; registrations: number; waitlisted: number; cancelled?: number; /** closed quizzes */ quizzes?: number; path: string;
+  status: "scheduled" | "live" | "ended"; registration_open: boolean; reminders: boolean; replay_email: boolean; max_attendees: number; replay_asset_id: string | null; chat_words?: string[]; registrations: number; waitlisted: number; cancelled?: number; /** closed quizzes */ quizzes?: number; polls?: number; path: string;
   stats: { attended_live: number; avg_live_minutes: number; watched_replay: number; avg_replay_minutes: number; watching_now: number; reactions?: Record<string, number> } };
 type Reg = { name: string; email: string; registered_at: string; waitlisted: boolean; watched_live: boolean; watched_replay: boolean; live_minutes: number; replay_minutes: number };
 const mins = (m: number) => m < 1 ? "<1 min" : `${Math.round(m)} min`;
@@ -54,6 +54,7 @@ export default function WebinarsPanel({ ws, studios, assets }: { ws: string; stu
     });
   }
   const csv = (w: Web) => run(() => download(`${base}/${w.id}/registrations?format=csv`, `registrations-${w.slug}.csv`));
+  const pollCsv = (w: Web) => run(() => download(`${base}/${w.id}/poll-results`, `poll-results-${w.slug}.csv`));
 
   return (
     <section data-testid="webinars">
@@ -94,6 +95,7 @@ export default function WebinarsPanel({ ws, studios, assets }: { ws: string; stu
               <a href={w.path} target="_blank" rel="noreferrer" className="text-accent underline">Event page</a>
               <button className="underline" onClick={() => copyText(link).then(ok => { if (ok) { setCopied(w.id); setTimeout(() => setCopied(""), 1500); } })}>{copied === w.id ? "Copied" : "Copy link"}</button>
               <button className="underline" aria-expanded={qrFor === w.id} onClick={() => setQrFor(qrFor === w.id ? "" : w.id)}>QR code</button>
+              {!!w.polls && <button className="underline" title="Every poll and quiz put to the audience, with the votes for each answer (counts only, no names), as a CSV for a spreadsheet" onClick={() => pollCsv(w)}>Poll results (CSV)</button>}
               {!!w.quizzes && <button className="underline" aria-expanded={board?.id === w.id} title="Who got the most quiz answers right (top 10)" onClick={() => showBoard(w)}>Quiz leaders</button>}
               <button className="underline" aria-expanded={wordsFor === w.id} title="Words and phrases shown as asterisks in this webinar's chat and audience questions"
                 onClick={() => { if (wordsFor === w.id) setWordsFor(""); else { setWordsFor(w.id); setWordsText((w.chat_words ?? []).join(", ")); } }}>
