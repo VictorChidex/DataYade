@@ -11448,6 +11448,66 @@
     ]
    }
   },
+  "/api/v1/workspaces/{workspace_id}/projects/{project_id}/review-history": {
+   "get": {
+    "description": "Every step of the approval stage for this project, newest first (50 at most): who, what, the note and the\nrevision. Read from the activity log, so it starts with v1.274.0 and is kept as long as that log is.",
+    "operationId": "review_history_api_v1_workspaces__workspace_id__projects__project_id__review_history_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Review History",
+    "tags": [
+     "projects"
+    ]
+   }
+  },
   "/api/v1/workspaces/{workspace_id}/projects/{project_id}/thumbnail": {
    "post": {
     "description": "A JPEG of the composed timeline at `at` seconds (optionally with a title), saved into the media library.",

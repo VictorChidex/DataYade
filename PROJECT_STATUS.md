@@ -63,6 +63,14 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Review history (v1.274.0)
+- **How:** each review step's audit entry now carries `project`, `note` and `revision`. `review-history` reads those entries for the workspace, filters to the project and returns the newest 50 with the actor's name. The dashboard's `ReviewHistory` component lists them with `stepLine`.
+- **Checked:**
+  - API test: no steps at first. Then ask with a note, ask for changes, edit, ask again and approve come back newest first with the right people, notes and revisions; a step on another project isn't included. Viewers can read it.
+  - Web test: `stepLine`.
+  - In the browser, on the scratch project "Tint check" (ask "colour pass done", approve "looks good", ask again): "Review history" listed the three steps, newest first, with dates and notes. The review was then withdrawn so the project is back to no status.
+- Full API suite: 525 passed.
+
 ## Quiz leaders on the dashboard (v1.273.2)
 - **How:** `out()` counts the closed polls that have right answers. The dashboard card shows "Quiz leaders" when that count isn't 0, and the button loads `quiz-scores` into a small list using `boardPlaces`.
 - **Checked:**

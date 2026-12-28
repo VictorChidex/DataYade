@@ -31,3 +31,10 @@ test("only a project approved as it is now passes an approval-only workspace", a
   assert.equal(approvedNow({ revision: 3, review_status: "review", review_revision: 3 }), false);
   assert.equal(approvedNow({ revision: 1 }), false);
 });
+
+test("review history lines", async () => {
+  const { stepLine } = await import("./review.ts");
+  assert.equal(stepLine({ step: "approve", by: "Sam", note: "ship it", revision: 4, at: "" }), "Sam approved revision 4: “ship it”");
+  assert.equal(stepLine({ step: "request", by: "Ann", note: "", revision: 2, at: "" }), "Ann asked for a review of revision 2");
+  assert.equal(stepLine({ step: "withdraw", by: "Ann", note: "", revision: null, at: "" }), "Ann withdrew the review of it");
+});

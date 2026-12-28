@@ -14,6 +14,7 @@ import BroadcastHistory from "@/components/BroadcastHistory";
 import ImageGenerator from "@/components/ImageGenerator";
 import AiVoice from "@/components/AiVoice";
 import ContentCalendar from "@/components/ContentCalendar";
+import ReviewHistory from "@/components/ReviewHistory";
 import NotificationBell from "@/components/NotificationBell";
 import { ACTION_LABELS, approvedNow, needsReview, reviewActions, reviewBadge } from "@/lib/review";
 import ProxyBadge from "@/components/ProxyBadge";
@@ -39,6 +40,7 @@ export default function Dashboard() {
   const vf = validFolder(projects, folder), fl = folderList(projects);
   const [tf, setTf] = useState<TypeFilter>("all");
   const [onlyReview, setOnlyReview] = useState(false);
+  const [revHist, setRevHist] = useState("");   // the project whose review history is open
   const [reviewing, setReviewing] = useState<{ id: string; action: "request" | "changes"; note: string } | null>(null);
   const shown = filterSortProjects(byType(inFolder(projects, vf), tf), q, sort).filter(p => !onlyReview || p.review_status === "review");
   const [moving, setMoving] = useState<{ id: string; folder: string } | null>(null);
@@ -319,6 +321,7 @@ export default function Dashboard() {
                   <button className="rounded bg-accent px-3 py-1 font-medium text-black">{ACTION_LABELS[reviewing.action]}</button>
                   <button type="button" className="text-mute underline" onClick={() => setReviewing(null)}>Cancel</button>
                 </form>}
+                {revHist === p.id && cur && <ReviewHistory ws={cur} project={p.id} />}
                 {moving?.id === p.id && <form className="flex flex-wrap items-center gap-2 px-4 pb-2 text-xs" onSubmit={async e => { e.preventDefault();
                     try { await api(`/workspaces/${cur}/projects/${p.id}/folder`, { method: "PUT", body: JSON.stringify({ folder: cleanFolder(moving.folder) }) }); setMoving(null); load(cur); } catch (x) { setErr((x as Error).message); } }}>
                   <input aria-label="Move to folder" autoFocus list="dy-folders" maxLength={80} placeholder="Folder (empty = none)" value={moving.folder} onChange={e => setMoving({ id: p.id, folder: e.target.value })} onKeyDown={e => { if (e.key === "Escape") setMoving(null); }} className="min-w-0 flex-1 rounded border border-line bg-raised px-2 py-1" />
@@ -338,6 +341,7 @@ export default function Dashboard() {
                     {!p.is_template && reviewActions(p, ws.find(x => x.id === cur)?.role ?? "").map(a => <button key={a} className="hover:text-ink" data-review-action={a}
                       onClick={async () => { if (a === "request" || a === "changes") { setReviewing({ id: p.id, action: a, note: "" }); return; }
                         try { await api(`/workspaces/${cur}/projects/${p.id}/review`, { method: "POST", body: JSON.stringify({ action: a }) }); load(cur); } catch (x) { setErr((x as Error).message); } }}>{ACTION_LABELS[a]}</button>)}
+                    {!p.is_template && p.review_status && <button className="hover:text-ink" aria-expanded={revHist === p.id} onClick={() => setRevHist(revHist === p.id ? "" : p.id)}>Review history</button>}
                     {canEdit && <button className="hover:text-ink" title="Change what this project is for (sets the default export format; the timeline is not changed)"
                       onClick={async () => { try { await api(`/workspaces/${cur}/projects/${p.id}/kind`, { method: "PUT", body: JSON.stringify({ kind: p.kind === "audio" ? "video" : "audio" }) }); load(cur); } catch (x) { setErr((x as Error).message); } }}>{p.kind === "audio" ? "Make video" : "Make audio"}</button>}
                     <button className="hover:text-accent" onClick={() => setConfirmDel(p.id)}>Delete</button>

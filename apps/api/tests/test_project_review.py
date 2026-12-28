@@ -80,3 +80,26 @@ def test_a_workspace_can_export_approved_projects_only(c):  # noqa: F811
     assert r.status_code == 409 and "edited after it was approved" in r.json()["detail"]
     c.patch(W + "/settings", headers=own, json={"require_approval": False})
     assert render().status_code == 422, "switched off: anything exports again"
+
+
+def test_review_history(c):  # noqa: F811
+    ratelimit._hits.clear()
+    own, w, s, _ = setup(c, "rev-hist@x.com")
+    ed = join(c, w, "rev-hist-ed@x.com", "editor")
+    view = join(c, w, "rev-hist-view@x.com", "viewer")
+    P = f"/api/v1/workspaces/{w}/projects"
+    p = c.post(P, headers=ed, json={"name": "History"}).json()
+    other = c.post(P, headers=ed, json={"name": "Other"}).json()
+    R, H = f"{P}/{p['id']}/review", f"{P}/{p['id']}/review-history"
+    assert c.get(H, headers=view).json() == {"steps": []}
+    c.post(R, headers=ed, json={"action": "request", "note": "first cut"})
+    c.post(R, headers=own, json={"action": "changes", "note": "shorter intro"})
+    c.patch(f"{P}/{p['id']}", headers=ed, json={"name": "History v2", "base_revision": 1})
+    c.post(R, headers=ed, json={"action": "request"})
+    c.post(R, headers=own, json={"action": "approve", "note": "ship it"})
+    c.post(f"{P}/{other['id']}/review", headers=ed, json={"action": "request"})
+    steps = c.get(H, headers=view).json()["steps"]
+    assert [(x["step"], x["by"], x["note"], x["revision"]) for x in steps] == [
+        ("approve", "Host", "ship it", 2), ("request", "Rev-Hist-Ed", "", 2),
+        ("changes", "Host", "shorter intro", 1), ("request", "Rev-Hist-Ed", "first cut", 1)], "newest first; only this project"
+    assert steps[0]["at"].endswith("+00:00")

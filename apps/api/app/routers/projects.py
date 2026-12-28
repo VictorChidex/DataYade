@@ -157,12 +157,30 @@ def review(workspace_id: str, project_id: str, body: ReviewIn, user: User = Depe
         tell = [p.review_requested_by] if p.review_requested_by and p.review_requested_by != user.id else []
         text = (f"{who} approved “{p.name}”" if approve else f"{who} asked for changes to “{p.name}”") + (f": {note}" if note else "")
     db.execute(update(Project).where(Project.id == p.id).values(**values, review_at=now, updated_at=Project.updated_at))
-    db.add(AuditLog(actor_id=user.id, action=action, detail={"workspace": workspace_id, "name": p.name}))
+    db.add(AuditLog(actor_id=user.id, action=action, detail={"workspace": workspace_id, "name": p.name, "project": p.id,
+                                                             "note": note, "revision": p.revision}))
     db.commit()
     for uid in tell:
         notify.add(db, uid, workspace_id, action, text, link)
     db.refresh(p)
     return p
+
+
+REVIEW_STEPS = {"project.review_requested": "request", "project.review_withdrawn": "withdraw",
+                "project.approved": "approve", "project.changes_requested": "changes"}
+
+
+@router.get("/{project_id}/review-history")
+def review_history(workspace_id: str, project_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Every step of the approval stage for this project, newest first (50 at most): who, what, the note and the
+    revision. Read from the activity log, so it starts with v1.274.0 and is kept as long as that log is."""
+    p = _get(db, user, workspace_id, project_id, "viewer")
+    rows = db.scalars(select(AuditLog).where(AuditLog.workspace_id == workspace_id, AuditLog.action.in_(list(REVIEW_STEPS)))
+                      .order_by(AuditLog.created_at.desc()).limit(2000)).all()
+    rows = [a for a in rows if (a.detail or {}).get("project") == p.id][:50]
+    names = {u.id: (u.name or u.email.split("@")[0]) for u in db.scalars(select(User).where(User.id.in_({a.actor_id for a in rows if a.actor_id})))} if rows else {}
+    return {"steps": [{"step": REVIEW_STEPS[a.action], "by": names.get(a.actor_id, "Someone who left"), "note": (a.detail or {}).get("note", ""),
+                       "revision": (a.detail or {}).get("revision"), "at": a.created_at.replace(tzinfo=a.created_at.tzinfo or timezone.utc).isoformat()} for a in rows]}
 
 
 class KindIn(BaseModel):

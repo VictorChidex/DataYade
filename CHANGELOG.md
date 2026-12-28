@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.274.0 — Review history
+- Projects in the approval stage have a "Review history" button on the dashboard. It lists every step, newest first: who asked, approved, asked for changes or withdrew, which revision, and the note. Earlier notes are no longer lost when a new step replaces them.
+- API: GET `/workspaces/{ws}/projects/{id}/review-history` (any member). Review steps in the activity log now record the project, the note and the revision.
+
 ## 1.273.2 — Quiz leaders on the dashboard
 - Webinars with a closed quiz get a "Quiz leaders" button on the dashboard, showing the top 10 with shared places for ties, also after the event has ended. The webinar list now says how many quizzes have closed (`quizzes`).
 

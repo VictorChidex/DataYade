@@ -27,3 +27,11 @@ export const approvedNow = (p: Reviewable) => p.review_status === "approved" && 
 export const ACTION_LABELS = { request: "Ask for review", withdraw: "Withdraw review", approve: "Approve", changes: "Ask for changes" } as const;
 
 export const needsReview = (ps: Reviewable[]) => ps.filter(p => p.review_status === "review").length;
+
+export type ReviewStep = { step: "request" | "withdraw" | "approve" | "changes"; by: string; note: string; revision: number | null; at: string };
+
+/** One line of the review history: "Sam approved revision 4: “ship it”". */
+export function stepLine(s: ReviewStep): string {
+  const what = { request: "asked for a review of", withdraw: "withdrew the review of", approve: "approved", changes: "asked for changes to" }[s.step];
+  return `${s.by} ${what} ${s.revision != null ? `revision ${s.revision}` : "it"}${s.note ? `: “${s.note}”` : ""}`;
+}
