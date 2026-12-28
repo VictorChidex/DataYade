@@ -63,6 +63,11 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Select every matching title (v1.274.16)
+- **How:** the button sets the selection to the first match plus the rest as extra selected clips (the editor's existing multi-selection), and moves the playhead to the first.
+- **Checked:** in the editor on "Silence check", Ctrl+F and "welcome" showed "Select all 2". A real click said "Selected 2 matching titles", and both "Welcome" titles on T1 and T2 showed selection borders (solid and dashed, seen in a zoomed screenshot). Nothing was edited.
+- Web only; no new unit test (it reuses `titleMatches`). The API suite wasn't rerun.
+
 ## Matching titles outlined on the timeline (v1.274.15)
 - **How:** a memoised set of `titleMatches` ids, recomputed when the timeline or the search changes. Matching clips get a yellow outline with an offset, so it doesn't hide the selection border, and a `data-find-hit` attribute.
 - **Checked:** in the editor on "Silence check", Ctrl+F and typing "talking" outlined exactly the two "Today we are talking…" titles on T1 and T2 (seen in a zoomed screenshot), not the "Welcome" ones. Esc removed every outline. Nothing was edited.

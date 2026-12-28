@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.274.16 — Select every matching title
+- Find & replace has "Select all N" when more than one title matches. It selects them all at once, so they can be moved, nudged, copied or deleted together like any multi-selection.
+
 ## 1.274.15 — Matching titles outlined on the timeline
 - While find & replace is open, every title that matches the search gets a yellow outline on the timeline. The outlines update as you type and go away when the panel closes.
 

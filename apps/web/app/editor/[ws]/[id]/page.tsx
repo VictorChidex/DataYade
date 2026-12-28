@@ -1098,6 +1098,8 @@ export default function Editor() {
               return <div className="flex items-center gap-1" data-testid="find-step">
                 <button className={btn} aria-label="Previous matching title" onClick={() => go(-1)}>◀</button>
                 <button className={btn} aria-label="Next matching title" onClick={() => go(1)}>▶</button>
+                {list.length > 1 && <button className={btn} data-testid="select-matches" title="Select every matching title together, to move, nudge, copy or delete them as one"
+                  onClick={() => { setPlaying(false); setSel(list[0].id); setMore(list.slice(1).map(m => m.id)); setT(list[0].start + 0.01); setMsg(`Selected ${list.length} matching titles`); }}>Select all {list.length}</button>}
                 {at >= 0 && <button className={btn} data-testid="replace-one" title="Replace the matches in this title, then go to the next matching title"
                   onClick={() => { const r = T.replaceInTitles(h.present, fr.find, fr.repl, { ...fr, only: list[at].id }); if (!r.titles) { setMsg("Not replaced: it would leave the title empty"); return; }
                     commit(r.tl); const rest = T.titleMatches(r.tl, fr.find, fr), nx = rest.find(m => m.start > list[at].start || (m.start === list[at].start && list.findIndex(x => x.id === m.id) > at)) ?? rest[0];
