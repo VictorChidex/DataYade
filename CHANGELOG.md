@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.274.1 — Change several volume points at once
+- In the clip panel, each volume point has a tick box, plus "Tick all". With points ticked you can set them all to one level (silent to 200%), make each 10% quieter or louder, or delete them together. Each change is one undo step.
+
 ## 1.274.0 — Review history
 - Projects in the approval stage have a "Review history" button on the dashboard. It lists every step, newest first: who asked, approved, asked for changes or withdrew, which revision, and the note. Earlier notes are no longer lost when a new step replaces them.
 - API: GET `/workspaces/{ws}/projects/{id}/review-history` (any member). Review steps in the activity log now record the project, the note and the revision.

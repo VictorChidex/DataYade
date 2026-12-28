@@ -1160,6 +1160,25 @@ export function deleteVolKey(tl: Timeline, id: string, index: number): Timeline 
   return mapClip(tl, id, c => ({ ...c, vol_keys: rest.length > 1 ? rest : undefined })); // a single point is just a constant: drop it
 }
 
+/** Several volume points at once (the clip panel's ticked ones): delete them all; a single point left over goes too. */
+export function deleteVolKeys(tl: Timeline, id: string, indexes: number[]): Timeline {
+  const f = findClip(tl, id);
+  if (!f || f.track.locked || !indexes.length) return tl;
+  const drop = new Set(indexes);
+  const rest = (f.clip.vol_keys ?? []).filter((_, i) => !drop.has(i));
+  return mapClip(tl, id, c => ({ ...c, vol_keys: rest.length > 1 ? rest : undefined }));
+}
+
+/** Several volume points to one level (0–400%), or each changed by `by` (e.g. -0.1 for 10 points quieter). */
+export function setVolKeysGain(tl: Timeline, id: string, indexes: number[], to: { gain?: number; by?: number }): Timeline {
+  const f = findClip(tl, id);
+  const ks = f?.clip.vol_keys;
+  if (!f || f.track.locked || !ks || !indexes.length) return tl;
+  const pick = new Set(indexes);
+  const next = ks.map((k, i) => !pick.has(i) ? k : { ...k, gain: clamp(Math.round((to.gain ?? k.gain + (to.by ?? 0)) * 100) / 100, 0, 4) });
+  return mapClip(tl, id, c => ({ ...c, vol_keys: next }));
+}
+
 export function updateKeyframe(tl: Timeline, id: string, index: number, patch: Partial<Keyframe>): Timeline {
   const f = findClip(tl, id);
   const ks = f?.clip.keys;

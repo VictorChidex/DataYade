@@ -60,10 +60,13 @@ export default function Editor() {
   const rateRef = useRef(1); rateRef.current = rate;
   const range = T.markRange(marks.a, marks.b);
   const [dipLevel, setDipLevel] = useState(0.3);   // how far "Dip the In–Out part" lowers a clip's sound
+  const [volPick, setVolPick] = useState<number[]>([]);   // the volume points ticked in the clip panel
+  const [volTo, setVolTo] = useState(0.5);   // the level "Set" gives them
   const rangeRef = useRef(range); rangeRef.current = range;
   const loopRef = useRef(loop); loopRef.current = loop;
   const stopAt = useRef<number | null>(null);               // "Play range" stops here
   const [sel, setSel] = useState<string | null>(null);
+  useEffect(() => setVolPick([]), [sel]);
   const [more, setMore] = useState<string[]>([]); // extra clips in a multi-selection (Shift/Ctrl+click, Ctrl+A)
   const [pps, setPps] = useState(60);
   const [prefsLoaded, setPrefsLoaded] = useState(false); // state (not a ref) so saving only starts on the render after the saved values were applied
@@ -1241,12 +1244,27 @@ export default function Editor() {
                     {range ? "Dip the In–Out part" : "Dip (set In and Out first)"}</button>
                   <select aria-label="Dip level" className="rounded border border-line bg-raised px-1 py-0.5" value={dipLevel} onChange={e => setDipLevel(+e.target.value)}>
                     {[0, 0.1, 0.2, 0.3, 0.5, 0.7].map(v => <option key={v} value={v}>{v ? `to ${Math.round(v * 100)}%` : "silent"}</option>)}</select></div>
+                {(selInfo.clip.vol_keys?.length ?? 0) > 1 && (() => {
+                  const ks = selInfo.clip.vol_keys!, picked = volPick.filter(i => i < ks.length), id = selInfo.clip.id;
+                  return <div className="space-y-1 rounded border border-line p-1" data-testid="vol-pick">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-mute">{picked.length ? `${picked.length} of ${ks.length} points ticked` : "Tick points to change several at once"}</span>
+                      <button className="underline" onClick={() => setVolPick(picked.length === ks.length ? [] : ks.map((_, i) => i))}>{picked.length === ks.length ? "Untick all" : "Tick all"}</button></div>
+                    {picked.length > 0 && <div className="flex flex-wrap items-center gap-1">
+                      <select aria-label="Level for the ticked points" className="rounded border border-line bg-raised px-1 py-0.5" value={volTo} onChange={e => setVolTo(+e.target.value)}>
+                        {[0, 0.1, 0.2, 0.3, 0.5, 0.7, 1, 1.5, 2].map(v => <option key={v} value={v}>{v ? `${Math.round(v * 100)}%` : "silent"}</option>)}</select>
+                      <button className={btn} onClick={() => commit(T.setVolKeysGain(h.present, id, picked, { gain: volTo }))}>Set</button>
+                      <button className={btn} title="Each ticked point 10 points quieter" onClick={() => commit(T.setVolKeysGain(h.present, id, picked, { by: -0.1 }))}>−10%</button>
+                      <button className={btn} title="Each ticked point 10 points louder" onClick={() => commit(T.setVolKeysGain(h.present, id, picked, { by: 0.1 }))}>+10%</button>
+                      <button className={btn + " text-accent"} onClick={() => { commit(T.deleteVolKeys(h.present, id, picked)); setVolPick([]); }}>Delete {picked.length}</button></div>}
+                  </div>; })()}
                 {selInfo.clip.vol_keys?.map((k, i) => (
-                  <div key={i} className="flex items-center gap-1 rounded border border-line bg-raised p-1">
+                  <div key={i} className={`flex items-center gap-1 rounded border bg-raised p-1 ${volPick.includes(i) ? "border-accent" : "border-line"}`}>
+                    <input type="checkbox" aria-label={`Tick volume point ${i + 1}`} checked={volPick.includes(i)} onChange={e => setVolPick(v => e.target.checked ? [...v, i].sort((a, b) => a - b) : v.filter(x => x !== i))} />
                     <span className="w-14">◆ {k.t.toFixed(2)}s</span>
                     <input aria-label={`Volume point ${i + 1} level`} type="range" min={0} max={2} step={0.05} value={Math.min(2, k.gain)} className="min-w-0 flex-1" onChange={e => commit(T.updateVolKey(h.present, selInfo.clip.id, i, { gain: +e.target.value }))} />
                     <span className="w-9 text-right text-mute">{Math.round(k.gain * 100)}%</span>
-                    <button aria-label={`Delete volume point ${i + 1}`} className="text-accent" onClick={() => commit(T.deleteVolKey(h.present, selInfo.clip.id, i))}>✕</button>
+                    <button aria-label={`Delete volume point ${i + 1}`} className="text-accent" onClick={() => { commit(T.deleteVolKey(h.present, selInfo.clip.id, i)); setVolPick([]); }}>✕</button>
                   </div>))}
                 {!!selInfo.clip.vol_keys?.length && <div className="text-mute">Levels multiply the Volume slider; the playhead preview follows them (preview caps at 100%).</div>}
               </div>

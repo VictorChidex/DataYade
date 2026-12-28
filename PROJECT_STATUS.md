@@ -63,6 +63,13 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Change several volume points at once (v1.274.1)
+- **How:** `deleteVolKeys` and `setVolKeysGain` (a level or a step, kept within 0–400%; one point left over is dropped, as with a single delete). The ticked points are panel state, cleared when the selection changes or a point is deleted.
+- **Checked:**
+  - Web test: set, nudge both ways with the limits, delete, and the last point dropped.
+  - In the editor on "Silence check" (audio clip with 6 points at 100, 100, 30, 30, 100, 100%): ticking points 2 and 3 showed "2 of 6 points ticked". Set to 10% made them 0.1 and +10% made them 0.2, with the others unchanged. "Delete 2" left 4 points and cleared the ticks. Three undos brought back the original six, and the saved project matched.
+- Web only; the API suite wasn't rerun.
+
 ## Review history (v1.274.0)
 - **How:** each review step's audit entry now carries `project`, `note` and `revision`. `review-history` reads those entries for the workspace, filters to the project and returns the newest 50 with the actor's name. The dashboard's `ReviewHistory` component lists them with `stepLine`.
 - **Checked:**

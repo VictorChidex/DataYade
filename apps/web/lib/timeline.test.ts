@@ -1637,3 +1637,20 @@ test("a title's shadow can fall at any angle, matching the diagonal directions a
   const css = T.textShadowCss({ shadow: 10, shadow_angle: 90 } as T.TextSpec, px => `${px.toFixed(1)}px`);
   assert.match(css ?? "", /0\.0px 14\.1px 0 #000000bf/);
 });
+
+test("several volume points at once: set, nudge and delete", async () => {
+  let tl = T.addClip(T.emptyTimeline(), "A1", clip({ duration: 10 }));
+  const id = tl.tracks.find(t => t.clips.length)!.clips[0].id;
+  for (const t of [0, 3, 5, 7]) tl = T.addVolKey(tl, id, t);
+  const keys = () => T.findClip(tl, id)!.clip.vol_keys!.map(k => k.gain);
+  tl = T.setVolKeysGain(tl, id, [1, 2], { gain: 0.3 });
+  assert.deepEqual(keys(), [1, 0.3, 0.3, 1]);
+  tl = T.setVolKeysGain(tl, id, [0, 1, 2, 3], { by: -0.4 });
+  assert.deepEqual(keys(), [0.6, 0, 0, 0.6], "nudged, never below 0");
+  tl = T.setVolKeysGain(tl, id, [3], { by: 4 });
+  assert.equal(keys()[3], 4, "never above 400%");
+  tl = T.deleteVolKeys(tl, id, [0, 2]);
+  assert.deepEqual(T.findClip(tl, id)!.clip.vol_keys!.map(k => k.t), [3, 7]);
+  tl = T.deleteVolKeys(tl, id, [1]);
+  assert.equal(T.findClip(tl, id)!.clip.vol_keys, undefined, "one point left is just a level: dropped");
+});
