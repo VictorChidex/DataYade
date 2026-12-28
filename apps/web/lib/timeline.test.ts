@@ -1670,3 +1670,15 @@ test("ticked volume points move earlier or later together, within the clip and t
   assert.equal(r.moved, 0, "nothing before the start");
   assert.equal(r.tl, tl);
 });
+
+test("markers can be moved, keep time order, and don't land on another marker", () => {
+  let tl = T.emptyTimeline();
+  for (const t of [2, 5, 9]) tl = T.toggleMarker(tl, t);
+  tl = T.labelMarker(tl, 0, "Intro");
+  const at = (x: T.Timeline) => T.sortedMarkers(x).map(m => [m.t, m.label]);
+  assert.deepEqual(at(T.moveMarker(tl, 0, 7.12345)), [[5, ""], [7.123, "Intro"], [9, ""]], "moves, keeps its label, re-sorts");
+  assert.equal(T.moveMarker(tl, 0, 5.02), tl, "not onto another marker");
+  assert.equal(T.moveMarker(tl, 1, 5), tl, "same place is no change");
+  assert.deepEqual(at(T.moveMarker(tl, 2, -3)), [[0, ""], [2, "Intro"], [5, ""]], "not before 0");
+  assert.equal(T.moveMarker(tl, 7, 1), tl);
+});

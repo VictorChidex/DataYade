@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.274.4 — Move markers
+- Drag a marker along the ruler to move it; a plain click still jumps to it. Each row of the marker list also has ⤓, which moves that marker to the playhead. A marker keeps its label and colour, and won't be dropped on top of another one.
+
 ## 1.274.3 — Tick volume points on the timeline
 - Shift+click (or Ctrl+click) a volume point on the selected clip to tick or untick it, the same as its tick box in the clip panel. Ticked points get an orange ring on the timeline.
 

@@ -1692,6 +1692,18 @@ export function colorMarker(tl: Timeline, i: number, color: string): Timeline {
   return { ...tl, markers: list };
 }
 
+/** Move the marker at index `i` of the sorted list to time `t` (0–3600 s, to the millisecond). Refused (same timeline)
+ * when another marker already sits there. The list stays in time order, so the marker's index can change. */
+export function moveMarker(tl: Timeline, i: number, t: number): Timeline {
+  const list = sortedMarkers(tl);
+  if (i < 0 || i >= list.length || !Number.isFinite(t)) return tl;
+  const when = Math.max(0, Math.min(3600, Math.round(t * 1000) / 1000));
+  if (when === list[i].t) return tl;
+  if (list.some((m, j) => j !== i && Math.abs(m.t - when) <= MARKER_NEAR)) return tl;
+  list[i] = { ...list[i], t: when };
+  return { ...tl, markers: sortedMarkers({ ...tl, markers: list }) };
+}
+
 export function removeMarker(tl: Timeline, i: number): Timeline {
   const list = sortedMarkers(tl);
   if (i < 0 || i >= list.length) return tl;

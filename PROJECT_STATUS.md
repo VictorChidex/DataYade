@@ -63,6 +63,19 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Move markers (v1.274.4)
+- **How:**
+  - `moveMarker` (0–3600 s, to the millisecond). It refuses a spot within 0.05 s of another marker and keeps the list in time order.
+  - On the ruler, a press that moves less than 4 px is a click (jump to the marker). A bigger drag moves the marker, snapped to 1/30 s, as one undo step.
+- **Checked:**
+  - Web test: a move that keeps the label and re-sorts the list; refused onto another marker; no change in place; clamped at 0; a bad index.
+  - In the editor on "Gradient check" (markers at 0.5, 2, 3.6 and 6 s):
+    - A real drag of "Setup" 61 px to the right saved it at 3.033 s.
+    - A click on "After" still jumped to it, and ⤓ on "Before" there said "Another marker is already at the playhead".
+    - With the playhead at 0.72 s, ⤓ moved "Before" there ("Marker moved to 0:00.72").
+    - Two undos brought back the saved markers exactly.
+- Web only; the API suite wasn't rerun.
+
 ## Tick volume points on the timeline (v1.274.3)
 - **How:** `onVolDown` toggles the point in the panel's ticked list when Shift, Ctrl or Cmd is held, and doesn't start a drag. Ticked points on the selected clip are drawn orange with a ring.
 - **Checked:** in the editor on "Silence check", real Shift+clicks on the 3rd and 4th points of the audio clip ticked their boxes ("2 of 6 points ticked") and drew orange rings on both. Shift+clicking the 3rd again unticked it. The saved points were unchanged (ticking doesn't edit the project).

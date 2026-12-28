@@ -569,6 +569,24 @@ export default function Editor() {
 
   // Drag a volume point on the timeline: time between its neighbours, level by height; one Undo step for the whole drag.
   const [volTip, setVolTip] = useState<{ id: string; x: number; text: string } | null>(null);
+  /** A marker on the ruler: a click jumps to it; dragging moves it (snapped to the frame grid, one undo step). */
+  const onMarkerDown = (e: React.MouseEvent, index: number, at: number) => {
+    e.stopPropagation(); e.preventDefault(); setPlaying(false);
+    const x0 = e.clientX, base = h.present; let moved = false;
+    const move = (ev: MouseEvent) => {
+      if (!moved && Math.abs(ev.clientX - x0) < 4) return;
+      moved = true;
+      const to = Math.round((at + (ev.clientX - x0) / pps) * 30) / 30;
+      setDraft(T.moveMarker(base, index, to)); setMsg(`Marker at ${T.fmt(Math.max(0, to))}`);
+    };
+    const up = () => {
+      window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up);
+      if (!moved) { setT(at); return; }
+      setDraft(cur => { if (cur && cur !== base) commit(cur); return null; });
+    };
+    window.addEventListener("mousemove", move); window.addEventListener("mouseup", up);
+  };
+
   const onVolDown = (e: React.MouseEvent, c: T.Clip, index: number) => {
     e.stopPropagation(); e.preventDefault(); setPlaying(false);
     if (e.shiftKey || e.ctrlKey || e.metaKey) {   // tick or untick it (the clip panel's tick boxes), no drag
@@ -1349,6 +1367,8 @@ export default function Editor() {
                 <input type="color" aria-label={`Marker ${i + 1} custom colour`} title="Any colour" value={T.markerColor(m)} className="h-5 w-5 cursor-pointer rounded border border-line bg-raised p-0" onChange={e => commit(T.colorMarker(h.present, i, e.target.value))} />
                 <button aria-label={`Range to marker ${i + 1}'s section`} title="Set In and Out to this marker's section, up to the next marker (Shift+X at the playhead)" className="text-mute hover:text-accent"
                   onClick={() => { const s = T.sectionAt(h.present, m.t, total); if (s) { setMarks({ a: s[0], b: s[1] }); setMsg(`Range set to the section ${T.fmt(s[0])} – ${T.fmt(s[1])}`); } }}>⇥</button>
+                <button aria-label={`Move marker ${i + 1} to the playhead`} title="Move this marker to the playhead" className="text-mute hover:text-accent"
+                  onClick={() => { const n = T.moveMarker(h.present, i, t); if (n === h.present) setMsg(Math.abs(m.t - t) < 0.001 ? "It's already at the playhead" : "Another marker is already at the playhead"); else { commit(n); setMsg(`Marker moved to ${T.fmt(t)}`); } }}>⤓</button>
                 <button aria-label={`Remove marker ${i + 1}`} className="text-mute hover:text-accent" onClick={() => commit(T.removeMarker(h.present, i))}>✕</button>
               </div>))}
               {chapters !== null && <div className="space-y-1 pt-1">
@@ -1384,8 +1404,8 @@ export default function Editor() {
               <div style={{ width: LABEL_W }} className="shrink-0 border-r border-b border-line" />
               <div className="relative flex-1 cursor-col-resize border-b border-line" onMouseDown={scrub}>
                 {T.sortedMarkers(tl).map((m, i) => (
-                  <button key={i} data-testid="marker" title={`${T.fmt(m.t)}${m.label ? ` · ${m.label}` : ""} (click to jump)`} className="absolute top-0 z-10 flex -translate-x-1/2 cursor-pointer items-start text-[10px] leading-none"
-                    style={{ left: m.t * pps, color: T.markerColor(m) }} onMouseDown={e => { e.stopPropagation(); setPlaying(false); setT(m.t); }}>
+                  <button key={i} data-testid="marker" title={`${T.fmt(m.t)}${m.label ? ` · ${m.label}` : ""} (click to jump, drag to move)`} className="absolute top-0 z-10 flex -translate-x-1/2 cursor-pointer items-start text-[10px] leading-none"
+                    style={{ left: m.t * pps, color: T.markerColor(m) }} onMouseDown={e => onMarkerDown(e, i, m.t)}>
                     <span className="mt-0.5">▼</span>{m.label && <span className="ml-0.5 mt-0.5 max-w-24 truncate rounded bg-black/60 px-0.5">{m.label}</span>}</button>))}
                 {Array.from({ length: Math.ceil(width / pps / step) + 1 }, (_, i) => i * step).map(s => (
                   <div key={s} className="absolute top-0 h-full border-l border-line pl-1 text-[10px] text-mute" style={{ left: s * pps }}>{T.fmt(s).slice(0, -3)}</div>))}
