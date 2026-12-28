@@ -1377,6 +1377,12 @@ export default function Editor() {
                   onClick={() => { const n = T.moveMarker(h.present, i, t); if (n === h.present) setMsg(Math.abs(m.t - t) < 0.001 ? "It's already at the playhead" : "Another marker is already at the playhead"); else { commit(n); setMsg(`Marker moved to ${T.fmt(t)}`); } }}>⤓</button>
                 <button aria-label={`Remove marker ${i + 1}`} className="text-mute hover:text-accent" onClick={() => commit(T.removeMarker(h.present, i))}>✕</button>
               </div>))}
+              <div className="flex flex-wrap items-center gap-1 pt-1 text-xs" data-testid="shift-markers" title="Moves every marker at or after the playhead, e.g. after inserting or cutting footage (one undo step)">
+                <span className="text-mute">From the playhead:</span>
+                {[-1, -0.1, 0.1, 1].map(by => <button key={by} className={btn} aria-label={`Shift markers from the playhead ${Math.abs(by)} s ${by < 0 ? "earlier" : "later"}`}
+                  onClick={() => { const r = T.shiftMarkersFrom(h.present, t, by); if (!r.count) { setMsg(T.sortedMarkers(h.present).some(m => m.t >= t - 0.05) ? "They can't move further that way" : "No markers at or after the playhead"); return; }
+                    commit(r.tl); setMsg(`Shifted ${r.count} marker${r.count === 1 ? "" : "s"} ${Math.abs(r.moved).toFixed(2)} s ${r.moved < 0 ? "earlier" : "later"}`); }}>
+                  {by < 0 ? "◀ " : ""}{Math.abs(by)} s{by > 0 ? " ▶" : ""}</button>)}</div>
               {chapters !== null && <div className="space-y-1 pt-1">
                 <textarea readOnly data-testid="chapter-text" aria-label="Chapter list" rows={Math.min(8, chapters.split("\n").length)} value={chapters}
                   onFocus={e => e.currentTarget.select()} className="w-full resize-none rounded border border-line bg-raised p-1 font-mono text-xs" />

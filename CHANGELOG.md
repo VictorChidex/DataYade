@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.274.6 — Shift markers from the playhead
+- Under the marker list, "From the playhead" has ◀ 1 s, ◀ 0.1 s, 0.1 s ▶ and 1 s ▶. They move every marker at or after the playhead together, for after you insert or cut footage. An earlier shift stops just after the marker before them.
+
 ## 1.274.5 — Clear markers
 - The marker list has "Clear all", which removes every marker in one step. With an In–Out range set it becomes "Clear in range" and removes only the markers inside it. Ctrl+Z brings them back.
 

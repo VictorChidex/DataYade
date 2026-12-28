@@ -1712,6 +1712,21 @@ export function clearMarkers(tl: Timeline, range?: [number, number]): { tl: Time
   return removed ? { tl: { ...tl, markers: keep }, removed } : { tl, removed: 0 };
 }
 
+/** Shift every marker at or after `from` by `by` seconds (after inserting or cutting footage). An earlier shift stops
+ * short of the last marker before `from` (and of 0); a later one stops at 3600 s. Returns the timeline, how far they
+ * went and how many moved. */
+export function shiftMarkersFrom(tl: Timeline, from: number, by: number): { tl: Timeline; moved: number; count: number } {
+  const list = sortedMarkers(tl);
+  const after = list.filter(m => m.t >= from - MARKER_NEAR), before = list.filter(m => m.t < from - MARKER_NEAR);
+  if (!after.length || !by) return { tl, moved: 0, count: 0 };
+  const floor = before.length ? before[before.length - 1].t + MARKER_NEAR + 0.001 : 0;
+  const lo = floor - after[0].t, hi = 3600 - after[after.length - 1].t;
+  const moved = Math.round(Math.max(Math.min(0, lo), Math.min(Math.max(0, hi), by)) * 1000) / 1000;
+  if (!moved) return { tl, moved: 0, count: 0 };
+  const shifted = after.map(m => ({ ...m, t: Math.round((m.t + moved) * 1000) / 1000 }));
+  return { tl: { ...tl, markers: [...before, ...shifted] }, moved, count: after.length };
+}
+
 export function removeMarker(tl: Timeline, i: number): Timeline {
   const list = sortedMarkers(tl);
   if (i < 0 || i >= list.length) return tl;

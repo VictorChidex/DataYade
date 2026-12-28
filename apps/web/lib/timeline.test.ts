@@ -1695,3 +1695,17 @@ test("markers can be cleared all at once or only inside a range", () => {
   r = T.clearMarkers(tl, [5, 7]);
   assert.equal(r.tl, tl); assert.equal(r.removed, 0);
 });
+
+test("markers from the playhead on shift together, not past the marker before them", () => {
+  let tl = T.emptyTimeline();
+  for (const t of [1, 4, 6]) tl = T.toggleMarker(tl, t);
+  const at = (x: T.Timeline) => T.sortedMarkers(x).map(m => m.t);
+  let r = T.shiftMarkersFrom(tl, 4, 2.5);
+  assert.deepEqual([at(r.tl), r.moved, r.count], [[1, 6.5, 8.5], 2.5, 2], "a marker at the playhead moves too");
+  r = T.shiftMarkersFrom(tl, 3, -10);
+  assert.deepEqual([at(r.tl), r.moved], [[1, 1.051, 3.051], -2.949], "stops just after the marker before");
+  r = T.shiftMarkersFrom(tl, 0, -5);
+  assert.equal(r.moved, -1, "the first marker stops at 0");
+  r = T.shiftMarkersFrom(tl, 7, 1);
+  assert.deepEqual([r.tl, r.count], [tl, 0], "nothing after the playhead");
+});

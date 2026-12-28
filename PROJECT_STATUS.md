@@ -63,6 +63,16 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Shift markers from the playhead (v1.274.6)
+- **How:** `shiftMarkersFrom(tl, from, by)` moves the markers at or after `from` (a marker on the playhead counts). An earlier shift is cut to stop 0.051 s after the last marker before them, or at 0; a later one stops at 3600 s.
+- **Checked:**
+  - Web test: a later shift including the marker on the playhead; an earlier one cut short by the marker before; the first marker stopping at 0; nothing after the playhead.
+  - In the editor on "Gradient check" (markers at 0.5, 2, 3.6 and 6 s), with the playhead put on "Demo" by a real click:
+    - 1 s ▶ moved Demo and After to 4.6 and 7 s ("Shifted 2 markers 1.00 s later").
+    - Five presses of ◀ 1 s left them at 2.6 and 3 s: each press only takes the markers then at or after the playhead.
+    - Five undos brought back the saved markers exactly.
+- Web only; the API suite wasn't rerun.
+
 ## Clear markers (v1.274.5)
 - **How:** `clearMarkers(tl, range?)` keeps the markers outside the range (both ends included, either order) or none, and returns how many went.
 - **Checked:**
