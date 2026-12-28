@@ -4,11 +4,11 @@ import QrCode from "@/components/QrCode";
 import { copyText } from "@/lib/copyText";
 import { useCallback, useEffect, useState } from "react";
 import { api, Asset, download } from "@/lib/api";
-import { reactionsText, toLocalInput } from "@/lib/webinar";
+import { boardPlaces, QuizBoard, reactionsText, toLocalInput } from "@/lib/webinar";
 import { cleanWords, MAX_WORDS } from "@/lib/chat";
 
 type Web = { id: string; studio_id: string; slug: string; title: string; description: string; starts_at: string; duration_minutes: number;
-  status: "scheduled" | "live" | "ended"; registration_open: boolean; reminders: boolean; replay_email: boolean; max_attendees: number; replay_asset_id: string | null; chat_words?: string[]; registrations: number; waitlisted: number; cancelled?: number; path: string;
+  status: "scheduled" | "live" | "ended"; registration_open: boolean; reminders: boolean; replay_email: boolean; max_attendees: number; replay_asset_id: string | null; chat_words?: string[]; registrations: number; waitlisted: number; cancelled?: number; /** closed quizzes */ quizzes?: number; path: string;
   stats: { attended_live: number; avg_live_minutes: number; watched_replay: number; avg_replay_minutes: number; watching_now: number; reactions?: Record<string, number> } };
 type Reg = { name: string; email: string; registered_at: string; waitlisted: boolean; watched_live: boolean; watched_replay: boolean; live_minutes: number; replay_minutes: number };
 const mins = (m: number) => m < 1 ? "<1 min" : `${Math.round(m)} min`;
@@ -33,6 +33,9 @@ export default function WebinarsPanel({ ws, studios, assets }: { ws: string; stu
   const [regs, setRegs] = useState<Record<string, Reg[]>>({});
   const [copied, setCopied] = useState("");
   const [qrFor, setQrFor] = useState("");
+  const [board, setBoard] = useState<{ id: string; b: QuizBoard } | null>(null);   // the quiz leaders being shown
+  const showBoard = (w: Web) => board?.id === w.id ? setBoard(null)
+    : api<QuizBoard>(`/workspaces/${ws}/webinars/${w.id}/quiz-scores`).then(b => setBoard({ id: w.id, b })).catch(e => setErr((e as Error).message));
   const [wordsFor, setWordsFor] = useState(""); const [wordsText, setWordsText] = useState("");   // the chat word filter being edited
   const base = `/workspaces/${ws}/webinars`;
   const load = useCallback(() => api<Web[]>(base).then(setList).catch(e => setErr(e.message)), [base]);
@@ -76,6 +79,11 @@ export default function WebinarsPanel({ ws, studios, assets }: { ws: string; stu
               {attendance(w) && <span className="text-xs text-mute" data-testid="attendance">{attendance(w)}</span>}
             </div>
             {qrFor === w.id && <QrCode link={link} name={w.title} />}
+            {board?.id === w.id && <div className="rounded border border-line p-2 text-xs" data-testid="quiz-board">
+              <div className="mb-1 font-medium">Quiz leaders <span className="font-normal text-mute">· {board.b.quizzes} closed quiz{board.b.quizzes === 1 ? "" : "zes"} · {board.b.players} scored</span></div>
+              {board.b.top.length ? <ol className="space-y-0.5">{boardPlaces(board.b.top).map((r, i) => <li key={i} className="flex max-w-sm justify-between gap-2">
+                <span><span className="mr-1 text-mute">{r.place}.</span>{r.name}</span><span>{r.right} of {board.b.quizzes}</span></li>)}</ol>
+                : <p className="text-mute">Nobody got a quiz right.</p>}</div>}
             {wordsFor === w.id && <form className="space-y-1 text-xs" data-testid="chat-words" onSubmit={async e => { e.preventDefault(); await patch(w, { chat_words: cleanWords(wordsText) }); setWordsFor(""); }}>
               <textarea aria-label="Blocked words" rows={2} value={wordsText} onChange={e => setWordsText(e.target.value)} placeholder="Words or phrases, separated by commas"
                 className="w-full rounded border border-line bg-raised p-1" />
@@ -86,6 +94,7 @@ export default function WebinarsPanel({ ws, studios, assets }: { ws: string; stu
               <a href={w.path} target="_blank" rel="noreferrer" className="text-accent underline">Event page</a>
               <button className="underline" onClick={() => copyText(link).then(ok => { if (ok) { setCopied(w.id); setTimeout(() => setCopied(""), 1500); } })}>{copied === w.id ? "Copied" : "Copy link"}</button>
               <button className="underline" aria-expanded={qrFor === w.id} onClick={() => setQrFor(qrFor === w.id ? "" : w.id)}>QR code</button>
+              {!!w.quizzes && <button className="underline" aria-expanded={board?.id === w.id} title="Who got the most quiz answers right (top 10)" onClick={() => showBoard(w)}>Quiz leaders</button>}
               <button className="underline" aria-expanded={wordsFor === w.id} title="Words and phrases shown as asterisks in this webinar's chat and audience questions"
                 onClick={() => { if (wordsFor === w.id) setWordsFor(""); else { setWordsFor(w.id); setWordsText((w.chat_words ?? []).join(", ")); } }}>
                 Word filter{w.chat_words?.length ? ` (${w.chat_words.length})` : ""}</button>

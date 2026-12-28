@@ -148,7 +148,8 @@ def out(db, w: Webinar) -> dict:
             "starts_at": _aware(w.starts_at).isoformat(), "duration_minutes": w.duration_minutes, "status": w.status,
             "registration_open": w.registration_open, "reminders": w.reminders, "replay_email": w.replay_email, "max_attendees": w.max_attendees, "replay_asset_id": w.replay_asset_id,
             "chat_words": list(w.chat_words or []),
-            "registrations": _count(db, w), "waitlisted": _count(db, w, True), "cancelled": w.cancelled or 0, "path": f"/e/{w.slug}"}
+            "registrations": _count(db, w), "waitlisted": _count(db, w, True), "cancelled": w.cancelled or 0, "path": f"/e/{w.slug}",
+            "quizzes": sum(1 for c in db.scalars(select(WebinarPoll.correct).where(WebinarPoll.webinar_id == w.id, WebinarPoll.status == "closed")) if c)}
 
 
 def _get(db, user, workspace_id, webinar_id, role) -> Webinar:

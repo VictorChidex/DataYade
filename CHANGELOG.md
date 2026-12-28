@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.273.2 — Quiz leaders on the dashboard
+- Webinars with a closed quiz get a "Quiz leaders" button on the dashboard, showing the top 10 with shared places for ties, also after the event has ended. The webinar list now says how many quizzes have closed (`quizzes`).
+
 ## 1.273.1 — Quiz scores
 - Viewers see their running score next to Polls on the event page ("Quiz score: 1 of 2 right"), counted over the closed quizzes.
 - The studio's poll panel shows "Quiz leaders": the top 10 by right answers, with shared places for ties.

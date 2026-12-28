@@ -63,6 +63,13 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Quiz leaders on the dashboard (v1.273.2)
+- **How:** `out()` counts the closed polls that have right answers. The dashboard card shows "Quiz leaders" when that count isn't 0, and the button loads `quiz-scores` into a small list using `boardPlaces`.
+- **Checked:**
+  - API test: the list reports 2 after two quizzes close.
+  - In the browser: after the server restart the test account was signed in again. On an ended scratch webinar where Ann and Cy answered a quiz right and Bo didn't, the card's "Quiz leaders" showed "1 closed quiz · 2 scored" with "1. Ann Lee 1 of 1" and "1. Cy Ho 1 of 1" (a shared first place). The scratch webinar was deleted.
+- Full API suite: 524 passed.
+
 ## Quiz scores (v1.273.1)
 - **How:**
   - `_scores` counts each registration's exact right answers over closed quizzes. The public polls reply adds `score`, and `quiz-scores` gives the top 10 (ties go to whoever registered first) with full names for the host's side.

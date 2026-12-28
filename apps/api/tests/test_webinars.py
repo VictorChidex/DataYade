@@ -404,6 +404,7 @@ def test_quiz_polls(c, monkeypatch):  # noqa: F811
     c.patch(f"{url}/polls/{q2['id']}", headers=h, json={"status": "closed"})
     assert c.get(pub + f"/polls?t={b}").json()["score"] == {"right": 1, "of": 2}
     board = c.get(url + "/quiz-scores", headers=h).json()
+    assert next(x for x in c.get(f"/api/v1/workspaces/{w}/webinars", headers=h).json() if x["id"] == ev["id"])["quizzes"] == 2, "the list says how many quizzes have closed"
     assert board == {"quizzes": 2, "players": 2, "top": [{"name": "Ann", "right": 2}, {"name": "Bo", "right": 1}]}
     assert c.get(url + "/quiz-scores").status_code == 401
 
