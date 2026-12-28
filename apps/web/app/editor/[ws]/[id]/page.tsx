@@ -1094,6 +1094,10 @@ export default function Editor() {
               return <div className="flex items-center gap-1" data-testid="find-step">
                 <button className={btn} aria-label="Previous matching title" onClick={() => go(-1)}>◀</button>
                 <button className={btn} aria-label="Next matching title" onClick={() => go(1)}>▶</button>
+                {at >= 0 && <button className={btn} data-testid="replace-one" title="Replace the matches in this title, then go to the next matching title"
+                  onClick={() => { const r = T.replaceInTitles(h.present, fr.find, fr.repl, { ...fr, only: list[at].id }); if (!r.titles) { setMsg("Not replaced: it would leave the title empty"); return; }
+                    commit(r.tl); const rest = T.titleMatches(r.tl, fr.find, fr), nx = rest.find(m => m.start > list[at].start || (m.start === list[at].start && list.findIndex(x => x.id === m.id) > at)) ?? rest[0];
+                    if (nx) { setSel(nx.id); setT(nx.start + 0.01); } setMsg(`Replaced in this title${rest.length ? ` · ${rest.length} more to go` : " · that was the last one"}`); }}>Replace this one</button>}
                 <span className="text-mute">{at >= 0 ? `Title ${at + 1} of ${list.length}: selected, edit it in the clip panel` : `${list.length} title${list.length === 1 ? "" : "s"}: step through them one by one`}</span></div>; })()}
           </div>; })()}
           <div className="mb-2 uppercase tracking-wide text-mute">Clip</div>

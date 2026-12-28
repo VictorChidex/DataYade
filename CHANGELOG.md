@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.274.13 — Replace this one
+- When find & replace has a matching title selected, "Replace this one" changes the matches in that title only, then jumps to the next matching title, saying how many are left. Each press is its own undo step.
+
 ## 1.274.12 — Step through find matches
 - With a search in "Find & replace", ◀ and ▶ step through the matching titles in timeline order. Each step selects the title and moves the playhead to it, so it can be checked or edited in the clip panel; the steps wrap round at the ends. The find panel now sits at the top of the side panel, above the selected clip's settings.
 

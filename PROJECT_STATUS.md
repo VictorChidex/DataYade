@@ -63,6 +63,17 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Replace this one (v1.274.13)
+- **How:** `replaceInTitles` takes an `only` clip id. The button replaces within the selected title, then selects the next match after it in timeline order (or the first left), and moves the playhead there.
+- **Checked:**
+  - Web test: only the chosen title changes; every match within it is replaced; an unknown id changes nothing.
+  - In the editor on "Silence check", "talking" → "chatting":
+    - With a real click, ▶ selected title 1 of 2.
+    - "Replace this one" said "1 more to go", and the count dropped to "1 match in 1 title" with the other title selected.
+    - A second press said "that was the last one".
+    - The saved project then read "chatting" in both titles; two undos brought "talking" back in the saved project.
+- Web only; the API suite wasn't rerun.
+
 ## Step through find matches (v1.274.12)
 - **How:** `titleMatches` lists the matching titles on unlocked tracks by start time, then track order. `stepMatch` picks the next or previous one, wrapping round, starting from the first or last when the selection isn't a match. The find panel moved to the top of the side panel, so it stays put when a title gets selected.
 - **Checked:**

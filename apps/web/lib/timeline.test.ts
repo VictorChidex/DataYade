@@ -1761,3 +1761,17 @@ test("stepping through the titles that match, in timeline order, wrapping round"
   assert.equal(T.stepMatch([], null, 1), null);
   assert.deepEqual(T.titleMatches(tl, "hello", { matchCase: true }).map(x => x.start), [5], "only the lower-case one");
 });
+
+test("replace in one title only", () => {
+  let tl = T.addTrack(T.emptyTimeline(), "text");
+  const txt = tl.tracks.find(t => t.kind === "text")!.id;
+  const title = (start: number, content: string) => clip({ start, duration: 1, asset_id: "", text: { content, size: 48, color: "#ffffff", position: "bottom", box: false } });
+  tl = T.addClip(tl, txt, title(0, "cat and cat"));
+  tl = T.addClip(tl, txt, title(2, "a cat"));
+  const [a, b] = tl.tracks.find(t => t.id === txt)!.clips.map(c => c.id);
+  const r = T.replaceInTitles(tl, "cat", "dog", { only: b });
+  assert.equal(r.titles, 1);
+  assert.deepEqual(r.tl.tracks.find(t => t.id === txt)!.clips.map(c => c.text!.content), ["cat and cat", "a dog"]);
+  assert.deepEqual(T.replaceInTitles(tl, "cat", "dog", { only: a }).tl.tracks.find(t => t.id === txt)!.clips[0].text!.content, "dog and dog", "every match in that title");
+  assert.equal(T.replaceInTitles(tl, "cat", "dog", { only: "nope" }).titles, 0);
+});

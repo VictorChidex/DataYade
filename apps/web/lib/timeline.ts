@@ -1901,14 +1901,14 @@ export function stepMatch(list: { id: string }[], current: string | null, dir: 1
   return (i + dir + list.length) % list.length;
 }
 
-/** Replace every `find` with `repl` in the titles of unlocked tracks (text is kept literal: "$1" in `repl` is not special).
+/** Replace every `find` with `repl` in the titles of unlocked tracks (or with `only`, in that one title) (text is kept literal: "$1" in `repl` is not special).
  * A title the replacement would leave empty keeps its text. Returns the timeline and how many titles changed. */
-export function replaceInTitles(tl: Timeline, find: string, repl: string, o: { matchCase?: boolean; wholeWord?: boolean } = {}): { tl: Timeline; titles: number } {
+export function replaceInTitles(tl: Timeline, find: string, repl: string, o: { matchCase?: boolean; wholeWord?: boolean; only?: string } = {}): { tl: Timeline; titles: number } {
   const re = titleSearch(find, o);
   if (!re) return { tl, titles: 0 };
   let titles = 0;
   const tracks = tl.tracks.map(tr => tr.locked ? tr : { ...tr, clips: tr.clips.map(c => {
-    if (!c.text) return c;
+    if (!c.text || (o.only && c.id !== o.only)) return c;
     const next = c.text.content.replace(re, () => repl);
     if (next === c.text.content || !next.trim()) return c;
     titles++;
