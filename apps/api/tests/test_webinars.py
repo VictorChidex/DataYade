@@ -814,3 +814,30 @@ def test_questions_csv(c, monkeypatch):  # noqa: F811
                                          ["Bo Ray", "'=SUM(1)", "hidden", "0"]], "oldest first, full names, hidden too, filter applied, formulas defused"
     assert rows[1][0].startswith("20")
     assert c.get(url + "/questions?format=csv").status_code == 401
+
+
+def test_chat_transcript_csv(c, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(mailer, "send", lambda *a: None)
+    h, w, s, _ = setup(c, "web15t@x.com")
+    ev, url = make(c, h, w, s)
+    pub = f"/api/v1/events/{ev['slug']}"
+    a, b = (c.post(pub + "/register", json={"name": n, "email": f"{n.split()[0].lower()}15t@example.com"}).json()["token"] for n in ("Ann Lee", "Bo Wu"))
+    c.patch(url, headers=h, json={"status": "live", "chat_words": ["darn"]})
+    m1 = c.post(pub + "/chat", json={"token": a, "text": "Hello, darn mic"}).json()
+    c.post(f"{pub}/chat/{m1['id']}/react", json={"token": b, "emoji": "👍"})
+    c.post(f"{pub}/chat/{m1['id']}/react", json={"token": a, "emoji": "🎉"})
+    m2 = c.post(pub + "/chat", json={"token": b, "text": "@everyone spam"}).json()
+    c.patch(f"{url}/chat/{m2['id']}", headers=h, json={"hidden": True})
+    c.post(url + "/chat", headers=h, json={"text": "Fixed now", "reply_to": m1["id"]})
+    assert next(x for x in c.get(f"/api/v1/workspaces/{w}/webinars", headers=h).json() if x["id"] == ev["id"])["chats"] == 3
+    r = c.get(url + "/chat-transcript", headers=h)
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
+    assert f'chat-{ev["slug"]}.csv' in r.headers["content-disposition"]
+    import csv as _csv, io as _io
+    rows = list(_csv.reader(_io.StringIO(r.text)))
+    assert rows[0] == ["message", "sent_at", "from", "name", "text", "reply_to", "reactions", "removed"]
+    body = [[x[0]] + x[2:] for x in rows[1:]]
+    assert body[0] == [str(m1["id"]), "viewer", "Ann Lee", "Hello, **** mic", "", "2", "no"], "full name, masked, reactions counted"
+    assert body[1] == [str(m2["id"]), "viewer", "Bo Wu", "'@everyone spam", "", "0", "yes"], "removed messages kept and marked, formulas defused"
+    assert body[2][1:] == ["host", body[2][2], "Fixed now", str(m1["id"]), "0", "no"] and body[2][2]
+    assert c.get(url + "/chat-transcript").status_code == 401

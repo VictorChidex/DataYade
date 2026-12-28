@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.274.9 — Webinar chat as a spreadsheet
+- A webinar card on the dashboard has "Chat (CSV)" once anyone has chatted. The file has the whole chat in order: who sent each message (with viewers' full names), whether it came from the host, the message it replied to, how many reactions it got, and whether it was removed. Blocked words show as asterisks.
+
 ## 1.274.8 — Audience questions as a spreadsheet
 - A webinar card on the dashboard has "Questions (CSV)" once someone has asked a question. The file lists every question, oldest first, with who asked, its status (open, answered or hidden) and upvotes. Blocked words show as asterisks, as in the event.
 

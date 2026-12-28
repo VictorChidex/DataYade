@@ -15837,6 +15837,66 @@
     ]
    }
   },
+  "/api/v1/workspaces/{workspace_id}/webinars/{webinar_id}/chat-transcript": {
+   "get": {
+    "description": "The whole chat as a CSV, in order: removed messages too (marked), viewers with their full registered names,\nblocked words masked as in the event, the message each one answered, and how many reactions it got.",
+    "operationId": "chat_transcript_api_v1_workspaces__workspace_id__webinars__webinar_id__chat_transcript_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "title": "Workspace Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "webinar_id",
+      "required": true,
+      "schema": {
+       "title": "Webinar Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Chat Transcript",
+    "tags": [
+     "webinars"
+    ]
+   }
+  },
   "/api/v1/workspaces/{workspace_id}/webinars/{webinar_id}/chat/{message_id}": {
    "patch": {
     "description": "Hide a message from viewers (or bring it back). Open pages drop it at their next refresh (the public list\ncarries the ids of removed messages); one brought back reappears when a page reloads.",

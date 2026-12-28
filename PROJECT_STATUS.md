@@ -63,6 +63,17 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Webinar chat as a spreadsheet (v1.274.9)
+- **How:**
+  - GET `/workspaces/{ws}/webinars/{id}/chat-transcript` (editor role) returns a CSV with these columns: message, sent_at, from, name, text, reply_to, reactions, removed. It covers every message by id, not paged like the live chat.
+  - Viewers' names come from their registration (the chat itself shows first names only).
+  - It applies the word filter and the shared formula guard.
+  - The webinar list gains `chats`, and the dashboard shows the button when it's above 0.
+- **Checked:**
+  - API test: a filtered word masked; two reactions counted; a removed "@everyone" message kept, marked and defused; the host's reply pointing at its message; the `chats` count; 401 without sign-in.
+  - In the browser: a scratch live webinar with a viewer message and the host's reply. "Chat (CSV)" gave both rows, "Ann Lee" in full and the reply_to filled in. The file was caught in the page rather than saved, and the webinar was deleted afterwards.
+- Full API suite: 528 passed.
+
 ## Audience questions as a spreadsheet (v1.274.8)
 - **How:**
   - GET `/workspaces/{ws}/webinars/{id}/questions?format=csv` (editor role) returns asked_at, name, question, status and upvotes, oldest first, hidden questions included.

@@ -150,6 +150,7 @@ def out(db, w: Webinar) -> dict:
             "chat_words": list(w.chat_words or []),
             "registrations": _count(db, w), "waitlisted": _count(db, w, True), "cancelled": w.cancelled or 0, "path": f"/e/{w.slug}",
             "quizzes": sum(1 for c in db.scalars(select(WebinarPoll.correct).where(WebinarPoll.webinar_id == w.id, WebinarPoll.status == "closed")) if c),
+            "chats": db.scalar(select(func.count()).select_from(WebinarChat).where(WebinarChat.webinar_id == w.id)) or 0,
             "questions": db.scalar(select(func.count()).select_from(WebinarQuestion).where(WebinarQuestion.webinar_id == w.id)) or 0,
             "polls": db.scalar(select(func.count()).select_from(WebinarPoll).where(WebinarPoll.webinar_id == w.id, WebinarPoll.status != "draft")) or 0}
 
@@ -915,6 +916,26 @@ def host_chat(workspace_id: str, webinar_id: str, after: int = 0, user: User = D
     quotes = _quotes(db, msgs)
     me = "u:" + user.id
     return {"messages": [_c_out(m, host=True, words=w.chat_words, quotes=quotes, voter=me) for m in msgs], "reactions": _reacted(db, w, me, True)}
+
+
+@router.get("/{webinar_id}/chat-transcript")
+def chat_transcript(workspace_id: str, webinar_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """The whole chat as a CSV, in order: removed messages too (marked), viewers with their full registered names,
+    blocked words masked as in the event, the message each one answered, and how many reactions it got."""
+    w = _get(db, user, workspace_id, webinar_id, "editor")
+    msgs = db.scalars(select(WebinarChat).where(WebinarChat.webinar_id == w.id).order_by(WebinarChat.id)).all()
+    ids = {m.registration_id for m in msgs if m.registration_id}
+    full = {r.id: r.name for r in db.scalars(select(WebinarRegistration).where(WebinarRegistration.id.in_(list(ids))))} if ids else {}
+    buf = io.StringIO()
+    wr = csv.writer(buf)
+    wr.writerow(["message", "sent_at", "from", "name", "text", "reply_to", "reactions", "removed"])
+    for m in msgs:
+        name = m.name if m.user_id else full.get(m.registration_id, m.name)
+        wr.writerow([_cell(x) for x in (m.id, _aware(m.created_at).isoformat(), "host" if m.user_id else "viewer", name,
+                     mask_words(m.text, w.chat_words or []), m.reply_to or "", sum(len(v) for v in (m.reactions or {}).values()),
+                     "yes" if m.hidden else "no")])
+    return Response(buf.getvalue(), media_type="text/csv",
+                    headers={"Content-Disposition": f'attachment; filename="chat-{w.slug}.csv"'})
 
 
 class HostChatIn(BaseModel):
