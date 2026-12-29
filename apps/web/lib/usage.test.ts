@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { liveLeftText, resetText, usageMeters } from "./usage.ts";
+import { liveLeftText, resetText, UNLIMITED, usageMeters } from "./usage.ts";
 
 test("usage meters: text, percent and warning colours", () => {
   const m = usageMeters({ plan: "free", storage_used_mb: 0.5, storage_limit_mb: 2048, exports_used: 8, exports_limit: 10, transcription_minutes_used: 120, transcription_minutes_limit: 120 });
@@ -44,4 +44,15 @@ test("usage history labels and cells", async () => {
   assert.equal(monthLabel("2026-13"), "2026-13");
   assert.deepEqual(historyCells({ exports: 4, transcription_minutes: 1.5, broadcast_minutes: 0, uploaded_mb: 0.01 }), ["4", "1.5 min", "–", "<0.1 MB"]);
   assert.deepEqual(historyCells({ exports: 0, transcription_minutes: 0, broadcast_minutes: 0, uploaded_mb: 0 }), ["–", "–", "–", "–"]);
+});
+
+test("the Internal plan's huge limits read as no limit, with empty bars", () => {
+  const u = { plan: "internal", storage_used_mb: 1234.5, storage_limit_mb: UNLIMITED, exports_used: 3, exports_limit: UNLIMITED,
+    transcription_minutes_used: 12, transcription_minutes_limit: UNLIMITED, broadcast_minutes_used: 0, broadcast_minutes_limit: UNLIMITED };
+  const m = usageMeters(u);
+  assert.deepEqual(m.map(x => x.text), ["1234.5 MB · no limit", "3 · no limit", "12 min · no limit", "0 min · no limit"]);
+  assert.ok(m.every(x => x.pct === 0 && x.tone === "ok"));
+  assert.equal(liveLeftText(u), "No limit on live minutes");
+  // one below the line is still an ordinary limit
+  assert.equal(usageMeters({ plan: "x", storage_used_mb: 5, storage_limit_mb: UNLIMITED - 1 })[0].text, `5 / ${UNLIMITED - 1} MB`);
 });

@@ -6,26 +6,30 @@ export type UsageInfo = {
 };
 export type Meter = { key: string; label: string; text: string; pct: number; tone: "ok" | "warn" | "full"; monthly: boolean };
 
+/** A plan limit this large means "no limit" (the Internal plan; same number as the API's UNLIMITED). */
+export const UNLIMITED = 10_000_000;
+const unlimited = (limit?: number) => limit !== undefined && limit >= UNLIMITED;
+
 const tone = (pct: number): Meter["tone"] => (pct >= 100 ? "full" : pct >= 80 ? "warn" : "ok");
-const pctOf = (used: number, limit: number) => (limit > 0 ? Math.min(100, (used / limit) * 100) : used > 0 ? 100 : 0);
+const pctOf = (used: number, limit: number) => (unlimited(limit) ? 0 : limit > 0 ? Math.min(100, (used / limit) * 100) : used > 0 ? 100 : 0);
 const num = (n: number) => (Number.isInteger(n) ? String(n) : n > 0 && n < 0.05 ? "<0.1" : n.toFixed(1)); // a little use should not read as none
 
 /** The bars shown under the plan name: storage (total) and this month's exports and transcription minutes. */
 export function usageMeters(u: UsageInfo): Meter[] {
   const out: Meter[] = [];
   const s = pctOf(u.storage_used_mb, u.storage_limit_mb);
-  out.push({ key: "storage", label: "Storage", text: `${num(u.storage_used_mb)} / ${u.storage_limit_mb} MB`, pct: s, tone: tone(s), monthly: false });
+  out.push({ key: "storage", label: "Storage", text: unlimited(u.storage_limit_mb) ? `${num(u.storage_used_mb)} MB · no limit` : `${num(u.storage_used_mb)} / ${u.storage_limit_mb} MB`, pct: s, tone: tone(s), monthly: false });
   if (u.exports_limit !== undefined) {
     const p = pctOf(u.exports_used ?? 0, u.exports_limit);
-    out.push({ key: "exports", label: "Exports", text: `${u.exports_used ?? 0} / ${u.exports_limit}`, pct: p, tone: tone(p), monthly: true });
+    out.push({ key: "exports", label: "Exports", text: unlimited(u.exports_limit) ? `${u.exports_used ?? 0} · no limit` : `${u.exports_used ?? 0} / ${u.exports_limit}`, pct: p, tone: tone(p), monthly: true });
   }
   if (u.transcription_minutes_limit !== undefined) {
     const p = pctOf(u.transcription_minutes_used ?? 0, u.transcription_minutes_limit);
-    out.push({ key: "transcription", label: "Transcription", text: `${num(u.transcription_minutes_used ?? 0)} / ${u.transcription_minutes_limit} min`, pct: p, tone: tone(p), monthly: true });
+    out.push({ key: "transcription", label: "Transcription", text: unlimited(u.transcription_minutes_limit) ? `${num(u.transcription_minutes_used ?? 0)} min · no limit` : `${num(u.transcription_minutes_used ?? 0)} / ${u.transcription_minutes_limit} min`, pct: p, tone: tone(p), monthly: true });
   }
   if (u.broadcast_minutes_limit !== undefined) {
     const p = pctOf(u.broadcast_minutes_used ?? 0, u.broadcast_minutes_limit);
-    out.push({ key: "broadcast", label: "Live", text: `${num(u.broadcast_minutes_used ?? 0)} / ${u.broadcast_minutes_limit} min`, pct: p, tone: tone(p), monthly: true });
+    out.push({ key: "broadcast", label: "Live", text: unlimited(u.broadcast_minutes_limit) ? `${num(u.broadcast_minutes_used ?? 0)} min · no limit` : `${num(u.broadcast_minutes_used ?? 0)} / ${u.broadcast_minutes_limit} min`, pct: p, tone: tone(p), monthly: true });
   }
   return out;
 }
@@ -33,6 +37,7 @@ export function usageMeters(u: UsageInfo): Meter[] {
 /** "112 of 120 live minutes left this month" (whole minutes, rounded down so it never promises more than there is). */
 export function liveLeftText(u: UsageInfo | null): string {
   if (!u || u.broadcast_minutes_limit === undefined) return "";
+  if (unlimited(u.broadcast_minutes_limit)) return "No limit on live minutes";
   const left = Math.max(0, Math.floor(u.broadcast_minutes_limit - (u.broadcast_minutes_used ?? 0)));
   return left < 1 ? `No live minutes left this month (${u.broadcast_minutes_limit} per month)` : `${left} of ${u.broadcast_minutes_limit} live minutes left this month`;
 }

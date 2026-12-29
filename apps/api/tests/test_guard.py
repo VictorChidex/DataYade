@@ -178,3 +178,24 @@ def test_spend_alerts_email_admins_once_per_threshold(c, monkeypatch, tmp_path):
     assert guard.alert_percents() == [50, 80, 100]
     other, _ = login(c, "alert-user@x.com")
     assert c.post("/api/v1/admin/guard/alerts/check", headers=other).status_code == 403
+
+
+def test_the_internal_plan_has_no_quotas_but_the_emergency_stop_still_applies(c, project, monkeypatch):
+    from app.plans import UNLIMITED
+    h, w, url, asset = project
+    ah = admin(c)
+    monkeypatch.setattr(jobs, "submit", lambda job_id: None)
+    plans = {p["key"]: p for p in c.get("/api/v1/admin/plans", headers=ah).json()}
+    assert plans["internal"]["name"].startswith("Internal") and plans["internal"]["limits"]["exports"] == UNLIMITED
+    assert c.put(f"/api/v1/admin/workspaces/{w}/plan", json={"plan_key": "internal"}, headers=ah).status_code == 200
+    try:
+        u = c.get(f"/api/v1/workspaces/{w}/usage", headers=h).json()
+        assert u["plan"] == "internal" and u["storage_limit_mb"] == UNLIMITED and u["exports_limit"] == UNLIMITED
+        assert c.post("/api/v1/admin/guard/emergency", json={"on": True, "reason": "internal too"}, headers=ah).status_code == 200
+        r = c.post(url + "/render", json={"hardware": False}, headers=h)
+        assert r.status_code == 503 and "internal too" in r.json()["detail"], "no quota is not the same as no safety stop"
+        assert c.post("/api/v1/admin/guard/emergency", json={"on": False}, headers=ah).json()["blocked"] == ""
+        assert c.post(url + "/render", json={"hardware": False}, headers=h).status_code == 202
+    finally:
+        c.post("/api/v1/admin/guard/emergency", json={"on": False}, headers=ah)
+        c.put(f"/api/v1/admin/workspaces/{w}/plan", json={"plan_key": "free"}, headers=ah)

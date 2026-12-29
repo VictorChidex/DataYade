@@ -11,12 +11,12 @@ from ..db import get_db
 from ..deps import current_user
 from ..models import Asset, AuditLog, Membership, Plan, User, Workspace
 from ..security import make_token, read_claims, verify_password
-from ..plans import DEFAULT_PLANS
+from ..plans import DEFAULT_PLANS, UNLIMITED
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
 LIMIT_KEYS = list(DEFAULT_PLANS["free"][1])   # the limits every plan has
-LIMIT_MAX = 10_000_000
+LIMIT_MAX = UNLIMITED
 
 
 def admin_user(user: User = Depends(current_user)) -> User:

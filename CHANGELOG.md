@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.276.0 — An Internal plan with no quotas
+- A new plan, "Internal (no quotas)", for the people running DataYade: no limits on storage, exports, transcription, live minutes or AI use. An admin assigns it to a workspace on purpose in the admin area; being an admin doesn't grant it.
+- Usage is still counted, and the monthly spend limit and the emergency stop still apply to it.
+- The usage panel shows its meters as "no limit" instead of huge numbers.
+
 ## 1.275.1 — A daily backup on start
 - `scripts\local.ps1` now makes a backup when it starts if the last one is a day old or more, keeps the newest 5, and reports it in its checks. It skips the backup, and says why, when the disk is too full. `-NoBackup` turns it off.
 

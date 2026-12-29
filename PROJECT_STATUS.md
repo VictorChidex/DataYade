@@ -63,6 +63,18 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Internal plan with no quotas (v1.276.0)
+- **Why:** the admin's own workspace shouldn't hit customer quotas. It also shouldn't skip them automatically just for being an admin, and it should never escape the platform-wide safety limits.
+- **How:**
+  - `plans.py` seeds an `internal` plan; quota limits are `UNLIMITED` (10,000,000, the existing largest allowed limit), and export height, length and upload size use the Enterprise ceilings.
+  - It's seeded on API start like the other plans, and it's assigned through the existing admin plan picker, which writes the audit log.
+  - The spending guard never looked at plans, so it applies unchanged.
+  - Web `usageMeters`/`liveLeftText` treat a limit ≥ `UNLIMITED` as "no limit" with an empty bar.
+- **Checked:**
+  - New API test: the plan is listed and can be assigned; usage reports unlimited; with the emergency stop on, an Internal workspace's export is refused (503), and it's accepted again once resumed.
+  - test_admin and test_guard: 10 passed. Web tests: 378 passed. tsc is clean.
+  - The browser check is waiting for the running local copy to restart, because plans are seeded at API start.
+
 ## A daily backup on start (v1.275.1)
 - **How:**
   - `backup.py auto` backs up when the newest `dataYade-YYYYMMDD-HHMMSS.zip` is at least 24 h old, judged by the time in its name.
