@@ -63,6 +63,18 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Fix every too-fast title at once (v1.274.22)
+- **How:**
+  - `fastTitles` lists the too-fast titles on unlocked tracks.
+  - `makeAllReadable` runs `makeReadable` on each, so it only ever lengthens and never moves another clip. The order doesn't matter, then.
+  - The button shows in the reading-speed row when there's at least one other fast title.
+- **Checked:**
+  - New unit test, including a title with no room (374 web tests pass).
+  - In the editor on "Silence check", selecting a title showed "All 4 fast" (the 1.4 s "Welcome" titles are about 19/s too).
+  - A real click said "Lengthened 4 titles". The clips grew to 1.6 s and 2.9 s, and the button went away.
+  - Undo and a reload put all four back at their old widths.
+- Web only; the API suite wasn't rerun.
+
 ## Reading speed for titles (v1.274.21)
 - **How:**
   - `readingSpeed`, `readableDuration` and `makeReadable` in lib/timeline, with `READ_CPS` = 17. Spaces count, and runs of them count once.

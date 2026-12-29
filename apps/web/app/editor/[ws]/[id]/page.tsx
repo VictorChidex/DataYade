@@ -1176,6 +1176,9 @@ export default function Editor() {
                       <span>{tx.content.replace(/\s+/g, " ").trim().length} chars · {cps.toFixed(1)}/s{fast ? " · too fast to read" : ""}</span>
                       {fast && <button className={btn} data-testid="make-readable" onClick={() => { const r = T.makeReadable(h.present, id); if (r.changed) commit(r.tl);
                         setMsg(!r.changed ? "No room: the next clip on this track starts straight after" : r.short ? `Lengthened to ${r.duration.toFixed(1)} s, as far as the next clip; still a bit fast` : `Lengthened to ${r.duration.toFixed(1)} s · Ctrl+Z undoes it`); }}>Make readable</button>}
+                      {(() => { const all = T.fastTitles(h.present).length; return all > (fast ? 1 : 0) && <button className={btn} data-testid="make-all-readable" title="Lengthen every title that is too fast to read, each as far as the next clip on its track"
+                        onClick={() => { const r = T.makeAllReadable(h.present); if (r.fixed) commit(r.tl);
+                          setMsg(r.fixed ? `Lengthened ${r.fixed} title${r.fixed === 1 ? "" : "s"}${r.left ? ` · ${r.left} still too fast (no room before the next clip)` : ""} · Ctrl+Z undoes it` : `No room to lengthen the ${r.left} fast title${r.left === 1 ? "" : "s"}`); }}>All {all} fast</button>; })()}
                     </div>; })()}
                   <div className="flex items-center gap-1 text-xs" data-testid="text-case"><span className="text-mute">Case{selIds.length > 1 ? ` (${selIds.length} selected)` : ""}:</span>
                     {([["upper", "ABC", "UPPERCASE"], ["lower", "abc", "lowercase"], ["sentence", "Abc.", "Sentence case: the first letter of each sentence or line"], ["title", "Abc Def", "Title Case: each word, except short joining words"]] as const).map(([mode, label, tip]) =>

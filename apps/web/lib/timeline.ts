@@ -1932,6 +1932,18 @@ export function makeReadable(tl: Timeline, id: string, cps = READ_CPS): { tl: Ti
   return { tl: out, changed: out !== tl, short: nd < need - EPS, duration: findClip(out, id)!.clip.duration };
 }
 
+/** Titles (on unlocked tracks) that are too fast to read at `cps`. */
+export const fastTitles = (tl: Timeline, cps = READ_CPS): string[] =>
+  tl.tracks.filter(tr => !tr.locked).flatMap(tr => tr.clips).filter(c => c.text && readingSpeed(c.text.content, c.duration) > cps + EPS).map(c => c.id);
+
+/** `makeReadable` for every too-fast title. Returns how many were lengthened and how many are still too fast
+ * (no room before the next clip). */
+export function makeAllReadable(tl: Timeline, cps = READ_CPS): { tl: Timeline; fixed: number; left: number } {
+  let out = tl, fixed = 0;
+  for (const id of fastTitles(tl, cps)) { const r = makeReadable(out, id, cps); if (r.changed) { out = r.tl; fixed++; } }
+  return { tl: out, fixed, left: fastTitles(out, cps).length };
+}
+
 /** Tidy a title: trims each line, squeezes runs of spaces, drops spaces before , . ! ? ; : and adds one after a comma,
  * semicolon or ellipsis when a letter follows straight away (not after . ? ! or :, so "e.g." and web addresses survive), turns "..." into an ellipsis and straight quotes into curly ones, and keeps
  * at most one empty line in a row. */

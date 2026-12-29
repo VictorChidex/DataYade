@@ -1864,3 +1864,18 @@ test("reading speed and making a title readable", () => {
   r = T.makeReadable(r2.tl, id);
   assert.equal(r.changed, false); assert.equal(r.short, true); assert.equal(r.tl, r2.tl);
 });
+
+test("makeAllReadable lengthens every fast title it has room for", () => {
+  let r0 = T.addText(T.emptyTimeline(), 0); let tl = T.setText(r0.tl, r0.id, { content: "x".repeat(85) });   // 0–3 s, needs 5
+  const a = r0.id;
+  r0 = T.addText(tl, 3); tl = T.setText(r0.tl, r0.id, { content: "y".repeat(68) });                             // 3–6 s, needs 4
+  const b = r0.id;
+  r0 = T.addText(tl, 10); tl = T.setText(r0.tl, r0.id, { content: "fine" });                                    // readable already
+  assert.deepEqual(T.fastTitles(tl), [a, b]);
+  const r = T.makeAllReadable(tl);
+  assert.equal(r.fixed, 1);                 // b grows to 4 s; a is butted up against b and has no room
+  assert.equal(r.left, 1);
+  assert.equal(T.findClip(r.tl, b)!.clip.duration, 4);
+  assert.equal(T.findClip(r.tl, a)!.clip.duration, 3);
+  assert.equal(T.makeAllReadable(T.emptyTimeline()).fixed, 0);
+});

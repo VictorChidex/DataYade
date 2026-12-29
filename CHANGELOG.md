@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.274.22 — Fix every too-fast title at once
+- With a title selected, an "All N fast" button counts every title in the project that's too fast to read. One click lengthens them all, each as far as the next clip on its track, as one undo step. It says how many are still too fast for lack of room.
+
 ## 1.274.21 — Reading speed for titles
 - A title's clip panel shows how many characters it has and how many a second the viewer must read. Above 17 a second it turns amber and says "too fast to read".
 - "Make readable" lengthens the title to a comfortable time, stopping at the next clip on its track. It's one undo step.
