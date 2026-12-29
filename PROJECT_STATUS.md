@@ -63,6 +63,18 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Tidy title text (v1.274.20)
+- **How:**
+  - `tidyText` and `tidyTitles` in lib/timeline. Web addresses (http(s):// or www.) are swapped for placeholders while the rules run, then put back.
+  - A missing space is added only after , ; and …, because adding one after . or : broke "e.g." in testing.
+  - Opening quotes are recognised at a line start or after a space, bracket or dash; every other straight quote becomes a closing one or an apostrophe.
+- **Checked:**
+  - Two new unit tests, including abbreviations, times, numbers and a web address (372 web tests pass).
+  - In the editor on "Silence check", I typed `  Hello   there ,it's "live"...see www.example.com/a,b  ` into a title. A real click on Tidy gave "Hello there, it’s “live”… see www.example.com/a,b" and said "Tidied 1 title".
+  - The first click missed because the side panel had scrolled while I typed.
+  - Undo restored the original, and after a reload the saved titles were unchanged.
+- Web only; the API suite wasn't rerun.
+
 ## Case buttons keep names and acronyms (v1.274.19)
 - **How:** `changeCase` now works word by word on the original text instead of lower-casing it all first. A word is kept when it mixes lower and upper case with a capital after its first letter, or is a 2–3 letter all-capital word. This doesn't apply when the whole text is in capitals.
 - **Checked:**

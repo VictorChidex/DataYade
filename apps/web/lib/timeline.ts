@@ -1908,6 +1908,35 @@ export function changeCase(s: string, mode: TextCase): string {
   });
 }
 
+/** Tidy a title: trims each line, squeezes runs of spaces, drops spaces before , . ! ? ; : and adds one after a comma,
+ * semicolon or ellipsis when a letter follows straight away (not after . ? ! or :, so "e.g." and web addresses survive), turns "..." into an ellipsis and straight quotes into curly ones, and keeps
+ * at most one empty line in a row. */
+export function tidyText(s: string): string {
+  let t = s.replace(/\r\n?/g, "\n").replace(/[\t\u00a0 ]+/g, " ");
+  t = t.split("\n").map(l => l.trim()).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  const urls: string[] = [];   // web addresses are left exactly as they are
+  t = t.replace(/\b(?:https?:\/\/|www\.)\S+/gi, u => `\u0000${urls.push(u) - 1}\u0000`);
+  t = t.replace(/ +([,.!?;:…])/g, "$1")
+    .replace(/\.{3}/g, "…")
+    .replace(/([,;…])(\p{L})/gu, "$1 $2");
+  t = t.replace(/(^|[\s(\[{—–-])"/g, "$1“").replace(/"/g, "”")
+    .replace(/(^|[\s(\[{—–-])'/g, "$1‘").replace(/'/g, "’");
+  return t.replace(/\u0000(\d+)\u0000/g, (_m, i: string) => urls[+i]);
+}
+
+/** Tidy the titles `ids` (locked tracks are left alone; a title that would become empty is kept). */
+export function tidyTitles(tl: Timeline, ids: string[]): { tl: Timeline; titles: number } {
+  const want = new Set(ids);
+  let n = 0;
+  const tracks = tl.tracks.map(tr => tr.locked ? tr : { ...tr, clips: tr.clips.map(c => {
+    if (!want.has(c.id) || !c.text) return c;
+    const content = tidyText(c.text.content);
+    if (!content || content === c.text.content) return c;
+    n++; return { ...c, text: { ...c.text, content } };
+  }) });
+  return n ? { tl: { ...tl, tracks }, titles: n } : { tl, titles: 0 };
+}
+
 /** Change the case of the titles `ids` (titles on locked tracks are left alone). Returns how many changed. */
 export function caseTitles(tl: Timeline, ids: string[], mode: TextCase): { tl: Timeline; titles: number } {
   const want = new Set(ids);

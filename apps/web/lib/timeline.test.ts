@@ -1824,3 +1824,24 @@ test("caseTitles changes the chosen titles and leaves locked tracks alone", () =
   const locked = { ...tl, tracks: tl.tracks.map(t => t.id === tid ? { ...t, locked: true } : t) };
   assert.equal(T.caseTitles(locked, [a.id, b.id], "upper").titles, 0);
 });
+
+test("tidyText cleans spaces, punctuation and quotes", () => {
+  assert.equal(T.tidyText("  Hello   world ,how are you ?  "), "Hello world, how are you?");
+  assert.equal(T.tidyText("Wait...what"), "Wait… what");
+  assert.equal(T.tidyText(`She said "it's fine" and 'ok'`), "She said “it’s fine” and ‘ok’");
+  assert.equal(T.tidyText("line one  \n\n\n\n  line two"), "line one\n\nline two");
+  assert.equal(T.tidyText("Version 2.5 at 10:30, e.g. now"), "Version 2.5 at 10:30, e.g. now");   // numbers keep their . and :
+  assert.equal(T.tidyText("Already tidy."), "Already tidy.");
+  assert.equal(T.tidyText("see https://example.com/a?b=1,c"), "see https://example.com/a?b=1,c");
+});
+
+test("tidyTitles skips locked tracks and unchanged titles", () => {
+  let r0 = T.addText(T.emptyTimeline(), 0);
+  let tl = T.setText(r0.tl, r0.id, { content: "a  b" });
+  const id = r0.id;
+  let r = T.tidyTitles(tl, [id]);
+  assert.equal(r.titles, 1); assert.equal(T.findClip(r.tl, id)!.clip.text!.content, "a b");
+  assert.equal(T.tidyTitles(r.tl, [id]).titles, 0);
+  const locked = { ...tl, tracks: tl.tracks.map(t => t.kind === "text" ? { ...t, locked: true } : t) };
+  assert.equal(T.tidyTitles(locked, [id]).titles, 0);
+});

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.274.20 — Tidy title text
+- A "Tidy" button next to the case buttons cleans a title, or every selected title, in one undoable step. It:
+  - trims spaces and squeezes repeated ones;
+  - removes spaces before punctuation and adds a missing space after commas, semicolons and ellipses;
+  - turns "..." into … and straight quotes into curly ones;
+  - collapses runs of empty lines.
+- Web addresses are left exactly as they are.
+
 ## 1.274.19 — Case buttons keep names and acronyms
 - Sentence case and Title Case now leave alone words with capitals inside ("DataYade", "YouTube", "iPhone") and short acronyms ("API", "TV", "UK"). The exception is text that is entirely in capitals, which is converted as before.
 
