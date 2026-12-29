@@ -1899,3 +1899,23 @@ test("splitTitle makes two titles that share the time by length", () => {
   assert.ok(a.duration < b.duration);
   assert.equal(T.splitTitle(T.setText(tl, r0.id, { content: "Word" }), r0.id), null);
 });
+
+test("joinTitles merges a title with the next one on its track", () => {
+  let r0 = T.addText(T.emptyTimeline(), 0); let tl = T.setText(r0.tl, r0.id, { content: "Today we are talking " });   // 0–3
+  const a = r0.id;
+  r0 = T.addText(tl, 4); tl = T.setText(r0.tl, r0.id, { content: " about software." });                                      // 4–7
+  const b = r0.id;
+  assert.equal(T.nextTitle(tl, a)!.id, b);
+  assert.equal(T.nextTitle(tl, b), null);
+  const r = T.joinTitles(tl, a)!;
+  assert.equal(r.joined, b);
+  const c = T.findClip(r.tl, a)!.clip;
+  assert.equal(c.text!.content, "Today we are talking about software.");
+  assert.equal(c.start, 0); assert.equal(c.duration, 7);                // spans the gap and the second title
+  assert.equal(T.findClip(r.tl, b), null);
+  assert.equal(T.joinTitles(tl, b), null);                               // nothing after the last one
+  // split then join gives the original text back
+  const s0 = T.addText(T.emptyTimeline(), 0); const one = T.setText(s0.tl, s0.id, { content: "First half. Second half." });
+  const sp = T.splitTitle(one, s0.id)!;
+  assert.equal(T.findClip(T.joinTitles(sp.tl, sp.ids[0])!.tl, s0.id)!.clip.text!.content, "First half. Second half.");
+});

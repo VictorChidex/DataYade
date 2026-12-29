@@ -63,6 +63,17 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Join a title with the next one (v1.274.25)
+- **How:**
+  - `nextTitle` finds the title starting soonest after this one ends on the same track.
+  - `joinTitles` deletes it and stretches the first over both. The texts are joined with a space, or kept on a new line if the first ends with one, and the second's fade-out is carried over.
+  - Split followed by join gives the original text back (unit-tested).
+- **Checked:**
+  - New unit test (377 web tests pass).
+  - In the editor on "Silence check", I selected "Welcome to the Sunday show." on T1. A real click on Join next gave one title, "Welcome to the Sunday show. Today we are talking about Local First Software.", from 0 to 279.6 px (0–4.66 s). T2 was untouched.
+  - Undo and a reload restored the original four titles.
+- Web only; the API suite wasn't rerun.
+
 ## Split a long title in two (v1.274.24)
 - **How:**
   - `splitTitleText` picks the break. It prefers a newline (within 30% of the middle), then a sentence end (within 25%), then a comma, semicolon, colon or dash (within 20%), then the nearest space. It returns null for a single word.

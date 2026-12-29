@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.274.25 — Join a title with the next one
+- "Join next" in a title's clip panel merges it with the next title on the same track. The result is one title with both texts, in the first title's style, running from the first's start to the second's end. It's one undo step, and it shows only when there's a later title on the track.
+
 ## 1.274.24 — Split a long title in two
 - "Split in two" in a title's clip panel breaks it into two titles, one after the other. It picks a line break or sentence end near the middle when there is one, else a comma, else the space nearest the middle. The time is shared by how long each half is. It's one undo step.
 

@@ -1187,6 +1187,8 @@ export default function Editor() {
                         setMsg(r.titles ? `${tip.split(":")[0]}: ${r.titles} title${r.titles === 1 ? "" : "s"} changed` : "Already in that case"); }}>{label}</button>)}
                     <button className={btn} data-testid="split-title" title="Split this title in two at a natural break near the middle (sentence end, comma or space), sharing its time by length"
                       onClick={() => { const r = T.splitTitle(h.present, id); if (!r) { setMsg("Nothing to split at: the title is one word"); return; } commit(r.tl); setSel(r.ids[0]); setMore([]); setMsg("Split into two titles · Ctrl+Z undoes it"); }}>Split in two</button>
+                    {T.nextTitle(h.present, id) && <button className={btn} data-testid="join-title" title="Join with the next title on this track: one title with both texts, spanning both"
+                      onClick={() => { const r = T.joinTitles(h.present, id); if (!r) { setMsg("Nothing to join: no later title on this track"); return; } commit(r.tl); setMore([]); setMsg("Joined with the next title · Ctrl+Z undoes it"); }}>Join next</button>}
                     <button className={btn} data-testid="tidy-text" title="Tidy: extra spaces, space before punctuation, ... to …, straight quotes to curly ones"
                       onClick={() => { const r = T.tidyTitles(h.present, selIds.length > 1 ? selIds : [id]); if (r.titles) commit(r.tl);
                         setMsg(r.titles ? `Tidied ${r.titles} title${r.titles === 1 ? "" : "s"} · Ctrl+Z undoes it` : "Already tidy"); }}>Tidy</button></div>

@@ -1962,6 +1962,27 @@ export function splitTitle(tl: Timeline, id: string): { tl: Timeline; ids: [stri
   return { tl: out, ids: [id, right.id] };
 }
 
+/** The next title after `id` on the same track (the one starting soonest after it ends), if any. */
+export function nextTitle(tl: Timeline, id: string): Clip | null {
+  const f = findClip(tl, id);
+  if (!f?.clip.text) return null;
+  const end = f.clip.start + f.clip.duration - EPS;
+  return [...f.track.clips].filter(c => c.id !== id && c.text && c.start >= end).sort((a, b) => a.start - b.start)[0] ?? null;
+}
+
+/** Join a title with the next title on its track: one title with both texts (a space between them, or the line break
+ * the first ends with), the first's style, spanning from the first's start to the second's end. Null when there is
+ * no next title or the track is locked. */
+export function joinTitles(tl: Timeline, id: string): { tl: Timeline; joined: string } | null {
+  const f = findClip(tl, id), nx = nextTitle(tl, id);
+  if (!f?.clip.text || !nx?.text || f.track.locked) return null;
+  const a = f.clip.text.content.replace(/[ \t]+$/, ""), b = nx.text.content.trim();
+  const content = (a.endsWith("\n") ? a + b : `${a.trimEnd()} ${b}`).slice(0, 500);
+  const duration = Math.min(MAX_SECONDS - f.clip.start, nx.start + nx.duration - f.clip.start);
+  const out = mapClip(deleteClip(tl, nx.id), id, c => fit({ ...c, duration, fade_out: nx.fade_out, text: { ...c.text!, content } }));
+  return { tl: out, joined: nx.id };
+}
+
 /** Titles (on unlocked tracks) that are too fast to read at `cps`. */
 export const fastTitles = (tl: Timeline, cps = READ_CPS): string[] =>
   tl.tracks.filter(tr => !tr.locked).flatMap(tr => tr.clips).filter(c => c.text && readingSpeed(c.text.content, c.duration) > cps + EPS).map(c => c.id);
