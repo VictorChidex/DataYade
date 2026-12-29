@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.274.23 — Too-fast titles marked on the timeline
+- Titles that are too fast to read (over 17 characters a second) get an amber underline on the timeline, so you can spot them without selecting each one. The underline goes away once a title is long enough.
+
 ## 1.274.22 — Fix every too-fast title at once
 - With a title selected, an "All N fast" button counts every title in the project that's too fast to read. One click lengthens them all, each as far as the next clip on its track, as one undo step. It says how many are still too fast for lack of room.
 

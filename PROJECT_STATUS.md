@@ -63,6 +63,14 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Too-fast titles marked on the timeline (v1.274.23)
+- **How:** a memoised `fastTitles` set. Matching clips get an amber inset bottom shadow, so the clip keeps its size and borders, and a `data-fast` attribute.
+- **Checked:**
+  - In the editor on "Silence check", all four titles (all about 19–22/s) showed the amber underline (seen in a zoomed screenshot).
+  - "All 4 fast" removed every underline, and Undo brought all four back.
+  - After a reload the saved titles had their old widths.
+- Web only; no new unit test (it reuses the tested `fastTitles`). The API suite wasn't rerun.
+
 ## Fix every too-fast title at once (v1.274.22)
 - **How:**
   - `fastTitles` lists the too-fast titles on unlocked tracks.
