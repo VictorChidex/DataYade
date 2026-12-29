@@ -1908,6 +1908,30 @@ export function changeCase(s: string, mode: TextCase): string {
   });
 }
 
+/** Comfortable subtitle reading speed, in characters per second (common broadcast guidance for adult viewers). */
+export const READ_CPS = 17;
+const readChars = (text: string) => text.replace(/\s+/g, " ").trim().length;
+
+/** Characters per second a viewer needs to read `text` in `duration` seconds (spaces count, runs of them as one). */
+export const readingSpeed = (text: string, duration: number) => duration > 0 ? readChars(text) / duration : Infinity;
+
+/** The shortest comfortable on-screen time for `text`, in seconds (at least 1 s, rounded up to a tenth). */
+export const readableDuration = (text: string, cps = READ_CPS) => Math.max(1, Math.ceil((readChars(text) / cps) * 10) / 10);
+
+/** Lengthen a title so it can be read at `cps`, without running into the next clip on its track.
+ * `changed` is false when it was already long enough or there is no room; `short` is true when the room ran out first. */
+export function makeReadable(tl: Timeline, id: string, cps = READ_CPS): { tl: Timeline; changed: boolean; short: boolean; duration: number } {
+  const f = findClip(tl, id);
+  if (!f?.clip.text || f.track.locked) return { tl, changed: false, short: false, duration: f?.clip.duration ?? 0 };
+  const c = f.clip, need = readableDuration(f.clip.text.content, cps);
+  if (c.duration >= need - EPS) return { tl, changed: false, short: false, duration: c.duration };
+  const next = Math.min(MAX_SECONDS, ...f.track.clips.filter(o => o.id !== id && o.start >= c.start + c.duration - EPS).map(o => o.start));
+  const nd = Math.min(need, next - c.start);
+  if (nd <= c.duration + EPS) return { tl, changed: false, short: true, duration: c.duration };
+  const out = trimRight(tl, id, c.start + nd);
+  return { tl: out, changed: out !== tl, short: nd < need - EPS, duration: findClip(out, id)!.clip.duration };
+}
+
 /** Tidy a title: trims each line, squeezes runs of spaces, drops spaces before , . ! ? ; : and adds one after a comma,
  * semicolon or ellipsis when a letter follows straight away (not after . ? ! or :, so "e.g." and web addresses survive), turns "..." into an ellipsis and straight quotes into curly ones, and keeps
  * at most one empty line in a row. */

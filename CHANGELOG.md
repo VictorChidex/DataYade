@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.274.21 — Reading speed for titles
+- A title's clip panel shows how many characters it has and how many a second the viewer must read. Above 17 a second it turns amber and says "too fast to read".
+- "Make readable" lengthens the title to a comfortable time, stopping at the next clip on its track. It's one undo step.
+
 ## 1.274.20 — Tidy title text
 - A "Tidy" button next to the case buttons cleans a title, or every selected title, in one undoable step. It:
   - trims spaces and squeezes repeated ones;

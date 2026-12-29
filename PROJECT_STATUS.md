@@ -63,6 +63,18 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Reading speed for titles (v1.274.21)
+- **How:**
+  - `readingSpeed`, `readableDuration` and `makeReadable` in lib/timeline, with `READ_CPS` = 17. Spaces count, and runs of them count once.
+  - The readable time is at least 1 s, rounded up to a tenth.
+  - `makeReadable` extends with `trimRight` up to the next clip's start on the same track. It reports when it ran out of room or had none.
+- **Checked:**
+  - New unit test (373 web tests pass).
+  - In the editor on "Silence check", selecting "Today we are talking about Local First Software." showed "48 chars · 22.4/s · too fast to read".
+  - A real click on Make readable said "Lengthened to 2.9 s"; the row then read 16.6/s and the clip grew from 128 to 174 px.
+  - Undo restored it, and after a reload all four titles had their old positions and widths.
+- Web only; the API suite wasn't rerun.
+
 ## Tidy title text (v1.274.20)
 - **How:**
   - `tidyText` and `tidyTitles` in lib/timeline. Web addresses (http(s):// or www.) are swapped for placeholders while the rules run, then put back.

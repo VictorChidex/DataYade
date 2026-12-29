@@ -1845,3 +1845,22 @@ test("tidyTitles skips locked tracks and unchanged titles", () => {
   const locked = { ...tl, tracks: tl.tracks.map(t => t.kind === "text" ? { ...t, locked: true } : t) };
   assert.equal(T.tidyTitles(locked, [id]).titles, 0);
 });
+
+test("reading speed and making a title readable", () => {
+  assert.equal(T.readingSpeed("  ab   cd ", 1), 5);                 // "ab cd"
+  assert.equal(T.readableDuration("short"), 1);                       // never under a second
+  assert.equal(T.readableDuration("x".repeat(51)), 3);                // 51 / 17
+  assert.equal(T.readableDuration("x".repeat(52)), 3.1);              // rounded up to a tenth
+  let r0 = T.addText(T.emptyTimeline(), 0);                          // titles are 3 s long
+  let tl = T.setText(r0.tl, r0.id, { content: "x".repeat(85) });     // needs 5 s
+  const id = r0.id;
+  let r = T.makeReadable(tl, id);
+  assert.equal(r.changed, true); assert.equal(r.short, false); assert.equal(r.duration, 5);
+  assert.equal(T.makeReadable(r.tl, id).changed, false);             // already readable
+  const r1 = T.addText(tl, 4);                                       // another title at 4 s: only 1 s of room
+  r = T.makeReadable(r1.tl, id);
+  assert.equal(r.changed, true); assert.equal(r.short, true); assert.equal(r.duration, 4);
+  const r2 = T.addText(tl, 3);                                       // butted right up: no room at all
+  r = T.makeReadable(r2.tl, id);
+  assert.equal(r.changed, false); assert.equal(r.short, true); assert.equal(r.tl, r2.tl);
+});

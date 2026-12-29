@@ -1170,6 +1170,13 @@ export default function Editor() {
               {selInfo.clip.text && (() => { const tx = selInfo.clip.text, id = selInfo.clip.id; const up = (p: Partial<T.TextSpec>) => commit(T.setText(h.present, id, p)); return (
                 <div className="space-y-2">
                   <textarea aria-label="Title text" className="w-full rounded border border-line bg-raised p-1" rows={3} maxLength={500} value={tx.content} onChange={e => up({ content: e.target.value || " " })} />
+                  {(() => { const cps = T.readingSpeed(tx.content, selInfo.clip.duration), fast = cps > T.READ_CPS;
+                    return <div className={`flex items-center gap-2 text-xs ${fast ? "text-amber-400" : "text-mute"}`} data-testid="reading-speed"
+                      title={`About ${T.READ_CPS} characters a second is comfortable to read; this title needs ${T.readableDuration(tx.content)} s`}>
+                      <span>{tx.content.replace(/\s+/g, " ").trim().length} chars · {cps.toFixed(1)}/s{fast ? " · too fast to read" : ""}</span>
+                      {fast && <button className={btn} data-testid="make-readable" onClick={() => { const r = T.makeReadable(h.present, id); if (r.changed) commit(r.tl);
+                        setMsg(!r.changed ? "No room: the next clip on this track starts straight after" : r.short ? `Lengthened to ${r.duration.toFixed(1)} s, as far as the next clip; still a bit fast` : `Lengthened to ${r.duration.toFixed(1)} s · Ctrl+Z undoes it`); }}>Make readable</button>}
+                    </div>; })()}
                   <div className="flex items-center gap-1 text-xs" data-testid="text-case"><span className="text-mute">Case{selIds.length > 1 ? ` (${selIds.length} selected)` : ""}:</span>
                     {([["upper", "ABC", "UPPERCASE"], ["lower", "abc", "lowercase"], ["sentence", "Abc.", "Sentence case: the first letter of each sentence or line"], ["title", "Abc Def", "Title Case: each word, except short joining words"]] as const).map(([mode, label, tip]) =>
                       <button key={mode} className={btn} title={tip} onClick={() => { const r = T.caseTitles(h.present, selIds.length > 1 ? selIds : [id], mode); if (r.titles) commit(r.tl);
