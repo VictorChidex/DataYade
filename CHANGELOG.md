@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.274.24 — Split a long title in two
+- "Split in two" in a title's clip panel breaks it into two titles, one after the other. It picks a line break or sentence end near the middle when there is one, else a comma, else the space nearest the middle. The time is shared by how long each half is. It's one undo step.
+
 ## 1.274.23 — Too-fast titles marked on the timeline
 - Titles that are too fast to read (over 17 characters a second) get an amber underline on the timeline, so you can spot them without selecting each one. The underline goes away once a title is long enough.
 

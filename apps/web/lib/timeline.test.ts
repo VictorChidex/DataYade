@@ -1879,3 +1879,23 @@ test("makeAllReadable lengthens every fast title it has room for", () => {
   assert.equal(T.findClip(r.tl, a)!.clip.duration, 3);
   assert.equal(T.makeAllReadable(T.emptyTimeline()).fixed, 0);
 });
+
+test("splitTitleText picks a natural break near the middle", () => {
+  assert.deepEqual(T.splitTitleText("Welcome to the show. Today we talk about local software."), ["Welcome to the show.", "Today we talk about local software."]);
+  assert.deepEqual(T.splitTitleText("First line\nsecond line"), ["First line", "second line"]);
+  assert.deepEqual(T.splitTitleText("If it rains tomorrow, we will stay at home and read"), ["If it rains tomorrow,", "we will stay at home and read"]);
+  assert.deepEqual(T.splitTitleText("one two three four"), ["one two", "three four"]);
+  assert.equal(T.splitTitleText("Supercalifragilistic"), null);
+  assert.equal(T.splitTitleText("   "), null);
+});
+
+test("splitTitle makes two titles that share the time by length", () => {
+  const r0 = T.addText(T.emptyTimeline(), 2);                           // 2–5 s
+  const tl = T.setText(r0.tl, r0.id, { content: "Short one here now. And the second part is a bit longer." });
+  const r = T.splitTitle(tl, r0.id)!;
+  const a = T.findClip(r.tl, r.ids[0])!.clip, b = T.findClip(r.tl, r.ids[1])!.clip;
+  assert.equal(a.text!.content, "Short one here now."); assert.equal(b.text!.content, "And the second part is a bit longer.");
+  assert.equal(a.start, 2); assert.ok(Math.abs(a.start + a.duration - b.start) < 1e-9); assert.ok(Math.abs(b.start + b.duration - 5) < 1e-9);
+  assert.ok(a.duration < b.duration);
+  assert.equal(T.splitTitle(T.setText(tl, r0.id, { content: "Word" }), r0.id), null);
+});

@@ -1932,6 +1932,36 @@ export function makeReadable(tl: Timeline, id: string, cps = READ_CPS): { tl: Ti
   return { tl: out, changed: out !== tl, short: nd < need - EPS, duration: findClip(out, id)!.clip.duration };
 }
 
+/** Where to break a long title in two: at a line break or sentence end near the middle if there is one, else after a
+ * comma, semicolon or colon, else at the space nearest the middle. Null when there is no space to break at. */
+export function splitTitleText(text: string): [string, string] | null {
+  const t = text.trim(), mid = t.length / 2;
+  const best = (re: RegExp, reach: number) => {
+    let pick = -1;
+    for (const m of t.matchAll(re)) { const at = m.index! + m[0].length; if (at > 0 && at < t.length && Math.abs(at - mid) <= reach && (pick < 0 || Math.abs(at - mid) < Math.abs(pick - mid))) pick = at; }
+    return pick;
+  };
+  const at = [best(/\n/g, t.length * 0.3), best(/[.!?…]["”’)]?\s/g, t.length * 0.25), best(/[,;:–—]\s/g, t.length * 0.2), best(/\s/g, t.length)].find(i => i > 0);
+  if (!at) return null;
+  const a = t.slice(0, at).trim(), b = t.slice(at).trim();
+  return a && b ? [a, b] : null;
+}
+
+/** Split a title in two at `splitTitleText`'s break, sharing its time between the halves by their length. */
+export function splitTitle(tl: Timeline, id: string): { tl: Timeline; ids: [string, string] } | null {
+  const f = findClip(tl, id);
+  if (!f?.clip.text || f.track.locked) return null;
+  const parts = splitTitleText(f.clip.text.content);
+  if (!parts) return null;
+  const c = f.clip, share = parts[0].length / (parts[0].length + parts[1].length);
+  const at = Math.round((c.start + c.duration * share) * 100) / 100;
+  const cut = splitAt(tl, id, Math.min(c.start + c.duration - MIN_CLIP - EPS, Math.max(c.start + MIN_CLIP + EPS, at)));
+  if (cut === tl) return null;
+  const right = findClip(cut, id)!.track.clips.find(x => x.id !== id && !f.track.clips.some(o => o.id === x.id))!;
+  const out = setText(setText(cut, id, { content: parts[0] }), right.id, { content: parts[1] });
+  return { tl: out, ids: [id, right.id] };
+}
+
 /** Titles (on unlocked tracks) that are too fast to read at `cps`. */
 export const fastTitles = (tl: Timeline, cps = READ_CPS): string[] =>
   tl.tracks.filter(tr => !tr.locked).flatMap(tr => tr.clips).filter(c => c.text && readingSpeed(c.text.content, c.duration) > cps + EPS).map(c => c.id);

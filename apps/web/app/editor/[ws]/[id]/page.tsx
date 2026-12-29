@@ -1185,6 +1185,8 @@ export default function Editor() {
                     {([["upper", "ABC", "UPPERCASE"], ["lower", "abc", "lowercase"], ["sentence", "Abc.", "Sentence case: the first letter of each sentence or line"], ["title", "Abc Def", "Title Case: each word, except short joining words"]] as const).map(([mode, label, tip]) =>
                       <button key={mode} className={btn} title={tip} onClick={() => { const r = T.caseTitles(h.present, selIds.length > 1 ? selIds : [id], mode); if (r.titles) commit(r.tl);
                         setMsg(r.titles ? `${tip.split(":")[0]}: ${r.titles} title${r.titles === 1 ? "" : "s"} changed` : "Already in that case"); }}>{label}</button>)}
+                    <button className={btn} data-testid="split-title" title="Split this title in two at a natural break near the middle (sentence end, comma or space), sharing its time by length"
+                      onClick={() => { const r = T.splitTitle(h.present, id); if (!r) { setMsg("Nothing to split at: the title is one word"); return; } commit(r.tl); setSel(r.ids[0]); setMore([]); setMsg("Split into two titles · Ctrl+Z undoes it"); }}>Split in two</button>
                     <button className={btn} data-testid="tidy-text" title="Tidy: extra spaces, space before punctuation, ... to …, straight quotes to curly ones"
                       onClick={() => { const r = T.tidyTitles(h.present, selIds.length > 1 ? selIds : [id]); if (r.titles) commit(r.tl);
                         setMsg(r.titles ? `Tidied ${r.titles} title${r.titles === 1 ? "" : "s"} · Ctrl+Z undoes it` : "Already tidy"); }}>Tidy</button></div>
