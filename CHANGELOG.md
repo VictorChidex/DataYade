@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.276.4 — No error when leaving a studio with the test tone
+- Leaving a studio while the test tone was on threw "Cannot close a closed AudioContext" in the browser, because Leave and the disconnect handler both stopped the tone. Stopping it twice is now harmless. Checked in the browser: join, leave, no error.
+
 ## 1.276.3 — Recording and streaming from the one-click start
 - `scripts\local.ps1` only started LiveKit, so with Docker running you could join a studio but not record or go live. It now also starts egress, redis and the local test stream target.
 - Full test pass on this computer:

@@ -22,7 +22,8 @@ function testToneTrack(): { track: MediaStreamTrack; stop: () => void } {
   osc.frequency.value = 330; gain.gain.value = 0.15;
   const out = ctx.createMediaStreamDestination(); osc.connect(gain).connect(out); osc.start();
   const track = out.stream.getAudioTracks()[0];
-  return { track, stop: () => { osc.stop(); track.stop(); void ctx.close(); } };
+  let stopped = false;   // leaving and the disconnect handler both stop it; a second close() would throw
+  return { track, stop: () => { if (stopped) return; stopped = true; osc.stop(); track.stop(); void ctx.close(); } };
 }
 
 function testPatternTrack(label: string): { track: MediaStreamTrack; stop: () => void } {
@@ -224,7 +225,7 @@ function MicMeter({ track, wide }: { track?: MediaStreamTrack; wide?: boolean })
     const src = ctx.createMediaStreamSource(new MediaStream([track])); src.connect(an);
     const buf = new Uint8Array(an.fftSize);
     const t = window.setInterval(() => { an.getByteTimeDomainData(buf); setV(level(buf)); }, 80);
-    return () => { clearInterval(t); src.disconnect(); ctx.close(); };
+    return () => { clearInterval(t); src.disconnect(); if (ctx.state !== "closed") void ctx.close(); };
   }, [track]);
   return <span role="meter" aria-label="Microphone level" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(v * 100)} data-testid="mic-meter"
     className={`inline-block h-2 overflow-hidden rounded bg-raised ${wide ? "flex-1" : "w-16 self-center"}`} title="Microphone level">
