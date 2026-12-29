@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.276.3 — Recording and streaming from the one-click start
+- `scripts\local.ps1` only started LiveKit, so with Docker running you could join a studio but not record or go live. It now also starts egress, redis and the local test stream target.
+- Full test pass on this computer:
+  - 529 API tests and 378 web tests passed.
+  - A real MP4 export.
+  - In the studio with Docker on: joined with the test pattern, recorded 36 s into the media library (1280×720 with sound), and streamed to the local test target, which received H.264 and AAC.
+
 ## 1.276.2 — A clear message when the studio server isn't running
 - Joining a studio while its live server (LiveKit) can't be reached used to say "The connection to the studio was lost. Check your network", although the network was fine. The host now sees that the studio server couldn't be reached and, on this computer, to start Docker Desktop and restart DataYade. A guest is told to ask the host.
 - Found in a full test pass. Checked in the browser with Docker off.

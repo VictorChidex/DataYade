@@ -93,8 +93,8 @@ $studio = "skipped"
 if (-not $NoStudio) {
   cmd /c "docker info >nul 2>&1"
   if ($LASTEXITCODE -eq 0) {
-    cmd /c "docker compose --env-file ""$root\.env"" -f ""$root\infra\docker-compose.yml"" up -d --pull never livekit > ""$logs\livekit.log"" 2>&1"
-    if ($LASTEXITCODE -eq 0) { Report ok "Live studio server (LiveKit) is running"; $studio = "on" }
+    cmd /c "docker compose --env-file ""$root\.env"" -f ""$root\infra\docker-compose.yml"" --profile output up -d --pull never > ""$logs\livekit.log"" 2>&1"
+    if ($LASTEXITCODE -eq 0) { Report ok "Live studio is running" "LiveKit, plus recording and streaming (egress)"; $studio = "on" }
     else { Report warn "LiveKit didn't start" "see data\logs\livekit.log; the live studio won't connect" }
   } else { Report warn "Docker isn't running" "the live studio needs it; everything else works. Start Docker Desktop and run this again for the studio" }
 }
@@ -132,7 +132,7 @@ if (-not ($apiUp -and $webUp)) {
   StopAll; exit 1
 }
 Report ok "DataYade is running" "http://localhost:3000   (API http://localhost:8000/docs)"
-if ($studio -eq "on") { Write-Host "  The LiveKit container keeps running after you stop; stop it with: docker compose -f infra\docker-compose.yml stop livekit" -ForegroundColor DarkGray }
+if ($studio -eq "on") { Write-Host "  The LiveKit container keeps running after you stop; stop them with: docker compose -f infra\docker-compose.yml --profile output stop" -ForegroundColor DarkGray }
 Write-Host "  Logs: data\logs    Press Ctrl+C to stop." -ForegroundColor DarkGray
 if (-not $NoBrowser) { Start-Process "http://localhost:3000" }
 
