@@ -63,6 +63,21 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## A daily backup on start (v1.275.1)
+- **How:**
+  - `backup.py auto` backs up when the newest `dataYade-YYYYMMDD-HHMMSS.zip` is at least 24 h old, judged by the time in its name.
+  - It needs free space of at least twice the data's size.
+  - `prune` then deletes all but the newest 5. It only ever touches files matching that exact name pattern.
+  - `local.ps1` runs it before starting the servers.
+- **Checked:**
+  - On a scratch data folder:
+    - the first run made a backup and a run 2 h later skipped;
+    - with seven older dated backups plus two unrelated zips, keep=3 left exactly three dated backups, and both unrelated files were untouched;
+    - a simulated 100-byte-free disk skipped with the reason;
+    - a missing database skipped.
+  - Real runs: the first `local.ps1` start made a 425 MB backup ("Auto backup made …") and started DataYade. The second start reported "skipped: last backup 0 h ago". Both stopped cleanly.
+- No API or web code changed.
+
 ## Local use: one-click start, backup and restore (v1.275.0)
 - **Why:** the plan is to use DataYade on this PC first and move it to the cloud later.
 - **How:**

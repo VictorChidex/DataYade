@@ -22,6 +22,8 @@ Moving it online later is covered at the end.
 - **Logs:** they go to `data\logs` (`api.log`, `web.log`, `web-build.log`, `livekit.log`).
 - **Busy ports:** if 8000 or 3000 is already in use (for example an earlier DataYade still running), the script says which program has the port and stops.
 
+- **Daily backup:** before starting, it makes a backup in `backups\` if the last one is at least a day old, and keeps the newest 5. It skips the backup when the disk has less than twice the data's size free, and says so. `-NoBackup` turns this off.
+
 Other options: `-NoStudio` doesn't touch Docker, and `-NoBrowser` doesn't open the browser.
 
 `scripts\dev.ps1` is still there for working on the code. It runs development mode, which is slower and reloads on every change.
@@ -48,6 +50,7 @@ Other options: `-NoStudio` doesn't touch Docker, and `-NoBrowser` doesn't open t
   - models, tools, downloads and caches, which can be fetched or rebuilt;
   - `.env`, because it holds passwords. Keep your own copy of `.env` somewhere safe.
 - **Another folder or drive:** `.\scripts\backup.ps1 D:\Backups`
+- **Automatic backups:** `local.ps1` already makes one a day (see above). Old automatic backups are pruned to the newest 5, and only files named `dataYade-<date>-<time>.zip` are ever deleted. A backup on another drive is still the safer copy.
 
 ```powershell
 .\scripts\restore.ps1 backups\dataYade-20261228-210000.zip

@@ -6,7 +6,8 @@
 #   .\scripts\local.ps1 -Rebuild      force a fresh website build
 #   .\scripts\local.ps1 -NoStudio     don't touch Docker / LiveKit
 #   .\scripts\local.ps1 -NoBrowser    don't open the browser
-param([switch]$Rebuild, [switch]$NoStudio, [switch]$NoBrowser)
+#   .\scripts\local.ps1 -NoBackup     skip the daily backup (otherwise: one a day in backups\, newest 5 kept)
+param([switch]$Rebuild, [switch]$NoStudio, [switch]$NoBrowser, [switch]$NoBackup)
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
 $apiDir = Join-Path $root "apps\api"
@@ -98,7 +99,14 @@ if (-not $NoStudio) {
   } else { Report warn "Docker isn't running" "the live studio needs it; everything else works. Start Docker Desktop and run this again for the studio" }
 }
 
-# 5. start the API and the website
+# 5. daily backup (before anything can write to the database): only when the last one is a day old
+if (-not $NoBackup) {
+  $out = & $py -I (Join-Path $PSScriptRoot "backup.py") auto 2>&1 | Out-String
+  if ($LASTEXITCODE -eq 0 -and $out -match "Auto backup (made|skipped: last|skipped: no)") { Report ok ($out.Trim() -split "`n" | Select-Object -Last 1).Trim() }
+  else { Report warn "Auto backup didn't run" ($out.Trim() -split "`n" | Select-Object -Last 1).Trim() }
+}
+
+# 6. start the API and the website
 Write-Host "  Starting..."
 $apiProc = Start-Process $py -ArgumentList "-m", "uvicorn", "app.main:app", "--port", "8000" -WorkingDirectory $apiDir -WindowStyle Hidden -PassThru `
   -RedirectStandardOutput (Join-Path $logs "api.out.log") -RedirectStandardError (Join-Path $logs "api.log")

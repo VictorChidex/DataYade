@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.275.1 — A daily backup on start
+- `scripts\local.ps1` now makes a backup when it starts if the last one is a day old or more, keeps the newest 5, and reports it in its checks. It skips the backup, and says why, when the disk is too full. `-NoBackup` turns it off.
+
 ## 1.275.0 — Use it on this computer: one-click start, backup and restore
 - `scripts\local.ps1` starts DataYade in production mode with one command. It:
   - builds the website only when the code changed;
