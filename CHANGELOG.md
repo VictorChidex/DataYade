@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.275.0 — Use it on this computer: one-click start, backup and restore
+- `scripts\local.ps1` starts DataYade in production mode with one command. It:
+  - builds the website only when the code changed;
+  - checks FFmpeg, speech to text, AI voices, email, the secret key and Docker, and says what will and won't work;
+  - starts the live studio's LiveKit server when Docker is running;
+  - opens the browser.
+- Ctrl+C stops everything it started. It refuses to start when port 8000 or 3000 is taken, and says by what. Logs go to `data\logs`.
+- `scripts\backup.ps1` saves the database, media, fonts and recordings to a zip, safely even while DataYade is running. `scripts\restore.ps1` brings a backup back; it refuses while DataYade runs and moves the current data aside instead of deleting it.
+- New guide: docs/LOCAL_USE.md, including what to change before putting DataYade online.
+
 ## 1.274.25 — Join a title with the next one
 - "Join next" in a title's clip panel merges it with the next title on the same track. The result is one title with both texts, in the first title's style, running from the first's start to the second's end. It's one undo step, and it shows only when there's a later title on the track.
 

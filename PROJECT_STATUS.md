@@ -63,6 +63,30 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Local use: one-click start, backup and restore (v1.275.0)
+- **Why:** the plan is to use DataYade on this PC first and move it to the cloud later.
+- **How:**
+  - `scripts/local.ps1` (PowerShell 5.1) checks the ports and installs dependencies on first run. It rebuilds the website when a file under app/lib/components is newer than `.next/BUILD_ID`.
+  - It runs the checks, starts LiveKit with `docker compose up -d --pull never livekit` if `docker info` works, and starts uvicorn and `next start` with logs in data/logs. It waits for both on 127.0.0.1.
+  - On exit it stops both process trees with `taskkill /T`. `next start` runs as npx → cmd → node, so stopping the top process alone left node holding port 3000 in the first test.
+  - `scripts/backup.py` (standard library only; it doesn't import the app) takes a SQLite online-backup snapshot and zips it with media, fonts and recordings. Media is stored uncompressed, other files compressed.
+  - Restore checks the zip (needs dataYade.db and backup.json, and has no unsafe paths). It refuses while port 8000 answers, moves the current database and folders to data/before-restore-<time>/, then unpacks.
+- **Checked:**
+  - Backup of the real data (into a scratch folder) took 3 s: 2,286 files, 425 MB.
+  - Restoring into a scratch folder gave the same 2,285 media/font files byte for byte. The restored database passed `integrity_check` with the same users/projects/assets counts as the live one (5/45/107), so the WAL contents were included.
+  - A second restore moved the first aside. The running-API guard reported my API.
+  - `local.ps1` forced build: the checks printed correctly. The first two runs found real bugs, both fixed:
+    - the readiness check used "localhost", which tried IPv6;
+    - the website probe hit /login, which returns 404.
+  - Third run: "DataYade is running". The editor loaded through it in the browser, signed in, with the project and 79 media items.
+  - Stopping its API made the script report it and stop the website too, leaving both ports free.
+  - With my test servers on the ports it refused: "Port 8000 is already in use".
+- **Not checked:**
+  - the LiveKit branch, because Docker Desktop isn't running on this PC right now;
+  - the real-email branch, because every test run here uses console mail;
+  - Ctrl+C itself, since a background run can't be sent it (the same `finally` cleanup ran on the crash path).
+- No API or web code changed, so the test suites weren't rerun.
+
 ## Join a title with the next one (v1.274.25)
 - **How:**
   - `nextTitle` finds the title starting soonest after this one ends on the same track.

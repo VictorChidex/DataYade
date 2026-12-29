@@ -9,9 +9,10 @@ A local-first video production platform: a browser live studio with guests and m
 - **Desktop (Windows, development shell):** [desktop architecture](docs/DESKTOP_ARCHITECTURE.md), [build and run](docs/DESKTOP_INSTALLATION.md) (`apps/desktop`, Tauri 2)
 - **Cloud (planned, not deployed):** [cloud architecture](docs/CLOUD_ARCHITECTURE.md), [cost model](docs/CLOUD_COST_MODEL.md), [resource usage and limits](docs/RESOURCE_USAGE_MODEL.md), [scaling](docs/SCALING_STRATEGY.md), [beta deployment](docs/BETA_DEPLOYMENT.md), [production migration](docs/PRODUCTION_MIGRATION.md)
 
-Quick start (Windows):
+Use it on this computer (Windows): see [using DataYade locally](docs/LOCAL_USE.md).
 ```powershell
 copy .env.example .env
-.\scripts\dev.ps1
+.\scripts\local.ps1       # production mode, checks what works, opens the browser; Ctrl+C stops it
+.\scripts\backup.ps1      # database + media to backups\
 ```
-Then open http://localhost:3000.
+For working on the code, `.\scripts\dev.ps1` runs development mode (slower, reloads on every change).
