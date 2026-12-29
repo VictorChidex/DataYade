@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.276.2 — A clear message when the studio server isn't running
+- Joining a studio while its live server (LiveKit) can't be reached used to say "The connection to the studio was lost. Check your network", although the network was fine. The host now sees that the studio server couldn't be reached and, on this computer, to start Docker Desktop and restart DataYade. A guest is told to ask the host.
+- Found in a full test pass. Checked in the browser with Docker off.
+
 ## 1.276.1 — Spacing in the account links
 - The Account, Admin and Sign out links at the bottom of the dashboard sidebar ran together ("AccountAdminSign out"). They're now spaced apart in a row that wraps when the sidebar is narrow.
 

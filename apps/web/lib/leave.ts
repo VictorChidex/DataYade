@@ -14,3 +14,13 @@ export function leaveNotice(reason: number | undefined, role: "host" | "guest"):
     default: return "The connection to the studio was lost. Check your network and join again.";
   }
 }
+
+/** The error to show when joining failed before the room ever connected. A failed signal connection means the live
+ * server (LiveKit) can't be reached at all, which on a local install almost always means Docker isn't running. */
+export function joinError(message: string, role: "host" | "guest"): string {
+  if (/signal connection|failed to fetch|websocket|networkerror|ECONNREFUSED/i.test(message))
+    return role === "host"
+      ? "Couldn't reach the live studio server. On this computer that usually means Docker Desktop isn't running: start it, then restart DataYade (scripts\\local.ps1) and join again."
+      : "Couldn't reach the live studio server. Ask the host to check it's running, then join again.";
+  return message || "Couldn't join the studio. Try again in a moment.";
+}

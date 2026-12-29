@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import StudioChat from "@/components/StudioChat";
 import StudioPoll from "@/components/StudioPoll";
 import StudioQA from "@/components/StudioQA";
-import { leaveNotice } from "@/lib/leave";
+import { joinError, leaveNotice } from "@/lib/leave";
 import { DevicePrefs, canPickSpeaker, level, loadPrefs, micOptions, present, savePrefs } from "@/lib/devices";
 
 export type RoomInfo = { url: string; token: string; identity: string; studio_name: string; workspace_id?: string; studio_id?: string };
@@ -92,9 +92,11 @@ export default function StudioRoom({ info, role, cohost = false, onRemove, onInv
     for (const ev of [RoomEvent.ParticipantConnected, RoomEvent.ParticipantDisconnected, RoomEvent.TrackSubscribed, RoomEvent.TrackUnsubscribed,
       RoomEvent.TrackMuted, RoomEvent.TrackUnmuted, RoomEvent.LocalTrackPublished, RoomEvent.LocalTrackUnpublished, RoomEvent.ConnectionQualityChanged, RoomEvent.TrackPublished, RoomEvent.RecordingStatusChanged])
       room.on(ev, refresh);
-    room.on(RoomEvent.Disconnected, reason => { patternStop.current?.(); toneStop.current?.(); setNotice(leaveNotice(reason, role)); setStatus("idle"); refresh(); });
+    let joined = false;   // a failed first connection is explained by joinError below, not as a "lost connection"
+    room.on(RoomEvent.Disconnected, reason => { patternStop.current?.(); toneStop.current?.(); if (joined) { setNotice(leaveNotice(reason, role)); setStatus("idle"); } refresh(); });
     try {
       await room.connect(info.url, info.token);
+      joined = true;
       setStatus("live");
       const lp = room.localParticipant;
       // Each device is optional: a missing webcam/mic must not prevent joining (guests can still watch).
@@ -110,7 +112,7 @@ export default function StudioRoom({ info, role, cohost = false, onRemove, onInv
       } else if (micId !== "off") await lp.setMicrophoneEnabled(true, micOptions(prefs)).catch(e => setErr(x => x || `Microphone unavailable: ${e.message}`));
       setMicOn(lp.isMicrophoneEnabled); setCamOn(lp.isCameraEnabled);
       refresh();
-    } catch (e) { setStatus("error"); setErr((e as Error).message); }
+    } catch (e) { setStatus("error"); setErr(joined ? (e as Error).message : joinError((e as Error).message, role)); }
   }
 
   async function leave() { patternStop.current?.(); toneStop.current?.(); await roomRef.current?.disconnect(); setStatus("idle"); onLeave?.(); }
