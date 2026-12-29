@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.276.1 — Spacing in the account links
+- The Account, Admin and Sign out links at the bottom of the dashboard sidebar ran together ("AccountAdminSign out"). They're now spaced apart in a row that wraps when the sidebar is narrow.
+
 ## 1.276.0 — An Internal plan with no quotas
 - A new plan, "Internal (no quotas)", for the people running DataYade: no limits on storage, exports, transcription, live minutes or AI use. An admin assigns it to a workspace on purpose in the admin area; being an admin doesn't grant it.
 - Usage is still counted, and the monthly spend limit and the emergency stop still apply to it.

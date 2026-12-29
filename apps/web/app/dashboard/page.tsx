@@ -228,9 +228,11 @@ export default function Dashboard() {
             </select>
             {!!w.recording_retention_days && <span className="block">Recordings used in a project are kept.</span>}
           </label>) : null; })()}
-        <Link href="/account" className="text-xs text-mute hover:text-ink">Account</Link>
-        {me?.is_admin && <Link href="/admin" className="text-xs text-mute hover:text-ink">Admin</Link>}
-        <button onClick={async () => { await signOut(); router.push("/"); }} className="text-xs text-mute hover:text-ink">Sign out</button>
+        <nav aria-label="Account" className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-mute">
+          <Link href="/account" className="hover:text-ink">Account</Link>
+          {me?.is_admin && <Link href="/admin" className="hover:text-ink">Admin</Link>}
+          <button onClick={async () => { await signOut(); router.push("/"); }} className="hover:text-ink">Sign out</button>
+        </nav>
       </aside>
       <main className="p-8 space-y-10">
         {err && <p role="alert" className="text-sm text-accent">{err}</p>}
