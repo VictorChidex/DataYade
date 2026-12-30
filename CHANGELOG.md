@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.276.6 — A second copy of each backup
+- Set `DY_BACKUP_COPY_DIR` in `.env` (for example a USB stick or external drive) and the local start copies the newest backup there too, keeping the newest 5 there.
+- A drive that isn't connected is reported, not an error, and the next start with it plugged in catches up.
+- The copy is written under a temporary name and renamed only once complete and the right size, so a half-finished copy never looks like a backup. Unrelated files in that folder are never touched.
+- **Checked:**
+  - Scratch tests: no backup yet, a first copy, already up to date, pruning (unrelated file kept), a missing drive, copying into the backup folder itself, and not enough space.
+  - Today's real backup copied through the start script's code matched byte for byte. A missing Z: drive showed a warning, and the start carried on.
+
 ## 1.276.5 — The local start brings Docker up itself
 - If Docker Desktop isn't running, `scripts\local.ps1` starts it (detached, so closing the window doesn't stop Docker) and waits up to 2 minutes before starting the studio.
 - With Docker not running, it removes the leftover `docker-secrets-engine\engine.sock` that a crash can leave behind; it makes Docker quit on every start.

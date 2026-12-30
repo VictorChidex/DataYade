@@ -50,7 +50,8 @@ Other options: `-NoStudio` doesn't touch Docker, and `-NoBrowser` doesn't open t
   - models, tools, downloads and caches, which can be fetched or rebuilt;
   - `.env`, because it holds passwords. Keep your own copy of `.env` somewhere safe.
 - **Another folder or drive:** `.\scripts\backup.ps1 D:\Backups`
-- **Automatic backups:** `local.ps1` already makes one a day (see above). Old automatic backups are pruned to the newest 5, and only files named `dataYade-<date>-<time>.zip` are ever deleted. A backup on another drive is still the safer copy.
+- **Automatic backups:** `local.ps1` already makes one a day (see above). Old automatic backups are pruned to the newest 5, and only files named `dataYade-<date>-<time>.zip` are ever deleted.
+- **A second copy on another drive:** add `DY_BACKUP_COPY_DIR=E:\DataYade backups` to `.env`, using your USB stick's or external drive's letter. Each start then also copies the newest backup there and keeps the newest 5 there. If the drive isn't plugged in, the start says so and carries on, and the next start with the drive connected catches up. A cloud-synced folder such as OneDrive works too, but its contents are uploaded to that service.
 
 ```powershell
 .\scripts\restore.ps1 backups\dataYade-20261228-210000.zip

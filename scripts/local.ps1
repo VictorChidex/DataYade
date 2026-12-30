@@ -6,7 +6,8 @@
 #   .\scripts\local.ps1 -Rebuild      force a fresh website build
 #   .\scripts\local.ps1 -NoStudio     don't touch Docker / LiveKit (otherwise Docker Desktop is started if it isn't running)
 #   .\scripts\local.ps1 -NoBrowser    don't open the browser
-#   .\scripts\local.ps1 -NoBackup     skip the daily backup (otherwise: one a day in backups\, newest 5 kept)
+#   .\scripts\local.ps1 -NoBackup     skip the daily backup (otherwise: one a day in backups\, newest 5 kept;
+#                                     DY_BACKUP_COPY_DIR in .env also copies each one there, e.g. a USB stick)
 param([switch]$Rebuild, [switch]$NoStudio, [switch]$NoBrowser, [switch]$NoBackup)
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
@@ -136,9 +137,15 @@ if (-not $NoStudio) {
 
 # 5. daily backup (before anything can write to the database): only when the last one is a day old
 if (-not $NoBackup) {
-  $out = & $py -I (Join-Path $PSScriptRoot "backup.py") auto 2>&1 | Out-String
-  if ($LASTEXITCODE -eq 0 -and $out -match "Auto backup (made|skipped: last|skipped: no)") { Report ok ($out.Trim() -split "`n" | Select-Object -Last 1).Trim() }
-  else { Report warn "Auto backup didn't run" ($out.Trim() -split "`n" | Select-Object -Last 1).Trim() }
+  $copyTo = EnvValue "DY_BACKUP_COPY_DIR"      # optional second place for each backup (another drive, a USB stick)
+  $bargs = @("-I", (Join-Path $PSScriptRoot "backup.py"), "auto")
+  if ($copyTo) { $bargs += @("--copy-to", $copyTo) }
+  $lines = (& $py @bargs 2>&1 | Out-String).Trim() -split "`r?`n" | ForEach-Object { $_.Trim() }
+  $main = $lines | Where-Object { $_ -like "Auto backup *" } | Select-Object -Last 1
+  if ($LASTEXITCODE -eq 0 -and $main -match "Auto backup (made|skipped: last|skipped: no)") { Report ok $main }
+  else { Report warn "Auto backup didn't run" ($lines | Select-Object -Last 1) }
+  $copy = $lines | Where-Object { $_ -like "Backup copy *" } | Select-Object -Last 1
+  if ($copy) { if ($copy -match "Backup copy (copied|up to date)") { Report ok $copy } else { Report warn $copy } }
 }
 
 # 6. start the API and the website

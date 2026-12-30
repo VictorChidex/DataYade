@@ -6,7 +6,8 @@ holds passwords; keep your own copy of it somewhere safe.
     apps/api/.venv/Scripts/python -I scripts/backup.py backup [folder]       -> backups/dataYade-YYYYMMDD-HHMMSS.zip
     apps/api/.venv/Scripts/python -I scripts/backup.py restore <zip> [data folder]
     apps/api/.venv/Scripts/python -I scripts/backup.py auto [folder]         -> a backup only if the last one is a day old,
-                                                                                 keeping the newest 5 (local.ps1 runs this)
+                                                                                 keeping the newest 5 (local.ps1 runs this);
+                                                                                 add --copy-to <folder> for a second copy
 
 The backup is safe while DataYade is running (the database is copied with SQLite's online backup). Restore refuses to
 run while the API is up, and never deletes anything: the current database and folders are moved into
@@ -100,6 +101,37 @@ def auto(out_dir: Path, data: Path = DATA, every_hours: float = 24, keep: int = 
     return f"made {target.name}" + (f", removed {len(gone)} older" if gone else "")
 
 
+def copy_latest(out_dir: Path, copy_dir: Path, keep: int = 5) -> str:
+    """Put the newest backup of `out_dir` into `copy_dir` too (a second drive, a USB stick...), unless an identical copy
+    is already there, then keep only the newest `keep` there. Runs on every start, so a stick plugged in later catches
+    up. A missing drive is reported, not an error."""
+    latest = next(iter(backups_in(out_dir)), None) if out_dir.is_dir() else None
+    if not latest:
+        return "skipped: no backup to copy yet"
+    if not Path(copy_dir.anchor or ".").exists():
+        return f"skipped: {copy_dir.anchor} isn't connected"
+    try:
+        copy_dir.mkdir(parents=True, exist_ok=True)
+        if copy_dir.resolve() == out_dir.resolve():
+            return "skipped: the copy folder is the backup folder itself"
+        target = copy_dir / latest.name
+        if target.exists() and target.stat().st_size == latest.stat().st_size:
+            return f"up to date in {copy_dir} ({latest.name})"
+        size = latest.stat().st_size
+        if shutil.disk_usage(copy_dir).free < size + 64 * 1024 * 1024:
+            return f"skipped: not enough space in {copy_dir} ({human(shutil.disk_usage(copy_dir).free)} free, needs {human(size)})"
+        part = copy_dir / (latest.name + ".part")     # never leave a half-copied zip under a backup's name
+        shutil.copyfile(latest, part)
+        if part.stat().st_size != size:
+            part.unlink()
+            return "failed: the copy came out a different size"
+        part.replace(target)
+        gone = prune(copy_dir, keep)
+        return f"copied {latest.name} to {copy_dir}" + (f", removed {len(gone)} older" if gone else "")
+    except OSError as e:
+        return f"failed: {e.strerror or e} ({copy_dir})"
+
+
 def api_running(port: int = 8000) -> bool:
     with socket.socket() as s:
         s.settimeout(0.5)
@@ -134,8 +166,15 @@ def restore(zip_path: Path, data: Path = DATA, check_api: bool = True) -> Path:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) >= 2 and sys.argv[1] == "auto":
-        print("Auto backup " + auto(Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / "backups"))
+    if len(sys.argv) >= 2 and sys.argv[1] == "auto":       # auto [folder] [--copy-to <second folder>]
+        args = sys.argv[2:]
+        copy_to = None
+        if "--copy-to" in args:
+            i = args.index("--copy-to"); copy_to = Path(args[i + 1]); del args[i:i + 2]
+        out = Path(args[0]) if args else ROOT / "backups"
+        print("Auto backup " + auto(out))
+        if copy_to:
+            print("Backup copy " + copy_latest(out, copy_to))
         sys.exit(0)
     if len(sys.argv) < 2 or sys.argv[1] not in ("backup", "restore") or (sys.argv[1] == "restore" and len(sys.argv) < 3):
         sys.exit(__doc__)
