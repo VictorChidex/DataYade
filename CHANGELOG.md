@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.276.5 — The local start brings Docker up itself
+- If Docker Desktop isn't running, `scripts\local.ps1` starts it (detached, so closing the window doesn't stop Docker) and waits up to 2 minutes before starting the studio.
+- With Docker not running, it removes the leftover `docker-secrets-engine\engine.sock` that a crash can leave behind; it makes Docker quit on every start.
+- If Docker still crashes, the script shows the reason from Docker's log instead of a bare "Docker isn't running".
+- **Checked:**
+  - With Docker fully stopped and a stand-in leftover file, the script removed the file, started Docker in about 45 s, and started the studio containers.
+  - The crash reason was read correctly from Docker's real log of tonight's crash, while normal shutdowns and older crashes were ignored.
+
 ## 1.276.4 — No error when leaving a studio with the test tone
 - Leaving a studio while the test tone was on threw "Cannot close a closed AudioContext" in the browser, because Leave and the disconnect handler both stopped the tone. Stopping it twice is now harmless. Checked in the browser: join, leave, no error.
 

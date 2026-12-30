@@ -35,7 +35,7 @@ Other options: `-NoStudio` doesn't touch Docker, and `-NoBrowser` doesn't open t
 | Editor, media library, exports, thumbnails | FFmpeg (installed with `winget install Gyan.FFmpeg`) |
 | Transcripts and captions | the Whisper `base.en` model in `data\models` (downloaded on first use) |
 | AI voice | `.\scripts\setup-voices.ps1` |
-| Live studio, guests, streaming | Docker Desktop running. The script then starts the studio containers: LiveKit, plus egress and redis for recording and streaming, and a local test stream target. They keep running after you stop DataYade: `docker compose -f infra\docker-compose.yml --profile output stop` |
+| Live studio, guests, streaming | Docker Desktop. If it isn't running, the script starts it and waits up to 2 minutes. It first removes a leftover `docker-secrets-engine\engine.sock` from an earlier crash, which otherwise makes Docker quit on every start, and if Docker crashes anyway it shows why. The script then starts the studio containers: LiveKit, plus egress and redis for recording and streaming, and a local test stream target. They keep running after you stop DataYade: `docker compose -f infra\docker-compose.yml --profile output stop` |
 | Real emails (sign-up links, invites, reminders) | `DY_MAIL_BACKEND=smtp` and the `DY_SMTP_*` settings in `.env`. Otherwise emails are written to `data\outbox` |
 
 ## Back up and restore

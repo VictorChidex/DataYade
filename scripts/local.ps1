@@ -4,7 +4,7 @@
 #
 #   .\scripts\local.ps1               start (builds the website first only when the code changed)
 #   .\scripts\local.ps1 -Rebuild      force a fresh website build
-#   .\scripts\local.ps1 -NoStudio     don't touch Docker / LiveKit
+#   .\scripts\local.ps1 -NoStudio     don't touch Docker / LiveKit (otherwise Docker Desktop is started if it isn't running)
 #   .\scripts\local.ps1 -NoBrowser    don't open the browser
 #   .\scripts\local.ps1 -NoBackup     skip the daily backup (otherwise: one a day in backups\, newest 5 kept)
 param([switch]$Rebuild, [switch]$NoStudio, [switch]$NoBrowser, [switch]$NoBackup)
@@ -27,6 +27,41 @@ function EnvValue([string]$name) {   # reads one setting from .env without print
   if (-not (Test-Path $f)) { return $null }
   $line = Get-Content $f | Where-Object { $_ -match "^\s*$name\s*=" } | Select-Object -Last 1
   if ($line) { return ($line -replace "^\s*$name\s*=\s*", "").Trim().Trim('"') } else { return $null }
+}
+
+function DockerReady {   # "docker info" can hang while Docker is half up, so give it 10 s at most
+  $j = Start-Job { docker info --format "{{.ServerVersion}}" 2>$null }
+  $v = if (Wait-Job $j -Timeout 10) { Receive-Job $j } else { $null }
+  Remove-Job $j -Force
+  return [bool]$v
+}
+function StartDocker {   # returns "" when Docker is up, otherwise why not
+  $exe = Join-Path $env:ProgramFiles "Docker\Docker\Docker Desktop.exe"
+  if (-not (Test-Path $exe)) { return "Docker Desktop isn't installed" }
+  $since = Get-Date
+  if (-not (Get-Process "com.docker.backend" -ErrorAction SilentlyContinue)) {
+    # A crash can leave this socket behind, and Docker then quits on every start ("rename ... engine.sock.stale").
+    # With Docker not running it is stale by definition, so it is safe to remove.
+    $sock = Join-Path $env:LOCALAPPDATA "docker-secrets-engine\engine.sock"
+    if (Test-Path -LiteralPath $sock) {
+      Remove-Item -LiteralPath $sock -Force -ErrorAction SilentlyContinue
+      Report ok "Removed a leftover Docker file from an earlier crash" "docker-secrets-engine\engine.sock"
+    }
+    # through Explorer, so Docker doesn't belong to this window and keeps running when it closes
+    Start-Process explorer.exe -ArgumentList "`"$exe`""
+  }
+  Write-Host "  Starting Docker Desktop (up to 2 minutes)..." -ForegroundColor DarkGray
+  for ($i = 0; $i -lt 24; $i++) { Start-Sleep 5; if (DockerReady) { return "" } }
+  $log = Join-Path $env:LOCALAPPDATA "Docker\log\host\com.docker.backend.exe.log"
+  if (Test-Path $log) {
+    # a normal shutdown logs the same line with "<nil>"; only a real error after this start counts
+    $err = Get-Content $log -Tail 400 | Where-Object { $_ -match "backend cancelling with error: (?!<nil>)" } | Select-Object -Last 1
+    if ($err -and $err -match "^\[([^\]]+)\]" -and ([datetime]::Parse($Matches[1])).ToUniversalTime() -ge $since.ToUniversalTime().AddSeconds(-5)) {
+      $why = ($err -replace "^.*backend cancelling with error: ", "") -replace "<HOME>", "~"
+      return "Docker Desktop crashed while starting: $($why.Substring(0, [Math]::Min(160, $why.Length)))"
+    }
+  }
+  return "Docker Desktop didn't become ready in 2 minutes; open it to see why"
 }
 
 Write-Host "DataYade - local start" -ForegroundColor Cyan
@@ -91,12 +126,12 @@ if (-not (EnvValue "DY_SECRET_KEY")) {
 
 $studio = "skipped"
 if (-not $NoStudio) {
-  cmd /c "docker info >nul 2>&1"
-  if ($LASTEXITCODE -eq 0) {
+  $why = if (DockerReady) { "" } else { StartDocker }
+  if (-not $why) {
     cmd /c "docker compose --env-file ""$root\.env"" -f ""$root\infra\docker-compose.yml"" --profile output up -d --pull never > ""$logs\livekit.log"" 2>&1"
     if ($LASTEXITCODE -eq 0) { Report ok "Live studio is running" "LiveKit, plus recording and streaming (egress)"; $studio = "on" }
     else { Report warn "LiveKit didn't start" "see data\logs\livekit.log; the live studio won't connect" }
-  } else { Report warn "Docker isn't running" "the live studio needs it; everything else works. Start Docker Desktop and run this again for the studio" }
+  } else { Report warn $why "the live studio needs Docker; everything else works" }
 }
 
 # 5. daily backup (before anything can write to the database): only when the last one is a day old
