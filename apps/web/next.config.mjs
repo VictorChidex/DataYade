@@ -24,6 +24,8 @@ const csp = [
 
 /** @type {import("next").NextConfig} */
 export default {
+  // a second build beside the usual one (e.g. a test copy against a scratch API) without touching .next
+  distDir: process.env.DY_NEXT_DIST || ".next",
   poweredByHeader: false,
   allowedDevOrigins: ["host.docker.internal"], // the Egress container opens /egress-layout through this name in dev
   async headers() {

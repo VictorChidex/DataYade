@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.277.1 — Two-step sign-in works right after a password change
+- After changing or resetting the password, signing in with an authenticator code said "Sign in again" for hours on a computer west of UTC: SQLite gives the change time back without a timezone, and this one check read it as local time (5 hours ahead here). It now reads it as UTC, like the rest of the sign-in checks. Test: `test_two_step_sign_in_works_right_after_a_password_change` (failed before the fix).
+- `DY_NEXT_DIST` makes `next build` / `next start` use another build folder (`.next-*` is ignored by git), so a test copy of the website can run beside the real one.
+- **Checked:** the second full test pass, see "Second test pass (v1.277.1)" in PROJECT_STATUS.md.
+
 ## 1.277.0 — Full production test, and three fixes it found
 - **The font library is filled on a new install.** It was empty until someone ran `python -m app.fontlib sync`, and the page said "No fonts match". When the list is empty, the API now downloads it in the background on start (the index only, never font files; `DY_FONTS_AUTO_INDEX=false` turns this off). Until then the page says the list is downloading, or why the download failed, instead of "no match".
 - **Typing a font's name finds it first.** "Inter" was 21st of 29 matches, and "Lobster" came after "Lobster Two". Name matches now come first: exact, then starts with, then contains every word.

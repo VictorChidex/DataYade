@@ -8,7 +8,7 @@ from ..db import get_db
 from ..deps import current_user
 from ..models import AuditLog, User
 from ..schemas import TokenOut
-from ..security import read_claims, verify_password
+from ..security import aware, read_claims, verify_password
 from .auth import _ip, _issue, _now, check_native
 
 router = APIRouter(prefix="/auth", tags=["two-factor"], dependencies=[Depends(check_native)])
@@ -107,7 +107,7 @@ def login_second_step(body: Login2In, request: Request, response: Response, back
     if not user or not mfa.enabled(user):
         raise HTTPException(401, "Sign in again")
     ratelimit.hit(f"mfa-user:{user.id}", 15, 600)
-    if user.password_changed_at and claims["iat"] < user.password_changed_at.timestamp():
+    if user.password_changed_at and claims["iat"] < aware(user.password_changed_at).timestamp():   # SQLite: naive UTC
         raise HTTPException(401, "Sign in again")
     kind = mfa.check(db, user, body.code)
     db.add(AuditLog(actor_id=user.id, action="auth.login", detail={"second_factor": kind}))

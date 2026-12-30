@@ -1,4 +1,5 @@
 # Known Issues
+- Not tested yet because they need your go-ahead: a real email through Gmail, `npm audit`, the DeepFilterNet noise clean-up (not installed), a guest on another device over Wi-Fi, and a real YouTube/Twitch stream (v1.277.1).
 - Since v1.277.0 a new install downloads the font list by itself on start (about 2,000 families, a few minutes; a few retired families are skipped with a warning). Offline, the page says the download failed, and the next start tries again. The AI voice "noise clean-up" needs DeepFilterNet (`scripts/setup-gpu.ps1`), which isn't installed on this PC. The website listens on all network addresses (port 3000), while the API answers only this computer, so other devices on the network see the sign-in page but can't use it.
 - Rate limits are in-process (one API process); access tokens are short-lived and refresh tokens rotate, but an access token stays valid until it expires.
 - `scripts/dev.ps1` was written but not executed end-to-end (servers were started manually for testing).

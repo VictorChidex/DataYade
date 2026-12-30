@@ -257,3 +257,18 @@ def test_expired_link_and_rate_limit(c):
     assert c.post("/api/v1/auth/confirm-email-change", json={"token": tok}).status_code == 400
     codes = [c.post("/api/v1/account/email", json={"new_email": f"ec4-{i}@x.com", "password": PW}, headers=h).status_code for i in range(6)]
     assert codes[-1] == 429
+
+
+def test_two_step_sign_in_works_right_after_a_password_change(c, clock):
+    """SQLite gives the password-change time back without a timezone; read as local time it lay hours in the future on
+    a computer west of UTC, so every second-step sign-in said "Sign in again" for hours after a password change."""
+    email = "tz-after-change@example.com"
+    h = reg(c, email)
+    secret, _ = enroll(c, h, clock, email)
+    r = c.post("/api/v1/auth/change-password", json={"current_password": PW, "new_password": NEWPW, "code": code(secret, clock)}, headers=h)
+    assert r.status_code == 200, r.text
+    clock[0] += 30
+    first = login(c, email, NEWPW).json()
+    assert first.get("mfa_token")
+    r = c.post("/api/v1/auth/login/2fa", json={"mfa_token": first["mfa_token"], "code": code(secret, clock)})
+    assert r.status_code == 200, r.text

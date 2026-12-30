@@ -63,6 +63,38 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Second test pass (v1.277.1)
+This pass covers what the first one didn't. It ran against scratch APIs with their own data, and a separate test website on port 3011, so the real install kept running.
+- **Desktop app:**
+  - 10 Rust tests passed, and the debug build compiles.
+  - Run for real with `DATAYADE_SELFTEST=1`: it opened, reused the running DataYade, and its self-test wrote "notify ok". Closing it left DataYade running.
+- **Second API pass, 79 checks; 77 passed, and the other 2 are webinar chat, which is open only while live and was then checked live below:**
+  - weak password refused; change password (the old one stops working); forgot and reset by emailed link (single use);
+  - profile; email change confirmed from the new address;
+  - 2FA setup (QR), wrong code refused, enabled with 10 recovery codes, sign-in with a code and with a recovery code (single use), a spent code not replayable;
+  - a team with editor and viewer invited by email and accepted. The viewer can't create, rename or upload, the editor can't invite, and an outsider sees nothing. Review requested and approved; a role changed; a member removed loses access;
+  - notifications; activity log;
+  - webinar: event page, registration with confirmation email, question, poll and vote, poll CSV, cancel;
+  - studio waiting room: the guest waits, the host admits, and the guest gets a room pass;
+  - templates, bookends, usage history, QR, AI pictures status;
+  - admin: needs password + 2FA again; Internal plan set (no quotas); cost and guard pages; the emergency stop refuses exports, then resumes;
+  - team deletion (typed name + code) and account deletion, after which sign-in is refused.
+- **In the browser (test website):**
+  - forgot and reset password pages; sign-in;
+  - the admin page, and its plan switch through the confirm box and the password box;
+  - webinar: scheduled from the dashboard, attendee registered on the event page, doors opened, the attendee watched the host live, chat both ways, a reaction, a question, and a poll opened from the studio and voted on (the host saw 1 vote);
+  - local recording: 17.9 s uploaded while recording, saved to the library, "Edit together" opened a project;
+  - waiting room: on from the studio, an invite link with QR, the guest waited, the host let them in;
+  - 2FA turned on from the account page, then signed in again through the code screen with a recovery code;
+  - privacy page; an unknown event (404 page); a bad guest link ("invalid, expired or full").
+- **Found and fixed:** two-step sign-in refused for hours after a password change (CHANGELOG 1.277.1).
+- **Needs your go-ahead (asked, not answered):**
+  - a real email through Gmail;
+  - `npm audit`;
+  - installing DeepFilterNet for noise clean-up;
+  - a guest on your phone over Wi-Fi;
+  - a short test stream to YouTube or Twitch.
+
 ## Production test run (v1.277.0)
 A full test on this PC on 30 Dec 2026. It ran on a scratch copy, with its own empty database and folders, so no real data was touched. It used the production web build, a real browser, and Docker for the studio.
 - **Automated:**
