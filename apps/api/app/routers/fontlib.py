@@ -55,6 +55,16 @@ def get_taxonomy(user: User = Depends(current_user), db: Session = Depends(get_d
             "families": db.scalar(select(func.count()).select_from(FontFamily).where(FontFamily.source != "upload")) or 0}
 
 
+def name_rank(name: str, q: str) -> int:
+    """0 the name is what was typed, 1 it starts with it, 2 every typed word is in the name, 3 the match is elsewhere."""
+    n, t = name.lower(), " ".join(q.lower().split())
+    if n == t:
+        return 0
+    if n.startswith(t):
+        return 1
+    return 2 if all(w in n for w in t.split()) else 3
+
+
 @router.get("/library")
 def search(q: str = Query("", max_length=80), cls: str = Query("", max_length=40), category: str = Query("", max_length=20),
            commercial: bool = False, variable: bool = False, multilingual: bool = False, script: str = Query("", max_length=30),
@@ -98,8 +108,12 @@ def search(q: str = Query("", max_length=80), cls: str = Query("", max_length=40
         rows.sort(key=lambda f: (mine.get(f.id) is None, -(mine[f.id].timestamp() if f.id in mine else 0), f.name.lower()))
     else:   # popular / recommended: used most here, then favourites, then families with more styles (better made, more useful)
         rows.sort(key=lambda f: (-(uses.get(f.id) or 0), f.id not in fav_ids, -len(f.styles), f.name.lower()))
+    if q.strip() and sort in ("popular", "recent"):   # typing a name finds that family first: "Inter" above fonts that only mention it
+        rows.sort(key=lambda f: name_rank(f.name, q))   # stable: the order above is kept within each rank
     page = rows[offset:offset + limit]
-    return {"total": len(rows), "offset": offset, "fonts": [_family_out(f, f.id in fav_ids, int(uses.get(f.id) or 0)) for f in page]}
+    # indexed = 0: the font list itself isn't on this computer yet (downloading, or the download failed), not "no match"
+    return {"total": len(rows), "offset": offset, "indexed": fontlib.index_size(db), "indexing": fontlib.INDEXING["running"],
+            "index_error": fontlib.INDEXING["error"], "fonts": [_family_out(f, f.id in fav_ids, int(uses.get(f.id) or 0)) for f in page]}
 
 
 @router.get("/library/{family_id}")

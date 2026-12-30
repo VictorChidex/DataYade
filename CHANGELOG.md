@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.277.0 — Full production test, and three fixes it found
+- **The font library is filled on a new install.** It was empty until someone ran `python -m app.fontlib sync`, and the page said "No fonts match". When the list is empty, the API now downloads it in the background on start (the index only, never font files; `DY_FONTS_AUTO_INDEX=false` turns this off). Until then the page says the list is downloading, or why the download failed, instead of "no match".
+- **Typing a font's name finds it first.** "Inter" was 21st of 29 matches, and "Lobster" came after "Lobster Two". Name matches now come first: exact, then starts with, then contains every word.
+- **A brief server outage no longer signs you out.** If the API couldn't be reached when a page opened (a restart, for example), the website treated it as "not signed in" and went to the sign-in page. The session check now retries for about 15 seconds when the server can't be reached at all. Only a real "session expired" answer signs you out.
+- `scripts/prod-check.py` now checks the refresh rule as designed: a second tab may reuse a just-exchanged cookie for 10 seconds, and a replay after that is refused and ends the whole session.
+- **Checked:** see "Production test run (v1.277.0)" in PROJECT_STATUS.md.
+
 ## 1.276.6 — A second copy of each backup
 - Set `DY_BACKUP_COPY_DIR` in `.env` (for example a USB stick or external drive) and the local start copies the newest backup there too, keeping the newest 5 there.
 - A drive that isn't connected is reported, not an error, and the next start with it plugged in catches up.

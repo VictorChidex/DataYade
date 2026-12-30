@@ -1,3 +1,5 @@
+import { whileUnreachable } from "./retry";
+
 export const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
 
 export type Workspace = { id: string; name: string; kind: string; plan_key: string; role: string; auto_captions?: boolean; recording_retention_days?: number; require_approval?: boolean };
@@ -14,7 +16,9 @@ export const setToken = (t: string | null) => { access = t; };
 
 /** Try to get a fresh access token from the refresh cookie. Concurrent callers share one request. */
 export function refreshSession(): Promise<boolean> {
-  inflight ??= fetch(BASE + "/auth/refresh", { method: "POST", credentials: "include" })
+  // a server that can't be reached (restarting, briefly down) is tried again for a few seconds: only an answer
+  // saying the session is gone counts as signed out, never "couldn't connect"
+  inflight ??= whileUnreachable(() => fetch(BASE + "/auth/refresh", { method: "POST", credentials: "include" }))
     .then(async r => { if (!r.ok) { access = null; return false; } access = (await r.json()).access_token; return true; })
     .catch(() => false)
     .finally(() => { inflight = null; });

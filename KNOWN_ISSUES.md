@@ -1,4 +1,5 @@
 # Known Issues
+- Since v1.277.0 a new install downloads the font list by itself on start (about 2,000 families, a few minutes; a few retired families are skipped with a warning). Offline, the page says the download failed, and the next start tries again. The AI voice "noise clean-up" needs DeepFilterNet (`scripts/setup-gpu.ps1`), which isn't installed on this PC. The website listens on all network addresses (port 3000), while the API answers only this computer, so other devices on the network see the sign-in page but can't use it.
 - Rate limits are in-process (one API process); access tokens are short-lived and refresh tokens rotate, but an access token stays valid until it expires.
 - `scripts/dev.ps1` was written but not executed end-to-end (servers were started manually for testing).
 - Storage quota: uploads are checked atomically per workspace with an in-process lock (one API process; several processes would need a database-level lock); a refused simple upload can write up to the per-upload size limit to disk before it is deleted; recordings, renders and thumbnails are checked before they start, so they can still take a workspace slightly over its quota.

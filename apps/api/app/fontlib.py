@@ -257,6 +257,45 @@ def sync(db, progress=None) -> dict:
     return {"families": len(records), "added": added, "updated": updated, "at": datetime.now(timezone.utc).isoformat()}
 
 
+INDEXING = {"running": False, "error": ""}   # the start-up download of an empty index, shown on the font library page
+
+
+def index_size(db) -> int:
+    from sqlalchemy import func, select
+    from .models import FontFamily
+    return db.scalar(select(func.count()).select_from(FontFamily).where(FontFamily.source == "google")) or 0
+
+
+def start_auto_index(session_factory=None) -> threading.Thread | None:
+    """A new install has no font list until someone runs `python -m app.fontlib sync`, so the library page was empty.
+    On start, when the list is empty (and DY_FONTS_AUTO_INDEX is on), download it in the background: the index only."""
+    if not settings.fonts_auto_index:
+        return None
+    if session_factory is None:
+        from .db import SessionLocal as session_factory
+    with session_factory() as db:
+        if index_size(db):
+            return None
+
+    def run():
+        INDEXING.update(running=True, error="")
+        try:
+            with session_factory() as db:
+                if not index_size(db):
+                    log.info("font index: empty, downloading the list of families")
+                    log.info("font index: %s", sync(db))
+        except Exception as e:   # offline, rate-limited: the page says so and the next start tries again
+            log.warning("font index: download failed (%s)", e)
+            INDEXING["error"] = str(e)[:200] or type(e).__name__
+        finally:
+            INDEXING["running"] = False
+
+    INDEXING["running"] = True
+    t = threading.Thread(target=run, name="font-index", daemon=True)
+    t.start()
+    return t
+
+
 def reclassify(db) -> int:
     """Classify every indexed family again from the METADATA.pb files cached by sync() and the tags already stored:
     for after app/fonttaxonomy.py changes. No downloads. Returns how many families were updated."""

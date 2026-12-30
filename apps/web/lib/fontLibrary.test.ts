@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { classGroups, libStyleNote, faceName, fileUrl, isLibrary, isUpload, uploadProblem, languagesLine, libraryCss, libraryQuery, licenceLine, NO_FILTERS, stylesLine, toggleCompare, type LibFont, type Taxonomy } from "./fontLibrary.ts";
+import { classGroups, emptyLibraryText, libStyleNote, faceName, fileUrl, isLibrary, isUpload, uploadProblem, languagesLine, libraryCss, libraryQuery, licenceLine, NO_FILTERS, stylesLine, toggleCompare, type LibFont, type Taxonomy } from "./fontLibrary.ts";
 
 test("query sends only what differs from the defaults", () => {
   assert.equal(libraryQuery(NO_FILTERS), "limit=48");
@@ -66,4 +66,12 @@ test("style notes for library families", () => {
   assert.equal(libStyleNote({ name: "Lora", styles: [st(400), st(700), st(400, "italic")], variable: false }, true, true), "");
   assert.equal(libStyleNote({ name: "Roboto", styles: [st(400), st(400, "italic")], variable: true }, true, false), "Roboto is a variable font: the export draws it at its regular weight");
   assert.equal(libStyleNote(null, true, true), "");
+});
+
+test("an empty search says no match only when the font list is there", () => {
+  assert.match(emptyLibraryText({ indexed: 1500, indexing: false, index_error: "" }), /No fonts match/);
+  assert.match(emptyLibraryText({}), /No fonts match/);                       // an older server that doesn't say
+  assert.match(emptyLibraryText({ indexed: 0, indexing: true }), /Downloading the font list/);
+  assert.match(emptyLibraryText({ indexed: 0, indexing: false, index_error: "" }), /isn't on this computer yet\. It downloads/);
+  assert.match(emptyLibraryText({ indexed: 0, indexing: false, index_error: "timed out" }), /download failed: timed out/);
 });

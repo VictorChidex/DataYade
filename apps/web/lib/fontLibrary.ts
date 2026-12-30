@@ -9,7 +9,14 @@ export type LibFont = {
   date_added: string; installed: boolean; favorite: boolean; uses: number; preview_file: string | null;
   license_note?: string; class_labels?: string[];
 };
-export type LibPage = { total: number; offset: number; fonts: LibFont[] };
+export type LibPage = { total: number; offset: number; fonts: LibFont[]; indexed?: number; indexing?: boolean; index_error?: string };
+
+/** What the library says when a search finds nothing: "no match" only when the font list itself is there. */
+export function emptyLibraryText(p: Pick<LibPage, "indexed" | "indexing" | "index_error">): string {
+  if (p.indexed !== 0) return "No fonts match. Try fewer words or another class.";
+  if (p.indexing) return "Downloading the font list (a minute or two, once). Come back shortly.";
+  return `The font list isn't on this computer yet${p.index_error ? ` (the download failed: ${p.index_error})` : ""}. It downloads when DataYade starts with an internet connection.`;
+}
 export type LibClass = { key: string; label: string; group: string; group_label: string; kind: string; count: number };
 export type Taxonomy = { groups: Record<string, string>; classes: LibClass[]; families: number };
 

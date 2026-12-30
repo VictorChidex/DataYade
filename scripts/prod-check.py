@@ -132,9 +132,13 @@ ra = cookie_of(r)
 rf = httpx.post(A + "/auth/refresh", headers={"Cookie": "dy_refresh=" + ra})
 check("refresh with the cookie gives a new access token", rf.status_code == 200 and rf.json().get("access_token"), rf.status_code)
 new = cookie_of(rf)
-check("the old refresh cookie can't be reused after rotation", httpx.post(A + "/auth/refresh", headers={"Cookie": "dy_refresh=" + ra}).status_code == 401)
-check("signing out works", httpx.post(A + "/auth/logout-all", headers={"Authorization": "Bearer " + rf.json()["access_token"], "Cookie": "dy_refresh=" + new}).status_code == 204)
-check("after signing out everywhere, the refresh is refused", httpx.post(A + "/auth/refresh", headers={"Cookie": "dy_refresh=" + new}).status_code == 401)
+# A second tab may use the cookie that was just exchanged for a few seconds (DY_REFRESH_GRACE_SECONDS, 10 by default);
+# replayed after that it is taken as stolen and the whole session ends.
+refresh = lambda ck: httpx.post(A + "/auth/refresh", headers={"Cookie": "dy_refresh=" + ck}).status_code  # noqa: E731
+check("a second tab refreshing with the same cookie straight away is let in (grace window)", refresh(ra) == 200)
+time.sleep(11)
+check("the old refresh cookie replayed after the grace window is refused", refresh(ra) == 401)
+check("... and the replay ends the whole session (theft detection)", refresh(new) == 401)
 
 # ------------------------------------------------------------------ light load: 20 people at once
 tok3 = r2.json()["access_token"]
@@ -180,6 +184,11 @@ check("4 exports started at once all finish (or are politely limited)",
       all(s == "done" for s in fin.values()) and all(x in (202, 429) for x in codes) and len(fin) == len(ids),
       f"codes {codes}, results {sorted(fin.values())}, {time.time() - t:.0f}s")
 check("API healthy at the end", httpx.get(A + "/health").status_code == 200)
+
+# sign out everywhere (account B: account A's session was ended by the theft check above)
+rb = httpx.post(A + "/auth/refresh", headers={"Cookie": "dy_refresh=" + cookie_of(r2)})
+check("signing out works", httpx.post(A + "/auth/logout-all", headers={"Authorization": "Bearer " + rb.json()["access_token"], "Cookie": "dy_refresh=" + cookie_of(rb)}).status_code == 204)
+check("after signing out everywhere, the refresh is refused", refresh(cookie_of(rb)) == 401)
 
 print(json.dumps({"passed": sum(ok for _, ok, _ in results), "failed": [n for n, ok, _ in results if not ok],
                   "accounts": [f"prod-a-{stamp}@example.test", f"prod-b-{stamp}@example.test"]}))

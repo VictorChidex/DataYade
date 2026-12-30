@@ -22,3 +22,4 @@ os.environ["DY_MAIL_BACKEND"] = "console"
 os.environ["DY_SMTP_HOST"] = ""   # a real mail server in .env must never receive test emails
 os.environ["DY_APP_URL"] = "http://localhost:3000"
 os.environ["DY_ENV"] = "dev"
+os.environ["DY_FONTS_AUTO_INDEX"] = "false"   # no font list download from the network when the app starts in tests

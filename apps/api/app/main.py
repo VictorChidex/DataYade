@@ -62,6 +62,8 @@ async def lifespan(_: FastAPI):
     alerts = guard.start_alert_loop()
     local_watch = local_rec.start_watch()
     reminders = webinars.start_watch()
+    from . import fontlib
+    fontlib.start_auto_index()
     yield
     alerts.set()
     local_watch.set()

@@ -63,6 +63,34 @@ Updated: 2026-12-23 (v1.212.0: text templates)
   - A web test for `dragTitle`.
   - In the browser, "Fade in" in "Transition test" was dragged to the top left and turned 30°; the export put its centre where the settings say.
 
+## Production test run (v1.277.0)
+A full test on this PC on 30 Dec 2026. It ran on a scratch copy, with its own empty database and folders, so no real data was touched. It used the production web build, a real browser, and Docker for the studio.
+- **Automated:**
+  - API 529 passed, then the full suite again with the fixes.
+  - Web logic 382 passed. The type check is clean and the production build compiles.
+  - `scripts/prod-check.py` against an API in production mode: 37 of 37 passed. That covers sign-up, isolation between accounts, forged tokens, rate limits, refresh rotation and theft detection, and a load of 20 clients (p95 483 ms) with 4 exports at once.
+- **End to end against the scratch API, 62 checks:**
+  - sign-up by emailed link; upload (simple and resumable); a non-media file refused; thumbnails, waveforms and range streaming;
+  - AI voice (Kokoro), with its speech transcribed back by Whisper; SRT/VTT captions; filler words and highlights;
+  - a timeline with video, picture, title (typewriter) and voice-over, exported as MP4 1280×720 h264/aac, vertical 1080×1920, MP3 with podcast loudness, and WAV, each checked with ffprobe;
+  - a project thumbnail, duplicate, trash and restore;
+  - a team, an invitation, members; a studio with a host token, a guest link, a scene, a brand kit, a stream destination and a webinar;
+  - notifications, activity, 2FA status, data export; the admin area refused to a non-admin.
+- **In the browser:**
+  - sign-up; the dashboard and its meters; the editor (preview plays, a title added, autosaved, undone); account; the font library.
+  - The studio with Docker: joined with the test pattern; recorded 45 s (1280×720 with sound) to the library while live; the local receiver got H.264 and AAC; the broadcast stopped with its minutes counted.
+  - A guest joined from a second tab; host and guest saw each other, and chat reached the guest.
+- **Production settings:** it refuses the built-in secret key; API docs are hidden; HSTS is sent; the cookie is Secure and HttpOnly; CORS refuses other sites; 5 bad logins lock the address; no secrets in git; security headers and CSP are on the site.
+- **Backups:** a backup and restore of the scratch data matched byte for byte. The real newest backup passed its zip test and a database integrity check.
+- **Found and fixed:** the empty font library on a new install; exact font names buried in the results; signed out by a brief API outage (see CHANGELOG 1.277.0). Also the check script's out-of-date refresh test.
+- **Not covered:**
+  - noise clean-up (its tool isn't installed);
+  - a guest on another device;
+  - real YouTube/Twitch;
+  - a real email delivery (the scratch copy wrote emails to disk);
+  - the desktop app;
+  - `npm audit` (it sends the package list to npm, so it was not run without asking).
+
 ## Internal plan with no quotas (v1.276.0)
 - **Why:** the admin's own workspace shouldn't hit customer quotas. It also shouldn't skip them automatically just for being an admin, and it should never escape the platform-wide safety limits.
 - **How:**

@@ -214,3 +214,47 @@ def test_reclassify_reads_the_cached_index(lib, monkeypatch, tmp_path):
         assert fontlib.reclassify(db) >= 1
         db.refresh(f)
         assert "display" in f.classes and "|display|" in f.classes_text
+
+
+def test_an_empty_font_list_is_downloaded_on_start(tmp_path, monkeypatch):
+    """A new install had no font list until someone ran `python -m app.fontlib sync`, and the page said "No fonts match".
+    Now the start downloads the list when it is empty (the index only, never font files)."""
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from app.db import Base
+    eng = create_engine(f"sqlite:///{(tmp_path / 'fresh.db').as_posix()}")
+    Base.metadata.create_all(eng)
+    fresh = sessionmaker(bind=eng)
+    rec = fontlib.family_record("lobster", "ofl", fontlib.parse_metadata(LOBSTER), {})
+    calls = []
+    monkeypatch.setattr(fontlib, "fetch_index", lambda progress=None: calls.append(1) or [rec])
+    monkeypatch.setattr(settings, "fonts_auto_index", False)
+    assert fontlib.start_auto_index(fresh) is None and not calls            # switched off: nothing downloaded
+    monkeypatch.setattr(settings, "fonts_auto_index", True)
+    fontlib.start_auto_index(fresh).join(10)
+    with fresh() as db:
+        assert calls == [1] and fontlib.index_size(db) == 1 and not fontlib.INDEXING["running"]
+    assert fontlib.start_auto_index(fresh) is None and calls == [1]          # already there: no second download
+
+    def offline(progress=None):
+        raise OSError("offline")
+    monkeypatch.setattr(fontlib, "fetch_index", offline)
+    eng2 = create_engine(f"sqlite:///{(tmp_path / 'offline.db').as_posix()}")
+    Base.metadata.create_all(eng2)
+    fontlib.start_auto_index(sessionmaker(bind=eng2)).join(10)
+    assert fontlib.INDEXING == {"running": False, "error": "offline"}       # the page says so; the next start tries again
+    fontlib.INDEXING.update(running=False, error="")
+
+
+def test_the_search_reports_the_size_of_the_font_list(lib):
+    c, h = lib
+    r = c.get("/api/v1/fonts/library", params={"q": "no-such-font-anywhere"}, headers=h).json()
+    assert r["total"] == 0 and r["indexed"] > 0 and r["indexing"] is False and r["index_error"] == ""
+
+
+def test_typing_a_name_finds_that_family_first():
+    from app.routers.fontlib import name_rank
+    ranked = sorted(["Lisu Bosa", "Inter Tight", "Lobster Two", "Inter", "Interstate Sans"], key=lambda n: name_rank(n, "  inter "))
+    assert ranked[:3] == ["Inter", "Inter Tight", "Interstate Sans"]
+    assert name_rank("Lobster", "lobster") < name_rank("Lobster Two", "lobster") < name_rank("Lisu Bosa", "lobster")
+    assert name_rank("Open Sans Condensed", "sans open") == 2

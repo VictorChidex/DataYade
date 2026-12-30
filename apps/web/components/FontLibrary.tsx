@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import {
-  CATEGORIES, classGroups, faceName, languagesLine, UPLOAD_TYPES, uploadProblem, libraryQuery, licenceLine, NO_FILTERS, PAGE, SAMPLES, SORTS, stylesLine, toggleCompare,
+  CATEGORIES, classGroups, emptyLibraryText, faceName, languagesLine, UPLOAD_TYPES, uploadProblem, libraryQuery, licenceLine, NO_FILTERS, PAGE, SAMPLES, SORTS, stylesLine, toggleCompare,
   type LibFilters, type LibFont, type LibPage, type Taxonomy,
 } from "@/lib/fontLibrary";
 import { family as loadFamily, loadAll, loadRegular } from "@/lib/fontLoader";
@@ -248,7 +248,7 @@ export default function FontLibrary({ onPick, current, workspace }: { onPick?: (
           {!showMine && page && page.fonts.length < page.total && <li className={view === "grid" ? "col-span-full" : ""}>
             <button className="w-full rounded border border-line py-2 text-sm hover:border-accent disabled:opacity-50" disabled={busy} onClick={() => load(page.fonts.length)}>
               {busy ? "Loading…" : `Show ${Math.min(PAGE, page.total - page.fonts.length)} more`}</button></li>}
-          {!showMine && page && !page.total && <li className="text-sm text-mute">No fonts match. Try fewer words or another class.</li>}
+          {!showMine && page && !page.total && <li className="text-sm text-mute">{emptyLibraryText(page)}</li>}
         </ul>
       </section>
       {open && <Details id={open} text={text} onClose={() => setOpen(null)} onPick={pick} onFav={fav} />}
